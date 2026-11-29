@@ -9,7 +9,7 @@ import {
   responseFailure,
   streamFailure,
 } from "../runFailure";
-import { generationIdle, generationRun } from "../generationRun";
+import { generationIdle, generationRun, runTiming } from "../generationRun";
 import { track } from "../analytics";
 
 // Making a mixtape: the generate run (its stage, progress log, seed being
@@ -64,7 +64,10 @@ export default function useGeneration({
     onStart();
     // what is sent, kept with the run: the waiting sleeve prints it, not the
     // composer, which stays editable while the run goes (2026-11-29)
-    dispatch({ type: "started", prompt: thePrompt, seed: seed?.name ?? null });
+    // `at` on the actions that mark a phase: the run's timeline (runTiming),
+    // timed here so the reducer stays pure (2026-11-29)
+    dispatch({ type: "started", prompt: thePrompt, seed: seed?.name ?? null, at: performance.now() });
+    let delivered = false;
     const startedAt = Date.now();
     // the prompt's length, never its text (analytics.ts). No typed-vs-chip
     // flag: a chip only fills the box (App's pickPrompt), so every run
@@ -107,7 +110,7 @@ export default function useGeneration({
           if (name) onSeedNamed(name);
           announce("Reading your playlist.");
         } else if (event === "curating") {
-          dispatch({ type: "stage", stage: "curating" });
+          dispatch({ type: "stage", stage: "curating", at: performance.now() });
           announce("Picking the songs.");
         } else if (event === "search") {
           // said once: the live region narrates milestones, never each line
@@ -115,9 +118,15 @@ export default function useGeneration({
           searched = true;
           dispatch({ type: "search", query: data.query });
         } else if (event === "track") {
-          dispatch({ type: "track", index: data.index, artist: data.artist, title: data.title });
+          dispatch({
+            type: "track",
+            index: data.index,
+            artist: data.artist,
+            title: data.title,
+            at: performance.now(),
+          });
         } else if (event === "curated") {
-          dispatch({ type: "stage", stage: "resolving" });
+          dispatch({ type: "stage", stage: "resolving", at: performance.now() });
           announce("Checking each song on Spotify.");
         } else if (event === "resolving") {
           // one song going to Spotify: the sleeve marks it, and only it
@@ -143,6 +152,7 @@ export default function useGeneration({
         seeded: Boolean(seed),
         seconds: Math.round((Date.now() - startedAt) / 1000),
       });
+      delivered = true;
       onCard(doneCard);
     } catch (e) {
       // worded and announced apart from refine's on purpose: generate
@@ -206,7 +216,7 @@ export default function useGeneration({
       }
     } finally {
       abortRef.current = null;
-      dispatch({ type: "finished" });
+      dispatch({ type: "finished", ok: delivered, at: performance.now() });
     }
   };
 
@@ -219,6 +229,9 @@ export default function useGeneration({
     submitted: state.submitted,
     error: state.error,
     errorTick: state.errorTick,
+    // how long the last run spent searching, writing and checking; null
+    // until a run delivers its card, and again from the next start
+    timing: runTiming(state),
     generate,
     stop: () => {
       abortRef.current?.abort();

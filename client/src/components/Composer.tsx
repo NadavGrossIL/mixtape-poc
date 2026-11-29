@@ -29,8 +29,11 @@ const AUTOFOCUS_PROMPT =
 // mid-line with nothing saying there was more. Measured from scrollHeight
 // after collapsing to "auto", so it shrinks again when text is deleted; a
 // chip's prompt arrives through `prompt`, so it sizes the box too.
+//
+// Not while the box is hidden (a laptop's run tucks it away, composer.css
+// "busy"): there scrollHeight is 0, and the box would come back 0px tall.
 function fitToContent(el: HTMLTextAreaElement | null) {
-  if (!el) return;
+  if (!el || !el.getClientRects().length) return;
   el.style.height = "auto";
   el.style.height = `${el.scrollHeight}px`;
 }
@@ -69,7 +72,8 @@ export default function Composer({
   jam,
   onJamChange,
 }: ComposerProps) {
-  useLayoutEffect(() => fitToContent(inputRef.current), [prompt, seed, inputRef]);
+  // `loading` too: the box shows again when a laptop's run ends
+  useLayoutEffect(() => fitToContent(inputRef.current), [prompt, seed, loading, inputRef]);
   // a rotated phone or resized window rewraps the text
   useEffect(() => {
     const refit = () => fitToContent(inputRef.current);
@@ -104,6 +108,17 @@ export default function Composer({
           aria-label="Playlist prompt"
         />
       </div>
+      {/* what was asked, as quiet text: on a laptop, while the run goes,
+          this and STOP are all the composer shows, one line in the header's
+          band, so the sleeve sits where the card will land (composer.css,
+          "busy", 2026-11-29). The box is hidden then, so this is what was
+          sent; a seed-only ask has its playlist's name instead. Hidden
+          everywhere else; aria-hidden, as the sleeve prints the same. */}
+      {loading && (
+        <div className="composer-asked" aria-hidden>
+          {prompt.trim() || (seed ? `in the spirit of ${seed.name}` : "")}
+        </div>
+      )}
       {/* the card's control row: attached-context trigger on the
           left, the one primary action on the right */}
       <div className="composer-bar">

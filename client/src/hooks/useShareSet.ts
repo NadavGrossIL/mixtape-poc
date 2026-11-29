@@ -35,7 +35,10 @@ export default function useShareSet({ card }: { card: MixCard | null }) {
       const response = await fetch("/api/share", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title: card.title, vibe: card.vibe, uris }),
+        // `card`: the card on screen, to pick among the server's trusted
+        // versions (useSave says why); without its prompt, which nothing
+        // there reads (2026-11-29)
+        body: JSON.stringify({ title: card.title, vibe: card.vibe, uris, card: { ...card, prompt: undefined } }),
       });
       const data: { id?: string; error?: string } = await response.json().catch(() => ({}));
       if (!response.ok || !data.id) {

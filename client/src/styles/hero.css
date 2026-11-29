@@ -86,3 +86,15 @@
     animation: tapeflow 3.2s linear infinite;
   }
 }
+
+/* a laptop's run: the deck at its compact size and without its tape, as on
+   the card screen it hands over to (shell.css, "busy"); its reels still turn */
+@media (min-width: 1120px) {
+  .app[data-busy]:has(.loading--sleeve) .deck {
+    height: 1em;
+  }
+  .app[data-busy]:has(.loading--sleeve) .deck-tape,
+  .app[data-busy]:has(.loading--sleeve) .deck-tape-flow {
+    display: none;
+  }
+}

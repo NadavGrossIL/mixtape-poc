@@ -3,7 +3,7 @@ import TrackList from "./TrackList";
 import useJamNow from "../hooks/useJamNow";
 import useWakeLock from "../hooks/useWakeLock";
 import { BRAND } from "../brand";
-import { accentInkFor } from "../card";
+import { accentInkFor, foundOnSpotify, type ReplacedSong } from "../card";
 import { cardFacts, type AdjustLogLine, type MixCard, type Track } from "../types";
 
 // The mixtape card itself: spine, eyebrow, title, vibe, prompt line, the
@@ -14,6 +14,8 @@ import { cardFacts, type AdjustLogLine, type MixCard, type Track } from "../type
 const NO_FRESH: string[] = [];
 // and no refine in flight
 const NO_INCOMING: AdjustLogLine[] = [];
+// and nothing replaced
+const NO_REPLACED: ReplacedSong[] = [];
 
 export default function MixtapeCard({
   card,
@@ -22,6 +24,7 @@ export default function MixtapeCard({
   swapping,
   fresh = NO_FRESH,
   incoming = NO_INCOMING,
+  replaced = NO_REPLACED,
   saved,
   onReorder,
   onSwap,
@@ -37,6 +40,8 @@ export default function MixtapeCard({
   // the change lines of the refine in flight (useRefine's log), so the rows
   // being replaced say so on the card, not only in the log beside it
   incoming?: AdjustLogLine[];
+  // what each of those songs replaced, for its row's "was:" line (useRefine)
+  replaced?: ReplacedSong[];
   saved: boolean;
   onReorder: (activeId: string, overId: string) => void;
   onSwap: (i: number, t: Track) => void;
@@ -159,13 +164,22 @@ export default function MixtapeCard({
               false the moment save is tapped, and the shorter text
               shifted the whole list up a line on a phone. A jam card
               names every site its chips open, so no tap surprises. */}
-          {jam
-            ? !saved
-              ? JAM_LEGEND + " · drag ⋮⋮ to reshuffle"
-              : JAM_LEGEND
-            : !saved
-              ? "tap a song to open it in Spotify · drag ⋮⋮ to reorder"
-              : "tap a song to open it in Spotify"}
+          {/* Spotify's check, first and kept (card.ts foundOnSpotify): the
+              waiting screen's "✓ on Spotify" ticks used to vanish with it
+              (2026-11-29). Here because the legend already wraps freely;
+              the eyebrow's no-wrap stamps would have added a phone line. */}
+          <span className="card-found">{foundOnSpotify(card.tracks)}</span>
+          {jam ? " · " + JAM_LEGEND : " — tap a song to open it there"}
+          {/* its own unbreakable phrase: the longer legend broke it as
+              "drag ⋮⋮ to / reorder" */}
+          {!saved && (
+            <>
+              {" · "}
+              <span className="card-legend-step">
+                {jam ? "drag ⋮⋮ to reshuffle" : "drag ⋮⋮ to reorder"}
+              </span>
+            </>
+          )}
         </div>
         {/* said before it happens, so the mark is never a surprise */}
         {jam && <div className="jam-now-hint">the song you open is marked NOW</div>}
@@ -178,6 +192,7 @@ export default function MixtapeCard({
           swapping={swapping}
           fresh={fresh}
           incoming={incoming}
+          replaced={replaced}
           onReorder={onReorder}
           onSwap={onSwap}
           // the card's own mode, not the composer's toggle

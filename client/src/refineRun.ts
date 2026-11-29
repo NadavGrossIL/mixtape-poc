@@ -4,7 +4,8 @@
 // (server/test/refineRun.test.ts). useRefine dispatches these actions at the
 // points its setters used to run; what the visitor is told stays there.
 
-import type { AdjustLogLine } from "./types.ts";
+import type { AdjustLogLine, MixCard } from "./types.ts";
+import { changedTrackIds, replacedSongs, type ReplacedSong } from "./card.ts";
 
 // the refine stream's stage, as its events report it
 export type RefineStage = "adjusting" | "resolving" | null;
@@ -20,16 +21,14 @@ export interface RefineError {
 
 // How the last refine ended, shown where its log was until the next run.
 // "changed": which songs are new (card.ts changedTrackIds; empty when only
-// the words changed). "stopped": the visitor pressed STOP; the card is
-// untouched, and saying so is the only sign the tap did anything.
-//
-// There is no undo, on purpose (2026-11-29): the server keeps ONE trusted
-// copy of a card per title and vibe for its share page (shares.ts), and a
-// refine overwrites it. A browser that put the older card back would hold
-// tracks the server no longer vouches for: a jam set could not be shared and
-// a saved mixtape's share page came up without its songs. Undo needs the
-// server to keep the earlier copy first.
-export type RefineOutcome = { kind: "changed"; ids: string[] } | { kind: "stopped" };
+// the words changed), what each replaced (card.ts replacedSongs), the card
+// the run delivered, and whether it was typed in the box or a row's replace.
+// "stopped": the visitor pressed STOP; the card is untouched, and saying so
+// is the only sign the tap did anything. "undone": the earlier card is back.
+export type RefineOutcome =
+  | { kind: "changed"; ids: string[]; replaced: ReplacedSong[]; result: MixCard; typed: boolean }
+  | { kind: "stopped" }
+  | { kind: "undone" };
 
 export interface RefineState {
   text: string;
@@ -38,6 +37,12 @@ export interface RefineState {
   log: AdjustLogLine[];
   error: RefineError | null;
   outcome: RefineOutcome | null;
+  // The card exactly as it was sent to the last refine that went through —
+  // the same object, threadId, refs and order untouched — or null. Undo puts
+  // it back (one level), and useRefine hands it out as `previous`. Kept
+  // across a later failed or stopped run: the card on screen is still that
+  // refine's result, so this is still what came before it.
+  previous: MixCard | null;
   // Bumped on every failure, so the alert scrolls into view even when the
   // same line lands twice in a row (a capped visitor tapping replace again);
   // ErrorAlert's focusKey. A replace is tapped up in the track list, and the
@@ -51,7 +56,8 @@ export type RefineAction =
   | { type: "stage"; stage: RefineStage }
   | { type: "change"; line: AdjustLogLine }
   | { type: "resolved"; index: number; resolved: boolean }
-  | { type: "succeeded"; ids: string[] }
+  | { type: "succeeded"; before: MixCard; after: MixCard; typed: boolean }
+  | { type: "undone" }
   | { type: "stopped" }
   | { type: "failed"; error: RefineError }
   | { type: "finished" }
@@ -64,8 +70,34 @@ export const refineIdle: RefineState = {
   log: [],
   error: null,
   outcome: null,
+  previous: null,
   errorTick: 0,
 };
+
+// Whether the undo button is offered (2026-11-29), one level: after a typed
+// refine went through, while the card on screen is still the very object it
+// delivered. A drag, a row's replace or anything else that edits the card
+// makes a new object, and from then on putting the earlier card back would
+// silently throw that edit away, so the button goes. So does the next
+// refine's start, whatever its end (`started` clears the outcome): a failed,
+// capped or stopped run leaves the card as it was, but one undo button per
+// refine is the rule a visitor can predict. A replace is not undone either:
+// its row's own ↻ is the way to change that song again.
+//
+// Undo calls nothing: the server keeps the last few trusted versions of a
+// card (server/trustedCards.ts), and save and share send the card on screen
+// so it can pick the one the browser holds. The refine stays counted.
+export function canUndo(state: RefineState, card: MixCard | null): boolean {
+  const o = state.outcome;
+  return (
+    !state.adjusting &&
+    state.previous !== null &&
+    o?.kind === "changed" &&
+    o.typed &&
+    card !== null &&
+    card === o.result
+  );
+}
 
 // What each row of the card is being replaced with, while a refine runs: the
 // song its `change` line names, or null. The refine log listed the incoming
@@ -110,7 +142,24 @@ export function refineRun(state: RefineState, action: RefineAction): RefineState
     // the merged card is App's; here the box empties and the run's result
     // is kept, so the card can say what changed
     case "succeeded":
-      return { ...state, text: "", outcome: { kind: "changed", ids: action.ids } };
+      return {
+        ...state,
+        text: "",
+        previous: action.before,
+        outcome: {
+          kind: "changed",
+          ids: changedTrackIds(action.before, action.after),
+          replaced: replacedSongs(action.before, action.after),
+          result: action.after,
+          typed: action.typed,
+        },
+      };
+    // the earlier card is App's again (useRefine hands it back); one level,
+    // so there is nothing further to put back
+    case "undone":
+      return state.outcome?.kind === "changed"
+        ? { ...state, previous: null, outcome: { kind: "undone" } }
+        : state;
     case "stopped":
       return { ...state, outcome: { kind: "stopped" } };
     case "failed":
@@ -124,6 +173,6 @@ export function refineRun(state: RefineState, action: RefineAction): RefineState
     // is harmless: every later failure sets it explicitly. Only ever
     // dispatched while no refine is in flight, so the rest is idle already.
     case "reset":
-      return { ...state, text: "", error: null, outcome: null };
+      return { ...state, text: "", error: null, outcome: null, previous: null };
   }
 }

@@ -43,6 +43,9 @@ interface TrackRowProps {
   // a typed refine's change line names this row's place: the song coming in
   // (refineRun.ts incomingSongs), or null
   incoming: { artist: string; title: string } | null;
+  // the song the last refine or replace put this one in place of (card.ts
+  // replacedSongs), or null
+  was: { artist: string; title: string } | null;
   href: string;
   justDragged: MutableRefObject<boolean>;
   onSwap: () => void;
@@ -55,7 +58,7 @@ interface TrackRowProps {
   onClearNow?: () => void;
 }
 
-export default function TrackRow({ id, t, index, accentInk, editable, adjusting, replacing, fresh, incoming, href, justDragged, onSwap, jam, now, onOpenLink, onClearNow }: TrackRowProps) {
+export default function TrackRow({ id, t, index, accentInk, editable, adjusting, replacing, fresh, incoming, was, href, justDragged, onSwap, jam, now, onOpenLink, onClearNow }: TrackRowProps) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
     useSortable({ id, disabled: !editable || adjusting });
 
@@ -258,6 +261,17 @@ export default function TrackRow({ id, t, index, accentInk, editable, adjusting,
           </div>
         )}
         <div className="track-note">{t.note}</div>
+        {/* before → after on the row itself (2026-11-29): a "new" tag said
+            something changed but not from what, and the song it replaced
+            was gone from the screen. One quiet line under the note, cut
+            short with an ellipsis so a phone's row grows by one line at
+            most. Read as it stands: the link's label says "new", this says
+            what it was. Hidden while a refine is replacing the row again. */}
+        {was && !incoming && (
+          <div className="track-was">
+            was: {was.artist} — {jam ? cleanTitle(was.title) : was.title}
+          </div>
+        )}
         {jam && incomingLine}
         {/* under the note, not in the chrome column: as a sibling it
             squeezed a phone's title column to ~110px. Above the link's

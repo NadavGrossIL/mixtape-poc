@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import StudioChatter from "./StudioChatter";
 import LogLine from "./LogLine";
 import {
@@ -46,6 +47,21 @@ import {
 // how many queries stay listed; older ones are in the count
 const SHOWN_SEARCHES = 4;
 
+// The laptop headline's clock (2026-11-29): seconds since this screen came
+// up, which is when the run started (App mounts it with the run). From the
+// clock, not a count of ticks, so a throttled background tab still reads
+// true when it comes back. A plain counter, nothing animates.
+function useElapsed(): string {
+  const [since] = useState(() => Date.now());
+  const [now, setNow] = useState(since);
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+  const s = Math.max(0, Math.floor((now - since) / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
 // the sleeve's spine and eyebrow, by phase: what is true of the paper now.
 // While songs are picked the rows stay blank for a while, so the sleeve says
 // why, instead of a "0 OF 8 WRITTEN" that reads as stalled.
@@ -85,6 +101,7 @@ export default function GeneratingProgress({
   const phase = waitPhase({ stage, logTracks, searches });
   // a jam set is a different card (taped paper, no spine): no sleeve for it
   const sleeve = !jam;
+  const elapsed = useElapsed();
   return (
     <div className={sleeve ? "loading loading--sleeve" : "loading"}>
       {sleeve && (
@@ -158,6 +175,7 @@ export default function GeneratingProgress({
         {sleeve && (
           <div className="loading-headline desk-only">
             {waitHeadline({ stage, logTracks, searches, submitted: asked })}
+            <span className="loading-clock"> · {elapsed}</span>
           </div>
         )}
         <StudioChatter

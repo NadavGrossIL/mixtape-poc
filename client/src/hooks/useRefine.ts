@@ -8,8 +8,8 @@ import {
   responseFailure,
   streamFailure,
 } from "../runFailure";
-import { refineIdle, refineRun } from "../refineRun";
-import { changedTrackIds, positionsOf } from "../card";
+import { canUndo, refineIdle, refineRun } from "../refineRun";
+import { positionsOf, type ReplacedSong } from "../card";
 import { track } from "../analytics";
 
 // Second-chance refine: the refine box's text, the refine run (its stage,
@@ -24,6 +24,7 @@ export type Refine = ReturnType<typeof useRefine>;
 // one empty list each, so a card with nothing new gets the same props every render
 const NO_IDS: string[] = [];
 const NO_POSITIONS: number[] = [];
+const NO_REPLACED: ReplacedSong[] = [];
 
 export default function useRefine({
   card,
@@ -109,7 +110,8 @@ export default function useRefine({
       );
       track("refine_done", { kind, changes: changeCount });
       onCard(doneCard);
-      dispatch({ type: "succeeded", ids: changedTrackIds(card, doneCard) });
+      // `card` is this render's card, the one sent: kept as is for undo
+      dispatch({ type: "succeeded", before: card, after: doneCard, typed: kind === "typed" });
     } catch (e) {
       // worded and announced apart from generate's on purpose: a refine
       // announces only a cap
@@ -184,11 +186,30 @@ export default function useRefine({
   const changed = state.outcome?.kind === "changed" ? state.outcome : null;
   const fresh = changed?.ids ?? NO_IDS;
   const changedAt = card && changed ? positionsOf(card, changed.ids) : NO_POSITIONS;
+  const undoable = canUndo(state, card) && !blocked;
+
+  // One level of undo (refineRun.ts canUndo says when): the card the last
+  // typed refine was sent goes back on screen, the very object, so its
+  // threadId and every track's ref go with it to the next refine or save.
+  const undo = () => {
+    if (!undoable || !state.previous) return;
+    onCard(state.previous);
+    dispatch({ type: "undone" });
+    announce("Put the earlier version back.");
+    track("refine_undone");
+  };
 
   return {
     stopped: state.outcome?.kind === "stopped",
     fresh,
+    // what each new song replaced, for its row's "was:" line
+    replaced: changed?.replaced ?? NO_REPLACED,
     changedAt,
+    // the card before the last refine that went through (refineRun.ts)
+    previous: state.previous,
+    undoable,
+    undo,
+    undone: state.outcome?.kind === "undone",
     // the last refine went through (it may have changed only the words)
     changed: Boolean(changed),
     text: state.text,

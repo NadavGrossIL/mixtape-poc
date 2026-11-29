@@ -16,7 +16,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import TrackRow from "./TrackRow";
-import { sortableId, spotifySearchUrl, trackId } from "../card";
+import { sortableId, spotifySearchUrl, trackId, type ReplacedSong } from "../card";
 import { incomingSongs } from "../refineRun";
 import { type AdjustLogLine, type Track } from "../types";
 
@@ -62,6 +62,7 @@ export default function TrackList({
   swapping,
   fresh,
   incoming,
+  replaced = [],
   onReorder,
   onSwap,
   jam,
@@ -80,6 +81,8 @@ export default function TrackList({
   // a typed refine's change lines so far (useRefine's log): each row whose
   // place one names shows what is replacing it
   incoming: AdjustLogLine[];
+  // the song each of those replaced (card.ts replacedSongs), by identity
+  replaced?: ReplacedSong[];
   onReorder: (activeId: string, overId: string) => void;
   onSwap: (i: number, t: Track) => void;
   // a jam card: every row gets its play-this-song links
@@ -171,6 +174,7 @@ export default function TrackList({
               adjusting={adjusting}
               replacing={swapping === i}
               fresh={fresh.includes(trackId(t))}
+              was={replaced.find((r) => r.id === trackId(t))?.was ?? null}
               incoming={replacements[i] ?? null}
               href={
                 t.resolved && t.spotifyUrl ? t.spotifyUrl : spotifySearchUrl(t)

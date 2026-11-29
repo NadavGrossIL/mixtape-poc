@@ -346,6 +346,8 @@ export default function App() {
               // only while the card can still be changed: on a saved
               // card "new" explains nothing
               fresh={editable ? refine.fresh : undefined}
+              // and what each of them replaced ("was:"), on the same rule
+              replaced={editable ? refine.replaced : undefined}
               // the refine in flight's change lines: its rows say what is
               // replacing them (empty when no refine is running)
               incoming={refine.log}
@@ -443,7 +445,7 @@ export default function App() {
 
             {/* how this card was made, from the run that made it; laptop
                 only (card.css) and absent for a restored card */}
-            {receipt && <RunReceipt receipt={receipt} searches={gen.searches} />}
+            {receipt && <RunReceipt receipt={receipt} searches={gen.searches} timing={gen.timing} />}
             </div>
           </div>
         )}

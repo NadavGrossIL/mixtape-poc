@@ -21,6 +21,35 @@ export function changedTrackIds(before: MixCard, after: MixCard): string[] {
     .map(trackId);
 }
 
+// The song each of those rows replaced, for the row's "was:" line
+// (2026-11-29). Paired by position at the moment the refine lands — the only
+// moment positions hold, since the card was sent and came back in the same
+// order — and kept by the new song's identity, so the line follows its row
+// through a later drag the way the "new" tag does. A row `before` did not
+// have replaced nothing and gets no pair.
+export interface ReplacedSong {
+  id: string;
+  was: { artist: string; title: string };
+}
+export function replacedSongs(before: MixCard, after: MixCard): ReplacedSong[] {
+  return after.tracks.flatMap((t, i) => {
+    const was = before.tracks[i];
+    if (!was || trackId(was) === trackId(t)) return [];
+    return [{ id: trackId(t), was: { artist: was.artist, title: was.title } }];
+  });
+}
+
+// What the card says about Spotify's check, said once and on the card itself
+// (2026-11-29): the waiting screen ticks each row "✓ on Spotify", then the
+// card used to land with that proof gone. From the tracks' own `resolved`
+// flags, so a restored or shared card says it too. "found", never "on
+// Spotify": the save note under it says the playlist is "not on Spotify yet".
+export function foundOnSpotify(tracks: Track[]): string {
+  const found = verifiedCount(tracks);
+  if (found === tracks.length) return `all ${found} found on Spotify`;
+  return `${found} of ${tracks.length} found on Spotify`;
+}
+
 // Where those songs sit on the card now (0-based), for "changed 02, 05".
 export function positionsOf(card: MixCard, ids: string[]): number[] {
   return card.tracks.flatMap((t, i) => (ids.includes(trackId(t)) ? [i] : []));
@@ -71,13 +100,12 @@ export const verifiedCount = (tracks: Track[]) => tracks.filter((t) => t.resolve
 // songs. Every count is the first version's, which stays true after a
 // refine; `refined` says the songs on screen are no longer exactly those, so
 // the heading can say "the first version". By identity, so a reorder is not
-// a refine (2026-11-29).
+// a refine (2026-11-29). How many Spotify found is the card's own line now
+// (foundOnSpotify), so the receipt no longer says it a second time.
 export interface RunReceipt {
   refined: boolean;
   searches: number;
   written: number;
-  found: number;
-  total: number;
 }
 export function runReceipt(
   searches: readonly string[],
@@ -93,8 +121,6 @@ export function runReceipt(
     refined: songs(made) !== songs(card),
     searches: searches.length,
     written,
-    found: verifiedCount(made.tracks),
-    total: made.tracks.length,
   };
 }
 

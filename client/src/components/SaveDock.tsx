@@ -67,13 +67,15 @@ export default function SaveDock({
         {loggedIn === false &&
           " — no login needed: we make the playlist, you tap + in Spotify to keep it"}
       </div>
+      {/* the consequence only, not the count (2026-11-29): the card's legend
+          says "7 of 8 found on Spotify", the rows say which, and the button
+          says "SAVE 7 OF 8"; a fourth count here was noise. The tag's own
+          word, so the note points at the rows marked with it. */}
       {unverified > 0 && (
         <div className="save-note">
-          {unverified} unverified song
-          {unverified === 1 ? "" : "s"} — Spotify couldn’t
-          confirm {unverified === 1 ? "it exists" : "they exist"},
-          so {unverified === 1 ? "it’ll" : "they’ll"} be left off
-          the playlist
+          {unverified === 1
+            ? "the unverified song stays off the playlist\u00a0— Spotify couldn’t confirm it exists"
+            : "the unverified songs stay off the playlist\u00a0— Spotify couldn’t confirm they exist"}
         </div>
       )}
     </>

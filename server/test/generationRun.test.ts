@@ -5,13 +5,16 @@
 // end leaves the error up. A start remembers what it sent, and the seed's
 // name is the server's once it names it. The waiting headline says only the
 // phase the events have reached, and counts a song Spotify couldn't find
-// as checked.
+// as checked, and says how many of those there were. A finished run's phases are timed from the `at` its actions
+// carry, add up to the whole run, and are gone for a stopped or failed run
+// and from the next start.
 
 import test from "node:test";
 import assert from "node:assert";
 import {
   generationIdle,
   generationRun,
+  runTiming,
   waitHeadline,
   waitPhase,
   type GenerationState,
@@ -34,6 +37,7 @@ test("started resets the stage, log and error, keeps the tick, and remembers wha
     submitted: { prompt: "last time", seed: "Old Crate" },
     error: { message: "x", detail: "d", booked: true },
     errorTick: 4,
+    marks: { startedAt: 1, firstTrackAt: 2, checkingAt: 3, endedAt: 4 },
   };
   assert.deepStrictEqual(
     generationRun(before, { type: "started", prompt: " rain on the window ", seed: null }),
@@ -211,5 +215,100 @@ test("resolving counts a found song and an unverified one as checked, of those w
   const logTracks = eight((i) => (i === 0 ? { resolved: true } : i === 1 ? { resolved: false } : i === 2 ? { checking: true } : {}));
   const p = { stage: "resolving" as const, logTracks, searches: [] };
   assert.strictEqual(waitPhase(p), "checking");
-  assert.strictEqual(waitHeadline(p), "Checking each song on Spotify · 2 of 8");
+  assert.strictEqual(waitHeadline(p), "Checking on Spotify · 2 of 8 · 1 unverified");
+  // with none missed, nothing is said of it
+  const found = { ...p, logTracks: eight((i) => (i < 3 ? { resolved: true } : {})) };
+  assert.strictEqual(waitHeadline(found), "Checking on Spotify · 3 of 8");
+});
+
+// ── how long each phase took ──
+
+// a run's actions in order, each at its time
+const run = (steps: [number, Parameters<typeof generationRun>[1]][]) =>
+  steps.reduce((s, [at, a]) => generationRun(s, { ...a, at } as typeof a), generationIdle);
+
+const whole = run([
+  [1000, { type: "started", prompt: "rain", seed: null }],
+  [1400, { type: "stage", stage: "curating" }],
+  [9000, { type: "track", index: 0, artist: "a", title: "1" }],
+  [9500, { type: "track", index: 1, artist: "b", title: "2" }],
+  [21000, { type: "stage", stage: "resolving" }],
+  [26500, { type: "finished", ok: true }],
+]);
+
+test("a delivered run is timed phase by phase, and the phases add up to the run", () => {
+  assert.deepStrictEqual(runTiming(whole), {
+    searchingMs: 8000,
+    writingMs: 12000,
+    checkingMs: 5500,
+    totalMs: 25500,
+  });
+});
+
+test("only the first song starts the writing, and only the first resolving the checking", () => {
+  let s = generationRun(whole, { type: "stage", stage: "curating", at: 30000 });
+  s = generationRun(s, { type: "stage", stage: "resolving", at: 31000 });
+  assert.strictEqual(s.marks?.checkingAt, 21000);
+  assert.strictEqual(s.marks?.firstTrackAt, 9000);
+});
+
+test("no timing while the run goes, nor for a stopped or failed run", () => {
+  const going = run([
+    [0, { type: "started", prompt: "rain", seed: null }],
+    [500, { type: "track", index: 0, artist: "a", title: "1" }],
+  ]);
+  assert.strictEqual(runTiming(going), null);
+  assert.strictEqual(runTiming(generationIdle), null);
+  // stopped: the run finishes without its card
+  assert.strictEqual(runTiming(generationRun(going, { type: "finished", at: 900 })), null);
+  const failed = generationRun(going, { type: "failed", error: { message: "x", detail: null, booked: false } });
+  assert.strictEqual(runTiming(generationRun(failed, { type: "finished", ok: false, at: 900 })), null);
+});
+
+test("the timing outlives the run and is gone from the next start", () => {
+  // the card screen reads it after loading is false
+  assert.strictEqual(whole.loading, false);
+  assert.ok(runTiming(whole));
+  const again = generationRun(whole, { type: "started", prompt: "more", seed: null, at: 40000 });
+  assert.strictEqual(runTiming(again), null);
+  assert.deepStrictEqual(again.marks, { startedAt: 40000, firstTrackAt: null, checkingAt: null, endedAt: null });
+});
+
+test("a phase that never happened is 0, and the next starts where it would have", () => {
+  // no "curated" before the end: no checking, the writing runs to the end
+  const noCheck = run([
+    [0, { type: "started", prompt: "rain", seed: null }],
+    [3000, { type: "track", index: 0, artist: "a", title: "1" }],
+    [7000, { type: "finished", ok: true }],
+  ]);
+  assert.deepStrictEqual(runTiming(noCheck), { searchingMs: 3000, writingMs: 4000, checkingMs: 0, totalMs: 7000 });
+  // checking began with no song written: no writing phase
+  const noWrite = run([
+    [0, { type: "started", prompt: "rain", seed: null }],
+    [2000, { type: "stage", stage: "resolving" }],
+    [5000, { type: "finished", ok: true }],
+  ]);
+  assert.deepStrictEqual(runTiming(noWrite), { searchingMs: 2000, writingMs: 0, checkingMs: 3000, totalMs: 5000 });
+});
+
+test("fractional clock readings round to whole milliseconds that still sum to the total", () => {
+  const t = runTiming(
+    run([
+      [10.4, { type: "started", prompt: "rain", seed: null }],
+      [20.6, { type: "track", index: 0, artist: "a", title: "1" }],
+      [30.5, { type: "stage", stage: "resolving" }],
+      [41.2, { type: "finished", ok: true }],
+    ])
+  );
+  assert.ok(t);
+  assert.strictEqual(t.searchingMs + t.writingMs + t.checkingMs, t.totalMs);
+  for (const v of Object.values(t)) assert.ok(Number.isInteger(v) && v >= 0);
+});
+
+test("a run without clock readings keeps no timeline", () => {
+  let s = generationRun(generationIdle, { type: "started", prompt: "rain", seed: null });
+  s = generationRun(s, { type: "track", index: 0, artist: "a", title: "1" });
+  s = generationRun(s, { type: "finished", ok: true });
+  assert.strictEqual(s.marks, null);
+  assert.strictEqual(runTiming(s), null);
 });

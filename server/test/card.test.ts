@@ -7,11 +7,14 @@ import assert from "node:assert";
 import {
   accentInkFor,
   changedTrackIds,
+  foundOnSpotify,
+  replacedSongs,
   positionsOf,
   reorderTracks,
   runReceipt,
   sortableId,
   spotifySearchUrl,
+  trackId,
   trackListText,
   verifiedCount,
 } from "../../client/src/card.ts";
@@ -163,15 +166,13 @@ test("runReceipt: nothing to report without a run or without songs", () => {
   assert.strictEqual(runReceipt(["q"], [undefined, undefined], made, made), null);
 });
 
-test("runReceipt counts the run: searches, songs written, found on Spotify", () => {
+test("runReceipt counts the run: searches and songs written", () => {
   const made = card([A, t("x", "9", false), C]);
   const log = [{ artist: "a", title: "1" }, undefined, { artist: "c", title: "3" }];
   assert.deepStrictEqual(runReceipt(["q1", "q2"], log, made, made), {
     refined: false,
     searches: 2,
     written: 2, // a sparse slot is not a song
-    found: 2,
-    total: 3,
   });
 });
 
@@ -184,6 +185,19 @@ test("runReceipt: a reorder is not a refine; a replaced song is", () => {
   const r = runReceipt([], log, made, refined)!;
   assert.strictEqual(r.refined, true);
   // still the first version's numbers
-  assert.strictEqual(r.found, 3);
-  assert.strictEqual(r.total, 3);
+  assert.strictEqual(r.written, 3);
+});
+
+test("foundOnSpotify says all, or how many of how many", () => {
+  assert.strictEqual(foundOnSpotify([A, B, C]), "all 3 found on Spotify");
+  assert.strictEqual(foundOnSpotify([A, t("x", "9", false), C]), "2 of 3 found on Spotify");
+});
+
+test("replacedSongs pairs each new song with the one in its place, by the new song's identity", () => {
+  const before = card([A, B, C]);
+  const after = card([A, D, C, t("e", "5")]);
+  assert.deepStrictEqual(replacedSongs(before, after), [
+    { id: trackId(D), was: { artist: "b", title: "2" } },
+  ]); // the added fifth row replaced nothing
+  assert.deepStrictEqual(replacedSongs(before, before), []);
 });

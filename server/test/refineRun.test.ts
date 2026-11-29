@@ -6,11 +6,23 @@
 import test from "node:test";
 import assert from "node:assert";
 import {
+  canUndo,
   incomingSongs,
   refineIdle,
   refineRun,
   type RefineState,
 } from "../../client/src/refineRun.ts";
+import type { MixCard, Track } from "../../client/src/types.ts";
+
+const track = (a: string, title: string): Track => ({
+  artist: a,
+  title,
+  note: "",
+  resolved: true,
+  spotifyUri: `spotify:track:${a}`,
+});
+const V1: MixCard = { title: "x", vibe: "y", accent: "rose", threadId: "th", tracks: [track("a", "1"), track("b", "2")] };
+const V2: MixCard = { ...V1, tracks: [track("a", "1"), track("d", "4")] };
 
 const line = (index: number, artist = "a", title = "t") => ({ index, artist, title });
 
@@ -32,6 +44,7 @@ test("started clears the error, stage and log but keeps the text", () => {
     log: [line(1)],
     error: { message: "x", detail: "d", booked: true },
     outcome: { kind: "stopped" },
+    previous: null,
     errorTick: 1,
   };
   assert.deepStrictEqual(refineRun(before, { type: "started" }), {
@@ -41,6 +54,7 @@ test("started clears the error, stage and log but keeps the text", () => {
     log: [],
     error: null,
     outcome: null,
+    previous: null,
     errorTick: 1,
   });
 });
@@ -68,16 +82,49 @@ test("resolved marks every line with that index and no other", () => {
   ]);
 });
 
-test("succeeded empties the box and keeps which songs changed", () => {
-  const s = refineRun(running({ text: "less 80s" }), { type: "succeeded", ids: ["a", "b"] });
+test("succeeded empties the box, keeps which songs changed, what they replaced, and the card sent", () => {
+  const s = refineRun(running({ text: "less 80s" }), { type: "succeeded", before: V1, after: V2, typed: true });
   assert.strictEqual(s.text, "");
-  assert.deepStrictEqual(s.outcome, { kind: "changed", ids: ["a", "b"] });
+  assert.deepStrictEqual(s.outcome, {
+    kind: "changed",
+    ids: ["spotify:track:d"],
+    replaced: [{ id: "spotify:track:d", was: { artist: "b", title: "2" } }],
+    result: V2,
+    typed: true,
+  });
+  // the very object, for undo
+  assert.strictEqual(s.previous, V1);
 });
 
 test("the outcome outlives the run's end, and the next run clears it", () => {
-  const done = refineRun(refineRun(running(), { type: "succeeded", ids: ["a"] }), { type: "finished" });
+  const done = refineRun(refineRun(running(), { type: "succeeded", before: V1, after: V2, typed: true }), { type: "finished" });
   assert.strictEqual(done.outcome?.kind, "changed");
-  assert.strictEqual(refineRun(done, { type: "started" }).outcome, null);
+  const next = refineRun(done, { type: "started" });
+  assert.strictEqual(next.outcome, null);
+  // still the card before the refine whose result is on screen
+  assert.strictEqual(next.previous, V1);
+});
+
+test("undo is offered after a typed refine, only while its result is the card on screen", () => {
+  const done = refineRun(refineRun(running(), { type: "succeeded", before: V1, after: V2, typed: true }), { type: "finished" });
+  assert.strictEqual(canUndo(done, V2), true);
+  // a drag or any other edit is a new card object: undo would discard it
+  assert.strictEqual(canUndo(done, { ...V2, tracks: [...V2.tracks].reverse() }), false);
+  assert.strictEqual(canUndo(done, null), false);
+  // not mid-run, and not after a row's replace
+  assert.strictEqual(canUndo({ ...done, adjusting: true }, V2), false);
+  const swapped = refineRun(running(), { type: "succeeded", before: V1, after: V2, typed: false });
+  assert.strictEqual(canUndo(refineRun(swapped, { type: "finished" }), V2), false);
+});
+
+test("undone is one level: the outcome says so and nothing is left to put back", () => {
+  const done = refineRun(refineRun(running(), { type: "succeeded", before: V1, after: V2, typed: true }), { type: "finished" });
+  const undone = refineRun(done, { type: "undone" });
+  assert.deepStrictEqual(undone.outcome, { kind: "undone" });
+  assert.strictEqual(undone.previous, null);
+  assert.strictEqual(canUndo(undone, V1), false);
+  // nothing to undo is no change
+  assert.strictEqual(refineRun(refineIdle, { type: "undone" }), refineIdle);
 });
 
 test("stopped says so, and leaves text and error alone", () => {
@@ -88,8 +135,9 @@ test("stopped says so, and leaves text and error alone", () => {
 });
 
 test("reset drops the outcome too", () => {
-  const changed = refineRun(running(), { type: "succeeded", ids: ["a"] });
+  const changed = refineRun(running(), { type: "succeeded", before: V1, after: V2, typed: true });
   assert.strictEqual(refineRun(changed, { type: "reset" }).outcome, null);
+  assert.strictEqual(refineRun(changed, { type: "reset" }).previous, null);
 });
 
 test("failed sets the error as given", () => {
@@ -119,6 +167,7 @@ test("finished clears adjusting, stage and log but keeps the error and text", ()
     log: [],
     error,
     outcome: null,
+    previous: null,
     errorTick: 0,
   });
 });

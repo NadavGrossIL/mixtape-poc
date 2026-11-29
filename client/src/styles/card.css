@@ -134,6 +134,15 @@
   margin-bottom: 10px;
 }
 
+/* Spotify's check, leading the legend (MixtapeCard): the one fact in it, so
+   in the paper's ink, among the dim instructions */
+.card-found {
+  color: var(--paper-ink);
+}
+.card-legend-step {
+  white-space: nowrap;
+}
+
 /* ── track list ── */
 .track-list {
   display: flex;
@@ -436,6 +445,30 @@
   color: var(--ink-dim);
 }
 
+/* undo, after the outcome it would undo (RefinePanel): a quiet text button
+   on its own line, the outcome's type, underlined so it reads as a control.
+   A 44px-tall box for a finger, handed back by the negative margins. */
+.refine-undo {
+  display: block;
+  margin: -6px 0 -12px;
+  min-height: 44px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  font: inherit;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-align: left;
+  cursor: pointer;
+}
+.refine-undo:hover {
+  text-decoration-thickness: 2px;
+}
+.refine-outcome:focus-visible {
+  outline: none; /* focused by script after undo, never by Tab */
+}
+
 /* "new": on a row, the song the last refine put there. A printed stamp in
    the card's own ink (TrackRow sets the colour, the border follows it), small
    enough to sit on the title's line. Above the title link's overlay only in
@@ -568,6 +601,22 @@
   pointer-events: none;
 }
 
+/* "was: …" under a new song's note (TrackRow): the song it replaced. The
+   incoming line's type, dimmer, since it is history, not news; one line,
+   cut short, so a phone's row grows by that line and no more. */
+.track-was {
+  margin-top: 4px;
+  font-family: "Space Mono", monospace;
+  font-size: var(--fs-2xs);
+  letter-spacing: 0.5px;
+  line-height: 16px;
+  color: var(--paper-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .track-incoming {
     animation: lnfade 0.45s ease;
@@ -575,6 +624,12 @@
   .track-row.replacing .swap-icon {
     display: inline-block;
     animation: swap-spin 1s linear infinite;
+  }
+}
+
+@keyframes run-grow {
+  from {
+    transform: scaleX(0);
   }
 }
 
@@ -770,6 +825,12 @@
     column-gap: 48px;
     align-items: start;
   }
+  /* no deal-in here: the card lands exactly where the wait screen's sleeve
+     was, and the flourish dropped it 16px low for 0.4s — a jump, in the one
+     place the two are meant to be a swap */
+  .card-wrap--desk .card {
+    animation: none;
+  }
   .card-side {
     display: flex;
     flex-direction: column;
@@ -854,6 +915,73 @@
   }
   .card-side .run-receipt-head {
     color: var(--ink-dim);
+  }
+  /* where the run's time went (RunReceipt.tsx). The fills differ by
+     pattern, not hue — solid cream, cream stripes, an outline — because
+     every ink on the wall is the same cream band. 2px of wall between
+     segments, so two neighbours never merge into one. */
+  .card-side .run-timeline {
+    margin-top: 10px;
+  }
+  .card-side .run-timeline-bar {
+    display: flex;
+    gap: 2px;
+    height: 12px;
+    transform-origin: left center;
+  }
+  .card-side .run-seg {
+    flex-basis: 0;
+    min-width: 0;
+    border-radius: 1px;
+  }
+  .card-side .run-seg--searching {
+    background: var(--accent);
+  }
+  .card-side .run-seg--writing {
+    background: repeating-linear-gradient(
+      -45deg,
+      var(--accent-soft) 0 2px,
+      transparent 2px 5px
+    );
+    box-shadow: inset 0 0 0 1px var(--accent-soft);
+  }
+  /* dotted, not hollow: an outline over the wall read as the empty part
+     of a progress bar, as if the run were half done */
+  .card-side .run-seg--checking {
+    background: radial-gradient(var(--accent-soft) 1px, transparent 1.4px) 0 0 / 4px 4px;
+    box-shadow: inset 0 0 0 1px var(--accent-soft);
+  }
+  .card-side .run-timeline-legend {
+    margin-top: 8px;
+    color: var(--ink-faint);
+  }
+  .card-side .run-timeline-key {
+    white-space: nowrap;
+  }
+  /* direct labels: one column per segment, as wide as it (flex-grow is
+     its share, as on the bar, and the bar's 2px gaps are matched) */
+  .card-side .run-timeline-labels {
+    display: flex;
+    gap: 2px;
+    margin-top: 6px;
+    color: var(--ink-dim);
+    white-space: nowrap;
+  }
+  .card-side .run-timeline-labels > span {
+    flex-basis: 0;
+    min-width: 0;
+  }
+  .card-side .run-swatch {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    margin-right: 5px;
+    vertical-align: -1px;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .card-side .run-timeline-bar {
+      animation: run-grow 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
   }
   .card-side .run-receipt-searches summary {
     margin-top: 6px;

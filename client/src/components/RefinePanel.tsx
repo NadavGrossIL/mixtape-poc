@@ -47,6 +47,7 @@ const cursor = (
 export default function RefinePanel({ refine, jam = false }: { refine: Refine; jam?: boolean }) {
   const { stage, log, error, errorTick, adjusting, swapping, changedAt } = refine;
   const logRef = useRef<HTMLDivElement | null>(null);
+  const undoneRef = useRef<HTMLDivElement | null>(null);
   const desk = useDesk();
   // Only for a refine typed here. A row's own ↻ replace shows its work on
   // the row, where the visitor is looking: pulling the page down to this box
@@ -59,6 +60,12 @@ export default function RefinePanel({ refine, jam = false }: { refine: Refine; j
     // at the start and at each stage, not per line: a visitor who scrolls up
     // to watch the card mid-run is not pulled back for every song
   }, [typed, stage]);
+  // The undo button goes away under the pointer, so focus moves to the line
+  // that replaces it, not to <body>; not the refine box, which would open a
+  // phone's keyboard nobody asked for.
+  useEffect(() => {
+    if (refine.undone) undoneRef.current?.focus();
+  }, [refine.undone]);
   const numbers = changedAt.map((i) => String(i + 1).padStart(2, "0")).join(", ");
   return (
     <div className="refine-area">
@@ -139,6 +146,24 @@ export default function RefinePanel({ refine, jam = false }: { refine: Refine; j
               {" "}— marked <span className="fresh-tag fresh-tag--wall">new</span> on the card
             </span>
           )}
+          {/* one level of undo, beside what it would undo (refineRun.ts
+              canUndo says when it is offered). Says what it does; the
+              tooltip says what it doesn't. */}
+          {refine.undoable && (
+            <button
+              type="button"
+              className="refine-undo"
+              onClick={refine.undo}
+              title="Puts the card back as it was before this refine. It still counts as one of today’s refines."
+            >
+              {changedAt.length === 0 ? "undo — put the earlier words back" : "undo — put the earlier songs back"}
+            </button>
+          )}
+        </div>
+      )}
+      {!refine.adjusting && refine.undone && (
+        <div className="refine-outcome" tabIndex={-1} ref={undoneRef}>
+          put back the earlier version
         </div>
       )}
       {!refine.adjusting && refine.stopped && (

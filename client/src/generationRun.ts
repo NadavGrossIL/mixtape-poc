@@ -290,8 +290,11 @@ export function waitHeadline(p: Progress): string {
       return p.submitted?.seed && !p.submitted.prompt ? "Reading your playlist" : "Reading your prompt";
     case "seeding":
       return "Reading your playlist";
+    // 2026-11-29: the headline is level 1, read by a listener who knows
+    // nothing about models; the live line under it (plainRun.ts) says what
+    // the thinking is about. The phone's log line keeps its own words.
     case "thinking":
-      return "The model is thinking";
+      return "Picking the songs";
     case "searching":
       return "Searching Spotify";
     case "picking":

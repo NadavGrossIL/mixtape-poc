@@ -170,7 +170,11 @@
   border-top: 1px solid var(--paper-line);
   text-decoration: none;
   color: var(--paper-ink);
-  transition: background 0.15s ease, transform 0.15s ease;
+  /* the run panel's linked hover inks a row in 120ms (2026-11-29) */
+  transition:
+    background 0.12s ease,
+    box-shadow 0.12s ease,
+    transform 0.15s ease;
   position: relative; /* holds the title link's overlay */
 }
 
@@ -698,12 +702,14 @@
   margin-top: 14px;
 }
 
+/* sentences, so the body face at the 14px floor on a phone too (2026-11-29:
+   it was 12px mono here while the laptop's read at 15px) */
 .pressed-mine {
   margin-top: 18px;
   max-width: 560px;
   width: 100%;
-  font-family: "Space Mono", monospace;
-  font-size: var(--fs-xs);
+  font-family: "Space Grotesk", sans-serif;
+  font-size: var(--fs-base);
   color: var(--ink-faint);
 }
 
@@ -879,7 +885,12 @@
      follows the source: refine before save). */
   .card-side {
     --side-actions-h: 82px; /* Save 48 + 10 + one 22px line, rounded */
-    --side-refine-h: 204px; /* 32 above + label 18 − 4 + 12 + box 44 + 12 + slot 90 */
+    /* 32 above + label 18 − 4 + 12 + box 44, then the status slot and its
+       12px gap once reserved (data-slot, App: 2026-11-29 — the slot is only
+       held once a refine has started on this card; before,
+       its 90px stood empty under the box as a hole above the record) */
+    --side-slot-h: 0px;
+    --side-refine-h: calc(102px + var(--side-slot-h));
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(var(--side-actions-h), auto) minmax(var(--side-refine-h), auto) auto;
@@ -890,6 +901,9 @@
   }
   .card-side[data-jam] {
     --side-actions-h: 144px; /* + 14 + the 48px share button */
+  }
+  .card-side[data-slot] {
+    --side-slot-h: 102px; /* 12 + the slot's 90 */
   }
   .side-actions {
     grid-row: 1;
@@ -912,10 +926,10 @@
   }
   /* the status slot: one thing at a time, one height whichever — the live
      status, the outcome with Undo or Redo (and its one-line note), or a
-     short failure. Empty before the first refine: the gap before the
-     record, at a section gap's size, not a hole. */
-  .refine-slot,
-  .refine-slot:empty {
+     short failure. Not held before the first refine (above): the record's
+     line follows the box. */
+  .card-side[data-slot] .refine-slot,
+  .card-side[data-slot] .refine-slot:empty {
     display: block;
     /* two title lines + a 36px control row (2026-11-29): "Take 7 is back —
        changed 01, 02, 03, 05, 06 and 08." wraps in this column, and with a

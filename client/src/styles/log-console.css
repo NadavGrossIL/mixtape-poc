@@ -143,6 +143,13 @@
   color: var(--ink);
 }
 
+/* a link dressed as the header's other controls */
+.logs-link {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
 .logs-btn.is-on {
   background: var(--accent);
   border-color: var(--accent);

@@ -188,6 +188,11 @@
     transition: background 0.15s ease;
   }
   /* a search on the chart produced it, or its mark is the one pointed at */
+  .sleeve-row {
+    transition:
+      background 0.12s ease,
+      box-shadow 0.12s ease;
+  }
   .sleeve-row.is-traced {
     background: var(--paper-hover);
     box-shadow: inset 3px 0 0 var(--shell-raised);

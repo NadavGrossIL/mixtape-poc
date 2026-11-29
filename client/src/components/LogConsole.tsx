@@ -99,6 +99,10 @@ export default function LogConsole() {
   // The stream's gate said no — a non-owner on /?debug. Terminal, not a blip:
   // it stops the reconnect loop and swaps "reconnecting…" for the real reason.
   const [denied, setDenied] = useState(false);
+  // The stream's gate let this browser in at least once: the owner. The one
+  // way this panel knows it (2026-11-29, for its "Runs →" link); `denied`
+  // alone starts false, so a non-owner would see the link until the probe.
+  const [admitted, setAdmitted] = useState(false);
   const [problemsOnly, setProblemsOnly] = useState(false);
   // Cleared entries stay cleared: the badge counts problems newer than this.
   const [readSeq, setReadSeq] = useState(0);
@@ -123,7 +127,10 @@ export default function LogConsole() {
     const connect = () => {
       if (closed) return;
       source = new EventSource(`/api/logs/stream?since=${lastSeqRef.current}`);
-      source.addEventListener("open", () => setLive(true));
+      source.addEventListener("open", () => {
+        setLive(true);
+        setAdmitted(true);
+      });
       source.addEventListener("log", (e) => {
         // A frame can arrive truncated — a proxy cutting a write in half is
         // enough. An uncaught throw in here loses the line *and* every state
@@ -250,6 +257,13 @@ export default function LogConsole() {
           )}
         </span>
         <div className="logs-actions">
+          {/* the owner's every-run page (2026-11-29), once the stream's owner
+              gate has let this browser in; /runs checks again on its own */}
+          {admitted && !denied && (
+            <a className="logs-btn logs-link" href="/runs">
+              Runs →
+            </a>
+          )}
           <button
             className={`logs-btn ${problemsOnly ? "is-on" : ""}`}
             onClick={() => setProblemsOnly((v) => !v)}

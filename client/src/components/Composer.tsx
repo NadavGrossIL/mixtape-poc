@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useLayoutEffect } from "react";
+import { type RefObject, useEffect, useId, useLayoutEffect } from "react";
 import SeedToken from "./SeedToken";
 import { type Playlist } from "../types";
 
@@ -85,6 +85,7 @@ export default function Composer({
   autoFocus = AUTOFOCUS_PROMPT,
   finishing = false,
 }: ComposerProps) {
+  const hintId = useId();
   // `loading` too: the box shows again when a laptop's run ends
   useLayoutEffect(() => fitToContent(inputRef.current), [prompt, seed, loading, inputRef]);
   // a rotated phone or resized window rewraps the text
@@ -157,10 +158,14 @@ export default function Composer({
           play together, each row linking to chords, tabs and lyrics. */}
       {/* labelled in words (R4: on the halted screen it sat under TRY AGAIN
           with nothing saying what it switched) */}
+      {/* 2026-11-29: "make a Mixtape Jam" didn't say what Jam makes. The
+          second option names the thing ("Jam set") and one quiet line beside
+          the pair says what the pressed one is for — on a phone it wraps to
+          one line under them, never more */}
       {jamOffered && (
-        <div className="mode-toggle" role="group" aria-label="What to make">
+        <div className="mode-toggle" role="group" aria-label="What to make" aria-describedby={hintId}>
           <span className="mode-toggle-label" aria-hidden>
-            make a
+            Make a
           </span>
           <button
             type="button"
@@ -176,8 +181,11 @@ export default function Composer({
             disabled={loading}
             onClick={() => onJamChange(true)}
           >
-            Jam
+            Jam set
           </button>
+          <span className="mode-toggle-hint" id={hintId}>
+            {jam ? "— songs to play together, with chords" : "— songs to listen to"}
+          </span>
         </div>
       )}
     </div>

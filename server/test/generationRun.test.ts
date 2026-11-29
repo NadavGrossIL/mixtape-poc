@@ -284,7 +284,7 @@ test("a model call out is thinking; searches in flight are searching; the call i
   const thinking = live([{ type: "curating", ...A(50) }, { type: "round", n: 1, ...A(60) }]);
   const p = { stage: "curating" as const, logTracks: [], run: thinking };
   assert.strictEqual(liveStep(p), "thinking");
-  assert.strictEqual(waitHeadline(p), "The model is thinking");
+  assert.strictEqual(waitHeadline(p), "Picking the songs");
   assert.strictEqual(waitCounts(p), "model call 1");
   const searching = live([
     { type: "round", n: 1, ...A(60) },
@@ -300,7 +300,7 @@ test("a model call out is thinking; searches in flight are searching; the call i
   const answered = runLogReducer(searching, { type: "searched", id: 2, outcome: "results", cached: true, count: 10, ...A(4500) });
   assert.strictEqual(waitHeadline({ ...p, run: answered }), "Searching Spotify");
   const next = runLogReducer(answered, { type: "round", n: 2, ...A(4510) });
-  assert.strictEqual(waitHeadline({ ...p, run: next }), "The model is thinking");
+  assert.strictEqual(waitHeadline({ ...p, run: next }), "Picking the songs");
   assert.strictEqual(waitCounts({ ...p, run: next }), "model call 2 · 2 searches");
 });
 

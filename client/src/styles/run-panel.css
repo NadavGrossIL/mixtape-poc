@@ -19,7 +19,10 @@
    halted parts (Notice, composer, actions) and the record's <details> are
    all a phone gets from this component. ── */
 .run-panel .run-status--panel,
-.run-panel .run-desk {
+.run-panel .run-desk,
+.run-panel .run-plain,
+.run-panel .hood,
+.run-panel .hood-toggle--desk {
   display: none;
 }
 
@@ -52,60 +55,26 @@
   padding: 8px 16px;
 }
 
-/* the record on a phone: closed until asked for */
-.run-record-phone {
-  width: 100%;
-  margin-top: 24px;
-  border-top: 1px solid var(--trace-grid);
-  padding-top: 12px;
-}
-.run-record-phone > summary {
-  cursor: pointer;
-  font-weight: 600;
-  font-size: var(--fs-base, 14px);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--ink-dim);
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-}
-.run-record-take {
-  margin-top: 12px;
-}
-.run-record-summary {
-  margin: 0;
-  font-size: var(--fs-md);
-  color: var(--ink);
-  line-height: 1.4;
-}
-.run-record-line {
-  margin: 2px 0 0;
-  font-size: var(--fs-base, 14px);
-  color: var(--ink-faint);
-}
-.run-record-searches {
-  list-style: none;
-  margin: 8px 0 0;
-  padding: 0;
-}
-.run-record-searches li {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 4px 0;
-  font-size: var(--fs-base, 14px);
-  border-top: 1px solid var(--trace-grid);
-}
-.run-record-q {
-  color: var(--ink);
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.run-record-y {
-  font-family: "Space Mono", monospace;
-  color: var(--ink-dim);
-  flex-shrink: 0;
+/* the record on a phone: the same control and step list as a laptop's,
+   without the bars; the take's one line and the hover line stay laptop-only
+   (no hover on a phone) */
+@media (max-width: 1119.98px) {
+  .run-panel--record .run-made.run-plain,
+  .run-panel--record .run-desk {
+    display: block;
+  }
+  .run-panel--record .run-made-line {
+    display: none;
+  }
+  .run-panel--record .hood {
+    display: grid;
+  }
+  .run-panel--record .hood[hidden] {
+    display: none;
+  }
+  .run-panel--record {
+    margin-top: 16px;
+  }
 }
 
 /* the flavour aside: the one serif-italic line on the wall, so it cannot be
@@ -140,13 +109,174 @@
   color: var(--ink-dim);
 }
 
+/* ── the three levels (2026-11-29) ──
+   Level 1 is words a listener reads; level 2, the detail below, opens
+   under one control and eases its height and opacity (~200ms), so nothing
+   above it moves. Closed, the column is only what a listener needs. */
+.hood {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 0.2s var(--ease-out, ease),
+    opacity 0.2s ease;
+}
+.hood.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.hood-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+/* settled open: nothing clipped (the chart's focus ring, the readout) */
+.hood.is-settled .hood-inner {
+  overflow: visible;
+}
+.hood-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  margin: 12px 0 0;
+  padding: 6px 12px 6px 0;
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  font-family: "Space Grotesk", sans-serif;
+  font-size: var(--fs-base);
+  font-weight: 600;
+  color: var(--ink-dim);
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 4px;
+}
+.hood-toggle:hover {
+  color: var(--ink);
+  text-decoration-color: currentColor;
+}
+.hood-toggle:focus-visible {
+  outline: 2px solid var(--accent-soft);
+  outline-offset: 2px;
+}
+/* a chevron that points where the detail goes: down to open, up to close */
+.hood-chevron {
+  width: 7px;
+  height: 7px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform 0.2s ease;
+}
+.hood-toggle[aria-expanded="true"] .hood-chevron {
+  transform: translateY(1px) rotate(-135deg);
+}
+
 @media (min-width: 1120px) {
   .run-panel .run-status--panel,
-  .run-panel .run-desk {
+  .run-panel .run-desk,
+  .run-panel .run-plain {
     display: block;
   }
-  .run-record-phone {
+  .run-panel .hood-toggle--desk,
+  .run-panel .hood-toggle--record {
+    display: inline-flex;
+  }
+  .run-panel .hood {
+    display: grid;
+  }
+  .run-panel .hood[hidden] {
     display: none;
+  }
+  /* level 3, the owner's: every run, at the detail's foot */
+  .run-all {
+    margin: 16px 0 0;
+    font-size: var(--fs-base);
+    text-align: right;
+  }
+  .run-all a {
+    color: var(--ink-dim);
+    text-underline-offset: 3px;
+  }
+  .run-all a:hover {
+    color: var(--ink);
+  }
+
+  /* the wait's plain line, in the counts' place: one line, cut short, so a
+     long query never moves what is under it */
+  .run-counts--live {
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  /* "Looked up so far": the queries as plain text, newest last */
+  .run-lookups {
+    margin-top: 20px;
+    padding-top: 20px;
+    border-top: 1px solid var(--trace-grid);
+  }
+  .run-lookups-label {
+    margin: 0 0 8px;
+    font-size: var(--fs-base);
+    font-weight: 600;
+    color: var(--ink-dim);
+    line-height: 20px;
+  }
+  /* column-reverse: the box starts scrolled to its end, so the newest stays
+     in view as the list outgrows it */
+  .run-lookups-box {
+    display: flex;
+    flex-direction: column-reverse;
+    max-height: calc(9 * 24px);
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  .run-lookups-box.is-long {
+    mask-image: linear-gradient(to bottom, transparent 0, #000 32px);
+  }
+  .run-lookups-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .run-lookups-list li {
+    font-size: var(--fs-md);
+    line-height: 24px;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .run-lookups-none {
+    margin: 0;
+    font-size: var(--fs-md);
+    line-height: 24px;
+    color: var(--ink-faint);
+  }
+  /* beside the card: the take's one line, two lines tall and bottom-aligned
+     so a hovered song's origin (up to two lines) takes its place without
+     moving the control under it */
+  .run-made-line {
+    margin: 0;
+    min-height: 44px;
+    max-height: 44px;
+    display: flex;
+    align-items: flex-end;
+    font-size: var(--fs-md);
+    line-height: 22px;
+    color: var(--ink-dim);
+    overflow: hidden;
+  }
+  .run-made-line.is-origin {
+    color: var(--ink);
+  }
+  .run-made-text {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
   }
 
   /* ── status ── */
@@ -192,15 +322,6 @@
   .run-headline:focus-visible {
     outline: none;
   }
-  .run-status--panel .run-clock {
-    font-family: "Space Mono", monospace;
-    font-size: var(--fs-md);
-    font-variant-numeric: tabular-nums;
-    color: var(--ink-dim);
-    min-width: 44px;
-    text-align: right;
-    white-space: nowrap;
-  }
   .run-stop.btn-press {
     min-height: 36px;
     padding: 8px 16px;
@@ -222,443 +343,23 @@
   .run-status--disc .run-aside {
     margin-left: 44px;
   }
-
-  /* ── sections ── */
-  .run-section + .run-section,
-  .run-status + .run-desk > .run-section:first-child,
-  .run-halt + .run-desk > .run-section:first-child {
-    margin-top: 20px;
-    padding-top: 20px;
-    border-top: 1px solid var(--trace-grid);
-  }
-  .run-label {
-    margin: 0 0 10px;
-    font-size: var(--fs-base, 14px);
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--ink-dim);
-    line-height: 14px;
-  }
-
-  /* ── the trace (2026-11-29, second pass): Model · Spotify · Songs ── */
-  .run-trace-chart {
-    border-radius: 4px;
-  }
-  .run-trace-chart:focus {
-    outline: none;
-  }
-  .run-trace-chart:focus-visible {
-    outline: 2px solid var(--accent-soft);
-    outline-offset: 4px;
-  }
-  /* one height in every state and take (T8) */
-  .run-trace-svg {
-    display: block;
-    width: 420px;
-    height: 110px;
-    overflow: visible;
-    font-family: "Space Grotesk", sans-serif;
-    font-size: 14px;
-    font-variant-numeric: tabular-nums;
-  }
-  .trace-grid {
-    stroke: var(--trace-grid);
-    stroke-width: 1;
-    shape-rendering: crispEdges;
-  }
-  .trace-axis {
-    stroke: color-mix(in srgb, var(--line) 80%, transparent);
-    stroke-width: 1;
-    shape-rendering: crispEdges;
-  }
-  .trace-lane {
-    fill: var(--ink-dim);
-  }
-  .trace-lane--off {
-    opacity: 0.6;
-  }
-  .trace-tick {
-    fill: var(--ink-faint);
-  }
-  .trace-total {
-    fill: var(--ink);
-    font-weight: 600;
-  }
-  .trace-note {
-    fill: var(--ink-faint);
-  }
-  .trace-hatch {
-    stroke: var(--trace-mark);
-    stroke-width: 1;
-    opacity: 0.45;
-  }
-  /* model calls: a thinking call is the half-strength bar, the call that
-     wrote the card full strength — and each says so in words */
-  .trace-bar rect {
-    fill: color-mix(in srgb, var(--accent) 52%, var(--shell));
-    transition: opacity 0.15s ease;
-  }
-  .trace-bar--write rect {
-    fill: var(--accent);
-  }
-  .trace-bar--failed rect {
-    fill: none;
-    stroke: var(--trace-mark);
-    stroke-dasharray: 3 2;
-  }
-  .trace-bar-label {
-    fill: var(--accent-label);
-    pointer-events: none;
-  }
-  /* Spotify */
-  .trace-call,
-  .trace-check,
-  .trace-song {
-    fill: var(--trace-mark);
-    shape-rendering: crispEdges;
-  }
-  .trace-cached {
-    fill: var(--shell);
-    stroke: var(--trace-mark);
-    stroke-width: 1;
-    shape-rendering: crispEdges;
-  }
-  .trace-refused {
-    fill: none;
-    stroke: var(--trace-mark);
-    stroke-width: 1;
-    stroke-dasharray: 2 1.5;
-    shape-rendering: crispEdges;
-  }
-  .trace-lead {
-    stroke: var(--trace-mark);
-    stroke-width: 1;
-    opacity: 0.7;
-    shape-rendering: crispEdges;
-  }
-  .trace-count {
-    fill: var(--ink);
-  }
-  .trace-sep {
-    fill: var(--shell);
-  }
-  .trace-search,
-  .trace-song,
-  .trace-check {
-    transition: opacity 0.15s ease;
-  }
-  /* the event in the readout, and what it links to: outlined; the rest
-     steps back so the link reads */
-  .trace-bar.is-lit rect,
-  .trace-search.is-lit rect,
-  .trace-song.is-lit,
-  .trace-check.is-lit {
-    stroke: var(--trace-hi);
-    stroke-width: 2;
-    paint-order: stroke;
-  }
-  .has-lit .trace-bar:not(.is-lit),
-  .has-lit .trace-search:not(.is-lit),
-  .has-lit .trace-song:not(.is-lit),
-  .has-lit .trace-check:not(.is-lit) {
-    opacity: 0.4;
-  }
-  .trace-end line,
-  .trace-end path {
-    stroke: var(--trace-now);
-    stroke-width: 1.5;
-  }
-  .trace-end rect {
-    fill: var(--trace-now);
-  }
-  .trace-now {
-    stroke: var(--trace-now);
-    stroke-width: 1;
-    shape-rendering: crispEdges;
-  }
-  .trace-cross {
-    stroke: var(--trace-hi);
-    stroke-width: 1;
-    stroke-dasharray: 2 2;
-    shape-rendering: crispEdges;
-    pointer-events: none;
-  }
-  .trace-hit {
-    fill: transparent;
-    cursor: crosshair;
-  }
-
-  /* the legend: what each Spotify mark means, in one line (T10) */
-  .run-legend {
-    display: flex;
-    gap: 14px;
-    margin: 6px 0 0;
-    font-size: var(--fs-base, 14px);
-    line-height: 20px;
-    color: var(--ink-dim);
-    white-space: nowrap;
-  }
-  .run-legend > span {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-  }
-  .legend-glyph {
-    flex-shrink: 0;
-    overflow: visible;
-  }
-
-  /* the readout: three lines reserved — a headline and a detail that may
-     take two — so hovering never shifts the list */
-  .run-readout {
-    height: 66px;
-    margin-top: 6px;
-    font-size: var(--fs-md);
-    line-height: 22px;
-    font-variant-numeric: tabular-nums;
-  }
-  .run-readout p {
-    margin: 0;
-  }
-  .run-readout-1 {
-    color: var(--ink);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .run-readout-2 {
-    color: var(--ink-dim);
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-    text-wrap: pretty;
-  }
-
-  /* ── the search list ── */
-  .search-head,
-  .search-row {
-    display: grid;
-    grid-template-columns: 48px 14px minmax(0, 1fr) auto;
-    column-gap: 10px;
-    align-items: center;
-    padding-left: 3px;
-  }
-  .search-head {
-    height: 22px;
-    font-size: var(--fs-base, 14px);
-    color: var(--ink-faint);
-  }
-  .search-head .search-time,
-  .search-head .search-yield {
-    font-family: "Space Grotesk", sans-serif;
-    color: var(--ink-faint);
-  }
-  .search-list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    scrollbar-width: thin;
-  }
-  /* fixed boxes per screen (T8): the panel holds its shape as rows arrive */
-  .search-box--live .search-list,
-  .search-box--live .search-empty {
-    height: 224px; /* 8 rows */
-  }
-  .search-box--record .search-list,
-  .search-box--record .search-empty {
-    height: 168px; /* 6 rows */
-  }
-  .search-box--halted .search-list,
-  .search-box--halted .search-empty {
-    height: 140px; /* 5 rows */
-  }
-  /* a list longer than its box fades at the edge with more behind it */
-  .search-list.fade-bottom {
-    mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent);
-  }
-  .search-list.fade-top {
-    mask-image: linear-gradient(to top, #000 calc(100% - 24px), transparent);
-  }
-  .search-list.fade-top.fade-bottom {
-    mask-image: linear-gradient(to bottom, transparent, #000 24px, #000 calc(100% - 24px), transparent);
-  }
-  .search-row {
-    height: 28px;
-    border-radius: 2px;
-  }
-  .search-row.is-lit {
-    box-shadow: inset 3px 0 0 var(--accent-soft);
-    background: color-mix(in srgb, var(--accent) 8%, transparent);
-  }
-  .search-row.is-lit .search-query {
-    color: var(--ink);
-  }
-  .search-time {
-    font-family: "Space Mono", monospace;
-    font-size: var(--fs-base, 14px);
-    color: var(--ink-faint);
-    text-align: right;
-    font-variant-numeric: tabular-nums;
-  }
-  .search-mark {
-    display: flex;
-    align-items: center;
-    color: var(--trace-mark);
-  }
-  .search-query {
-    font-size: var(--fs-md);
-    color: var(--ink);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .search-row.is-pending .search-query {
-    color: var(--ink-dim);
-  }
-  .search-yield {
-    font-family: "Space Mono", monospace;
-    font-size: var(--fs-base, 14px);
-    color: var(--ink-dim);
-    white-space: nowrap;
-    font-variant-numeric: tabular-nums;
-    text-align: right;
-  }
-  .search-row.is-pending .search-yield {
-    font-family: "Space Grotesk", sans-serif;
-  }
-  .search-yield--made {
-    color: var(--ink);
-  }
-  .search-empty {
-    margin: 0;
-    font-size: var(--fs-md);
-    line-height: 22px;
-    color: var(--ink-faint);
-  }
-
-  /* ── the record's head: one row per take on a shared scale (T9) ── */
-  .run-takes {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    margin-bottom: 8px;
-  }
-  .run-take {
-    display: grid;
-    grid-template-columns: 74px 100px 50px minmax(0, 1fr);
-    column-gap: 10px;
-    align-items: center;
-    height: 30px;
-    padding: 0 8px;
-    border: 1px solid transparent;
-    border-radius: 4px;
-    background: transparent;
-    color: var(--ink-dim);
-    font-family: "Space Grotesk", sans-serif;
-    font-size: var(--fs-base, 14px);
-    font-variant-numeric: tabular-nums;
-    text-align: left;
-    cursor: pointer;
-  }
-  .run-take:hover {
-    color: var(--ink);
-    border-color: var(--trace-grid);
-  }
-  .run-take[aria-selected="true"] {
-    color: var(--ink);
-    border-color: var(--accent-soft);
-    background: var(--trace-span);
-  }
-  .run-take:focus-visible {
-    outline: 2px solid var(--accent-soft);
-    outline-offset: 2px;
-  }
-  .run-take-name {
-    white-space: nowrap;
-  }
-  .run-take-bar {
-    position: relative;
-    height: 10px;
-  }
-  .run-take-len {
-    position: absolute;
-    left: 0;
-    top: 0;
-    bottom: 0;
-    border: 1px solid color-mix(in srgb, var(--trace-mark) 60%, transparent);
-    box-sizing: border-box;
-  }
-  .run-take-call {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    background: color-mix(in srgb, var(--accent) 52%, var(--shell));
-  }
-  .run-take-call--write {
-    background: var(--accent);
-  }
-  .run-take-total {
-    font-family: "Space Mono", monospace;
-    text-align: right;
-    white-space: nowrap;
-  }
-  .run-take-what {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .run-take--undone .run-take-bar {
-    opacity: 0.45;
-  }
-  .run-summary {
-    margin: 0;
-    font-size: var(--fs-md);
-    line-height: 24px;
-    color: var(--ink);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .run-dot {
-    display: inline-block;
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--trace-mark);
-    margin-right: 8px;
-    vertical-align: 1px;
-  }
-  .run-dot--off {
-    visibility: hidden;
-  }
-
-  /* ── halted: the Notice, the composer, the actions, then the record ── */
-  .run-panel--halted .run-halt + .run-desk {
-    margin-top: 0;
-  }
-  .run-panel--halted .run-desk > .run-section:first-child {
-    margin-top: 20px;
-    padding-top: 20px;
-    border-top: 1px solid var(--trace-grid);
-  }
 }
 
 @media (min-width: 1120px) and (prefers-reduced-motion: no-preference) {
-  /* a new mark fades in; the scale changing slides them to their new place */
-  .trace-search,
-  .trace-song,
-  .trace-bar {
-    animation: trace-in 0.2s ease;
-  }
   .run-disc.spinner-disc {
     animation: spin 1.4s linear infinite;
   }
   .run-aside {
     animation: lnfade 0.45s ease;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hood,
+  .hood-chevron,
+  .step-q,
+  .step-text,
+  .step.is-running .step-bar {
+    transition: none;
   }
 }
 @media (min-width: 1120px) and (prefers-reduced-motion: reduce) {
@@ -671,6 +372,307 @@
 @keyframes trace-in {
   from {
     opacity: 0;
+  }
+}
+
+/* ── the step list (StepList.tsx, 2026-11-29): the run as liner notes ──
+   One row per thing the curator did: the step number in the card's mono
+   numerals, the sentence (14px sans, the label — no legend), the duration
+   right-aligned in tabular mono, and under them a bar on one shared axis.
+   Two tones only, named once in the footer: thinking is the cream accent,
+   Spotify the sunlit wall. Hairline rules like the card's. Phone and laptop
+   share it; a phone drops the bars (no room for an axis), keeps the times. */
+.steps {
+  margin-top: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--trace-grid);
+  font-size: var(--fs-base);
+  color: var(--ink-dim);
+}
+.steps-head {
+  margin: 0 0 8px;
+  font-size: var(--fs-base);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+}
+.steps-num {
+  font-family: "Space Mono", monospace;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+.steps-none {
+  margin: 0;
+  line-height: 22px;
+  color: var(--ink-faint);
+}
+.steps-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+/* each row's rule is its bar lane's hairline (no second rule above it) */
+.step {
+  padding: 10px 0 8px;
+}
+.step:first-child {
+  padding-top: 0;
+}
+.step-line {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) auto;
+  column-gap: 8px;
+  align-items: baseline;
+}
+.step-n {
+  font-family: "Space Mono", monospace;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: var(--fs-base);
+  color: var(--ink-faint);
+}
+.step-text {
+  line-height: 20px;
+  color: var(--ink);
+  text-wrap: pretty;
+  transition: color 0.12s ease;
+}
+.step-ms {
+  font-family: "Space Mono", monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-base);
+  color: var(--ink-dim);
+  white-space: nowrap;
+  text-align: right;
+}
+/* the bar lane: a hairline, the bar sitting on it */
+.step-track {
+  position: relative;
+  height: 6px;
+  margin: 6px 0 0 34px;
+  border-bottom: 1px solid var(--trace-grid);
+}
+.step-bar {
+  position: absolute;
+  bottom: 0;
+  height: 5px;
+  border-radius: 1px 1px 0 0;
+  background: var(--accent);
+  transform-origin: left center;
+}
+.step--spotify .step-bar {
+  background: var(--shell-top);
+}
+.step.is-running .step-bar {
+  transition: width 0.25s linear;
+}
+/* a card row hovered: the step that wrote it */
+.step.is-lit .step-n {
+  color: var(--ink);
+}
+.step.is-lit .step-text {
+  text-decoration: underline;
+  text-decoration-color: var(--accent-soft);
+  text-underline-offset: 4px;
+}
+/* the queries a search step ran, nested under it */
+.step-qs {
+  list-style: none;
+  margin: 6px 0 0 34px;
+  padding: 0;
+}
+.step-q {
+  margin: 0 -6px;
+  padding: 3px 6px;
+  border-radius: 3px;
+  line-height: 20px;
+  color: var(--ink-dim);
+  cursor: default;
+  outline: none;
+  transition:
+    background-color 0.12s ease,
+    color 0.12s ease,
+    opacity 0.12s ease;
+}
+.step-q-text {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.step-q.is-lit {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.step-q:focus-visible {
+  box-shadow:
+    inset 2px 0 0 var(--accent),
+    0 0 0 2px var(--accent-soft);
+}
+.has-lit .step-q:not(.is-lit) {
+  opacity: 0.55;
+}
+.step-q.is-pending .step-q-text {
+  color: var(--ink-dim);
+}
+.step-q-songs,
+.step-q-note {
+  /* never a lone word on its own line ("memory") */
+  white-space: nowrap;
+}
+.step-q-songs {
+  display: inline-block;
+  color: var(--ink);
+}
+.step-more {
+  margin: 2px 0 0;
+  padding: 2px 0;
+  background: none;
+  border: 0;
+  font: inherit;
+  font-weight: 600;
+  color: var(--ink-dim);
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 3px;
+}
+.step-more:hover {
+  color: var(--ink);
+}
+.step-more:focus-visible {
+  outline: 2px solid var(--accent-soft);
+  outline-offset: 2px;
+}
+.step-end {
+  margin: 0;
+  padding: 10px 0 0 34px;
+  border-top: 1px solid var(--trace-grid);
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--ink);
+}
+/* the totals, with the two tones named once */
+.steps-foot {
+  margin: 10px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--trace-grid);
+  line-height: 20px;
+  color: var(--ink-dim);
+}
+.steps-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 5px;
+  margin-right: 6px;
+  vertical-align: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+}
+.steps-swatch--spotify {
+  background: var(--shell-top);
+}
+/* takes: one row per take, in words; the row is the tab */
+.run-takes {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 12px;
+}
+.run-take {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ink-dim);
+  font-family: "Space Grotesk", sans-serif;
+  font-size: var(--fs-base);
+  text-align: left;
+  cursor: pointer;
+}
+.run-take:hover {
+  color: var(--ink);
+  border-color: var(--trace-grid);
+}
+.run-take[aria-selected="true"] {
+  color: var(--ink);
+  border-color: var(--accent-soft);
+  background: var(--trace-span);
+}
+.run-take:focus-visible {
+  outline: 2px solid var(--accent-soft);
+  outline-offset: 2px;
+}
+.run-take-line {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.run-dot {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--trace-mark);
+  margin-right: 10px;
+}
+.run-dot--off {
+  visibility: hidden;
+}
+@media (max-width: 1119.98px) {
+  .step-track {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* live: a new row slides in once; the running bar's shimmer is the one
+     moving thing in the list; a song chip pops in when the run names it */
+  .step.is-new {
+    animation: step-in 0.18s var(--ease-out, ease) both;
+  }
+  .step.is-running .step-bar {
+    background-image: linear-gradient(90deg, transparent 0, color-mix(in srgb, var(--ink) 60%, transparent) 50%, transparent 100%);
+    background-size: 40px 100%;
+    background-repeat: no-repeat;
+    animation: step-shimmer 1.2s linear infinite;
+  }
+  .step-q-songs.is-pop {
+    animation: step-pop 0.16s var(--ease-out, ease) both;
+  }
+  /* opened on a finished take: rows stagger in, bars draw once */
+  .steps.is-intro .step {
+    animation: step-in 0.18s var(--ease-out, ease) both;
+    animation-delay: calc(var(--i, 0) * 30ms);
+  }
+  .steps.is-intro .step-bar {
+    animation: step-draw 0.2s var(--ease-out, ease) both;
+    animation-delay: calc(var(--i, 0) * 30ms + 40ms);
+  }
+}
+@keyframes step-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@keyframes step-draw {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes step-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+}
+@keyframes step-shimmer {
+  from {
+    background-position: -40px 0;
+  }
+  to {
+    background-position: calc(100% + 40px) 0;
   }
 }
 

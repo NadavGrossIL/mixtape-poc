@@ -15,8 +15,9 @@ import {
   waitHeadline,
   waitPhase,
 } from "../generationRun";
-import { type Highlight, type RunLog, formatClock, liveNow, yieldsOf } from "../runLog";
+import { type Highlight, type RunLog, yieldsOf } from "../runLog";
 import { displayTitle } from "../displayTitle";
+import { liveLine, lookedUp } from "../plainRun";
 
 // The run, while it goes and when it halts (2026-11-29, design spec §A, §C,
 // §D, §H).
@@ -42,7 +43,7 @@ import { displayTitle } from "../displayTitle";
 // list of events; everything else is a backend event.
 //
 // On a phone there is no room for a status block or a chart: the log keeps
-// its lines, its first line gains the counts and the clock, every search is
+// its lines, its first line gains the counts (no clock since 2026-11-29), every search is
 // listed, and the flavour line sits above the log in italic. A jam set has
 // no sleeve (taped paper, no spine), so on a laptop its run panel is one
 // centred column under the composer, which keeps its own STOP, and its
@@ -79,6 +80,11 @@ export interface GeneratingProgressProps {
   // ignored: the run log's searches are read instead (kept so an older
   // caller still type-checks)
   searches?: string[];
+  // the run panel's detail, open or closed (App's remembered choice), and
+  // whether the owner is looking (its "All runs →")
+  hoodOpen?: boolean;
+  onHoodOpen?: (open: boolean) => void;
+  isOwner?: boolean;
 }
 
 // the sleeve's spine and eyebrow, by phase: what is true of the paper now.
@@ -88,25 +94,14 @@ const SLEEVE: Record<WaitPhase, { spine: string; eyebrow: string }> = {
   starting: { spine: "PICKING SONGS", eyebrow: "SONGS APPEAR HERE ONCE CHOSEN" },
   seeding: { spine: "READING YOUR PLAYLIST", eyebrow: "SONGS APPEAR HERE ONCE CHOSEN" },
   searching: { spine: "PICKING SONGS", eyebrow: "SONGS APPEAR HERE ONCE CHOSEN" },
-  writing: { spine: "WRITING THE CARD", eyebrow: "BEING WRITTEN" },
-  checking: { spine: "CHECKING ON SPOTIFY", eyebrow: "BEING CHECKED ON SPOTIFY" },
+  // writing and checking: the spine says it (2026-11-29 deletion pass: the
+  // eyebrow said it a second time, the panel's headline a third)
+  writing: { spine: "WRITING THE CARD", eyebrow: "" },
+  checking: { spine: "CHECKING ON SPOTIFY", eyebrow: "" },
 };
 
 const DESK = "(min-width: 1120px)";
 const isDesk = () => typeof window !== "undefined" && window.matchMedia(DESK).matches;
-
-// the phone log line's clock: the run's one clock, ticking once a second
-function useRunClock(run: RunLog | null, startedAt: number | null): string | null {
-  const [now, setNow] = useState(() => performance.now());
-  const running = run?.status === "running";
-  useEffect(() => {
-    if (!running) return;
-    const id = window.setInterval(() => setNow(performance.now()), 1000);
-    return () => window.clearInterval(id);
-  }, [running]);
-  if (!run || startedAt === null) return null;
-  return formatClock(liveNow(run, now - startedAt));
-}
 
 export default function GeneratingProgress({
   stage,
@@ -126,6 +121,9 @@ export default function GeneratingProgress({
   highlight,
   onHighlight,
   limited: _limited,
+  hoodOpen = false,
+  onHoodOpen,
+  isOwner = false,
 }: GeneratingProgressProps) {
   const rows = Math.max(CARD_SLOTS, logTracks.length);
   const asked = submitted ?? { prompt: prompt.trim(), seed: null };
@@ -137,7 +135,6 @@ export default function GeneratingProgress({
   const sleeve = !jam;
   const written = logTracks.filter(Boolean).length;
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const clock = useRunClock(run, startedAt);
   const [copied, setCopied] = useState(false);
   // mounted inside the home → wait view transition (viewTransition.ts): the
   // move is the entrance, so the sleeve's deal-in and the panel's fade do
@@ -149,7 +146,9 @@ export default function GeneratingProgress({
   // h2), so the next Tab is STOP. Not for a jam run (its composer, with its
   // STOP, stays where the focus was) and not on a phone. Keyed on the run's
   // clock origin, not on mount: TRY AGAIN on a halted screen starts a new
-  // run in this same component, and focus was left on <body> (R3).
+  // run in this same component, and focus was left on <body> (R3). Once per
+  // run (2026-11-29): App no longer remounts this per run — that replayed
+  // the sleeve's deal-in on a retry, over a sleeve already on screen.
   useEffect(() => {
     if (halted || !sleeve || !isDesk()) return;
     // the composer that held focus may unmount in this same commit
@@ -185,7 +184,13 @@ export default function GeneratingProgress({
       <div className="card-body">
         <div className="eyebrow">
           <span>
-            <span className="fact">SIDE A</span> · <span className="fact">{eyebrow}</span>
+            <span className="fact">SIDE A</span>
+            {eyebrow && (
+              <>
+                {" · "}
+                <span className="fact">{eyebrow}</span>
+              </>
+            )}
           </span>
         </div>
         {/* the curator names the card last, so there is none yet */}
@@ -257,8 +262,8 @@ export default function GeneratingProgress({
       {!halted && <StudioChatter pool={pool} variant="aside" />}
       <div className="progress-log run-log" aria-hidden>
         <div className="log-line run-log-head">
+          {/* no clock (2026-11-29, the owner): the line says it is working */}
           {lineText}
-          {clock && <span className="run-log-clock"> · {clock}</span>}
         </div>
         {/* every search, oldest first; the older ones quieter */}
         {searches.map((s, i) => (
@@ -313,6 +318,9 @@ export default function GeneratingProgress({
     counts: waitCounts(progress),
     chatter: pool,
   };
+  // level 1's words (plainRun.ts): the line under the headline, the queries
+  const plainLine = liveLine(progress);
+  const queries = lookedUp(run);
 
   const panel = run && (
     <RunPanel
@@ -332,6 +340,11 @@ export default function GeneratingProgress({
       actions={actions}
       headingRef={headingRef}
       disc={sleeve}
+      hoodOpen={hoodOpen}
+      onHoodOpen={onHoodOpen}
+      liveLine={plainLine}
+      lookedUp={queries}
+      isOwner={isOwner}
     />
   );
 

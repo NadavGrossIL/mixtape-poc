@@ -1,0 +1,40 @@
+// "Under the hood" (2026-11-29): the run panel's detail — the timeline, the
+// full search table, the takes — is one click away, closed by default, and
+// the choice is remembered on this browser. The owner demos it by opening it
+// once: it stays open, on the wait and beside the card alike (one
+// preference, held in App). Per-viewer convenience only, so localStorage,
+// and every read and write is wrapped: storage can be blocked, full or
+// edited by hand, and then the panel is simply closed.
+//
+// Pure: storage is passed in as a getter (reading `window.localStorage`
+// itself can throw). Unit-tested in server/test/underTheHood.test.ts.
+
+import type { StorageLike } from "./recent.ts";
+
+export const HOOD_KEY = "mixtape.underTheHood";
+
+export function readHoodOpen(getStorage: () => StorageLike): boolean {
+  try {
+    return getStorage().getItem(HOOD_KEY) === "open";
+  } catch {
+    return false;
+  }
+}
+
+export function writeHoodOpen(getStorage: () => StorageLike, open: boolean): void {
+  try {
+    getStorage().setItem(HOOD_KEY, open ? "open" : "closed");
+  } catch {
+    // blocked storage: the choice lasts this page load only
+  }
+}
+
+// The control's words: what it opens, where it is. Every control says what
+// it does (the owner's rule), so the open state says it hides.
+export type HoodPlace = "wait" | "halted" | "record";
+export function hoodLabel(place: HoodPlace, open: boolean): string {
+  // "trace" was builder words (2026-11-29 deletion pass)
+  if (place === "wait") return open ? "Hide the steps" : "Show the steps";
+  if (place === "halted") return open ? "Hide what it got through" : "See what it got through";
+  return open ? "Hide how it was made" : "How it was made";
+}

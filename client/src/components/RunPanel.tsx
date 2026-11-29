@@ -1,47 +1,39 @@
-import { type ReactNode, type RefObject, useMemo, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useId, useMemo, useRef } from "react";
 import RunStatus from "./RunStatus";
-import RunTrace from "./RunTrace";
-import SearchList from "./SearchList";
+import { HoodRegion, HoodToggle } from "./UnderTheHood";
+import StepList from "./StepList";
 import { type ChatterPool } from "./StudioChatter";
-import {
-  type Highlight,
-  type RunLog,
-  formatAt,
-  provenanceOf,
-  searchSentence,
-  searchesHeading,
-  songName,
-  songNumber,
-  sourceLine,
-  takeRows,
-  takeSummary,
-  yieldText,
-} from "../runLog";
-
-export { takeSummary };
+import { type Highlight, type RunLog, songName, songNumber } from "../runLog";
+import { takeLine } from "../runSteps";
 
 // The run panel (2026-11-29, design spec §A): the right column is the run,
 // observed — live while the curator works, and the record of every take
-// beside the finished card. One component in one place with one chart: it
-// never disappears, it changes mode.
+// beside the finished card. One component in one place: it never
+// disappears, it changes mode.
 //
-//   live    the wait screen: status (headline · clock · STOP, counts, the
-//           flavour aside), the timeline drawn live, every search
+//   live    the wait screen: status (headline · STOP, the line of what is
+//           happening now, the flavour aside) and "Looked up so far"
 //   halted  a stopped or failed run that did work: its Notice, the composer
-//           (the one instance, moved here by App), start over / copy, then
-//           the frozen trace and every search — the work stays on screen
-//   record  beside the card: with two or more takes one row per take on a
-//           shared scale (T9: compare them at a glance; the row is the tab),
-//           a summary line, the trace drawn to the take's own total, every
-//           search with what it made
+//           (the one instance, moved here by App), start over / copy
+//   record  beside the card: one line of how its take was made — or, while
+//           a card row is hovered, where that song came from
 //
-// The chart, its legend and its readout have one height in every mode and
-// take (T8), so the panel never changes shape around them.
+// That is level 1, plain words (plainRun.ts). The owner: "the simple user
+// doesn't really care about all of the stats — put them in an 'under the
+// hood' feature that opens if needed." Level 2, behind one labelled control
+// whose open/closed choice the browser remembers (underTheHood.ts, held in
+// App), is the step list (StepList.tsx, runSteps.ts): what the curator did,
+// step by step, with each step's time on one shared axis — and, with two or
+// more takes, one row per take in words, the tab that picks whose steps
+// show. Level 3 is the owner's /runs page, linked at the region's foot.
 //
-// Below 1120px (a phone) only the parts that fit one column render: live and
-// halted show nothing of the chart (GeneratingProgress keeps the phone's log
-// lines); record is a closed <details> "How it was made" with each take's
-// summary and searches as text.
+// No elapsed clock on the closed wait (2026-11-29, the owner): the live line
+// already shows it is working. The open list's header carries it ("How it's
+// being made · 0:13"); after the run, the summary line and the list's total.
+//
+// Below 1120px (a phone): live and halted show none of it (GeneratingProgress
+// keeps the phone's log lines); the record has the same control and the same
+// list, without the bars.
 export interface RunPanelProps {
   mode: "live" | "halted" | "record";
   runs: RunLog[]; // live/halted: [gen.run]; record: every kept take, oldest first
@@ -65,7 +57,19 @@ export interface RunPanelProps {
   saved?: boolean; // record: the card was saved — its take reads "Saved"
   headingRef?: RefObject<HTMLHeadingElement>; // live: the status headline, focused on run start
   disc?: boolean; // live: the spinning disc beside the headline (off for jam)
+  // the three levels (2026-11-29): level 2's open/closed (App's one
+  // preference) and level 1's words, made in plainRun.ts by the caller
+  hoodOpen?: boolean;
+  onHoodOpen?: (open: boolean) => void;
+  liveLine?: string; // live: what is happening now
+  lookedUp?: string[]; // live: the queries so far
+  made?: string | null; // record: the card's take, in one line
+  hoverLine?: string | null; // record: a hovered card row's origin, in that line's place
+  isOwner?: boolean; // the foot's "All runs →" (level 3)
 }
+
+// "Looked up so far" shows about this many lines, then scrolls (newest in view)
+const LOOKUPS_SHOWN = 9;
 
 // which write index of `log` a highlight's key is
 function indexOfKey(log: RunLog, key: string): number {
@@ -95,16 +99,21 @@ export default function RunPanel(props: RunPanelProps) {
     notice,
     composer,
     actions,
-    restored = false,
+    restored: _restored = false,
     saved = false,
     headingRef,
     disc = true,
+    hoodOpen = false,
+    onHoodOpen,
+    liveLine,
+    lookedUp = [],
+    made = null,
+    hoverLine = null,
+    isOwner = false,
   } = props;
+  const regionId = useId();
   const log = runs.find((r) => r.take === shownTake) ?? runs[runs.length - 1] ?? null;
   const tabsRef = useRef<HTMLDivElement | null>(null);
-  // searches the chart's pointed event lights (a model call's, a bundle's)
-  const [chartLit, setChartLit] = useState<number[]>([]);
-
   // a write index → the card's label for it now (record), else the run's own
   const label = (index: number): string | null => {
     if (!log) return null;
@@ -120,42 +129,19 @@ export default function RunPanel(props: RunPanelProps) {
     return p && /^\d\d$/.test(p) ? p : songNumber(index);
   };
 
-  // what a highlight from elsewhere (a card or sleeve row) lights here
+  // what a highlight from elsewhere (a card or sleeve row) lights here: the
+  // search it came from and the step that wrote it. Another take's song
+  // lights nothing here and never switches the tab (no surprise); the card's
+  // summary line says where it came from.
   const linked = useMemo(() => {
     if (!log || highlight?.kind !== "track") return undefined;
     const index = indexOfKey(log, highlight.key);
-    const w = index === -1 ? undefined : log.writes.find((x) => x.index === index);
-    const wroteHere = !!w && (log.kind === "make" || log.changed.includes(index));
-    if (wroteHere && w) {
-      const src = sourceLine(log, index);
-      const name = label(index) ?? `${songNumber(index)} ${songName(w)}`;
-      const verb = log.kind === "make" ? "written" : "rewritten";
-      const tail = src
-        ? ` · ${src.line}`
-        : log.status === "running"
-          ? " · where it came from is known when the run finishes"
-          : "";
-      return {
-        searchIds: src?.searchIds ?? [],
-        writeIndex: index,
-        readout: [name, `${verb} at ${formatAt(w.at)}${tail}`] as [string, string],
-      };
-    }
-    // another take wrote it: say where it came from, outline nothing, and
-    // never switch the tab (no surprise)
-    const p = provenanceOf(runs, highlight.key, "");
-    const name = trackLabel(highlight.key);
-    if (!p || !name) return undefined;
-    return {
-      searchIds: [],
-      writeIndex: null,
-      readout: [name, `Take ${p.take} · ${p.line}`] as [string, string],
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [log, highlight, runs, trackLabel]);
-
-  // the list rows lit: a card row's searches, or the chart's pointed call
-  const litIds = [...(linked?.searchIds ?? []), ...chartLit];
+    if (index === -1 || !log.writes.some((x) => x.index === index)) return undefined;
+    if (log.kind !== "make" && !log.changed.includes(index)) return undefined;
+    const src = Array.isArray(log.sources) ? log.sources.find((x) => x.index === index) : undefined;
+    const searchIds = src?.source === "search" && Array.isArray(src.from) ? src.from : [];
+    return { searchIds, writeIndex: index };
+  }, [log, highlight]);
 
   // the tablist: ←/→ moves, Enter/Space selects (a button's own behaviour)
   const onTabKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -169,42 +155,42 @@ export default function RunPanel(props: RunPanelProps) {
     next?.focus();
   };
 
-  const section = (labelText: string, body: ReactNode, extra?: string) => (
-    <section className={"run-section" + (extra ? ` ${extra}` : "")}>
-      <h3 className="run-label">{labelText}</h3>
-      {body}
-    </section>
-  );
+  const steps = (header: boolean) =>
+    log && (
+      <StepList
+        // `done` arrived and the sleeve still puts its marks down: the check
+        // row waits for them rather than state a count ahead of the sleeve
+        paced={mode === "live" && stopDisabled}
+        log={log}
+        startedAt={startedAt ?? null}
+        highlight={highlight}
+        onHighlight={onHighlight}
+        position={position}
+        linked={linked}
+        header={header}
+      />
+    );
 
-  const traceAndList = log && (
-    <>
-      {section(
-        "Timeline",
-        <RunTrace
-          log={log}
-          live={mode === "live" || log.status === "running"}
-          startedAt={startedAt ?? null}
-          finishing={mode === "live" && stopDisabled}
-          highlight={highlight}
-          onHighlight={onHighlight}
-          label={label}
-          linked={linked}
-          onLitSearches={setChartLit}
-        />
-      )}
-      {section(
-        searchesHeading(log),
-        <SearchList
-          log={log}
-          mode={mode === "record" ? "record" : mode === "halted" ? "halted" : "live"}
-          highlight={highlight}
-          onHighlight={onHighlight}
-          position={position}
-          label={label}
-          litIds={litIds}
-        />
-      )}
-    </>
+  // level 2's one control (a laptop's; a phone's record keeps its <details>)
+  const toggle = (place: "wait" | "halted" | "record") =>
+    onHoodOpen && (
+      <HoodToggle place={place} open={hoodOpen} onToggle={onHoodOpen} controls={regionId}
+        className={place === "record" ? "hood-toggle--record" : "hood-toggle--desk"}
+      />
+    );
+  // level 3: the owner's every-run page, at the foot of the open detail
+  const ownerLink = isOwner && (
+    <p className="run-all">
+      <a href="/runs">All runs →</a>
+    </p>
+  );
+  const region = (body: ReactNode) => (
+    <HoodRegion open={hoodOpen} id={regionId}>
+      <div className="run-desk">
+        {body}
+        {ownerLink}
+      </div>
+    </HoodRegion>
   );
 
   if (mode === "live") {
@@ -215,6 +201,10 @@ export default function RunPanel(props: RunPanelProps) {
             variant="panel"
             headline={status.headline}
             counts={status.counts}
+            // the plain line in the counts' place, open or closed: the open
+            // list below has the figures (2026-11-29: "model call 3" is
+            // builder words)
+            live={liveLine}
             startedAt={startedAt ?? null}
             skew={log.skew}
             frozenTotalMs={log.totalMs}
@@ -224,7 +214,28 @@ export default function RunPanel(props: RunPanelProps) {
             disc={disc}
           />
         )}
-        <div className="run-desk">{traceAndList}</div>
+        {/* level 1: what it has looked up, as plain words — the queries
+            only, newest last, like someone flipping through records. Open,
+            the full search table below says it with its figures. */}
+        {!hoodOpen && (
+          <section className="run-plain run-lookups">
+            <h3 className="run-lookups-label">Looked up so far</h3>
+            {lookedUp.length ? (
+              // column-reverse keeps the newest in view as the list grows
+              <div className={"run-lookups-box" + (lookedUp.length > LOOKUPS_SHOWN ? " is-long" : "")}>
+                <ol className="run-lookups-list">
+                  {lookedUp.map((q, i) => (
+                    <li key={i}>{q}</li>
+                  ))}
+                </ol>
+              </div>
+            ) : (
+              <p className="run-lookups-none">Nothing yet</p>
+            )}
+          </section>
+        )}
+        {toggle("wait")}
+        {region(steps(true))}
       </div>
     );
   }
@@ -237,114 +248,64 @@ export default function RunPanel(props: RunPanelProps) {
           {composer}
           {actions && <div className="run-actions">{actions}</div>}
         </div>
-        <div className="run-desk">{traceAndList}</div>
+        {/* the kept work's detail, never opened for the visitor: the Notice
+            says what happened, this offers what it got through */}
+        {toggle("halted")}
+        {region(steps(false))}
       </div>
     );
   }
 
   // record
   const one = runs.length <= 1;
-  const heading = one ? "How it was made" : "How each take was made";
-  if (!log) {
-    return (
-      <div className="run-panel run-panel--record">
-        <section className="run-section">
-          <h3 className="run-label">{heading}</h3>
-          <p className="run-summary">
-            {restored ? "No run record for this card — it came back from an earlier visit." : "No run record for this card."}
-          </p>
-        </section>
-      </div>
-    );
-  }
-  const summaryOf = (r: RunLog, rows = false) =>
-    takeSummary(r, {
-      current: r.take === currentTake,
-      undone: undoneTakes.includes(r.take),
-      saved,
-      currentTake,
-      rows,
-    });
-  const rows = takeRows(runs, undoneTakes);
+  // a restored card with no run data: no line and no control (2026-11-29)
+  if (!log) return null;
 
   return (
     <div className="run-panel run-panel--record">
-      <div className="run-desk">
-        <section className="run-section run-section--head">
-          <h3 className="run-label">{heading}</h3>
+      {/* level 1: the card's take in one line, with the control under it.
+          A hovered card row puts where its song came from in the same slot
+          (two lines tall, so neither moves anything); not announced — the
+          row's own description carries it for a screen reader. */}
+      <div className="run-plain run-made">
+        <p className={"run-made-line" + (hoverLine ? " is-origin" : "")} aria-live="off">
+          {/* at most two lines, cut at the end (a very long query) */}
+          <span className="run-made-text" title={hoverLine ?? made ?? undefined}>
+            {hoverLine ?? made}
+          </span>
+        </p>
+        {toggle("record")}
+      </div>
+      {region(
+        <>
           {!one && (
+            // one row per take, in words; the row is the tab that shows its steps
             <div className="run-takes" role="tablist" aria-label="Takes" ref={tabsRef} onKeyDown={onTabKey}>
-              {rows.map((row) => {
-                const r = runs.find((x) => x.take === row.take)!;
-                const selected = row.take === log.take;
-                const onCard = row.take === currentTake;
+              {runs.map((r) => {
+                const selected = r.take === log.take;
+                const onCard = r.take === currentTake;
+                const line = takeLine(r, { undone: undoneTakes.includes(r.take) });
                 return (
                   <button
-                    key={row.take}
+                    key={r.take}
                     type="button"
                     role="tab"
                     aria-selected={selected}
                     tabIndex={selected ? 0 : -1}
-                    className={"run-take" + (undoneTakes.includes(row.take) ? " run-take--undone" : "")}
-                    aria-label={`Show how take ${row.take} was made: ${summaryOf(r)}`}
-                    onClick={() => onShowTake?.(row.take)}
+                    className={"run-take" + (undoneTakes.includes(r.take) ? " run-take--undone" : "")}
+                    aria-label={`Show how it was made: ${line}${onCard ? (saved ? ", saved" : ", on the card") : ""}`}
+                    onClick={() => onShowTake?.(r.take)}
                   >
-                    <span className="run-take-name">
-                      {onCard ? <span className="run-dot" aria-hidden /> : <span className="run-dot run-dot--off" aria-hidden />}
-                      Take {row.take}
-                    </span>
-                    <span className="run-take-bar" aria-hidden>
-                      <span className="run-take-len" style={{ width: `${row.frac * 100}%` }} />
-                      {row.calls.map((c, i) => (
-                        <span
-                          key={i}
-                          className={"run-take-call" + (c.writes ? " run-take-call--write" : "")}
-                          style={{ left: `${c.a * 100}%`, width: `${Math.max(0.6, (c.b - c.a) * 100)}%` }}
-                        />
-                      ))}
-                    </span>
-                    <span className="run-take-total">{row.total}</span>
-                    <span className="run-take-what">{row.what}</span>
+                    <span className={"run-dot" + (onCard ? "" : " run-dot--off")} aria-hidden />
+                    <span className="run-take-line">{line}</span>
                   </button>
                 );
               })}
             </div>
           )}
-          <p className="run-summary" title={summaryOf(log, !one)}>
-            {one && log.take === currentTake && <span className="run-dot" aria-hidden />}
-            {summaryOf(log, !one)}
-          </p>
-        </section>
-        {traceAndList}
-      </div>
-
-      {/* a phone: the same record as text, closed until asked for */}
-      <details className="run-record-phone">
-        <summary>How it was made</summary>
-        {runs.map((r) => (
-          <div className="run-record-take" key={r.take}>
-            <p className="run-record-summary">{summaryOf(r)}</p>
-            {r.status !== "running" && <p className="run-record-line">{searchSentence(r)}</p>}
-            {r.searches.length > 0 && (
-              <ol className="run-record-searches">
-                {r.searches.map((s) => {
-                  const pos = (i: number) => {
-                    const key = r.trackKeys[i];
-                    const p = key ? trackLabel(key)?.slice(0, 2) : null;
-                    return p && /^\d\d$/.test(p) ? p : songNumber(i);
-                  };
-                  return (
-                    <li key={s.id}>
-                      <span className="run-record-q">{s.query || `search ${s.id}`}</span>
-                      <span className="run-record-y">{yieldText(r, s, pos)}</span>
-                    </li>
-                  );
-                })}
-              </ol>
-            )}
-          </div>
-        ))}
-      </details>
+          {steps(false)}
+        </>
+      )}
     </div>
   );
 }

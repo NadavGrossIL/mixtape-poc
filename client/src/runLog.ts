@@ -1,7 +1,7 @@
 // One run, as it was observed (2026-11-29): every model call, every search
 // the curator asked and when Spotify ran it, each song written, each check,
 // and how the run ended, all on ONE timeline. The run panel (RunPanel.tsx)
-// draws it live while the curator works and keeps it as the record beside
+// shows it live while the curator works and keeps it as the record beside
 // the card.
 //
 // Why a log beside the card and never on it: the card is POSTed back on a
@@ -23,10 +23,11 @@
 // "Searching 42.2s" band was mostly the MODEL thinking, over one search tick.
 // The server now times each model call (`round` / `rounded`, `trace.calls`)
 // and each search's wait for a slot and its call (`waitMs` / `callMs`), so
-// the log keeps them and the chart draws what really happened: the model's
-// calls as bars, Spotify's calls where they ran, the songs as they were
-// written. Every new field is optional: a log stored before it, or one fed
-// by an older server, simply has no model lane — nothing is guessed.
+// the log keeps them. Since the step-list redesign (2026-11-29, runSteps.ts)
+// the open panel reads them as one row per thing the curator did; the old
+// three-lane chart and its geometry are gone. Every new field is optional: a
+// log stored before it, or one fed by an older server, simply has no model
+// calls — nothing is guessed.
 //
 // Pure: no React, no DOM, no clock. Unit-tested in server/test/runLog.test.ts.
 
@@ -196,12 +197,6 @@ export function streamLogEvent(event: string, data: unknown, arrival: number): R
   }
   return null;
 }
-
-export type TraceEventRef =
-  | { lane: "model"; n: number }
-  | { lane: "search"; id: number }
-  | { lane: "write"; index: number }
-  | { lane: "check" };
 
 // Search ids restart at 1 in every run, so a search is (take, id). A card-row
 // hover resolves its key to the take that wrote it.
@@ -557,17 +552,6 @@ export function modelMs(log: RunLog, now?: number): number | null {
   return calls.reduce((sum, c) => sum + Math.max(0, callEnd(c, end) - c.at), 0);
 }
 
-// Spotify's search time: its search requests added up (cache reads cost
-// nothing and are left out). Two run at once, so this is time spent ON
-// searches, which can exceed the wall time they covered. The server's own
-// sum wins at `done` (it counts searches past the 64 the trace lists).
-export function spotifySearchMs(log: RunLog): number | null {
-  const server = log.spotify?.searchLiveCallMs;
-  if (typeof server === "number" && Number.isFinite(server)) return server;
-  const live = log.searches.filter((s) => !s.cached && typeof s.callMs === "number");
-  return live.length ? live.reduce((sum, s) => sum + (s.callMs as number), 0) : null;
-}
-
 // The check's wall time: from the check starting to its last answer — the
 // span the chart's check block draws, and the one figure printed for it.
 export function checkSpan(log: RunLog): { start: number; end: number } | null {
@@ -648,43 +632,12 @@ export function formatClock(ms: unknown): string {
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 // "05"; "—" for anything that isn't a card position
 export const songNumber = (index: unknown) => (isIndex(index) ? String(index + 1).padStart(2, "0") : "—");
 export const songName = (w: { artist?: string; title?: string }) =>
   `${w.artist || "unknown artist"} — ${displayTitle(w.title || "untitled", w.artist || "")}`;
 
-// ── the trace's geometry (RunTrace.tsx draws exactly this) ──
-//
-// Three lanes on one time axis, each the thing that did the work:
-//   Model    one bar per model call, its real duration; the call that
-//            wrote the card says so. A call still going is an open bar to
-//            the now line; one a halt cut off ends at the stop marker.
-//   Spotify  each search's call where it ran (two at a time, so two rows),
-//            a thin lead-in for the wait for a slot, cache answers as
-//            hollow squares, refusals as dashed ticks; the songs' check as
-//            one block at the end; a seed playlist's reading hatched.
-//   Songs    a tick per song written.
-// No text in the plot except labels inside their own bar and a count beside
-// a bundle where it is clear of every mark; everything else is the readout.
-
-export const TRACE = {
-  width: 420,
-  height: 110,
-  x0: 64,
-  x1: 412,
-  plotPx: 348,
-  labelX: 56,
-  lanes: { model: [0, 30], spotify: [30, 62], songs: [62, 86] } as const,
-  bar: [4, 26] as const, // model bars
-  rows: [
-    [35, 46],
-    [48, 59],
-  ] as const, // Spotify's two search rows
-  songTick: [66, 82] as const,
-  axisY: 86,
-  tickLabelY: 104,
-};
+// ── the step list's shared axis (runSteps.ts) ──
 
 // Live: the smallest of these that holds now × 1.1 (min 20s), so the chart
 // starts scaled and re-scales a handful of times, not every second.
@@ -696,286 +649,6 @@ export function domainFor(ms: number, done: boolean): number {
   const want = Math.max(20000, v * 1.1);
   for (const d of DOMAINS) if (d * 1000 >= want) return d * 1000;
   return Math.ceil(want / 60000) * 60000;
-}
-
-// The labelled ticks, in ms: the smallest step that gives ≤ 6 of them.
-const STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 300];
-export function ticksFor(domainMs: number, plotPx: number): number[] {
-  const domain = Math.max(1, fin(domainMs) ?? 1);
-  // never closer than ~44px apart, whatever the plot's width
-  const maxTicks = Math.max(2, Math.min(6, Math.floor((fin(plotPx) ?? 0) / 44) + 1));
-  let step = STEPS[STEPS.length - 1]! * 1000;
-  for (const s of STEPS) {
-    if (Math.floor(domain / (s * 1000)) + 1 <= maxTicks) {
-      step = s * 1000;
-      break;
-    }
-  }
-  const out: number[] = [];
-  for (let t = 0; t <= domain + 1e-6 && out.length < 64; t += step) out.push(t);
-  return out;
-}
-
-export function tickLabel(ms: number): string {
-  const s = Math.round((fin(ms) ?? 0) / 1000);
-  if (s < 60) return `${s}s`;
-  const m = Math.floor(s / 60);
-  return s % 60 ? `${m}m ${s % 60}s` : `${m}m`;
-}
-
-// 14px Space Grotesk, measured in the page (2026-11-29): tabular digits are
-// 8.2px, a space 3.6, letters ~6.8 on average. A slight overestimate keeps a
-// label clear of what it must not touch.
-export const textPx = (s: string) => {
-  let w = 0;
-  for (const ch of String(s ?? "")) w += /[0-9×]/.test(ch) ? 8.6 : ch === " " ? 3.6 : ch === "·" || ch === "." || ch === ":" ? 4 : 6.9;
-  return w;
-};
-
-// T2 (the last tick ran into the total: "2022.8s"): a tick label is drawn
-// only when its right edge stays 12px clear of the total's left edge. The
-// first tick is start-anchored, the rest centred.
-export function tickLabelsClearOf(
-  ticks: { t: number; x: number; label: string | null }[],
-  total: { x: number; text: string } | null
-): { t: number; x: number; label: string | null }[] {
-  if (!total) return ticks;
-  const left = total.x - textPx(total.text);
-  return ticks.map((k, i) => {
-    if (!k.label) return k;
-    const right = i === 0 ? k.x + textPx(k.label) : k.x + textPx(k.label) / 2;
-    return right > left - 12 ? { ...k, label: null } : k;
-  });
-}
-
-export type SpotifyStyle = "call" | "tick" | "cached" | "refused" | "failed" | "pending";
-
-export interface SpotifyMark {
-  ids: number[]; // one, or a bundle answered in the same pixels
-  x: number;
-  w: number;
-  row: 0 | 1;
-  style: SpotifyStyle;
-  lead: number | null; // x where the wait for a slot began (asked), when it waited
-  sep: boolean; // it starts where the mark before it in its row ends: a 1px gap is cut
-  countLabel: { x: number; anchor: "start" | "end" } | null; // "×4", only where clear
-}
-
-export interface ModelBar {
-  n: number;
-  x: number;
-  w: number;
-  open: boolean; // still going (live), or cut off by a halt
-  writes: boolean; // this call wrote the card
-  failed: boolean;
-  label: string | null; // inside the bar, only when it fits
-}
-
-export interface TraceLayout {
-  domain: number;
-  x: (t: number) => number;
-  ticks: { t: number; x: number; label: string | null }[];
-  totalLabel: { x: number; text: string } | null; // record/halted: the total at the axis's end
-  nowX: number | null; // live only
-  modelKnown: boolean; // the server reported its model calls
-  modelNote: boolean; // ended (or well under way) and none were reported: say so in the lane
-  bars: ModelBar[];
-  spotify: SpotifyMark[];
-  check: { x: number; w: number; open: boolean } | null;
-  seed: { x: number; w: number } | null;
-  writeMarks: { index: number; x: number }[];
-  end: { x: number; kind: "stopped" | "failed" | "timeout" } | null;
-}
-
-export function markStyle(s: Pick<LoggedSearch, "outcome" | "cached" | "callMs" | "doneAt">): SpotifyStyle {
-  if (s.doneAt === null && !s.outcome) return "pending";
-  if (s.outcome === "budget" || s.outcome === "repeat-cap") return "refused";
-  if (s.outcome === "failed" || s.outcome === "quota") return "failed";
-  if (s.cached) return "cached";
-  return typeof s.callMs === "number" ? "call" : "tick";
-}
-
-const MIN_W = { call: 2, tick: 2, cached: 6, refused: 3, failed: 3, pending: 2 } as const;
-const STYLE_RANK: Record<SpotifyStyle, number> = { call: 5, failed: 4, tick: 3, cached: 2, refused: 1, pending: 0 };
-
-export function layoutTrace(log: RunLog, nowMs: number, plotPx: number = TRACE.plotPx): TraceLayout {
-  const ended = log.status !== "running";
-  const now = ended ? (log.totalMs ?? lastMarkAt(log)) : Math.max(fin(nowMs) ?? 0, lastMarkAt(log));
-  const domain = domainFor(now, ended);
-  const x0 = TRACE.x0;
-  const x1 = x0 + plotPx;
-  const x = (t: number) => x0 + (Math.min(Math.max(fin(t) ?? 0, 0), domain) / domain) * plotPx;
-  const m = log.marks;
-
-  // axis
-  let ticks = ticksFor(domain, plotPx).map((t) => ({ t, x: x(t), label: tickLabel(t) as string | null }));
-  let totalLabel: TraceLayout["totalLabel"] = null;
-  if (ended && log.totalMs !== null) {
-    totalLabel = { x: x1, text: formatAt(log.totalMs) };
-    ticks = tickLabelsClearOf(ticks, totalLabel);
-  }
-
-  // model calls
-  const calls = callsOf(log);
-  const writing = writingCalls(log, now);
-  const bars: ModelBar[] = calls.map((c) => {
-    const bx = x(c.at);
-    const ex = x(callEnd(c, now));
-    const w = Math.max(2, ex - bx);
-    const writes = writing.has(c.n);
-    const words = writes
-      ? [`call ${c.n} · writes the card`, `${c.n} · writes the card`, "writes the card", `call ${c.n}`, `${c.n}`]
-      : [`call ${c.n}`, `${c.n}`];
-    const label = words.find((s) => textPx(s) + 10 <= w) ?? null;
-    return { n: c.n, x: bx, w, open: c.doneAt === null, writes, failed: c.failed === true, label };
-  });
-  const modelKnown = calls.length > 0;
-  const modelNote =
-    !modelKnown && (ended || log.writes.length > 0 || log.searches.some((s) => s.doneAt !== null));
-
-  // Spotify: each search where it ran, packed into two rows (two run at
-  // once), in pixel space so nothing drawn overlaps; what can't fit is
-  // bundled into the mark it touches and counted
-  type Raw = { id: number; a: number; b: number; style: SpotifyStyle; lead: number | null };
-  const raws: Raw[] = [];
-  for (const s of log.searches) {
-    const style = markStyle(s);
-    if (style === "pending") {
-      if (ended) continue; // never answered: in the list, not on the chart
-      const a = x(s.at);
-      raws.push({ id: s.id, a, b: Math.max(a + MIN_W.pending, x(now)), style, lead: null });
-      continue;
-    }
-    if (s.doneAt === null) continue;
-    const end = x(s.doneAt);
-    const call = typeof s.callMs === "number" ? s.callMs : null;
-    if (style === "call" || (style === "failed" && call !== null)) {
-      const a = x(s.doneAt - (call ?? 0));
-      const b = Math.max(a + MIN_W[style], end);
-      const asked = x(s.at);
-      raws.push({ id: s.id, a, b, style, lead: a - asked >= 3 ? asked : null });
-    } else {
-      const w = MIN_W[style];
-      // 2026-11-29: a cache answer ends at its instant, so the call asked in
-      // the same moment starts where it ends instead of losing a slot to it
-      const a = style === "cached" ? end - w : end - w / 2;
-      raws.push({ id: s.id, a, b: a + w, style, lead: null });
-    }
-  }
-  raws.sort((p, q) => p.a - q.a || p.id - q.id);
-  const rowEnd = [-Infinity, -Infinity];
-  const rowLast: (SpotifyMark | null)[] = [null, null];
-  const spotify: SpotifyMark[] = [];
-  for (const r of raws) {
-    // a call that starts as the one before it in its slot ends (the slot
-    // passed straight on) touches it: that is a row of its own, with a cut
-    const free = [0, 1].find((i) => rowEnd[i]! <= r.a + 1.5);
-    if (free !== undefined) {
-      const mark: SpotifyMark = {
-        ids: [r.id],
-        x: r.a,
-        w: r.b - r.a,
-        row: free as 0 | 1,
-        style: r.style,
-        lead: r.lead,
-        sep: rowEnd[free]! > r.a - 1,
-        countLabel: null,
-      };
-      spotify.push(mark);
-      rowEnd[free] = r.b;
-      rowLast[free] = mark;
-      continue;
-    }
-    // both rows busy here: bundle into the row whose last mark it overlaps most
-    const i = rowEnd[0]! >= rowEnd[1]! ? 0 : 1;
-    const host = rowLast[i]!;
-    const b = Math.max(host.x + host.w, r.b);
-    host.ids.push(r.id);
-    host.w = b - host.x;
-    if (STYLE_RANK[r.style] > STYLE_RANK[host.style]) host.style = r.style;
-    rowEnd[i] = b;
-  }
-  // a bundle's count ("×4") beside it, only where it touches nothing
-  const occupied = (a: number, b: number, self: SpotifyMark) =>
-    spotify.some((o) => o !== self && o.x < b + 2 && o.x + o.w > a - 2);
-  for (const mk of spotify) {
-    if (mk.ids.length < 2) continue;
-    const text = `×${mk.ids.length}`;
-    const w = textPx(text);
-    const rx = mk.x + mk.w + 3;
-    const lx = mk.x - 3;
-    if (rx + w <= x1 && !occupied(rx, rx + w, mk)) mk.countLabel = { x: rx, anchor: "start" };
-    else if (lx - w >= x0 && !occupied(lx - w, lx, mk)) mk.countLabel = { x: lx, anchor: "end" };
-  }
-
-  // the songs' check: one block, Spotify's work at the end
-  const span = checkSpan(log);
-  let check: TraceLayout["check"] = null;
-  if (span || (m.checkAt !== null && !ended)) {
-    const start = span?.start ?? m.checkAt!;
-    const stillGoing = !ended && log.checks.length < Math.max(1, log.writes.length);
-    const stop = stillGoing ? now : (span?.end ?? start);
-    check = { x: x(start), w: Math.max(3, x(stop) - x(start)), open: stillGoing };
-  }
-
-  const seed = m.seedAt !== null ? { x: x(m.seedAt), w: Math.max(0, x(m.curateAt ?? now) - x(m.seedAt)) } : null;
-  const writeMarks = log.writes.map((w) => ({ index: w.index, x: x(w.at) }));
-
-  const end =
-    log.status === "stopped" || log.status === "failed"
-      ? {
-          x: x(log.totalMs ?? now),
-          kind: (log.status === "failed" && log.cause === "deadline" ? "timeout" : log.status) as
-            | "stopped"
-            | "failed"
-            | "timeout",
-        }
-      : null;
-
-  return {
-    domain,
-    x,
-    ticks,
-    totalLabel,
-    nowX: ended ? null : x(now),
-    modelKnown,
-    modelNote,
-    bars,
-    spotify,
-    check,
-    seed,
-    writeMarks,
-    end,
-  };
-}
-
-// When each keyboard stop happens on the chart: a model call when it left,
-// a search when its call began (its answer, when the call isn't timed), a
-// song when written, the check when it began.
-export function eventTime(log: RunLog, ref: TraceEventRef): number {
-  if (ref.lane === "model") return callsOf(log).find((c) => c.n === ref.n)?.at ?? 0;
-  if (ref.lane === "search") {
-    const s = log.searches.find((x) => x.id === ref.id);
-    if (!s || s.doneAt === null) return s?.at ?? 0;
-    return typeof s.callMs === "number" && !s.cached ? Math.max(0, s.doneAt - s.callMs) : s.doneAt;
-  }
-  if (ref.lane === "write") return log.writes.find((w) => w.index === ref.index)?.at ?? 0;
-  return checkSpan(log)?.start ?? log.marks.checkAt ?? 0;
-}
-
-const LANE_ORDER = { model: 0, search: 1, write: 2, check: 3 } as const;
-
-// The chart's keyboard order: chronological by drawn start, ties Model <
-// Spotify < Songs < Check, then n/id/index. Unanswered searches are not stops.
-export function eventOrder(log: RunLog): TraceEventRef[] {
-  const refs: { ref: TraceEventRef; t: number; k: number }[] = [];
-  for (const c of callsOf(log)) refs.push({ ref: { lane: "model", n: c.n }, t: c.at, k: c.n });
-  for (const s of log.searches)
-    if (s.doneAt !== null) refs.push({ ref: { lane: "search", id: s.id }, t: eventTime(log, { lane: "search", id: s.id }), k: s.id });
-  for (const w of log.writes) refs.push({ ref: { lane: "write", index: w.index }, t: w.at, k: w.index });
-  if (log.checks.length) refs.push({ ref: { lane: "check" }, t: eventTime(log, { lane: "check" }), k: 0 });
-  refs.sort((a, b) => a.t - b.t || LANE_ORDER[a.ref.lane] - LANE_ORDER[b.ref.lane] || a.k - b.k);
-  return refs.map((r) => r.ref);
 }
 
 // ── provenance (where each song came from) ──
@@ -1022,6 +695,19 @@ export function yieldsOf(log: RunLog, id: number): number[] {
 // sat in that search's results, so the line states a fact about the results
 // ("result 6 of 10 for …"), never that the search was for this song.
 export function sourceLine(log: RunLog, index: number): Provenance | null {
+  const p = sourceLineOf(log, index);
+  if (!p) return null;
+  // 2026-11-29: a song Spotify then couldn't confirm read as a link ("result
+  // 6 of 10 for …") with nothing saying it never made it onto the playlist.
+  // The "unmatched" wording already says what the check found.
+  const src = log.sources?.find((s) => s.index === index);
+  const unverified = log.checks.find((c) => c.index === index)?.resolved === false;
+  if (unverified && src?.source !== "unmatched") return { ...p, line: `${p.line}${UNVERIFIED_CLAUSE}` };
+  return p;
+}
+export const UNVERIFIED_CLAUSE = " · unverified: Spotify couldn't confirm it";
+
+function sourceLineOf(log: RunLog, index: number): Provenance | null {
   if (!log.sources || !isIndex(index)) return null;
   const src = log.sources.find((s) => s.index === index);
   if (!src) return null;
@@ -1072,49 +758,30 @@ export function sourceLine(log: RunLog, index: number): Provenance | null {
 // to the take that wrote them). `artist` is the card's, used when the log's
 // own write is missing.
 export function provenanceOf(logs: RunLog[], key: string, artist: string): Provenance | null {
+  const found = writerOf(logs, key);
+  if (!found) return null;
+  const { log, index } = found;
+  const withArtist =
+    log.writes.some((w) => w.index === index) || !artist
+      ? log
+      : { ...log, writes: [...log.writes, { index, artist, title: "", at: 0 }] };
+  return sourceLine(withArtist, index);
+}
+
+// The take that wrote the song now keyed `key`, and its place in that take
+// (2026-11-29: shared with plainRun.ts's one-line "where it came from").
+export function writerOf(logs: RunLog[], key: string): { log: RunLog; index: number } | null {
+  if (!Array.isArray(logs) || typeof key !== "string") return null;
   for (let i = logs.length - 1; i >= 0; i--) {
-    const log = logs[i]!;
+    const log = logs[i];
+    if (!log || !Array.isArray(log.trackKeys)) continue;
     const index = log.trackKeys.indexOf(key);
     if (index === -1) continue;
-    const wrote = log.kind === "make" ? true : log.changed.includes(index);
+    const wrote = log.kind === "make" ? true : Array.isArray(log.changed) && log.changed.includes(index);
     if (!wrote) continue;
-    const withArtist =
-      log.writes.some((w) => w.index === index) || !artist
-        ? log
-        : { ...log, writes: [...log.writes, { index, artist, title: "", at: 0 }] };
-    return sourceLine(withArtist, index);
+    return { log, index };
   }
   return null;
-}
-
-// ── the words (2026-11-29, second pass): every string the panel prints
-// about a run is made here, so one test can feed them hostile logs ──
-
-// "the model 20.1s over 3 calls" — null when the server reported no calls
-function modelPhrase(log: RunLog, now?: number): string | null {
-  const ms = modelMs(log, now);
-  if (ms === null) return null;
-  return `the model ${formatSeconds(ms)} over ${plural(callsOf(log).length, "call", "calls")}`;
-}
-// "Spotify: 11 searches, 640 ms summed · 8 checked in 150 ms · 1 unverified"
-function spotifyPhrase(log: RunLog): string {
-  const parts: string[] = [];
-  const n = log.searchCount;
-  const sp = spotifySearchMs(log);
-  if (n === 0) parts.push("no searches");
-  // 2026-11-29: the calls' durations added up — two run at once, so this is
-  // not a share of the total and must not read as one ("summed")
-  else
-    parts.push(
-      sp !== null
-        ? `Spotify: ${plural(n, "search", "searches")}, ${formatSeconds(sp)} summed`
-        : plural(n, "search", "searches")
-    );
-  const c = checkMs(log);
-  if (c !== null) parts.push(`${log.checks.length} checked in ${formatSeconds(c)}`);
-  const missed = log.checks.filter((x) => !x.resolved).length;
-  if (missed) parts.push(`${missed} unverified`);
-  return parts.join(" · ");
 }
 
 // how a halted run ended, in the words its spine and Notice use
@@ -1122,287 +789,4 @@ export function endWord(log: Pick<RunLog, "status" | "cause">): string {
   if (log.status === "stopped") return "Stopped";
   if (log.status === "failed") return log.cause === "deadline" ? "Timed out" : "Failed";
   return "Finished";
-}
-
-// The record's two default readout lines: the total, the model's share,
-// then Spotify's. The figures are each labelled and never summed: the model
-// and Spotify take turns, but searches overlap one another, and the server
-// and network take the rest.
-export function recordReadout(log: RunLog): [string, string] {
-  const total = `${formatAt(log.totalMs ?? lastMarkAt(log))} in all`;
-  const model = modelPhrase(log);
-  return [model ? `${total} · ${model}` : total, spotifyPhrase(log)];
-}
-
-// "11 searches · 3 model calls" (the phone's record line)
-export function searchSentence(log: RunLog): string {
-  const n = log.searchCount;
-  const searches = n === 0 ? "No searches" : plural(n, "search", "searches");
-  const calls = callsOf(log).length || log.rounds || 0;
-  return calls ? `${searches} · ${plural(calls, "model call", "model calls")}` : searches;
-}
-
-// A run's two default readout lines (enhance-never-gate: the chart's one text
-// window says the run's story with nothing hovered). `finishing`: `done`
-// arrived and the sleeve is putting its marks down one at a time.
-export function defaultReadout(log: RunLog, opts: { finishing?: boolean; now?: number } = {}): [string, string] {
-  // `done` has arrived (the log is a record now) while the sleeve still puts
-  // its marks down: the check's one fact, stated once, plainly (L6)
-  if (opts.finishing && log.checks.length && log.status !== "stopped" && log.status !== "failed") {
-    return [`${log.checks.length} checked in ${formatSeconds(checkMs(log))} — shown on the card one at a time`, recordReadout(log)[0]];
-  }
-  if (log.status === "running") {
-    const running = modelPhrase(log, opts.now);
-    const second = running ? cap(running) + (log.searchCount ? ` · ${plural(log.searchCount, "search", "searches")}` : "") : "";
-    const latest = latestEvent(log);
-    if (latest) return [latest, second];
-    if (log.marks.seedAt !== null && log.marks.curateAt === null) return ["Reading your playlist…", ""];
-    return ["Waiting for the model's first answer…", ""];
-  }
-  if (log.status === "stopped" || log.status === "failed") {
-    const w = log.writes.length;
-    const checked = log.checks.length;
-    const what =
-      log.kind !== "make"
-        ? "the card is unchanged"
-        : w === 0
-          ? "no songs written"
-          : `${w} of 8 written, ${checked ? `${checked} checked` : "nothing checked"}`;
-    const open = openCall(log);
-    const during = open ? `model call ${open.n} was still going` : null;
-    const model = modelPhrase(log);
-    const second = [during, model && !open ? cap(model) : null, !open ? spotifyPhrase(log) : null].filter(Boolean).join(" · ");
-    return [`${endWord(log)} at ${formatAt(log.totalMs ?? lastMarkAt(log))} — ${what}`, cap(second)];
-  }
-  return recordReadout(log);
-}
-
-// "Latest: …": the newest event on the timeline
-function latestEvent(log: RunLog): string | null {
-  let best: { t: number; text: string } | null = null;
-  const see = (t: number, text: string) => {
-    if (!best || t >= best.t) best = { t, text };
-  };
-  for (const c of callsOf(log)) {
-    see(c.at, `Latest: model call ${c.n} started at ${formatAt(c.at)}`);
-    if (c.doneAt !== null)
-      see(
-        c.doneAt,
-        `Latest: model call ${c.n} answered in ${formatSeconds(c.doneAt - c.at)}` +
-          (c.committed ? " with the card" : c.searches ? `, asking for ${plural(c.searches, "search", "searches")}` : "")
-      );
-  }
-  for (const s of log.searches) {
-    if (s.doneAt === null) continue;
-    see(s.doneAt, `Latest: Spotify answered ${quote(s.query || `search ${s.id}`)} at ${formatAt(s.doneAt)}`);
-  }
-  for (const w of log.writes)
-    see(w.at, `Latest: ${log.kind === "make" ? "wrote" : "rewrote"} ${songNumber(w.index)} ${songName(w)}`);
-  if (log.checks.length) {
-    const t = Math.max(...log.checks.map((c) => c.at));
-    // no number: the sleeve paces the marks, and its count is the one on screen
-    see(t, "Latest: checking the songs on Spotify");
-  }
-  return (best as { t: number; text: string } | null)?.text ?? null;
-}
-
-const OUTCOME_LINE = {
-  budget: "refused: the run's search allowance was used up",
-  "repeat-cap": "refused: the run's repeat searches were used up",
-  failed: "Spotify didn't answer",
-  quota: "Spotify's daily limit ran out",
-} as const;
-
-// "10 → 04 06" / "10 → none" / "10" (live) / "searching…" / "refused" — the
-// search list's last column, under its header "results → songs" (T11: the
-// count stays on the finished card beside what it led to)
-export function yieldText(log: RunLog, s: LoggedSearch, position: (i: number) => string = songNumber): string {
-  if (s.outcome === "budget" || s.outcome === "repeat-cap") return "refused";
-  if (s.outcome === "failed" || s.outcome === "quota") return "no answer";
-  if (s.doneAt === null) return log.status === "running" ? "searching…" : "no answer";
-  const n = fin(s.count);
-  const found = n !== null ? String(n) : "";
-  if (!log.sources) return found;
-  const made = yieldsOf(log, s.id).map((i) => safePos(position, i));
-  return `${found}${found ? " " : ""}→ ${made.length ? made.join(" ") : "none"}`;
-}
-const safePos = (position: (i: number) => string, i: number) => {
-  const p = position(i);
-  return typeof p === "string" && /^\d\d$/.test(p) ? p : songNumber(i);
-};
-
-// The readout for one event on the chart (or a bundle of searches).
-export function eventReadout(
-  log: RunLog,
-  ref: TraceEventRef,
-  label?: (index: number) => string | null,
-  bundle?: number[]
-): [string, string] {
-  const pos = (i: number) => safePos((j) => (label?.(j) ?? songNumber(j)).slice(0, 2), i);
-  if (ref.lane === "model") {
-    const calls = callsOf(log);
-    const c = calls.find((x) => x.n === ref.n);
-    if (!c) return ["", ""];
-    const end = endOf(log);
-    const open = c.doneAt === null;
-    const dur = formatSeconds(callEnd(c, end) - c.at);
-    const head = `Model call ${c.n} · ${dur}${open ? (log.status === "running" ? " so far" : "") : ""}`;
-    const span = `${formatAt(c.at)} → ${open ? (log.status === "running" ? "now" : formatAt(end)) : formatAt(c.doneAt)}`;
-    let what: string;
-    if (c.failed) what = "it failed — no answer came back";
-    else if (open) what = log.status === "running" ? "waiting for its answer" : `cut off: ${endWord(log).toLowerCase()} before it answered`;
-    else if (writingCalls(log).has(c.n)) {
-      const later = calls.some((x) => x.n > c.n && writingCalls(log).has(x.n));
-      what = later ? "wrote a card the check sent back" : `wrote the card (${plural(log.writes.length, "song", "songs")})`;
-    } else if (c.searches) what = `asked for ${plural(c.searches, "Spotify search", "Spotify searches")}`;
-    else what = "answered";
-    return [head, `${span} · ${what}`];
-  }
-  if (ref.lane === "search") {
-    const ids = bundle && bundle.length > 1 ? bundle : [ref.id];
-    if (ids.length > 1) {
-      const ss = ids.map((id) => log.searches.find((x) => x.id === id)).filter((x): x is LoggedSearch => !!x);
-      const cached = ss.filter((x) => x.cached).length;
-      const at = Math.min(...ss.map((x) => x.doneAt ?? x.at));
-      return [
-        `${ss.length} searches here: ${ss.map((x) => quote(x.query || `search ${x.id}`)).join(", ")}`,
-        `answered from ${formatAt(at)}${cached ? ` · ${cached} from the cache` : ""} · arrow keys step through each`,
-      ];
-    }
-    const s = log.searches.find((x) => x.id === ref.id);
-    if (!s) return ["", ""];
-    const head = [quote(s.query || `search ${s.id}`)];
-    const y = yieldText(log, s, pos);
-    if (y && s.outcome === "results") head.push(/→/.test(y) ? `${y.replace(/^(\d+) →/, "$1 results →")}` : `${y} results`);
-    const parts = [`asked at ${formatAt(s.at)}`];
-    if (s.outcome && s.outcome !== "results") parts.push(OUTCOME_LINE[s.outcome]);
-    else if (s.cached) parts.push("from the cache, no Spotify call");
-    else if (typeof s.callMs === "number") {
-      if (typeof s.waitMs === "number" && s.waitMs >= 50) parts.push(`waited ${formatSeconds(s.waitMs)} for a slot`);
-      parts.push(`Spotify took ${formatSeconds(s.callMs)}`);
-    } else if (s.doneAt !== null) parts.push(`answered at ${formatAt(s.doneAt)}`);
-    return [head.join(" · "), parts.join(" · ")];
-  }
-  if (ref.lane === "write") {
-    const w = log.writes.find((x) => x.index === ref.index);
-    if (!w) return ["", ""];
-    const name = label?.(w.index) ?? `${songNumber(w.index)} ${songName(w)}`;
-    const verb = log.kind === "make" ? "written" : "rewritten";
-    const src = sourceLine(log, w.index);
-    const tail = src ? src.line : log.status === "running" ? "where it came from is known when the run finishes" : "";
-    return [`${name}`, `${verb} at ${formatAt(w.at)}${tail ? ` · ${tail}` : ""}`];
-  }
-  const missed = log.checks.filter((c) => !c.resolved).map((c) => songNumber(c.index));
-  const found = log.checks.length - missed.length;
-  return [
-    `${log.checks.length} checked in ${formatSeconds(checkMs(log))} — ${found} found${
-      missed.length ? `, ${missed.length} unverified (${missed.join(", ")})` : ""
-    }`,
-    log.kind === "make"
-      ? "Spotify looked each song up; the card showed the results one at a time"
-      : "Spotify looked up each changed song",
-  ];
-}
-
-// the text equivalent of the chart: every event, from the same log
-export function eventRows(log: RunLog, label?: (index: number) => string | null): { t: number; kind: string; detail: string }[] {
-  const rows: { t: number; kind: string; detail: string }[] = [];
-  if (log.marks.seedAt !== null) rows.push({ t: log.marks.seedAt, kind: "Spotify", detail: "reading your playlist" });
-  for (const c of callsOf(log)) {
-    const [l1, l2] = eventReadout(log, { lane: "model", n: c.n }, label);
-    rows.push({ t: c.at, kind: "model", detail: `${l1}; ${l2}` });
-  }
-  for (const s of log.searches) {
-    const [l1, l2] = eventReadout(log, { lane: "search", id: s.id }, label);
-    rows.push({ t: s.at, kind: "Spotify search", detail: s.doneAt === null ? `${l1}; not answered` : `${l1}; ${l2}` });
-  }
-  for (const w of log.writes) {
-    const [l1, l2] = eventReadout(log, { lane: "write", index: w.index }, label);
-    rows.push({ t: w.at, kind: "song", detail: `${l1}; ${l2}` });
-  }
-  if (log.checks.length) {
-    const [l1] = eventReadout(log, { lane: "check" }, label);
-    rows.push({ t: eventTime(log, { lane: "check" }), kind: "Spotify check", detail: l1 });
-  }
-  if (log.status !== "running" && log.totalMs !== null)
-    rows.push({ t: log.totalMs, kind: "end", detail: endWord(log).toLowerCase() });
-  return rows.sort((a, b) => a.t - b.t);
-}
-
-// ── takes ──
-
-const positions = (ix: number[]) => ix.filter(isIndex).map((i) => songNumber(i)).join(", ");
-
-// what a take did, in a few words: "made" / "changed 02, 04" / "replaced 05"
-export function takeWhat(log: RunLog): string {
-  // a running take hasn't done it yet: say what it is doing, never a result
-  if (log.status === "running")
-    return log.kind === "make" ? "being made" : log.kind === "replace" ? "replacing a song" : "refining";
-  if (log.kind === "make") return "made from your prompt";
-  if (log.kind === "replace") return log.changed.length ? `replaced ${positions(log.changed)}` : "replaced a song";
-  return log.changed.length ? `changed ${positions(log.changed)}` : "rewrote the words";
-}
-
-// the one-line summary of a take (one take: the whole story; with the
-// per-take rows above it, only what the rows don't say)
-export function takeSummary(
-  log: RunLog,
-  opts: { current: boolean; undone: boolean; saved: boolean; currentTake?: number; rows?: boolean }
-): string {
-  const prefix = opts.current ? (opts.saved ? "Saved · " : "On the card · ") : "";
-  const t = `Take ${log.take}`;
-  if (opts.undone) return `${t} · undone — the card is back on take ${opts.currentTake ?? log.take - 1}`;
-  const ask = log.ask ? quote(log.ask) : "";
-  if (log.status === "running") {
-    const what = log.kind === "make" ? "being made" : ask || "replacing a song";
-    // with the rows above, the row already says it is live
-    return opts.rows ? `${t} · ${what}` : `${t} · ${what} · running`;
-  }
-  if (opts.rows) return `${prefix}${t}${log.kind !== "make" && ask ? ` · ${ask}` : ` · ${takeWhat(log)}`}`;
-  const total = formatAt(log.totalMs ?? lastMarkAt(log));
-  // the chart's readout under it gives the figures; this says which take
-  if (log.kind === "make") return `${prefix}${t} · made from your prompt in ${total}`;
-  if (log.kind === "replace") return `${prefix}${t} · ${takeWhat(log)} · ${total}`;
-  return `${prefix}${t} · ${ask ? `${ask} · ` : ""}${takeWhat(log)} · ${total}`;
-}
-
-// T9 (2026-11-29): one compact row per take on a SHARED scale, so takes
-// compare at a glance — the bar is the take's length, its solid parts the
-// model's calls. Returns geometry in fractions of the row's bar width.
-export interface TakeRow {
-  take: number;
-  total: string; // "22.8s" / "running"
-  what: string;
-  searches: string; // "11 searches"
-  frac: number; // the take's length on the shared scale, 0…1
-  calls: { a: number; b: number; writes: boolean }[]; // fractions of the shared scale
-}
-export function takeRows(logs: RunLog[], undone: number[] = []): TakeRow[] {
-  const lengths = logs.map((l) => endOf(l));
-  const scale = Math.max(1, ...lengths);
-  return logs.map((l, i) => {
-    const end = lengths[i]!;
-    const writing = writingCalls(l);
-    return {
-      take: l.take,
-      // "live" fits the narrow total column; "running" ran into the words
-      total: l.status === "running" ? "live" : undone.includes(l.take) ? "undone" : formatAt(end),
-      // the row's column is narrow: the make says only where it came from
-      what: l.kind === "make" && l.status !== "running" ? "from your prompt" : takeWhat(l),
-      searches: plural(l.searchCount, "search", "searches"),
-      frac: Math.min(1, end / scale),
-      calls: callsOf(l).map((c) => ({
-        a: Math.min(1, c.at / scale),
-        b: Math.min(1, callEnd(c, end) / scale),
-        writes: writing.has(c.n),
-      })),
-    };
-  });
-}
-
-// "Searches · 70 · 64 listed" when the server listed fewer than it ran (T7)
-export function searchesHeading(log: RunLog): string {
-  const n = log.searchCount;
-  const listed = log.searches.length;
-  return listed < n ? `Searches · ${n} · ${listed} listed` : `Searches · ${n}`;
 }

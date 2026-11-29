@@ -4,17 +4,21 @@ import { formatAt, formatClock } from "../runLog";
 
 // The run's status block (2026-11-29, design spec §A.1–A.2): what the curator
 // is doing (the headline: the phase only), how far it has got (the counts),
-// how long it has taken (the clock), and STOP on the same row — the control
+// how long it has taken (the clock, compact only), and STOP on the same row — the control
 // sits on the line whose state it changes. The flavour line goes under the
 // counts in its own voice (Georgia italic, StudioChatter "aside"), so it can
 // never be read as an event.
 //
 // variant "panel": the run panel's block on a laptop — the 32px disc, a 20px
-// headline, the clock and STOP. variant "compact": one 15px line and the
+// headline and STOP. variant "compact": one 15px line and the
 // aside, no disc, no STOP (the refine area, where REFINE itself turns into
 // STOP beside the input that started it).
 //
-// The clock is one clock (runLog.ts): floor(performance.now() − startedAt −
+// Panel: no clock (2026-11-29, the owner: the live line under the headline
+// already shows it is working; the open step list's header has the time).
+// STOP stays right-aligned — the headline takes the row's free width.
+//
+// Compact: the clock is one clock (runLog.ts): floor(performance.now() − startedAt −
 // skew) while the run goes; the moment it ends the same element shows the
 // run's total in tenths ("25.4s") — the frozen clock is replaced, never shown
 // beside the total, so the two can't disagree.
@@ -35,6 +39,10 @@ export interface RunStatusProps {
   disc?: boolean;
   // STOP's accessible name; a refine's says what it stops
   stopLabel?: string;
+  // panel (2026-11-29, level 1): the plain line of what is happening now
+  // (plainRun.ts liveLine), shown in the counts' place while the detail is
+  // closed — one line either way, so opening the detail moves nothing
+  live?: string;
 }
 
 // ticks at 4 Hz so the second flips within a quarter of the true moment; the
@@ -64,9 +72,11 @@ export default function RunStatus({
   headingRef,
   disc = true,
   stopLabel = "Stop making this mixtape",
+  live,
 }: RunStatusProps) {
   const frozen = frozenTotalMs !== null && frozenTotalMs !== undefined;
-  const elapsed = useClock(startedAt, skew, frozen);
+  // compact only: the panel shows no clock, so it doesn't tick either
+  const elapsed = useClock(variant === "compact" ? startedAt : null, skew, frozen);
   const clock = frozen ? formatAt(frozenTotalMs) : elapsed === null ? null : formatClock(elapsed);
 
   if (variant === "compact") {
@@ -92,11 +102,6 @@ export default function RunStatus({
         <h2 className="run-headline" tabIndex={-1} ref={headingRef}>
           {headline}
         </h2>
-        {clock && (
-          <span className="run-clock" aria-hidden>
-            {clock}
-          </span>
-        )}
         {onStop && (
           <button
             type="button"
@@ -109,7 +114,7 @@ export default function RunStatus({
           </button>
         )}
       </div>
-      <p className="run-counts">{counts}</p>
+      <p className={"run-counts" + (live ? " run-counts--live" : "")}>{live ?? counts}</p>
       {chatter && <StudioChatter pool={chatter} variant="aside" />}
     </div>
   );

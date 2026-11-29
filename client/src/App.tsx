@@ -1,15 +1,20 @@
 import { useEffect, useReducer, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { type MixCard } from "./types";
-import { cardTrackLabel, refinedLine, refinesBehind, reorderTracks, tracedKeys, verifiedCount } from "./card";
+import { cardTrackLabel, refinedLine, refinesBehind, reorderTracks, trackId, tracedKeys, verifiedCount } from "./card";
 import { SHOW_LOGS } from "./debug";
 import { loadCurrentCard, saveCurrentCard } from "./currentCard";
 import { nextTake, takesIdle, takesRun } from "./refineRun";
-import { provenanceOf, type Highlight } from "./runLog";
+import { UNVERIFIED_CLAUSE, provenanceOf, type Highlight } from "./runLog";
 import { SHARE_LINK_BY_HAND, START_OVER_CONFIRM } from "./messages";
+import { madeLine, songOrigin } from "./plainRun";
+import { readHoodOpen, writeHoodOpen } from "./underTheHood";
 
 // a getter, not a value: reading `window.sessionStorage` itself can throw
 // (blocked storage); currentCard.ts catches that
 const tabStorage = () => window.sessionStorage;
+// the run panel's "under the hood" choice lasts across visits on this browser
+const browserStorage = () => window.localStorage;
 import { startAnalytics } from "./analytics";
 import useSession from "./hooks/useSession";
 import useLatestShelf from "./hooks/useLatestShelf";
@@ -90,6 +95,21 @@ export default function App() {
   const [highlight, setHighlight] = useState<Highlight>(null);
   // the record tab the visitor picked; null → the take on the card
   const [shownChoice, setShownChoice] = useState<number | null>(null);
+  // The run panel's detail, "under the hood" (2026-11-29): closed by
+  // default, remembered per browser, one choice for the wait and the card
+  // alike — open it once and it stays open (underTheHood.ts).
+  const [hoodOpen, setHoodOpenState] = useState(() => readHoodOpen(browserStorage));
+  const setHoodOpen = (open: boolean) => {
+    setHoodOpenState(open);
+    writeHoodOpen(browserStorage, open);
+  };
+  // (2026-11-29) the refine box's status slot reserves its height only once
+  // a refine has started on this card: before that, a 90px hole sat under
+  // the box. From the first refine on it stays reserved, so status, outcome,
+  // undo and redo all swap in one slot and nothing under it moves again.
+  // Not tied to the detail being open: opening it would then move the
+  // control the visitor just clicked.
+  const [refineClaimed, setRefineClaimed] = useState(false);
   const [inputHint, setInputHint] = useState<string | null>(null);
   const [announce, setAnnounce] = useState(""); // screen-reader milestones
   // the composer's Mixtape · Jam toggle (shown only when the server offers
@@ -193,6 +213,8 @@ export default function App() {
     limited,
   });
 
+  if (!refineClaimed && card && (refine.adjusting || refine.outcome || refine.error)) setRefineClaimed(true);
+
   // the record's tab follows the card: a new take, an undo or a running
   // refine shows that take again, whatever was picked before
   useEffect(() => setShownChoice(null), [takes.current, refine.adjusting]);
@@ -218,6 +240,7 @@ export default function App() {
     dispatchTakes({ type: "reset" });
     setHighlight(null);
     setShownChoice(null);
+    setRefineClaimed(false);
   };
 
   // the composer's MAKE THE MIXTAPE; not while a refine is in flight (the
@@ -267,11 +290,11 @@ export default function App() {
 
   // TRY AGAIN on the halted screen (2026-11-29, panel round 3 R3): the
   // composer moves out of the halted panel as the wait starts, so the button
-  // that had focus is gone and focus fell to <body>. GeneratingProgress is
-  // keyed by the run (below), so a new run mounts it afresh and its own
-  // mount effect puts focus on the status headline (a laptop's mixtape). Where
-  // that effect doesn't (a jam run, a phone), focus goes to STOP, which is
-  // the composer's own button there.
+  // that had focus is gone and focus fell to <body>. GeneratingProgress puts
+  // focus on the status headline once per run (its effect is keyed on the
+  // run's clock origin; a laptop's mixtape). Where that effect doesn't (a
+  // jam run, a phone), focus goes to STOP, which is the composer's own
+  // button there.
   const lastScreen = useRef(screen);
   useEffect(() => {
     const from = lastScreen.current;
@@ -337,9 +360,35 @@ export default function App() {
   const shownTake = shownChoice ?? (refine.run ? refine.run.take : takes.current);
   const traced = tracedKeys(recordRuns, highlight);
   const refined = refinedLine(refinesBehind(takes.runs, takes.current, takes.parents));
-  const rowProvenance = (key: string, artist: string) => provenanceOf(takes.runs, key, artist)?.line ?? null;
+  // a card row's hidden description; the row adds what "unverified" means
+  // itself, so the line's own unverified clause would say it twice
+  const rowProvenance = (key: string, artist: string) => {
+    const line = provenanceOf(takes.runs, key, artist)?.line ?? null;
+    return line?.endsWith(UNVERIFIED_CLAUSE) ? line.slice(0, -UNVERIFIED_CLAUSE.length) : line;
+  };
+  // level 1 beside the card (plainRun.ts): the take on the card in one line,
+  // and — while a card row is hovered or focused — where that song came
+  // from, in the same place, open or closed (the open step list lights the
+  // query and the step; this line says the rank in words).
+  const numbered = takes.runs.length > 1;
+  // never "Take 2 made in…": the card's stamp and the refine's outcome
+  // already say which take it is (2026-11-29 deletion pass)
+  const made = madeLine(
+    takes.runs.find((r) => r.take === takes.current),
+    { numbered: false }
+  );
+  const hovered = card && highlight?.kind === "track" ? highlight.key : null;
+  const hoverLine = hovered
+    ? songOrigin(takes.runs, hovered, card?.tracks.find((t) => trackId(t) === hovered) ?? null, {
+        numbered,
+        currentTake: takes.current,
+      })
+    : null;
   // a card row's hover or focus lights its search; leaving clears it
-  const onRowTrace = (key: string | null) => setHighlight(key ? { kind: "track", key } : null);
+  // flushSync (2026-11-29): a pointer enter is a "continuous" event, so React
+  // rendered the highlight a frame late (~12ms, measured); the linked hover
+  // must land in the next frame
+  const onRowTrace = (key: string | null) => flushSync(() => setHighlight(key ? { kind: "track", key } : null));
 
   return (
     // data-screen: which of the four screens is up (spec §0.1). data-busy
@@ -376,8 +425,9 @@ export default function App() {
 
         {(screen === "wait" || screen === "halted") && (
           <GeneratingProgress
-            // one mount per run: TRY AGAIN's new run starts it afresh (R3)
-            key={gen.startedAt ?? "none"}
+            // not keyed by the run (2026-11-29): a remount per run replayed
+            // the sleeve's deal-in on TRY AGAIN, over the sleeve already
+            // there; it focuses the new run's headline itself (R3)
             stage={gen.stage}
             logTracks={gen.logTracks}
             submitted={gen.submitted}
@@ -401,6 +451,9 @@ export default function App() {
             highlight={highlight}
             onHighlight={setHighlight}
             limited={limited}
+            hoodOpen={hoodOpen}
+            onHoodOpen={setHoodOpen}
+            isOwner={isOwner}
           />
         )}
 
@@ -491,6 +544,7 @@ export default function App() {
               className="card-side"
               data-saved={save.playlistUrl ? "" : undefined}
               data-jam={card.mode === "jam" ? "" : undefined}
+              data-slot={refineClaimed ? "" : undefined}
             >
               {/* second chance: refine the card in place — only in the
                   editable window, same gating as drag-to-reorder */}
@@ -631,6 +685,11 @@ export default function App() {
                   // a running refine's clock: the trace's now-line moves on
                   // its own between events (R1, 2026-11-29)
                   startedAt={refine.startedAt ?? undefined}
+                  hoodOpen={hoodOpen}
+                  onHoodOpen={setHoodOpen}
+                  made={made}
+                  hoverLine={hoverLine}
+                  isOwner={isOwner}
                 />
               </div>
             </div>

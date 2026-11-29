@@ -42,6 +42,7 @@ import SaveDock from "./components/SaveDock";
 import PressedPanel from "./components/PressedPanel";
 import ShareButton from "./components/ShareButton";
 import LogConsole from "./components/LogConsole";
+import Thread from "./components/Thread";
 import RunPanel from "./components/RunPanel";
 
 // The one screen, as a composition root: it owns what several concerns
@@ -702,6 +703,9 @@ export default function App() {
           A permanent "logs" pill reads as part of the product to a first-time
           visitor, so it only renders in dev or behind ?debug. */}
       {SHOW_LOGS && <LogConsole />}
+
+      {/* the thread (Stage C): a laptop's line from a card row to its search; one line to remove */}
+      <Thread log={card ? (recordRuns.find((r) => r.take === shownTake) ?? recordRuns[recordRuns.length - 1] ?? null) : (gen.run ?? null)} highlight={highlight} hoodOpen={hoodOpen} />
     </div>
   );
 }

@@ -190,8 +190,9 @@ export default function RunPanel(props: RunPanelProps) {
   // "6 steps", plain text beside the control (the design brief allows it)
   const stepCount = log ? runSteps(log).steps.filter((x) => x.n !== null).length : 0;
 
-  // level 2's one control: on a laptop the sheet's full-width strip, under
-  // its head so it never moves; a phone's record keeps today's toggle
+  // level 2's one control: on a laptop the sheet's full-width strip (the
+  // foot of a folded sheet, under the head of an open one; the closed wait's
+  // strip moves down as lookups arrive); a phone's record keeps today's toggle
   const toggle = (place: "wait" | "halted" | "record") =>
     onHoodOpen && (
       <HoodToggle
@@ -249,10 +250,11 @@ export default function RunPanel(props: RunPanelProps) {
                 closed view), in a tape counter's window */}
             {hoodOpen && log && <Counter log={log} startedAt={startedAt ?? null} />}
           </div>
-          {toggle("wait")}
           {/* level 1: what it has looked up, the queries only, newest last,
               like someone flipping through records. Open, the step list
-              below says it with its figures. */}
+              below says it with its figures. Closed, it sits ABOVE the
+              strip, which is then the sheet's foot (as on the folded card
+              sheet) — under the strip it read as the strip's opened content */}
           {!hoodOpen && (
             <section className="run-plain run-lookups">
               <h4 className="run-lookups-label">Searched Spotify for</h4>
@@ -270,6 +272,7 @@ export default function RunPanel(props: RunPanelProps) {
               )}
             </section>
           )}
+          {toggle("wait")}
           {region(steps())}
         </div>
       </div>

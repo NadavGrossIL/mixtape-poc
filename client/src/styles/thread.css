@@ -1,0 +1,71 @@
+/* The thread (2026-11-30, Stage C; components/Thread.tsx): one fixed SVG
+   over the page, a laptop only. The card's ink with a paper halo, so it
+   reads on the wall, on the card and on the kraft sheet alike. */
+.thread {
+  display: none;
+}
+@media (min-width: 1120px) {
+  .thread {
+    display: block;
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    z-index: 5;
+    pointer-events: none;
+    overflow: visible;
+  }
+  .thread path {
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .thread-halo {
+    stroke: var(--paper);
+    stroke-width: 5;
+    stroke-opacity: 0.85;
+  }
+  .thread-ink {
+    stroke: var(--card-ink, var(--ink));
+    stroke-width: 2;
+  }
+  .thread-end {
+    fill: var(--card-ink, var(--ink));
+    stroke: var(--paper);
+    stroke-width: 1.5;
+  }
+  /* drawn in, row → search, 180ms; a roll call line the same */
+  .thread-line path {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    animation: thread-draw 180ms ease-out forwards;
+  }
+  .thread-line .thread-end {
+    opacity: 0;
+    animation: thread-end 120ms ease-out 120ms forwards;
+  }
+  .thread-line.is-static path,
+  .thread-line.is-static .thread-end {
+    animation: none;
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+@keyframes thread-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes thread-end {
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .thread-line path,
+  .thread-line .thread-end {
+    animation: none !important;
+    stroke-dashoffset: 0 !important;
+    opacity: 1 !important;
+  }
+}

@@ -198,6 +198,7 @@ export default function TrackList({
               onOpenLink={() => onOpenLink?.(i, t)}
               onClearNow={onClearNow}
               traced={traced.includes(trackId(t))}
+              traceKey={trackId(t)}
               onTrace={onTrace ? (on) => onTrace(on ? trackId(t) : null) : undefined}
               provenance={provenanceOf?.(trackId(t), t.artist) ?? null}
             />

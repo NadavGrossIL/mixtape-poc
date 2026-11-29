@@ -63,12 +63,13 @@ interface TrackRowProps {
   // scroll, no focus move.
   traced?: boolean;
   onTrace?: (on: boolean) => void;
+  traceKey?: string; // the row's trackId, for the thread (Thread.tsx) to find it
   // where the song came from, for a screen reader (runLog.ts provenanceOf);
   // the card itself shows nothing new per row
   provenance?: string | null;
 }
 
-export default function TrackRow({ id, t, index, accentInk, editable, adjusting, replacing, fresh, incoming, was, href, justDragged, onSwap, jam, now, onOpenLink, onClearNow, traced = false, onTrace, provenance = null }: TrackRowProps) {
+export default function TrackRow({ id, t, index, accentInk, editable, adjusting, replacing, fresh, incoming, was, href, justDragged, onSwap, jam, now, onOpenLink, onClearNow, traced = false, onTrace, traceKey, provenance = null }: TrackRowProps) {
   const descId = useId();
   // Display titles (displayTitle.ts): release furniture like "- Remastered
   // 2013" goes, Spotify's own title stays in the tooltip, the href and
@@ -159,6 +160,7 @@ export default function TrackRow({ id, t, index, accentInk, editable, adjusting,
         (now === "now" ? " jam-now" : "") +
         (traced ? " is-traced" : "")
       }
+      data-trace-key={traceKey}
       onPointerEnter={onTrace ? () => onTrace(true) : undefined}
       onPointerLeave={onTrace ? () => onTrace(false) : undefined}
       onFocus={onTrace ? () => onTrace(true) : undefined}

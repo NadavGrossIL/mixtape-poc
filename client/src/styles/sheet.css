@@ -89,12 +89,12 @@
   .sheet--record .sheet-head {
     display: block;
   }
-  /* top-aligned: the line reads first, the slot's spare height sits
-     between it and the strip as the head's own space */
+  /* the slot keeps its height (a refine must move nothing); a single line
+     sits in its vertical centre, two lines fill it */
   .sheet .run-made-line {
     min-height: 44px;
     max-height: 44px;
-    align-items: flex-start;
+    align-items: center;
     color: var(--sheet-ink);
     font-size: 15px;
     line-height: 22px;
@@ -169,8 +169,8 @@
     font-size: 14px;
   }
 
-  /* ── the control strip: a tinted band of the paper itself, full bleed,
-     directly under the head so it never moves ── */
+  /* ── the control strip: a tinted band of the paper itself, full bleed;
+     under the head when open, the sheet's foot when folded ── */
   .sheet .sheet-strip {
     display: flex;
     justify-content: space-between;
@@ -192,11 +192,12 @@
     text-decoration: none;
     cursor: pointer;
   }
-  /* folded: the strip is the sheet's foot */
-  .sheet:not(.sheet--live):has(> .hood[hidden]) {
+  /* folded: the strip is the sheet's foot (the closed wait included: its
+     plain lookups sit above the strip, never under it as if opened) */
+  .sheet:has(> .hood[hidden]) {
     padding-bottom: 0;
   }
-  .sheet:not(.sheet--live):has(> .hood[hidden]) > .sheet-strip {
+  .sheet:has(> .hood[hidden]) > .sheet-strip {
     border-bottom: 0;
     border-radius: 0 0 2px 2px;
   }

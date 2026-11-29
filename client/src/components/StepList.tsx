@@ -149,6 +149,7 @@ export default function StepList({
                           key={q.id}
                           className={"step-q" + (lit ? " is-lit" : "") + (q.pending ? " is-pending" : "")}
                           tabIndex={0}
+                          data-search-id={q.id}
                           onPointerEnter={() => lightQuery(q.id)}
                           onFocus={() => lightQuery(q.id)}
                           onBlur={(e) => {

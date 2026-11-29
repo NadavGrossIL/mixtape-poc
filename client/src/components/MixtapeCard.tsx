@@ -10,11 +10,15 @@ import { cardFacts, type MixCard, type Track } from "../types";
 // legend, the sortable track list and the footer. `saved` is "a playlist
 // was pressed from it" (the legend's wording). It focuses its own title
 // when it mounts, which is when a card arrives.
+// a card nothing was refined on (the share page, a restored card)
+const NO_FRESH: string[] = [];
+
 export default function MixtapeCard({
   card,
   editable,
   adjusting,
   swapping,
+  fresh = NO_FRESH,
   saved,
   onReorder,
   onSwap,
@@ -25,6 +29,8 @@ export default function MixtapeCard({
   editable: boolean;
   adjusting: boolean;
   swapping: number | null;
+  // the songs the last refine or replace put on the card (useRefine)
+  fresh?: string[];
   saved: boolean;
   onReorder: (activeId: string, overId: string) => void;
   onSwap: (i: number, t: Track) => void;
@@ -164,6 +170,7 @@ export default function MixtapeCard({
           editable={editable}
           adjusting={adjusting}
           swapping={swapping}
+          fresh={fresh}
           onReorder={onReorder}
           onSwap={onSwap}
           // the card's own mode, not the composer's toggle

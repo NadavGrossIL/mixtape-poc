@@ -9,6 +9,7 @@ import {
   streamFailure,
 } from "../runFailure";
 import { refineIdle, refineRun } from "../refineRun";
+import { changedTrackIds, positionsOf } from "../card";
 import { track } from "../analytics";
 
 // Second-chance refine: the refine box's text, the refine run (its stage,
@@ -19,6 +20,10 @@ import { track } from "../analytics";
 // `onCard`. `blocked` is the other runs' half of the guard (a mixtape
 // being made or saved); generate and "make another one" call `reset`.
 export type Refine = ReturnType<typeof useRefine>;
+
+// one empty list each, so a card with nothing new gets the same props every render
+const NO_IDS: string[] = [];
+const NO_POSITIONS: number[] = [];
 
 export default function useRefine({
   card,
@@ -104,7 +109,7 @@ export default function useRefine({
       );
       track("refine_done", { kind, changes: changeCount });
       onCard(doneCard);
-      dispatch({ type: "succeeded" });
+      dispatch({ type: "succeeded", ids: changedTrackIds(card, doneCard) });
     } catch (e) {
       // worded and announced apart from generate's on purpose: a refine
       // announces only a cap
@@ -112,7 +117,8 @@ export default function useRefine({
       track(failure.kind === "aborted" ? "refine_stopped" : "refine_failed", { kind, reason: failure.kind });
       switch (failure.kind) {
         case "aborted":
-          announce("Stopped.");
+          announce("Stopped. Nothing changed.");
+          dispatch({ type: "stopped" });
           break;
         case "cap":
           dispatch({
@@ -173,7 +179,18 @@ export default function useRefine({
     );
   };
 
+  // The last refine, as the card shows it. `fresh` marks its songs "new";
+  // `changedAt` is where they sit now, for the line under the refine box.
+  const changed = state.outcome?.kind === "changed" ? state.outcome : null;
+  const fresh = changed?.ids ?? NO_IDS;
+  const changedAt = card && changed ? positionsOf(card, changed.ids) : NO_POSITIONS;
+
   return {
+    stopped: state.outcome?.kind === "stopped",
+    fresh,
+    changedAt,
+    // the last refine went through (it may have changed only the words)
+    changed: Boolean(changed),
     text: state.text,
     setText: (text: string) => dispatch({ type: "textChanged", text }),
     adjusting: state.adjusting,

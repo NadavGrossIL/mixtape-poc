@@ -16,7 +16,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import TrackRow from "./TrackRow";
-import { sortableId, spotifySearchUrl } from "../card";
+import { sortableId, spotifySearchUrl, trackId } from "../card";
 import { type Track } from "../types";
 
 // On a touch screen only the row's grip (⋮⋮) drags, and at once, after 4px
@@ -59,6 +59,7 @@ export default function TrackList({
   editable,
   adjusting,
   swapping,
+  fresh,
   onReorder,
   onSwap,
   jam,
@@ -72,6 +73,8 @@ export default function TrackList({
   editable: boolean;
   adjusting: boolean;
   swapping: number | null;
+  // identities (card.ts trackId) of the songs the last refine put here
+  fresh: string[];
   onReorder: (activeId: string, overId: string) => void;
   onSwap: (i: number, t: Track) => void;
   // a jam card: every row gets its play-this-song links
@@ -158,6 +161,7 @@ export default function TrackList({
               editable={editable}
               adjusting={adjusting}
               replacing={swapping === i}
+              fresh={fresh.includes(trackId(t))}
               href={
                 t.resolved && t.spotifyUrl ? t.spotifyUrl : spotifySearchUrl(t)
               }

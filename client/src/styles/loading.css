@@ -17,14 +17,50 @@
 /* the black groove colours below are deliberately NOT tokenized: a record
    is black on any wall. Only the centre label and rim follow --accent. */
 .spinner-disc {
-  width: 56px;
-  height: 56px;
+  /* 88px: at 56 it was a favicon above 450px of empty wall on a laptop, for
+     the whole wait. The gradient stops scale with it. */
+  width: 88px;
+  height: 88px;
   border-radius: 50%;
   background:
-    radial-gradient(circle at 50% 16%, rgba(233, 232, 222, 0.55) 0 2px, transparent 3px),
-    radial-gradient(circle, var(--accent) 0 8px, #0a100e 8px 10px, transparent 10px),
+    radial-gradient(circle at 50% 16%, rgba(233, 232, 222, 0.55) 0 3px, transparent 4px),
+    radial-gradient(circle, var(--accent) 0 13px, #0a100e 13px 16px, transparent 16px),
     repeating-radial-gradient(circle, #0a100e 0 2px, #22312c 2px 4px);
   border: 2px solid var(--accent);
+}
+
+/* the disc's caption: the chatter and how long this takes, centred under the
+   disc and apart from the log, which holds only what really happened */
+.loading-caption {
+  margin-top: -12px; /* it belongs to the disc, not to the log below */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  text-align: center;
+}
+
+/* narrower here than the refine log's 460px: these lines are short, and a
+   wide box put its ruled left edge well off-centre under a centred disc */
+.loading .progress-log {
+  max-width: 380px;
+}
+
+.loading-caption .studio-chatter {
+  font-size: var(--fs-sm);
+  margin-bottom: 0;
+}
+
+.loading-eta {
+  font-family: "Space Mono", monospace;
+  font-size: var(--fs-2xs);
+  color: var(--ink-faint);
+}
+
+/* one thing the curator looked up: quieter than a song line, which is the
+   result; this is the work */
+.log-search {
+  color: var(--ink-dim);
 }
 
 /* the rotating chatter line: the first line of the generate and refine logs, in the

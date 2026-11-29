@@ -6,6 +6,8 @@ import test from "node:test";
 import assert from "node:assert";
 import {
   accentInkFor,
+  changedTrackIds,
+  positionsOf,
   reorderTracks,
   sortableId,
   spotifySearchUrl,
@@ -121,4 +123,31 @@ test("an unknown or legacy accent, or no card, falls back to ember", () => {
   assert.strictEqual(ember, "#a83a0a");
   assert.strictEqual(accentInkFor({ ...card([A]), accent: "sunset" }), ember);
   assert.strictEqual(accentInkFor({ ...card([A]), accent: "" }), ember);
+});
+
+// ── what a refine changed ──
+
+test("changedTrackIds names the songs that are new in their place, and nothing else", () => {
+  const X = t("x", "9");
+  const Y = t("y", "8");
+  assert.deepStrictEqual(changedTrackIds(card([A, B, C, D]), card([A, X, C, Y])), [
+    "spotify:track:x9",
+    "spotify:track:y8",
+  ]);
+  assert.deepStrictEqual(changedTrackIds(card([A, B]), card([A, B])), []);
+});
+
+test("an unverified replacement is named by artist and title", () => {
+  const U = t("u", "7", false);
+  assert.deepStrictEqual(changedTrackIds(card([A, B]), card([A, U])), ["u—7"]);
+});
+
+test("positionsOf follows the new songs through a reorder", () => {
+  const X = t("x", "9");
+  const after = card([A, X, C, D]);
+  const ids = changedTrackIds(card([A, B, C, D]), after);
+  assert.deepStrictEqual(positionsOf(after, ids), [1]);
+  const moved = reorderTracks(after, sortableId(X, 1), sortableId(D, 3));
+  assert.deepStrictEqual(positionsOf(moved, ids), [3]);
+  assert.deepStrictEqual(positionsOf(moved, []), []);
 });

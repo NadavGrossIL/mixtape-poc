@@ -38,6 +38,8 @@ interface TrackRowProps {
   editable: boolean;
   adjusting: boolean;
   replacing: boolean;
+  // the last refine or replace put this song here: it carries a "new" tag
+  fresh: boolean;
   href: string;
   justDragged: MutableRefObject<boolean>;
   onSwap: () => void;
@@ -50,7 +52,7 @@ interface TrackRowProps {
   onClearNow?: () => void;
 }
 
-export default function TrackRow({ id, t, index, accentInk, editable, adjusting, replacing, href, justDragged, onSwap, jam, now, onOpenLink, onClearNow }: TrackRowProps) {
+export default function TrackRow({ id, t, index, accentInk, editable, adjusting, replacing, fresh, href, justDragged, onSwap, jam, now, onOpenLink, onClearNow }: TrackRowProps) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
     useSortable({ id, disabled: !editable || adjusting });
 
@@ -208,11 +210,24 @@ export default function TrackRow({ id, t, index, accentInk, editable, adjusting,
               aria-describedby={editable ? attributes["aria-describedby"] : undefined}
               aria-label={`${t.artist} — ${t.title}${
                 t.resolved ? "" : ", unverified"
-              } (opens Spotify)`}
+              }${fresh ? ", new" : ""} (opens Spotify)`}
               onClick={openSong}
             >
               {t.artist} — {t.title}
             </a>
+          )}
+          {/* what the last refine changed, said on the row itself. In the
+              card's own ink, like the track number. aria-hidden: the song
+              link's label says it on a mixtape; a jam row's title is plain
+              text, so there the tag is read as it stands. */}
+          {fresh && (
+            <span
+              className="fresh-tag"
+              style={{ color: accentInk }}
+              aria-hidden={jam ? undefined : true}
+            >
+              new
+            </span>
           )}
         </div>
         {jam && (

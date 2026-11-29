@@ -98,6 +98,7 @@ export type GenerateStreamEvent =
   | ["seeding", { name?: string } | null]
   | ["seeded", { count: number; total: number } | null]
   | ["curating", { prompt?: string } | null]
+  | ["search", { query: string }]
   | ["track", { index: number; artist: string; title: string }]
   | ["curated", { count: number; title: string } | null]
   | ["resolving", { index: number; artist: string; title: string } | null]

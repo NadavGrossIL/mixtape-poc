@@ -97,6 +97,28 @@ const commits = () => {
   return { seen, onCommit: (attempt: number, gap: string | null) => void seen.push([attempt, gap]) };
 };
 
+test("onSearch hears each query the model asks for, before it is searched", async () => {
+  const { model } = script(says(search("rainy sunday"), search("nils frahm")), says(deliver()));
+  const spotify = catalog();
+  const heard: string[] = [];
+  const order: string[] = [];
+  await generateCard("rainy sunday", {
+    model,
+    search: async (q: string) => {
+      order.push(`search:${q}`);
+      return spotify.search(q);
+    },
+    owner: owner(),
+    onSearch: (q) => {
+      heard.push(q);
+      order.push(`heard:${q}`);
+    },
+  });
+  assert.deepEqual(heard.sort(), ["nils frahm", "rainy sunday"]);
+  // each query is reported before its own search runs
+  for (const q of heard) assert.ok(order.indexOf(`heard:${q}`) < order.indexOf(`search:${q}`));
+});
+
 test("a card accepted on the first delivery ends the run", async () => {
   const { model } = script(says(search("rainy sunday")), says(deliver()));
   const spotify = catalog();

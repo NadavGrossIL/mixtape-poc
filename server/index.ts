@@ -1124,6 +1124,11 @@ app.post("/api/generate/stream", sameOriginOnly, async (req, res) => {
       mode,
       onTrack: (index, t) =>
         sseSend(res, "track", { index, artist: t.artist, title: t.title }),
+      // What the agent is looking up, as it asks: the waiting screen's first
+      // real lines, seconds in, where it used to show nothing true until the
+      // card was being written. The query is the model's own words about the
+      // visitor's own prompt; capped so a runaway string cannot flood the stream.
+      onSearch: (query) => sseSend(res, "search", { query: String(query).slice(0, 80) }),
     });
     // The model answered: whatever /healthz remembered about the key is
     // stale. Cleared HERE, before resolution — a Spotify failure after this

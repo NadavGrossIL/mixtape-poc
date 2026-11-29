@@ -25,6 +25,9 @@ export interface GenerationState {
   // real progress, driven only by SSE events from the backend
   stage: Stage;
   logTracks: (LogTrack | undefined)[]; // sparse until every "track" lands
+  // what the curator has looked up on Spotify so far, oldest first: the
+  // waiting screen's first real lines, before any song is written
+  searches: string[];
   error: GenerationError | null;
   // bumps on every failure so the alert is scrolled into view even when the
   // same line lands twice in a row (a capped visitor pressing again);
@@ -36,6 +39,7 @@ export type GenerationAction =
   | { type: "started" }
   | { type: "seeding" }
   | { type: "stage"; stage: "curating" | "resolving" }
+  | { type: "search"; query: string }
   | { type: "track"; index: number; artist: string; title: string }
   | { type: "resolved"; index: number; resolved: boolean }
   | { type: "failed"; error: GenerationError }
@@ -45,6 +49,7 @@ export const generationIdle: GenerationState = {
   loading: false,
   stage: null,
   logTracks: [],
+  searches: [],
   error: null,
   errorTick: 0,
 };
@@ -52,12 +57,19 @@ export const generationIdle: GenerationState = {
 export function generationRun(state: GenerationState, action: GenerationAction): GenerationState {
   switch (action.type) {
     case "started":
-      return { ...state, loading: true, error: null, stage: null, logTracks: [] };
+      return { ...state, loading: true, error: null, stage: null, logTracks: [], searches: [] };
     case "seeding":
       return { ...state, stage: "seeding" };
     case "stage":
       // the same value twice is no change, as a useState setter would see it
       return state.stage === action.stage ? state : { ...state, stage: action.stage };
+    case "search": {
+      const query = action.query.trim();
+      // an empty query says nothing, and the model re-asking the same thing
+      // twice in a row is one line, not two
+      if (!query || state.searches.at(-1) === query) return state;
+      return { ...state, searches: [...state.searches, query] };
+    }
     case "track": {
       const next = [...state.logTracks];
       next[action.index] = { artist: action.artist, title: action.title };

@@ -26,6 +26,7 @@ test("started resets the stage, log and error, and keeps the tick", () => {
     loading: false,
     stage: "resolving",
     logTracks: [{ artist: "a", title: "t", resolved: true }],
+    searches: ["bon iver"],
     error: { message: "x", detail: "d", booked: true },
     errorTick: 4,
   };
@@ -34,6 +35,21 @@ test("started resets the stage, log and error, and keeps the tick", () => {
     loading: true,
     errorTick: 4,
   });
+});
+
+test("search appends what the curator looked up, in order", () => {
+  let s = generationRun(loading(), { type: "search", query: "bon iver flume" });
+  s = generationRun(s, { type: "search", query: " nils frahm says " });
+  assert.deepStrictEqual(s.searches, ["bon iver flume", "nils frahm says"]);
+});
+
+test("an empty search, or the same one twice in a row, is the same state", () => {
+  const s = generationRun(loading(), { type: "search", query: "bon iver" });
+  assert.strictEqual(generationRun(s, { type: "search", query: "bon iver" }), s);
+  assert.strictEqual(generationRun(s, { type: "search", query: "   " }), s);
+  // asked again later, after something else, it is a new line
+  const later = generationRun(generationRun(s, { type: "search", query: "x" }), { type: "search", query: "bon iver" });
+  assert.deepStrictEqual(later.searches, ["bon iver", "x", "bon iver"]);
 });
 
 test("seeding sets the stage", () => {

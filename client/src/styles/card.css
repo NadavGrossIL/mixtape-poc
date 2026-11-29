@@ -414,6 +414,56 @@
   max-width: 100%;
 }
 
+/* The save dock rides the bottom of the screen (below), and this panel sits
+   right above the dock's place in the page: scrolled or focused "into view"
+   by the browser's own minimum, the box and its log land exactly under the
+   dock. The margin is the dock's height, so into view means above it. */
+.refine-input,
+.refine-btn,
+.refine-log,
+.refine-outcome {
+  scroll-margin-bottom: 120px;
+}
+
+/* how the last refine ended: what changed, or "stopped". The log's type and
+   place, so the eye that watched the run finds it. */
+.refine-outcome {
+  width: 100%;
+  font-family: "Space Mono", monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+  color: var(--ink-dim);
+}
+
+/* "new": on a row, the song the last refine put there. A printed stamp in
+   the card's own ink (TrackRow sets the colour, the border follows it), small
+   enough to sit on the title's line. Above the title link's overlay only in
+   stacking, not in behaviour: it takes no pointer, so a click on it still
+   opens the song. */
+.fresh-tag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 5px 0;
+  font-family: "Space Mono", monospace;
+  font-size: var(--fs-2xs);
+  font-weight: 700;
+  letter-spacing: 1px;
+  line-height: 1.4;
+  text-transform: uppercase;
+  vertical-align: 2px;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+/* the same stamp quoted in the line under the refine box, on the wall */
+.fresh-tag--wall {
+  margin: 0 2px;
+  color: var(--ink);
+  vertical-align: 0;
+}
+
 /* per-track swap: quiet print furniture on the paper */
 /* "↻ replace" under the note, as quiet as a footnote: no box, the note's
    grey, ink and an underline on hover. A boxed button on all eight rows
@@ -642,7 +692,22 @@
 @media (min-width: 521px) {
   .save-dock {
     padding-top: 28px;
+  }
+  /* The fade is painted across the whole window, not just the 560px column.
+     On the strip itself it was a dark box exactly as wide as the card, with
+     square edges on the wall and a sliver of the tilted card showing beside
+     it (2026-11-29). left/width, not a transform: a transformed box loses
+     `fixed` and the gradient would scroll with it. */
+  .save-dock::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    top: 0;
+    bottom: 0;
+    left: calc(50% - 50vw);
+    width: 100vw;
     background: linear-gradient(to top, var(--shell-raised) 64px, transparent 104px) fixed;
+    pointer-events: none;
   }
 }
 

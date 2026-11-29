@@ -9,6 +9,23 @@ import type { Accent, MixCard, Track } from "./types.ts";
 // two entries resolving to the same URI, would collide.
 export const trackId = (t: Track) => t.spotifyUri || `${t.artist}—${t.title}`;
 
+// The songs a refine or a replace put on the card: the identity of every row
+// of `after` that is not the song `before` had in that place. Identities, not
+// positions, so the "new" mark follows its song when the card is reordered.
+export function changedTrackIds(before: MixCard, after: MixCard): string[] {
+  return after.tracks
+    .filter((t, i) => {
+      const was = before.tracks[i];
+      return !was || trackId(was) !== trackId(t);
+    })
+    .map(trackId);
+}
+
+// Where those songs sit on the card now (0-based), for "changed 02, 05".
+export function positionsOf(card: MixCard, ids: string[]): number[] {
+  return card.tracks.flatMap((t, i) => (ids.includes(trackId(t)) ? [i] : []));
+}
+
 // Sortable/key id, made unique by position. Computed from the card's current
 // order at render time — dnd-kit snapshots items at drag start, so ids stay
 // stable for the duration of a drag, and the positional suffix makes the

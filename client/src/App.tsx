@@ -316,6 +316,7 @@ export default function App() {
           <GeneratingProgress
             stage={gen.stage}
             logTracks={gen.logTracks}
+            searches={gen.searches}
             jam={jamMode && jam}
           />
         )}
@@ -328,6 +329,9 @@ export default function App() {
               editable={editable}
               adjusting={refine.adjusting}
               swapping={refine.swapping}
+              // only while the card can still be changed: on a saved
+              // card "new" explains nothing
+              fresh={editable ? refine.fresh : undefined}
               saved={Boolean(save.playlistUrl)}
               onReorder={reorderCard}
               onSwap={refine.swap}

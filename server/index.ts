@@ -971,7 +971,7 @@ app.get("/api/mixtape/:id", (req, res) => {
 });
 
 // Share a jam set without saving it to Spotify: its page at /m/<23-char id>.
-// Body: { title, vibe, uris } — the same inputs as the press, the uris the
+// Body: { title, vibe, uris, card? } — the same inputs as the press, the uris the
 // card's verified tracks in the order on screen. Only the curator's own copy
 // of the card is ever written (shareSetDecision, shares.ts); title and vibe
 // are the lookup key and nothing more. No model call and no Spotify call, so
@@ -1361,7 +1361,8 @@ app.post("/api/adjust/stream", sameOriginOnly, async (req, res) => {
 // HOST account, public, so it is shareable from birth and anyone can keep
 // it with one tap (+) in Spotify — no login, no allowlist. A caller who IS
 // connected also gets it followed into their own library right here (the
-// 0-tap save). Body: { title, uris, vibe? }. With Accept: text/event-stream the
+// 0-tap save). Body: { title, uris, vibe?, card? } (`card` only picks which
+// trusted version gets the share page — trustedCards.ts). With Accept: text/event-stream the
 // two real steps (creating → adding N) stream as SSE; else plain JSON.
 app.post("/api/playlist", sameOriginOnly, async (req, res) => {
   const { title } = req.body || {};

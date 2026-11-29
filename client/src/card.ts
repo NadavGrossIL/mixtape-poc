@@ -118,10 +118,16 @@ export function tracedKeys(runs: readonly RunLog[], h: Highlight): string[] {
   if (h.kind === "track") return [h.key];
   const log = runs.find((r) => r.take === h.take);
   if (!log?.sources) return [];
-  return log.sources
-    .filter((s) => s.source === "search" && s.from.includes(h.id))
-    .flatMap((s) => (log.trackKeys[s.index] ? [log.trackKeys[s.index]!] : []));
+  // a source whose index isn't a real song place, or whose `from` isn't a
+  // list, lights nothing (2026-11-29): an unchecked index is where the panel's
+  // "NaN" came from. Same rule as runLog.ts's yieldsOf.
+  const keys = log.sources
+    .filter((s) => s.source === "search" && isSongIndex(s.index) && Array.isArray(s.from) && s.from.includes(h.id))
+    .flatMap((s) => (typeof log.trackKeys[s.index] === "string" ? [log.trackKeys[s.index]!] : []));
+  return [...new Set(keys)];
 }
+
+const isSongIndex = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0 && v < 64;
 
 // The refine notes behind the card on screen, oldest first: the chain of
 // takes from take 1 to `current` (`parents`: each take's parent), refines

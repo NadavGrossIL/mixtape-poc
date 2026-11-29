@@ -151,24 +151,50 @@
 }
 
 /* ── the notice (Notice.tsx, 2026-11-29) ─────────────────────────
-   One message style for every failure, cap, stop and outcome. It replaced
-   three: small mono, the big serif "booked" cap line and a boxed banner —
-   a cap is a limit, the same size as any other message, in words. Tone is
-   the words and the left rule (none for a `done` outcome), never colour:
-   everything here sits on the clay shell, so only the cream band of inks
-   is available anyway. The owner-only detail line is the server's own
-   words, so a failure's real cause is never locked in a dashboard. */
+   One message style for every failure, cap, stop, note and outcome. It
+   replaced three: small mono, the big serif "booked" cap line and a boxed
+   banner — a cap is a limit, the same size as any other message, in words.
+   Since panel round 3 (L2) every tone is the same box: a mark in a fixed
+   20px column (✓ i ! – ■), the text beside it, one type scale and one
+   spacing. The mark's ring is the only thing a tone changes, and only in
+   ink weight — everything here sits on the clay shell, so only the cream
+   band of inks is available anyway. The owner-only detail line is the
+   server's own words, so a failure's real cause is never locked in a
+   dashboard. */
 .notice {
   width: 100%;
   text-align: left;
   font-family: "Space Grotesk", sans-serif;
-  border-left: 3px solid var(--accent-soft);
-  padding: 2px 0 2px 14px;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  column-gap: 10px;
+  align-items: start;
   overflow-wrap: break-word;
 }
-.notice--done {
-  border-left: none;
-  padding-left: 0;
+/* the tone's mark: a 20px ring on the title's first line (16px × 1.35 ≈
+   22px line box, so 1px down centres it) */
+.notice-mark {
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  border-radius: 50%;
+  border: 1.5px solid var(--accent-soft);
+  color: var(--ink);
+  font-family: "Space Grotesk", sans-serif;
+  font-weight: 700;
+  font-size: 12px;
+  line-height: 17px;
+  text-align: center;
+}
+.notice--done .notice-mark,
+.notice--info .notice-mark {
+  border-color: var(--ink-faint);
+}
+.notice--stopped .notice-mark {
+  font-size: 9px;
+}
+.notice-text {
+  min-width: 0;
 }
 /* focused only so a screen reader lands on it (focusKey); it is not a
    control, so no ring — after an Enter in the prompt the browser counts
@@ -200,13 +226,18 @@
   word-break: break-word;
 }
 .notice-actions {
-  margin-top: 12px;
+  margin-top: 10px;
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  align-items: center;
+  gap: 8px 10px;
+}
+/* a note beside the control it is about, in the actions row */
+.notice-actions .notice-aside {
+  margin: 0;
 }
 .notice-aside {
-  margin: 8px 0 0;
+  margin: 6px 0 0;
   font-size: var(--fs-base);
   line-height: 1.4;
   color: var(--ink-faint);

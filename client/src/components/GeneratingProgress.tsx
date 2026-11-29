@@ -56,7 +56,9 @@ export interface GeneratingProgressProps {
   submitted?: Submitted | null;
   // the older way in: the composer's text, which can change mid-run
   prompt?: string;
-  // a jam set is being made: no sleeve, its own chatter
+  // the Mixtape · Jam toggle: read only when the run didn't say its own
+  // mode (the run's `submitted.mode` wins, so a halted run keeps its skin
+  // when the toggle moves — R4)
   jam?: boolean;
   // useGeneration's run, clock origin, reveal and halt
   run: RunLog | null;
@@ -111,7 +113,7 @@ export default function GeneratingProgress({
   logTracks,
   submitted,
   prompt = "",
-  jam = false,
+  jam: jamToggle = false,
   run,
   startedAt,
   finishing,
@@ -127,8 +129,9 @@ export default function GeneratingProgress({
 }: GeneratingProgressProps) {
   const rows = Math.max(CARD_SLOTS, logTracks.length);
   const asked = submitted ?? { prompt: prompt.trim(), seed: null };
+  const jam = asked.mode ? asked.mode === "jam" : jamToggle;
   const searchCount = run?.searchCount ?? 0;
-  const progress = { stage, logTracks, searchCount, checks: run?.checks, submitted: asked, finishing };
+  const progress = { stage, logTracks, searchCount, submitted: asked, finishing, run };
   const phase = waitPhase(progress);
   // a jam set is a different card (taped paper, no spine): no sleeve for it
   const sleeve = !jam;
@@ -144,20 +147,27 @@ export default function GeneratingProgress({
 
   // Run start on a laptop: focus goes to the status headline (the panel's
   // h2), so the next Tab is STOP. Not for a jam run (its composer, with its
-  // STOP, stays where the focus was) and not on a phone.
+  // STOP, stays where the focus was) and not on a phone. Keyed on the run's
+  // clock origin, not on mount: TRY AGAIN on a halted screen starts a new
+  // run in this same component, and focus was left on <body> (R3).
   useEffect(() => {
-    if (!halted && sleeve && isDesk()) headingRef.current?.focus({ preventScroll: true });
-    // on mount only: a run starts with this screen
+    if (halted || !sleeve || !isDesk()) return;
+    // the composer that held focus may unmount in this same commit
+    const id = requestAnimationFrame(() => headingRef.current?.focus({ preventScroll: true }));
+    return () => cancelAnimationFrame(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [startedAt, halted === null]);
 
   const pool: ChatterPool = jam && (stage === null || stage === "curating") ? "jamming" : (stage ?? "reading");
 
   // ── the sleeve ──
+  // the same cause in the same words as the chart and the Notice (S3)
   const spine = halted
     ? halted.kind === "stopped"
       ? "STOPPED"
-      : "STOPPED BY AN ERROR"
+      : halted.cause === "deadline"
+        ? "TIMED OUT"
+        : "STOPPED BY AN ERROR"
     : SLEEVE[phase].spine;
   const eyebrow = halted ? `${written} OF ${rows} WRITTEN · NOT SAVED` : SLEEVE[phase].eyebrow;
   // rows a search on the chart produced (once `done` names them)
@@ -311,6 +321,7 @@ export default function GeneratingProgress({
       shownTake={run.take}
       status={halted ? undefined : status}
       onStop={sleeve ? onStop : undefined}
+      // the run is over once `done` arrives: STOP goes (S1)
       stopDisabled={finishing}
       startedAt={startedAt ?? undefined}
       highlight={highlight}

@@ -1,15 +1,18 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import StudioChatter from "./StudioChatter";
 import LogLine from "./LogLine";
 import Notice from "./Notice";
 import RunStatus from "./RunStatus";
 import { type Refine } from "../hooks/useRefine";
-import { takeNotice, UNDO_ASIDE } from "../messages";
+import { takeNotice, undoAside } from "../messages";
 
 // The refine box beside (laptop) or under (phone) the card: the input and
-// REFINE / STOP, then one of four things under it — the run's live status,
-// how the last refine ended (with undo or redo), its notice when it failed
-// or was stopped, or nothing. The only UI for useRefine, so it takes that
+// REFINE / STOP, then one slot under it that holds exactly one thing — the
+// run's live status, its notice when it failed or was stopped, how the last
+// refine ended (with undo or redo), or nothing. On a laptop the slot keeps
+// one height whichever it holds (card.css, 2026-11-29 panel round 3 L1), so
+// the record under it never moves when a refine starts, ends, is undone or
+// redone; only a failure with a long body grows it. The only UI for useRefine, so it takes that
 // hook's whole return value as one prop. `jam`: the card on screen is a jam
 // set, so the copy speaks to a circle of players.
 //
@@ -69,6 +72,9 @@ export default function RefinePanel({
   jam = false,
   hasTake = false,
   limited = true,
+  connected = false,
+  refineLimit = null,
+  disabled = false,
 }: {
   refine: Refine;
   jam?: boolean;
@@ -76,9 +82,17 @@ export default function RefinePanel({
   hasTake?: boolean;
   // the visitor has daily allowances: undo's aside says it still counts
   limited?: boolean;
+  // …toward a connected account's one total, not a guest's refines
+  connected?: boolean;
+  // a guest's daily refines, when the client knows the number (messages.ts
+  // undoAside: it is never guessed)
+  refineLimit?: number | null;
+  // a save is running: the box stays in its place, inert
+  disabled?: boolean;
 }) {
   const { stage, log, error, errorTick, adjusting, swapping, changedAt, outcome, run } = refine;
   const statusRef = useRef<HTMLDivElement | null>(null);
+  const noteId = useId();
   const desk = useDesk();
   // Only for a refine typed here. A row's own ↻ replace shows its work on
   // the row, where the visitor is looking: pulling the page down to this box
@@ -107,17 +121,26 @@ export default function RefinePanel({
           };
 
   // How the last refine ended (tone "done"; useRefine announced it once).
+  // Its control and the one note about it share a row (2026-11-29, panel
+  // round 3 L1/R5): the outcome is two lines tall at most, so it fits the
+  // slot the live status has, and the record under it stays put. The
+  // control names where it goes ("↶ Back to take 1"); its accessible name
+  // keeps the verb.
   const outcomeNotice = (() => {
     if (adjusting || !outcome) return null;
     if (outcome.kind === "undone") {
       return {
         content: takeNotice({ kind: "undone", backTo: outcome.parentTake }),
         actions: refine.redoable ? (
-          <button type="button" className="btn-ghost btn-ghost--text refine-redo" onClick={refine.redo}>
-            <span aria-hidden>↷</span> Redo — take {outcome.take} again
+          <button
+            type="button"
+            className="btn-ghost btn-ghost--text refine-redo"
+            onClick={refine.redo}
+            aria-label={`Redo — take ${outcome.take} again`}
+          >
+            <span aria-hidden>↷</span> Take {outcome.take} again
           </button>
         ) : null,
-        aside: undefined,
         moved: true,
       };
     }
@@ -129,17 +152,31 @@ export default function RefinePanel({
         : words
           ? takeNotice({ kind: "words", take: outcome.take })
           : takeNotice({ kind: "changed", take: outcome.take, positions: changedAt });
+    // said once, beside the control it is about: only after the refine
+    // itself, not after a redo; nothing for the owner
+    const note = refine.undoable && !outcome.redone ? undoAside({ limited, connected, refineLimit }) : undefined;
     return {
       content,
       // one level of undo, a real button that says where it goes back to
       // (refineRun.ts canUndo says when it is offered)
       actions: refine.undoable ? (
-        <button type="button" className="btn-ghost btn-ghost--text refine-undo" onClick={refine.undo}>
-          <span aria-hidden>↶</span> Undo — back to take {outcome.parentTake}
-        </button>
+        <>
+          <button
+            type="button"
+            className="btn-ghost btn-ghost--text refine-undo"
+            onClick={refine.undo}
+            aria-label={`Undo — back to take ${outcome.parentTake}`}
+            aria-describedby={note ? noteId : undefined}
+          >
+            <span aria-hidden>↶</span> Back to take {outcome.parentTake}
+          </button>
+          {note && (
+            <span className="notice-aside refine-undo-note" id={noteId}>
+              {note}
+            </span>
+          )}
+        </>
       ) : null,
-      // said once, only after the refine itself (not after a redo)
-      aside: limited && refine.undoable && !outcome.redone ? UNDO_ASIDE : undefined,
       moved: Boolean(outcome.redone),
     };
   })();
@@ -163,61 +200,63 @@ export default function RefinePanel({
           }}
           placeholder={placeholderFor(jam, hasTake)}
           className="refine-input"
-          disabled={refine.adjusting}
+          disabled={refine.adjusting || disabled}
           aria-label="Refine the mixtape"
         />
         <button
           onClick={refine.adjusting ? refine.stop : () => refine.refine()}
           className="btn-ghost refine-btn"
+          disabled={disabled}
           aria-label={refine.adjusting ? (swapping !== null ? "Stop replacing the song" : "Stop the refine") : undefined}
         >
           {refine.adjusting ? "STOP" : "REFINE"}
         </button>
       </div>
-      {refine.adjusting && desk && (
-        <div className="refine-status" ref={statusRef}>
-          <RunStatus
-            variant="compact"
-            headline={status.headline}
-            counts={status.counts}
-            startedAt={refine.startedAt}
-            skew={run?.skew ?? 0}
-            frozenTotalMs={null}
-            chatter={stage === "resolving" ? "resolving" : "rewinding"}
-          />
-        </div>
-      )}
-      {refine.adjusting && !desk && (
-        /* the phone keeps its log lines — every line a real SSE event;
-           the flavour line sits above, in its own voice */
-        <div className="refine-phone" ref={statusRef}>
-          <StudioChatter pool={stage === "resolving" ? "resolving" : "rewinding"} variant="aside" />
-          <div className="progress-log refine-log" aria-hidden>
-            <div className="log-line refine-step">
-              {status.headline.toLowerCase()}
-              {status.counts && ` · ${status.counts}`}
-              {cursor}
-            </div>
-            {log.map((l, i) => (
-              <LogLine key={i} index={l.index} track={l} />
-            ))}
+      {/* the one slot: live status, a failure, the outcome, or nothing */}
+      <div className="refine-slot" ref={statusRef}>
+        {refine.adjusting && desk ? (
+          <div className="refine-status">
+            <RunStatus
+              variant="compact"
+              headline={status.headline}
+              counts={status.counts}
+              startedAt={refine.startedAt}
+              skew={run?.skew ?? 0}
+              frozenTotalMs={null}
+              chatter={stage === "resolving" ? "resolving" : "rewinding"}
+            />
           </div>
-        </div>
-      )}
-      {outcomeNotice && (
-        <Notice
-          {...outcomeNotice.content}
-          className="refine-outcome"
-          actions={outcomeNotice.actions}
-          aside={outcomeNotice.aside}
-          // Undo and Redo replace each other under the pointer: focus moves
-          // to the notice that says what happened, not to <body> and not to
-          // the refine box (which would raise a phone's keyboard). A fresh
-          // refine's outcome never takes focus.
-          focusKey={outcomeNotice.moved ? refine.outcomeTick : undefined}
-        />
-      )}
-      {error && !adjusting && <Notice {...error} className="refine-notice" focusKey={errorTick} />}
+        ) : refine.adjusting ? (
+          /* the phone keeps its log lines — every line a real SSE event;
+             the flavour line sits above, in its own voice */
+          <div className="refine-phone">
+            <StudioChatter pool={stage === "resolving" ? "resolving" : "rewinding"} variant="aside" />
+            <div className="progress-log refine-log" aria-hidden>
+              <div className="log-line refine-step">
+                {status.headline.toLowerCase()}
+                {status.counts && ` · ${status.counts}`}
+                {cursor}
+              </div>
+              {log.map((l, i) => (
+                <LogLine key={i} index={l.index} track={l} />
+              ))}
+            </div>
+          </div>
+        ) : error ? (
+          <Notice {...error} className="refine-notice" focusKey={errorTick} />
+        ) : outcomeNotice ? (
+          <Notice
+            {...outcomeNotice.content}
+            className="refine-outcome"
+            actions={outcomeNotice.actions}
+            // Undo and Redo replace each other under the pointer: focus moves
+            // to the notice that says what happened, not to <body> and not to
+            // the refine box (which would raise a phone's keyboard). A fresh
+            // refine's outcome never takes focus.
+            focusKey={outcomeNotice.moved ? refine.outcomeTick : undefined}
+          />
+        ) : null}
+      </div>
     </div>
   );
 }

@@ -11,7 +11,7 @@ import {
   streamFailure,
 } from "../runFailure";
 import { generationIdle, generationRun, type GenerationHalted } from "../generationRun";
-import type { RunLog, RunLogEvent } from "../runLog";
+import { type RunLog, type RunLogEvent, streamLogEvent } from "../runLog";
 import type { NoticeContent } from "../messages";
 import { withViewTransition } from "../viewTransition";
 import { track } from "../analytics";
@@ -89,7 +89,7 @@ export default function useGeneration({
         onStart();
         // what is sent, kept with the run: the waiting sleeve prints it, not
         // the composer, which stays editable while the run goes
-        dispatch({ type: "started", prompt: thePrompt, seed: seed?.name ?? null, at: t0 });
+        dispatch({ type: "started", prompt: thePrompt, seed: seed?.name ?? null, at: t0, mode });
       },
       { sleeve, from }
     );
@@ -164,22 +164,16 @@ export default function useGeneration({
           dispatch({ type: "stage", stage: "curating" });
           log({ type: "curating", arrival: arrival() });
           announce("Picking the songs.");
+        } else if (event === "round" || event === "rounded" || event === "searched") {
+          // the model's calls and Spotify's answers, with their server times
+          const e = streamLogEvent(event, data, arrival());
+          if (e) log(e);
         } else if (event === "search") {
           // said once: the live region narrates milestones, never each line
           if (!searched) announce("Looking songs up on Spotify.");
           searched = true;
-          log({ type: "search", id: data.id, query: data.query, at: data.at, arrival: arrival() });
-        } else if (event === "searched") {
-          log({
-            type: "searched",
-            id: data.id,
-            outcome: data.outcome,
-            cached: data.cached,
-            count: data.count,
-            ms: data.ms,
-            at: data.at,
-            arrival: arrival(),
-          });
+          const e = streamLogEvent(event, data, arrival());
+          if (e) log(e);
         } else if (event === "track") {
           dispatch({ type: "track", index: data.index, artist: data.artist, title: data.title });
           log({ type: "write", index: data.index, artist: data.artist, title: data.title, arrival: arrival() });
@@ -199,7 +193,7 @@ export default function useGeneration({
           trace = data?.trace ?? null;
           if (doneCard?.tracks?.length) {
             // The run is finished at this instant: the clock freezes and the
-            // total is this "now" (one clock). STOP is disabled from here.
+            // total is this "now" (one clock). STOP goes away from here.
             finishingRef.current = true;
             log({ type: "end", status: "done", trace, arrival: arrival() });
             log({ type: "keys", keys: doneCard.tracks.map(trackId) });
@@ -209,9 +203,11 @@ export default function useGeneration({
           noteStreamError(streamErrors, data, "generate failed");
         }
       });
-      const streamError = streamFailure(streamErrors);
-      if (streamError) throw streamError;
+      // A finished card is delivered whatever came after it (2026-11-29, S5:
+      // an `error` after `done` threw a finished, counted card away)
       const card = doneCard as MixCard | null;
+      const streamError = streamFailure(streamErrors);
+      if (streamError && !card?.tracks?.length) throw streamError;
       if (!card?.tracks?.length) throw new StreamDroppedError();
       const wait = revealAt - performance.now();
       if (paced && wait > -REVEAL_HOLD) {

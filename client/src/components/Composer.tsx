@@ -60,6 +60,10 @@ interface ComposerProps {
   // focus the box on mount; default: on a pointer device (above). The halted
   // panel passes false, so its remount doesn't pull focus off the Notice.
   autoFocus?: boolean;
+  // `done` arrived and the card is being put down: the run is over, so STOP
+  // is gone, not left there doing nothing (2026-11-29, S2: on a phone and in
+  // a jam run this was the one STOP, and it was live while doing nothing)
+  finishing?: boolean;
 }
 
 export default function Composer({
@@ -79,6 +83,7 @@ export default function Composer({
   onJamChange,
   submitLabel = "MAKE THE MIXTAPE",
   autoFocus = AUTOFOCUS_PROMPT,
+  finishing = false,
 }: ComposerProps) {
   // `loading` too: the box shows again when a laptop's run ends
   useLayoutEffect(() => fitToContent(inputRef.current), [prompt, seed, loading, inputRef]);
@@ -135,17 +140,28 @@ export default function Composer({
         ) : (
           <span aria-hidden />
         )}
-        <button
-          onClick={loading ? onStop : () => onSubmit()}
-          className="btn-press"
-        >
-          {loading ? "STOP" : submitLabel}
-        </button>
+        {loading && finishing ? (
+          <span className="composer-done" role="status">
+            done — checking on Spotify
+          </span>
+        ) : (
+          <button
+            onClick={loading ? onStop : () => onSubmit()}
+            className="btn-press"
+          >
+            {loading ? "STOP" : submitLabel}
+          </button>
+        )}
       </div>
       {/* Mixtape · Jam: two buttons, one pressed. A jam set is songs to
           play together, each row linking to chords, tabs and lyrics. */}
+      {/* labelled in words (R4: on the halted screen it sat under TRY AGAIN
+          with nothing saying what it switched) */}
       {jamOffered && (
         <div className="mode-toggle" role="group" aria-label="What to make">
+          <span className="mode-toggle-label" aria-hidden>
+            make a
+          </span>
           <button
             type="button"
             aria-pressed={!jam}

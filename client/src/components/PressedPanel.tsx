@@ -6,6 +6,8 @@ import { trackListText } from "../card";
 import { bringIntoView } from "../bringIntoView";
 import { type MixCard } from "../types";
 import { track } from "../analytics";
+import Notice from "./Notice";
+import { savedNotice } from "../messages";
 
 // What replaces the save button once the playlist exists: OPEN IN SPOTIFY,
 // the share button (ShareButton.tsx), and the editable-copy details with "copy song list".
@@ -86,13 +88,10 @@ export default function PressedPanel({
         <SpotifyMark />
         OPEN IN SPOTIFY
       </a>
-      {/* plain text, not a Notice: it explains the button above, it isn't
-          an event (2026-11-29, spec §A.13) */}
-      <div className="save-note pressed-note">
-        {savedToLibrary
-          ? "✓ Saved — it’s in your Spotify library."
-          : "✓ Saved as a public playlist — open it and tap + to keep it."}
-      </div>
+      {/* what happened, in the one message style (2026-11-29, panel round 3
+          L2: it was a plain "✓ Saved…" line, a style of its own). Announced
+          by useSave; it never takes focus — OPEN IN SPOTIFY has it. */}
+      <Notice {...savedNotice(savedToLibrary)} className="pressed-note" />
       {/* share sits right under open, as a full-width button: it was a
           small ghost button and people didn't find it. It sends the
           mixtape's own page (/m/<id>), not the Spotify link. */}
@@ -101,7 +100,8 @@ export default function PressedPanel({
         spotifyUrl={playlistUrl}
         where="pressed"
         className="btn-share pressed-share"
-        label={card.mode === "jam" ? "Share the set" : "SHARE THIS MIXTAPE"}
+        // capitals like every other press button (L4, 2026-11-29)
+        label={card.mode === "jam" ? "SHARE THE SET" : "SHARE THIS MIXTAPE"}
         ariaLabel={card.mode === "jam" ? "Share this set" : "Share this mixtape"}
         announce={announce}
       />

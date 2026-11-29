@@ -281,6 +281,25 @@ export default function TrackRow({ id, t, index, accentInk, editable, adjusting,
               new
             </span>
           )}
+          {/* Spotify didn't confirm it: said on the title's line, a stamp
+              beside the title like NEW (2026-11-29, panel round 3 L3). It
+              sat under the note in faint 11px mono, below the fold of its
+              own row, so the row read as a song with a missing cover. Above
+              the link's overlay so its tooltip shows; a click on it still
+              opens the song, as the tooltip promises. On a jam card it is
+              only a label: its sole link would be one nobody was told about.
+              aria-hidden on a mixtape: the link's label and description say
+              it there. */}
+          {!t.resolved && (
+            <span
+              className="unverified"
+              title={jam ? UNVERIFIED_JAM_TITLE : UNVERIFIED_TITLE}
+              onClick={jam ? undefined : openSong}
+              aria-hidden={jam ? undefined : true}
+            >
+              unverified
+            </span>
+          )}
         </div>
         {jam && (
           <div className="jam-artist-line">
@@ -301,20 +320,6 @@ export default function TrackRow({ id, t, index, accentInk, editable, adjusting,
           </div>
         )}
         {jam && incomingLine}
-        {/* under the note, not in the chrome column: as a sibling it
-            squeezed a phone's title column to ~110px. Above the link's
-            overlay so its tooltip shows; a click on it still opens the
-            song, as the tooltip promises. On a jam card it is only a
-            label: its sole link would be one nobody was told about. */}
-        {!t.resolved && (
-          <div
-            className="unverified"
-            title={jam ? UNVERIFIED_JAM_TITLE : UNVERIFIED_TITLE}
-            onClick={jam ? undefined : openSong}
-          >
-            unverified
-          </div>
-        )}
         {/* under the note, as podcast apps put an episode's actions: beside
             the title it squeezed a phone's song name onto three lines */}
         {!jam && (incomingLine || swapButton)}

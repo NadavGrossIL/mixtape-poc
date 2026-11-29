@@ -472,3 +472,26 @@
     display: none;
   }
 }
+
+/* the run is over (`done` arrived) while the card is put down: STOP is gone
+   and the bar says so in words (2026-11-29, S2) */
+.composer-done {
+  font-family: "Space Grotesk", sans-serif;
+  font-size: var(--fs-base, 14px);
+  color: var(--ink-dim);
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 10px;
+}
+
+/* the Mixtape · Jam toggle says what it switches (R4) */
+.mode-toggle {
+  align-items: center;
+}
+.mode-toggle-label {
+  font-family: "Space Grotesk", sans-serif;
+  font-size: var(--fs-base, 14px);
+  color: var(--ink-faint);
+  margin-right: 4px;
+}

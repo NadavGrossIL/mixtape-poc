@@ -226,9 +226,29 @@ export function refineRun(state: RefineState, action: RefineAction): RefineState
 // not a stack: an undo marks its take undone and the card goes back to the
 // take it was made from; a refine after that is the next number, made from
 // the undone-to take. A stopped or failed refine changed nothing and is not
-// a take. The last MAX_TAKES are kept (runLog's ~40 events each).
+// a take. At most MAX_TAKES are kept (runLog's ~40 events each): see
+// trimTakes for which.
 
 export const MAX_TAKES = 5;
+
+// Which runs survive the cap (2026-11-29, panel round 3 R2). It used to keep
+// the last five, so the sixth take dropped take 1 — the make run — and App's
+// take-1 effect, finding no make run, started the takes over: tabs, numbers
+// and undo gone. Always kept: the make run, the take on the card, and the
+// newest take (so the next number never repeats one already shown). The rest
+// is filled newest first, takes still in play before undone ones. Order is
+// the runs' own.
+export function trimTakes(runs: RunLog[], current: number, undone: readonly number[], max = MAX_TAKES): RunLog[] {
+  if (runs.length <= max) return runs;
+  const newest = Math.max(...runs.map((r) => r.take));
+  const keep = new Set(runs.filter((r) => r.kind === "make" || r.take === current || r.take === newest).map((r) => r.take));
+  const rest = [...runs].reverse().filter((r) => !keep.has(r.take));
+  for (const r of [...rest.filter((r) => !undone.includes(r.take)), ...rest.filter((r) => undone.includes(r.take))]) {
+    if (keep.size >= max) break;
+    keep.add(r.take);
+  }
+  return runs.filter((r) => keep.has(r.take));
+}
 
 export interface Takes {
   runs: RunLog[]; // oldest first
@@ -258,15 +278,20 @@ export function takesRun(t: Takes, a: TakesAction): Takes {
       const had = t.runs.find((r) => r.kind === "make");
       if (had === a.run) return t;
       if (had) return { ...t, runs: t.runs.map((r) => (r === had ? a.run : r)) };
+      // a make run arriving after refines (its end landed late): it goes
+      // first, and the takes already made stay as they are
+      if (t.runs.length) return { ...t, runs: [a.run, ...t.runs] };
       return { runs: [a.run], current: a.run.take, undone: [], parents: {} };
     }
-    case "refined":
+    case "refined": {
+      const runs = [...t.runs.filter((r) => r.take !== a.run.take), a.run];
       return {
-        runs: [...t.runs.filter((r) => r.take !== a.run.take), a.run].slice(-MAX_TAKES),
+        runs: trimTakes(runs, a.run.take, t.undone),
         current: a.run.take,
         undone: t.undone,
         parents: { ...t.parents, [a.run.take]: a.parent },
       };
+    }
     case "undone":
       return { ...t, current: a.backTo, undone: t.undone.includes(a.take) ? t.undone : [...t.undone, a.take] };
     case "redone":

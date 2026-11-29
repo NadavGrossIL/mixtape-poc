@@ -11,7 +11,7 @@ import {
 } from "../runFailure";
 import { canRedo, canUndo, refineIdle, refineRun } from "../refineRun";
 import { changedTrackIds, positionsOf, trackId, type ReplacedSong } from "../card";
-import { newRunLog, runLogReducer, type RunLog, type RunLogEvent } from "../runLog";
+import { newRunLog, runLogReducer, streamLogEvent, type RunLog, type RunLogEvent } from "../runLog";
 import { runNotice, takeNotice } from "../messages";
 import { track } from "../analytics";
 
@@ -134,19 +134,12 @@ export default function useRefine({
         if (event === "adjusting") {
           dispatch({ type: "stage", stage: "adjusting" });
           log({ type: "curating", arrival: arrival() });
-        } else if (event === "search") {
-          log({ type: "search", id: data.id, query: data.query, at: data.at, arrival: arrival() });
-        } else if (event === "searched") {
-          log({
-            type: "searched",
-            id: data.id,
-            outcome: data.outcome,
-            cached: data.cached,
-            count: data.count,
-            ms: data.ms,
-            at: data.at,
-            arrival: arrival(),
-          });
+        } else if (event === "round" || event === "rounded" || event === "search" || event === "searched") {
+          // the model's calls and the searches, with their server times: one
+          // mapping with useGeneration's (runLog.ts streamLogEvent), so a live
+          // refine draws its model lane as it runs, not only at `done`
+          const e = streamLogEvent(event, data, arrival());
+          if (e) log(e);
         } else if (event === "change") {
           changeCount++;
           dispatch({
@@ -183,7 +176,7 @@ export default function useRefine({
           : positions.length
             ? takeNotice({ kind: "changed", take: thisTake, positions })
             : takeNotice({ kind: "words", take: thisTake });
-      announce(said.title.replace(/^✓ /, ""));
+      announce(said.title);
       track("refine_done", { kind, changes: changeCount });
       onCard(doneCard);
       onTake({ type: "refined", run: finished, parent });

@@ -6,7 +6,7 @@
 
 import test from "node:test";
 import assert from "node:assert";
-import { runNotice, saveNotice, shareNotice, songNumbers, takeNotice, foundLegend, sentence } from "../../client/src/messages.ts";
+import { runNotice, saveNotice, shareNotice, songNumbers, takeNotice, undoAside, savedNotice, SHARE_LINK_BY_HAND, foundLegend, sentence } from "../../client/src/messages.ts";
 import { classifyRunFailure, noStreamErrors, noteStreamError, responseFailure, streamFailure } from "../../client/src/runFailure.ts";
 import { StreamDroppedError } from "../../client/src/sse.ts";
 import type { RunFailureCode, RefusalCode } from "../../client/src/types.ts";
@@ -116,6 +116,12 @@ test("a halted failure tells a guest the retry is another of today's", () => {
   assert.strictEqual(runNotice("generate", f, home).body, "Try again — shorter, simpler prompts finish faster.");
 });
 
+test("a deadline says \"Timed out\" first, as the sleeve and the timeline do (S3)", () => {
+  for (const run of ["generate", "refine"] as const) {
+    assert.match(runNotice(run, fromStream("deadline"), home).title, /^Timed out — /, run);
+  }
+});
+
 test("refine caps read only the server's phrase for what is left", () => {
   const left = runNotice("refine", fromRefusal(429, "cap-refine", "that's your 2 refines for today — you can still replace a song or save this mixtape."), home);
   assert.strictEqual(left.body, "You can still replace a song, or save this mixtape.");
@@ -161,10 +167,37 @@ test("share", () => {
 test("outcomes", () => {
   assert.strictEqual(songNumbers([5, 1, 3]), "02, 04 and 06");
   assert.strictEqual(songNumbers([4]), "05");
-  assert.strictEqual(takeNotice({ kind: "changed", take: 2, positions: [1, 3, 5] }).title, "✓ Take 2 — changed 02, 04 and 06, marked NEW on the card.");
-  assert.strictEqual(takeNotice({ kind: "undone", backTo: 1 }).title, "✓ Back to take 1.");
-  assert.strictEqual(takeNotice({ kind: "redone", take: 2, positions: [1, 3, 5], words: false }).title, "✓ Take 2 is back — changed 02, 04 and 06.");
-  assert.strictEqual(takeNotice({ kind: "replaced", take: 3, positions: [4] }).title, "✓ Take 3 — replaced 05.");
+  // the Notice draws the ✓ (L2); the NEW stamps say "marked NEW" (L6)
+  assert.strictEqual(takeNotice({ kind: "changed", take: 2, positions: [1, 3, 5] }).title, "Take 2 — changed 02, 04 and 06.");
+  assert.strictEqual(takeNotice({ kind: "undone", backTo: 1 }).title, "Back to take 1.");
+  assert.strictEqual(takeNotice({ kind: "redone", take: 2, positions: [1, 3, 5], words: false }).title, "Take 2 is back — changed 02, 04 and 06.");
+  assert.strictEqual(takeNotice({ kind: "replaced", take: 3, positions: [4] }).title, "Take 3 — replaced 05.");
+  for (const n of [takeNotice({ kind: "words", take: 4 }), takeNotice({ kind: "undone", backTo: 3 })]) {
+    assert.strictEqual(n.tone, "done");
+    assert.ok(!n.title.startsWith("✓"));
+  }
+});
+
+test("the undo note names the allowance it still counts toward (R5)", () => {
+  assert.strictEqual(
+    undoAside({ limited: true, connected: false, refineLimit: 2 }),
+    "Still one of today's 2 refines."
+  );
+  // the client doesn't know the number: never guessed
+  assert.strictEqual(
+    undoAside({ limited: true, connected: false }),
+    "Still one of today's refines."
+  );
+  // a connected account has one total, not refines
+  assert.strictEqual(
+    undoAside({ limited: true, connected: true, refineLimit: 2 }),
+    "Still counts toward today's total."
+  );
+  // the owner: no allowance, nothing said
+  assert.strictEqual(undoAside({ limited: false, connected: true }), undefined);
+  for (const ctx of [{ limited: true, connected: false }, { limited: true, connected: true }]) {
+    assert.ok(!/today's\.$/.test(undoAside(ctx)!), "never ends on a bare \"today's.\"");
+  }
 });
 
 test("found legend", () => {
@@ -172,4 +205,14 @@ test("found legend", () => {
   assert.strictEqual(foundLegend(7, 8), "7 of 8 found on Spotify · the unverified one stays off the playlist");
   assert.strictEqual(foundLegend(6, 8), "6 of 8 found on Spotify · the 2 unverified stay off the playlist");
   assert.strictEqual(sentence(" hi"), "Hi");
+});
+
+test("saved and the share link by hand are notices too (L2)", () => {
+  assert.deepStrictEqual(savedNotice(true), { tone: "done", title: "Saved to your Spotify library." });
+  assert.deepStrictEqual(savedNotice(false), {
+    tone: "done",
+    title: "Saved as a public playlist.",
+    body: "Open it and tap + in Spotify to keep it.",
+  });
+  assert.strictEqual(SHARE_LINK_BY_HAND.tone, "info");
 });

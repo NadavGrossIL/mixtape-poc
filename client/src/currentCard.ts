@@ -19,8 +19,8 @@
 
 import type { MixCard, SearchOutcome, Track, TrackSource } from "./types.ts";
 import type { StorageLike as ReadWrite } from "./recent.ts";
-import type { LoggedSearch, RunLog } from "./runLog.ts";
-import { MAX_TAKES, takesIdle, type Takes } from "./refineRun.ts";
+import type { LoggedCall, LoggedSearch, RunLog } from "./runLog.ts";
+import { takesIdle, trimTakes, type Takes } from "./refineRun.ts";
 
 export type StorageLike = ReadWrite & { removeItem(key: string): void };
 
@@ -90,8 +90,27 @@ function toSearch(v: unknown): LoggedSearch | null {
     outcome: OUTCOMES.includes(s.outcome as SearchOutcome) ? (s.outcome as SearchOutcome) : null,
     cached: s.cached === true,
     count: orNull(s.count),
+    // 2026-11-29 (second pass): the slot wait and the call, when stored
+    waitMs: orNull(s.waitMs),
+    callMs: orNull(s.callMs),
   };
 }
+
+// a model call (runLog.ts LoggedCall), 2026-11-29 second pass
+function toCall(v: unknown): LoggedCall | null {
+  if (!v || typeof v !== "object") return null;
+  const c = v as Record<string, unknown>;
+  const n = num(c.n);
+  const at = num(c.at);
+  if (n === null || at === null) return null;
+  const call: LoggedCall = { n, at, doneAt: orNull(c.doneAt) };
+  const searches = num(c.searches);
+  if (searches !== null) call.searches = searches;
+  if (c.committed === true) call.committed = true;
+  if (c.failed === true) call.failed = true;
+  return call;
+}
+const CAUSES: NonNullable<RunLog["cause"]>[] = ["quota", "curator-offline", "curator-busy", "deadline", "no-card", "seed-unreadable", "spotify-auth", "failed"];
 
 function toRunLog(v: unknown): RunLog | null {
   if (!v || typeof v !== "object") return null;
@@ -132,9 +151,22 @@ function toRunLog(v: unknown): RunLog | null {
         (x) => {
           const o = x as Record<string, unknown> | null;
           const index = num(o?.index);
-          return o && index !== null && SOURCES.includes(o.source as TrackSource["source"])
-            ? { index, source: o.source as TrackSource["source"], from: nums(o.from, 64) }
-            : null;
+          if (!o || index === null || !SOURCES.includes(o.source as TrackSource["source"])) return null;
+          const src: TrackSource = { index, source: o.source as TrackSource["source"], from: nums(o.from, 64) };
+          // a linked song's place in its search's results (second pass)
+          const hits = list(
+            o.hits,
+            (h) => {
+              const x = h as Record<string, unknown> | null;
+              const id = num(x?.id);
+              const rank = num(x?.rank);
+              const of = num(x?.of);
+              return id !== null && rank !== null && of !== null ? { id, rank, of } : null;
+            },
+            64
+          );
+          if (Array.isArray(o.hits)) src.hits = hits;
+          return src;
         },
         16
       )
@@ -163,14 +195,24 @@ function toRunLog(v: unknown): RunLog | null {
     trackKeys: Array.isArray(r.trackKeys) ? r.trackKeys.filter(str).slice(0, 16) : [],
     skew: num(r.skew) ?? 0,
     skewSeen: true,
+    calls: list(r.calls, toCall, 16),
+    spotify:
+      r.spotify && typeof r.spotify === "object"
+        ? { searchLiveCallMs: orNull((r.spotify as Record<string, unknown>).searchLiveCallMs) }
+        : null,
+    cause: CAUSES.includes(r.cause as NonNullable<RunLog["cause"]>) ? (r.cause as RunLog["cause"]) : null,
   };
 }
 
 export function parseTakes(v: unknown): Takes {
   if (!v || typeof v !== "object") return takesIdle;
   const t = v as Record<string, unknown>;
-  const runs = (Array.isArray(t.runs) ? t.runs : []).map(toRunLog).filter((r): r is RunLog => r !== null).slice(-MAX_TAKES);
+  const all = (Array.isArray(t.runs) ? t.runs : []).map(toRunLog).filter((r): r is RunLog => r !== null).slice(-16);
   const current = num(t.current) ?? 1;
+  const undone = nums(t.undone, 16);
+  // the same rule as a refine's: never the make run, the take on the card or
+  // the newest (refineRun.ts trimTakes, 2026-11-29)
+  const runs = trimTakes(all, current, undone);
   const parents: Record<number, number> = {};
   if (t.parents && typeof t.parents === "object") {
     for (const [k, p] of Object.entries(t.parents as Record<string, unknown>)) {
@@ -178,7 +220,7 @@ export function parseTakes(v: unknown): Takes {
       if (Number.isInteger(take) && typeof p === "number" && Number.isInteger(p)) parents[take] = p;
     }
   }
-  return { runs, current, undone: nums(t.undone, 16), parents };
+  return { runs, current, undone, parents };
 }
 
 export function parseCurrentCard(raw: string | null): CurrentCard | null {

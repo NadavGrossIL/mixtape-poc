@@ -13,6 +13,7 @@ import {
   nextTake,
   takesIdle,
   takesRun,
+  trimTakes,
   refineIdle,
   refineRun,
   type RefineState,
@@ -236,4 +237,57 @@ test("takes: make, refine, undo, a new refine numbers on, redo; the last few are
   assert.strictEqual(takesRun(t, { type: "reset" }), takesIdle);
   // a restored card with no record still numbers its first refine take 2
   assert.strictEqual(nextTake(takesIdle), 2);
+});
+
+// R2 (2026-11-29 panel round 3): the sixth take used to drop take 1, and App's
+// take-1 effect then started the takes over
+const done = (kind: "make" | "refine" | "replace", take: number) => ({ ...newRunLog(kind, take, kind === "refine" ? `note ${take}` : ""), status: "done" as const });
+
+test("takes: six or more refines keep take 1, number on, and undo/redo still land", () => {
+  const make = done("make", 1);
+  let t = takesRun(takesIdle, { type: "make", run: make });
+  for (let n = 2; n <= 8; n++) {
+    t = takesRun(t, { type: "refined", run: done(n % 2 ? "replace" : "refine", n), parent: n - 1 });
+    assert.strictEqual(t.runs[0], make, `take 1 kept after take ${n}`);
+    assert.ok(t.runs.length <= MAX_TAKES);
+    assert.strictEqual(t.current, n);
+    assert.strictEqual(nextTake(t), n + 1);
+  }
+  assert.deepStrictEqual(t.runs.map((r) => r.take), [1, 5, 6, 7, 8]);
+  // App's effect sees the same make run again (its keys land late): nothing resets
+  assert.strictEqual(takesRun(t, { type: "make", run: make }), t);
+  const keyed = { ...make, trackKeys: ["k"] };
+  const t2 = takesRun(t, { type: "make", run: keyed });
+  assert.deepStrictEqual([t2.runs[0], t2.current, t2.runs.length], [keyed, 8, MAX_TAKES]);
+  // undo take 8, redo it: still all there, the same numbers
+  t = takesRun(t, { type: "undone", take: 8, backTo: 7 });
+  assert.deepStrictEqual([t.current, t.undone, nextTake(t)], [7, [8], 9]);
+  t = takesRun(t, { type: "redone", take: 8 });
+  assert.deepStrictEqual([t.current, t.undone, t.runs.map((r) => r.take)], [8, [], [1, 5, 6, 7, 8]]);
+});
+
+test("takes: the take on the card survives an undo loop that would push it out", () => {
+  let t = takesRun(takesIdle, { type: "make", run: done("make", 1) });
+  t = takesRun(t, { type: "refined", run: done("refine", 2), parent: 1 });
+  // refine from take 2 and undo it, again and again: take 2 stays on the card
+  for (let n = 3; n <= 9; n++) {
+    t = takesRun(t, { type: "refined", run: done("refine", n), parent: 2 });
+    t = takesRun(t, { type: "undone", take: n, backTo: 2 });
+    assert.strictEqual(t.current, 2);
+    assert.ok(t.runs.some((r) => r.take === 2), `take 2 kept after undoing take ${n}`);
+    assert.ok(t.runs.some((r) => r.kind === "make"));
+    assert.strictEqual(nextTake(t), n + 1, "numbers never repeat");
+  }
+  assert.ok(t.runs.length <= MAX_TAKES);
+});
+
+test("trimTakes: make, current and newest always; then newest first, undone last", () => {
+  const runs = [1, 2, 3, 4, 5, 6, 7].map((n) => done(n === 1 ? "make" : "refine", n));
+  const takes = (rs: { take: number }[]) => rs.map((r) => r.take);
+  assert.deepStrictEqual(takes(trimTakes(runs, 7, [])), [1, 4, 5, 6, 7]);
+  assert.deepStrictEqual(takes(trimTakes(runs, 2, [])), [1, 2, 5, 6, 7]);
+  assert.deepStrictEqual(takes(trimTakes(runs, 3, [6, 5])), [1, 2, 3, 4, 7]);
+  assert.strictEqual(trimTakes(runs.slice(0, 4), 4, []).length, 4, "under the cap: untouched");
+  // no make run at all (a restored card made before run records): still five
+  assert.deepStrictEqual(takes(trimTakes(runs.slice(1), 7, [])), [3, 4, 5, 6, 7]);
 });

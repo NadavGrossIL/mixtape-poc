@@ -40,6 +40,7 @@ import { drain } from "./drain.ts";
 import { makeOutageTracker } from "./outage.ts";
 import { errorMessage, errorStatus, isQuotaError, messageOf } from "./errors.ts";
 import { makeRunTrace } from "./runTrace.ts";
+import { makeRunsBook, inRun, tapTokens, type Observer, type RunKind as BookKind } from "./runsBook.ts";
 import type { Phase } from "./runTrace.ts";
 import { playlistLeft, runFailureCode, saveFailureCode } from "./failureCode.ts";
 // The curator agent (LangChain, lc/curator-lc.ts) comes in through
@@ -88,6 +89,15 @@ const DEPLOYED =
 // so the clean-exit write is registered here and nowhere else.
 const metrics = makeMetrics({ dir: process.env.DATA_DIR || import.meta.dirname });
 process.on("exit", metrics.flush);
+// The runs book (runsBook.ts): every generate and refine, for the owner's
+// /runs page. Same DATA_DIR story; prompts inside, so owner-only and 0600.
+// Token counts reach it from the curator's own per-run log line.
+const runsBook = makeRunsBook({
+  dir: process.env.DATA_DIR || import.meta.dirname,
+  model: process.env.LC_MODEL || curator.MODEL,
+});
+process.on("exit", runsBook.flush);
+logbook.subscribe(tapTokens);
 // "fresh off the press" — the newest public presses, for the front page
 // (latest.ts). Same DATA_DIR story as the counters.
 const latest = makeLatest({ dir: process.env.DATA_DIR || import.meta.dirname });
@@ -888,7 +898,19 @@ function sseInit(res: Response, { drain: counted = true }: { drain?: boolean } =
   }
 }
 
+// The runs book watches a run's stream: every event the route sends is
+// handed to that run's observer, and the stream's close ends the record.
+// Observation only — the observer catches everything itself.
+const runObservers = new WeakMap<Response, Observer>();
+function watchRun(res: Response, kind: BookKind, prompt: string): Observer {
+  const run = runsBook.start(kind, prompt);
+  runObservers.set(res, run);
+  res.once("close", () => run.closed());
+  return run;
+}
+
 function sseSend(res: Response, event: string, data?: unknown) {
+  runObservers.get(res)?.event(event, data);
   // A resolver worker can outlive the response (peer throws → route ends the
   // stream); writing then would emit an uncaught stream error and crash.
   if (res.writableEnded || res.destroyed) return;
@@ -928,6 +950,25 @@ app.get("/api/logs/stream", async (req, res) => {
 app.get("/api/metrics", async (req, res) => {
   if (!(await requireOwner(req, res))) return;
   res.json(metrics.recent(30));
+});
+
+// The fleet view (/runs): the runs book's recent runs and the aggregates over
+// them. OWNER only — it holds every visitor's prompt and the model's search
+// queries. Polled, not streamed: one request is a whole snapshot, so there
+// is no stream to drain on a redeploy, nothing to resume, and every poll
+// passes the owner check again. `rev` short-circuits a poll when nothing
+// moved; `now` (server clock) lets the page grow running rows between polls.
+app.get("/api/runs", async (req, res) => {
+  if (!(await requireOwner(req, res))) return;
+  res.setHeader("Cache-Control", "no-store");
+  const rev = Number(req.query.rev);
+  if (rev && rev === runsBook.rev()) return res.json({ unchanged: true, rev, now: Date.now() });
+  try {
+    res.json(runsBook.snapshot());
+  } catch (err) {
+    console.error("[runs] snapshot failed:", errorMessage(err));
+    res.status(500).json({ error: "The runs record could not be read." });
+  }
 });
 
 // Who has been using the app — per-account login/generation/save counts.
@@ -1090,6 +1131,7 @@ app.post("/api/generate/stream", sameOriginOnly, async (req, res) => {
     // blind spot the funnel exists to close. The 400s are the user's typo,
     // not the app's outage, so they stay uncounted.
     metrics.count("errors");
+    runsBook.refused("new", "curator-offline");
     return res
       .status(500)
       .json({ error: "ANTHROPIC_API_KEY is not configured on the server.", code: "curator-offline" });
@@ -1098,12 +1140,14 @@ app.post("/api/generate/stream", sameOriginOnly, async (req, res) => {
   const refusal = capExceeded(user, req, "mixtape");
   if (refusal) {
     metrics.count("capped");
+    runsBook.refused("new", refusal.code);
     return res.status(429).json({ error: refusal.line, code: refusal.code });
   }
   countGeneration(user, req, "mixtape");
   usage.record(user, isAnon(user) ? "guest" : spotify.getDisplayName(user), "generation");
   metrics.count("prompts");
   sseInit(res);
+  const run = watchRun(res, "new", prompt || `in the spirit of ${seedName || "a playlist"}`);
   // The facts for the browser's trace of this run (runTrace.ts). The server's
   // clock; `at` is ms since this stream started.
   const trace = makeRunTrace();
@@ -1153,7 +1197,7 @@ app.post("/api/generate/stream", sameOriginOnly, async (req, res) => {
     phase = "curate";
     trace.enter("curate");
     sseSend(res, "curating", { prompt });
-    const card = await agent.generateCard(prompt, {
+    const card = await inRun(run, () => agent.generateCard(prompt, {
       seed,
       signal: abort.signal,
       budget,
@@ -1173,7 +1217,7 @@ app.post("/api/generate/stream", sameOriginOnly, async (req, res) => {
       // each model call as it leaves and comes back: the model's own lane
       onModelCall: (n) => sseSend(res, "round", trace.modelCall(n)),
       onModelAnswer: (n, a) => sseSend(res, "rounded", trace.modelAnswer(n, a)),
-    });
+    }));
     // The model answered: whatever /healthz remembered about the key is
     // stale. Cleared HERE, before resolution — a Spotify failure after this
     // point must not keep blaming a key that just worked.
@@ -1301,6 +1345,7 @@ app.post("/api/adjust/stream", sameOriginOnly, async (req, res) => {
   if (typeof mode !== "string") return res.status(400).json({ error: mode.error, code: "invalid" });
   if (!curator.anthropicConfigured()) {
     metrics.count("errors"); // same reasoning as /api/generate/stream
+    runsBook.refused("refine", "curator-offline");
     return res
       .status(500)
       .json({ error: "ANTHROPIC_API_KEY is not configured on the server.", code: "curator-offline" });
@@ -1309,12 +1354,14 @@ app.post("/api/adjust/stream", sameOriginOnly, async (req, res) => {
   const refusal = capExceeded(user, req, kind);
   if (refusal) {
     metrics.count("capped");
+    runsBook.refused("refine", refusal.code);
     return res.status(429).json({ error: refusal.line, code: refusal.code });
   }
   countGeneration(user, req, kind);
   usage.record(user, isAnon(user) ? "guest" : spotify.getDisplayName(user), "adjust");
   metrics.count("adjusts");
   sseInit(res);
+  const run = watchRun(res, "refine", adjustment);
   // Same trace as /api/generate/stream; its `tracks` are the changed rows.
   const trace = makeRunTrace();
   let phase: Phase = "curate";
@@ -1332,7 +1379,7 @@ app.post("/api/adjust/stream", sameOriginOnly, async (req, res) => {
   trace.enter("curate");
   sseSend(res, "adjusting", { adjustment });
   try {
-    const diff = await agent.adjustCard(card, adjustment, {
+    const diff = await inRun(run, () => agent.adjustCard(card, adjustment, {
       signal: abort.signal,
       budget,
       owner: user,
@@ -1348,7 +1395,7 @@ app.post("/api/adjust/stream", sameOriginOnly, async (req, res) => {
       // each model call as it leaves and comes back: the model's own lane
       onModelCall: (n) => sseSend(res, "round", trace.modelCall(n)),
       onModelAnswer: (n, a) => sseSend(res, "rounded", trace.modelAnswer(n, a)),
-    });
+    }));
     outages.clear(); // the model answered — same as /api/generate/stream
     sseSend(res, "adjusted", { count: diff.changes.length, rounds: trace.rounds() });
     phase = "check";

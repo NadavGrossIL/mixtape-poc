@@ -1,6 +1,6 @@
 import { type RefObject, useEffect, useState } from "react";
 import StudioChatter, { type ChatterPool } from "./StudioChatter";
-import { formatClock, formatSeconds } from "../runLog";
+import { formatAt, formatClock } from "../runLog";
 
 // The run's status block (2026-11-29, design spec §A.1–A.2): what the curator
 // is doing (the headline: the phase only), how far it has got (the counts),
@@ -26,7 +26,8 @@ export interface RunStatusProps {
   skew: number; // from the RunLog; clock = floor(performance.now() − startedAt − skew)
   frozenTotalMs?: number | null; // set at end: the clock element shows formatSeconds(total) instead
   chatter: ChatterPool | null; // flavour aside under the counts; null → none
-  onStop?: () => void; // panel only
+  onStop?: () => void; // panel only; omitted once the run is over (S1)
+  // accepted for older callers; a run that is over passes no onStop instead
   stopDisabled?: boolean;
   headingRef?: RefObject<HTMLHeadingElement>; // panel: focused on run start
   // the disc beside the headline (panel). Off for a jam run: the composer's
@@ -66,7 +67,7 @@ export default function RunStatus({
 }: RunStatusProps) {
   const frozen = frozenTotalMs !== null && frozenTotalMs !== undefined;
   const elapsed = useClock(startedAt, skew, frozen);
-  const clock = frozen ? formatSeconds(frozenTotalMs) : elapsed === null ? null : formatClock(elapsed);
+  const clock = frozen ? formatAt(frozenTotalMs) : elapsed === null ? null : formatClock(elapsed);
 
   if (variant === "compact") {
     return (

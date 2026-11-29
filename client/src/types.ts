@@ -288,3 +288,94 @@ export type SaveStreamEvent =
         saved?: boolean;
       } | null,
     ];
+
+// ── the owner's runs page (/runs) ──────────────────────────────
+// The snapshot GET /api/runs sends (server/runsBook.ts). Declared here, not
+// imported, for the same reason as the card above; server/test/runsBook.types.test.ts
+// fails the typecheck if the two drift.
+export type BookRunKind = "new" | "refine";
+export type BookRunStatus = "running" | "done" | "failed" | "stopped" | "interrupted";
+export type BookSearchOutcome = "results" | "repeat-cap" | "budget" | "failed" | "quota";
+export type BookCall = { n: number; at: number; ms?: number; searches?: number; committed?: boolean; failed?: boolean };
+export type BookSearch = {
+  id: number;
+  query: string;
+  at: number;
+  ms?: number;
+  waitMs?: number;
+  callMs?: number;
+  cached?: boolean;
+  count?: number;
+  outcome?: BookSearchOutcome;
+};
+export type BookSplit = { modelMs: number; searchMs: number; checkMs: number; otherMs: number };
+export type BookRun = {
+  id: string;
+  kind: BookRunKind;
+  startedAt: number;
+  status: BookRunStatus;
+  code?: string;
+  phase?: RunPhase;
+  lastAt: number;
+  durationMs?: number;
+  prompt: string;
+  calls: BookCall[];
+  searches: BookSearch[];
+  searchCount: number;
+  checkAt?: number;
+  checkMs?: number;
+  written: number;
+  checked: number;
+  verified: number;
+  tokensIn?: number;
+  tokensOut?: number;
+  split?: BookSplit;
+};
+export type BookDist = { n: number; p50: number | null; p95: number | null; max: number | null };
+export type BookSummary = {
+  from: number;
+  started: number;
+  running: number;
+  done: number;
+  failed: number;
+  stopped: number;
+  successRate: number | null;
+  stopRate: number | null;
+  timeToCard: BookDist;
+  model: BookDist;
+  spotify: BookDist;
+  modelShare: number | null;
+  cost: { n: number; p50: number | null; total: number | null; tokensInP50: number | null; tokensOutP50: number | null };
+  buckets: { at: number; done: number; failed: number; stopped: number; running: number }[];
+  bucketMs: number;
+  failures: { code: string; n: number; lastAt: number; phase?: RunPhase }[];
+  refusals: { code: string; n: number }[];
+  searches: {
+    runs: number;
+    total: number;
+    cached: number;
+    answered: number;
+    outcomes: Record<BookSearchOutcome, number>;
+    perRun: BookDist;
+    liveCall: BookDist;
+  };
+};
+export type RunsWindow = "hour" | "today" | "all";
+export type RunsKindFilter = "all" | BookRunKind;
+export type RunsSnapshot = {
+  rev: number;
+  now: number;
+  model: string;
+  price: { inputPerMTok: number; outputPerMTok: number } | null;
+  recent: BookRun[];
+  points: {
+    id: string;
+    kind: BookRunKind;
+    status: BookRunStatus;
+    startedAt: number;
+    durationMs: number | null;
+    split: BookSplit | null;
+  }[];
+  summary: Record<RunsWindow, Record<RunsKindFilter, BookSummary>>;
+  kept: { runs: number; max: number; since: number | null };
+};

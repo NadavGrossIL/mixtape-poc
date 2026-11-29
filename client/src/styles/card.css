@@ -312,16 +312,26 @@
 /* a small tag under the note, inside the title column — it used to sit in
    the chrome column beside the swap button, where on a phone it squeezed
    the title to ~110px and had to shrink to 9.5px to fit at all */
+/* a stamp on the title's line like NEW, in the paper's own ink and a
+   dashed edge — not confirmed, so not a solid mark (L3, 2026-11-29) */
 .unverified {
   position: relative;
   z-index: 1; /* above the title link's overlay, so its tooltip shows */
   display: inline-block;
-  margin-top: 4px;
+  margin-left: 8px;
+  padding: 1px 5px 0;
   font-family: "Space Mono", monospace;
   font-size: var(--fs-2xs);
+  font-weight: 700;
   letter-spacing: 1px;
-  color: var(--paper-dim);
-  border-bottom: 1px dotted var(--paper-dim);
+  line-height: 1.4;
+  text-transform: uppercase;
+  vertical-align: 2px;
+  color: var(--paper-ink);
+  border: 1px dashed currentColor;
+  border-radius: 2px;
+  white-space: nowrap;
+  cursor: help;
 }
 
 /* ── card footer: print furniture ── */
@@ -443,6 +453,7 @@
 /* how the last refine ended, or its failure: a Notice (primitives.css),
    left-aligned under the box. The live status (RunStatus compact, the
    wait side's run-panel.css) sits in the same place while a refine runs. */
+.refine-slot,
 .refine-outcome,
 .refine-notice,
 .refine-status,
@@ -629,12 +640,6 @@
   text-wrap: balance; /* no one-word last line under the button */
 }
 
-/* a refine or the save itself is running: the line's words go, its height
-   stays, so the refine box under it doesn't jump under the pointer */
-.save-idle--hidden {
-  visibility: hidden;
-}
-
 /* a save's or a share's notice, under the button that failed */
 .save-notice,
 .share-notice {
@@ -642,8 +647,9 @@
   max-width: 560px;
 }
 
-/* the share link shown for selecting by hand: a URL is data */
-.jam-share-link {
+/* the share link shown for selecting by hand: a URL is data. The link only,
+   not the notice it sits in (2026-11-29): the title stays the notice voice */
+.jam-share-link a {
   font-family: "Space Mono", monospace;
   font-size: var(--fs-base);
   word-break: break-all;
@@ -788,10 +794,22 @@
   }
 }
 
-/* the card's controls. Below a laptop's width the wrapper has no box, so its
-   children lay out as .card-wrap's own, exactly as before it existed. */
-.card-side {
+/* the card's controls. Below a laptop's width the wrapper and its regions
+   have no box, so their children lay out as .card-wrap's own, exactly as
+   before they existed — the phone's sticky save dock included, which would
+   otherwise stick inside its region instead of the page. */
+.card-side,
+.side-actions {
   display: contents;
+}
+/* the refine box's one status slot: a real box everywhere (the running
+   refine scrolls it into view, which a box-less element can't be), gone
+   when it holds nothing so the phone's column keeps its spacing */
+.refine-slot {
+  width: 100%;
+}
+.refine-slot:empty {
+  display: none;
 }
 
 /* "+ New mixtape" on a laptop's header band, "make another one" under the
@@ -845,29 +863,73 @@
   .card-wrap--desk .card {
     animation: none;
   }
+  /* Three regions, one fixed order and fixed slots in every state
+     (2026-11-29, panel round 3 L1): actions, refine, record. The round
+     before, the column was a flex list whose children came and went, so
+     the blocks below moved in every state and a blanked line left an 80px
+     hole under Save mid-refine. Now each region is a grid row with a
+     floor: the actions row is as tall as Save and its one line (a jam card
+     adds its share button), the refine row as tall as its label, box and
+     status slot. Nothing that comes and goes inside a row moves the rows
+     under it; only a save failure's notice, or a refine failure with a
+     long body, grows its row — by design, downward. Saved, the pressed
+     block's row takes the refine row's place (refine is over), so the
+     record stays exactly where it was. Rows are placed by grid-row, not the DOM:
+     the one-column page reads refine before save and must keep it (Tab
+     follows the source: refine before save). */
   .card-side {
+    --side-actions-h: 82px; /* Save 48 + 10 + one 22px line, rounded */
+    --side-refine-h: 204px; /* 32 above + label 18 − 4 + 12 + box 44 + 12 + slot 90 */
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(var(--side-actions-h), auto) minmax(var(--side-refine-h), auto) auto;
+    /* 32px between the actions and the refine box; the record follows the
+       status slot by 16px, since the slot's own reserved floor is space */
+    row-gap: 0;
+    align-content: start;
+  }
+  .card-side[data-jam] {
+    --side-actions-h: 144px; /* + 14 + the 48px share button */
+  }
+  .side-actions {
+    grid-row: 1;
     display: flex;
     flex-direction: column;
     align-items: flex-start;
+    min-width: 0;
   }
-  /* Save first, the refine box under it (2026-11-29). Below the box, a
-     refine's log opens to ~200px and then closes; above it, it pushed the
-     save button down by that much and back, under the pointer that was
-     heading for it. `order`, not the DOM: the one-column page reads the
-     panel's children in their source order and must keep it. SaveDock is a
-     fragment (dock, the jam share button, notes), as are the save's errors
-     and the pressed block, so everything stays first by default and the
-     refine box, "make another one" and the receipt move down. Tab still
-     follows the source: refine before save. */
+  /* Saved, refine is over: its row goes, and the pressed block's row
+     takes its floor, so the record starts exactly where it did — the
+     column's skeleton is the same before and after the press. (refine-h + 16 −
+     32: the refine row and its gap, less the record's own 32px here.) */
+  .card-side[data-saved] {
+    grid-template-rows: minmax(calc(var(--side-actions-h) + var(--side-refine-h) - 16px), auto) 0 auto;
+  }
   .card-side > .refine-area {
-    order: 1;
+    grid-row: 2;
     margin-top: 32px;
     align-items: flex-start;
   }
+  /* the status slot: one thing at a time, one height whichever — the live
+     status, the outcome with Undo or Redo (and its one-line note), or a
+     short failure. Empty before the first refine: the gap before the
+     record, at a section gap's size, not a hole. */
+  .refine-slot,
+  .refine-slot:empty {
+    display: block;
+    /* two title lines + a 36px control row (2026-11-29): "Take 7 is back —
+       changed 01, 02, 03, 05, 06 and 08." wraps in this column, and with a
+       one-line floor the record dropped 21px whenever a long outcome landed */
+    min-height: 90px;
+  }
   /* the record of how each take was made, under the refine box */
   .card-side > .card-record {
-    order: 2;
+    grid-row: 3;
     max-width: none;
+    margin-top: 16px;
+  }
+  /* saved: the pressed block is the column's head, the record 32px under */
+  .card-side[data-saved] > .card-record {
     margin-top: 32px;
   }
   /* "+ New mixtape" (spec §G.8): a page action, not a card action, so on a
@@ -916,6 +978,7 @@
   }
   .card-side .refine-input,
   .card-side .refine-btn,
+  .card-side .refine-slot,
   .card-side .refine-status,
   .card-side .refine-outcome,
   .card-side .refine-notice {
@@ -1113,10 +1176,6 @@
   }
   .grip {
     margin-right: 0;
-  }
-  .unverified {
-    display: block;
-    width: fit-content;
   }
   /* the replace button sits in a link row where a miss opens Spotify: a
      true 44px-tall box around the 18px text, pulled back by the 13px on

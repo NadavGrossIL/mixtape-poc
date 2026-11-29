@@ -5,7 +5,7 @@ import { SHOW_LOGS } from "./debug";
 import { loadCurrentCard, saveCurrentCard } from "./currentCard";
 import { nextTake, takesIdle, takesRun } from "./refineRun";
 import { provenanceOf, type Highlight } from "./runLog";
-import { START_OVER_CONFIRM } from "./messages";
+import { SHARE_LINK_BY_HAND, START_OVER_CONFIRM } from "./messages";
 
 // a getter, not a value: reading `window.sessionStorage` itself can throw
 // (blocked storage); currentCard.ts catches that
@@ -96,6 +96,10 @@ export default function App() {
   // jam mode). It shapes the NEXT generate only: a card on screen keeps its
   // own mode, and that is what its rows and its refines follow.
   const [jam, setJam] = useState(false);
+  // the mode the last generate run was started in (2026-11-29, panel round
+  // 3 R4): the wait and halted screens follow the run, not the toggle — a
+  // toggle flipped afterwards re-skinned a halted run as the other mode
+  const [runJam, setRunJam] = useState(false);
 
   // the prompt box, focused by the seed picker, the chips, an
   // empty generate and "make another one"
@@ -142,7 +146,10 @@ export default function App() {
     announce: setAnnounce,
     setHint: setInputHint,
     focusPrompt,
-    onStart: () => clearDraft(),
+    onStart: () => {
+      clearDraft();
+      setRunJam(jamMode && jam);
+    },
     onCard: (doneCard) => {
       setCard(doneCard);
       // The card records the seed (card.seed, printed on the sleeve); the
@@ -163,6 +170,12 @@ export default function App() {
       dispatchTakes({ type: "make", run: gen.run });
     }
   }, [gen.run, card]);
+
+  // a halted run's TRY AGAIN retries it as it was: the toggle is not on that
+  // screen (R4), so it is put back to the run's own mode
+  useEffect(() => {
+    if (gen.halted) setJam(runJam);
+  }, [gen.halted, runJam]);
 
   // refine and swap; blocked while a mixtape is being made or saved
   const refine = useRefine({
@@ -252,6 +265,26 @@ export default function App() {
 
   const screen = card ? "card" : gen.loading ? "wait" : gen.halted ? "halted" : "home";
 
+  // TRY AGAIN on the halted screen (2026-11-29, panel round 3 R3): the
+  // composer moves out of the halted panel as the wait starts, so the button
+  // that had focus is gone and focus fell to <body>. GeneratingProgress is
+  // keyed by the run (below), so a new run mounts it afresh and its own
+  // mount effect puts focus on the status headline (a laptop's mixtape). Where
+  // that effect doesn't (a jam run, a phone), focus goes to STOP, which is
+  // the composer's own button there.
+  const lastScreen = useRef(screen);
+  useEffect(() => {
+    const from = lastScreen.current;
+    lastScreen.current = screen;
+    if (from !== "halted" || screen !== "wait") return;
+    requestAnimationFrame(() => {
+      const lost = !document.activeElement || document.activeElement === document.body;
+      if (!lost) return;
+      const stop = inputRef.current?.closest(".composer")?.querySelector<HTMLButtonElement>(".btn-press");
+      if (stop && stop.offsetParent !== null) stop.focus();
+    });
+  }, [screen]);
+
   // The one Composer instance (spec §C.3): on home and (hidden on a laptop)
   // during the wait in its own place; moved into the run panel on the
   // halted screen, prefilled with what was sent, where it reads TRY AGAIN
@@ -276,11 +309,16 @@ export default function App() {
       seedOpen={seed.open}
       onToggleSeed={seed.toggle}
       inputRef={inputRef}
-      jamOffered={jamMode}
+      // not on the halted screen (R4): TRY AGAIN retries the run in its own
+      // mode; another mode is "Start over"
+      jamOffered={jamMode && screen !== "halted"}
       jam={jam}
       onJamChange={setJam}
       submitLabel={screen === "halted" && unchanged ? "TRY AGAIN" : undefined}
-      autoFocus={screen === "halted" ? false : undefined}
+      // only home's composer takes focus on mount: the halted panel's would
+      // pull it off the Notice, and the wait's (hidden on a laptop) would
+      // drop it on a box nobody can see (R3)
+      autoFocus={screen === "home" ? undefined : false}
     />
   );
   const hint = inputHint && (
@@ -292,7 +330,11 @@ export default function App() {
   // the takes on the record panel: every kept take, and the refine in
   // flight as its own running tab
   const recordRuns = refine.run ? [...takes.runs, refine.run] : takes.runs;
-  const shownTake = refine.run ? refine.run.take : shownChoice ?? takes.current;
+  // a click wins over the running take (2026-11-29): `refine.run` stays up
+  // about a second after the run ends while the card finishes, and pinning
+  // the tab to it then made a take's tab or row do nothing. A run's start
+  // still clears the pick (the effect above), so a new run shows itself.
+  const shownTake = shownChoice ?? (refine.run ? refine.run.take : takes.current);
   const traced = tracedKeys(recordRuns, highlight);
   const refined = refinedLine(refinesBehind(takes.runs, takes.current, takes.parents));
   const rowProvenance = (key: string, artist: string) => provenanceOf(takes.runs, key, artist)?.line ?? null;
@@ -334,10 +376,12 @@ export default function App() {
 
         {(screen === "wait" || screen === "halted") && (
           <GeneratingProgress
+            // one mount per run: TRY AGAIN's new run starts it afresh (R3)
+            key={gen.startedAt ?? "none"}
             stage={gen.stage}
             logTracks={gen.logTracks}
             submitted={gen.submitted}
-            jam={jamMode && jam}
+            jam={runJam}
             run={gen.run}
             startedAt={gen.startedAt}
             finishing={gen.finishing}
@@ -432,107 +476,127 @@ export default function App() {
             />
 
             {/* everything that acts on the card. On a laptop this is the
-                panel beside the card (card.css, "desk"): Save, the refine
-                box under it, then the record of how each take was made;
-                narrower it has no box of its own (display: contents) and the
+                panel beside the card (card.css, "desk"), three regions in one
+                fixed order and fixed slots in every state (2026-11-29, panel
+                round 3 L1): actions (Save and its one line; once saved, OPEN
+                IN SPOTIFY and Share), refine (label, box, one status slot),
+                record (how each take was made). Narrower, the panel and its
+                regions have no box of their own (display: contents) and the
                 page is the one column it always was. MixtapeCard stays
                 outside it, first in .card-wrap: see its note on remounting.
-                The laptop draws Save first with `order` (card.css); the DOM
+                The laptop places the regions by grid row (card.css); the DOM
                 keeps refine first, which the one-column page reads top to
                 bottom. */}
-            <div className="card-side">
+            <div
+              className="card-side"
+              data-saved={save.playlistUrl ? "" : undefined}
+              data-jam={card.mode === "jam" ? "" : undefined}
+            >
               {/* second chance: refine the card in place — only in the
                   editable window, same gating as drag-to-reorder */}
-              {editable && (
+              {/* up until the card is saved: while the save runs it stays,
+                  disabled, so the column doesn't lose a region mid-press */}
+              {!save.playlistUrl && (
                 <RefinePanel
+                  disabled={save.saving}
                   refine={refine}
                   jam={card.mode === "jam"}
                   hasTake={takes.current > 1}
                   limited={limited}
+                  connected={loggedIn === true}
+                  // /auth/status doesn't say it yet; never guessed
+                  refineLimit={null}
                 />
               )}
 
-              {/* save to spotify — primary action; everything else stays quiet */}
-              {!save.playlistUrl && (
-                <SaveDock
-                  saving={save.saving}
-                  stage={save.stage}
-                  verified={verifiedCount(card.tracks)}
-                  total={card.tracks.length}
-                  disabled={save.saving || refine.adjusting}
-                  loggedIn={loggedIn}
-                  onSave={save.save}
-                  jam={card.mode === "jam"}
-                  // one idle line under Save: gone while its notice stands
-                  // there, kept in place (but blank) while a refine or the
-                  // save itself runs, so nothing jumps under the pointer
-                  note={save.error ? "none" : refine.adjusting || save.saving ? "hidden" : "shown"}
-                  extra={
-                    card.mode === "jam" && (
-                      <ShareButton
-                        title={card.title}
-                        url={shareSet.link}
-                        kind="set"
-                        where="card"
-                        className="btn-share jam-share-set"
-                        label="Share the set — no Spotify needed"
-                        ariaLabel="Share the set — no Spotify needed"
-                        announce={setAnnounce}
-                        disabled={save.saving || refine.adjusting}
-                        onOutcome={(outcome, url) => shareSet.showUrl(outcome === "failed" ? url : null)}
-                      />
-                    )
-                  }
-                />
-              )}
-              {/* the save's notice, right under the button that failed */}
-              {!save.playlistUrl && save.error && (
-                <Notice
-                  {...save.error}
-                  className="save-notice"
-                  focusKey={save.errorTick}
-                  aside={save.error.aside}
-                  actions={
-                    save.error.action === "retry" ? (
-                      <button type="button" className="btn-ghost btn-ghost--text" onClick={save.save}>
-                        Try saving again
-                      </button>
-                    ) : save.error.action === "open" && save.error.playlistUrl ? (
-                      <a
-                        className="btn-ghost btn-ghost--text"
-                        href={save.error.playlistUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label="Open the playlist in Spotify (opens a new tab)"
-                      >
-                        Open it in Spotify <span aria-hidden>↗</span>
-                      </a>
-                    ) : undefined
-                  }
-                />
-              )}
-              {/* the link itself, when neither the share sheet nor the
-                  clipboard would take it: select it by hand */}
-              {!save.playlistUrl && shareSet.shownUrl && (
-                <div className="save-note jam-share-link">
-                  <a href={shareSet.shownUrl}>{shareSet.shownUrl}</a>
-                </div>
-              )}
-              {!save.playlistUrl && shareSet.error && (
-                // no "Try again" of its own: the share button is right above
-                // it, and a second control for one action is noise (2026-11-29)
-                <Notice {...shareSet.error} className="share-notice" focusKey={shareSet.errorTick} />
-              )}
-              {save.playlistUrl && (
-                <PressedPanel
-                  playlistUrl={save.playlistUrl}
-                  savedToLibrary={save.savedToLibrary}
-                  card={card}
-                  announce={setAnnounce}
-                  // a save made in this page load, not one restored with the card
-                  arrived={save.playlistUrl !== restored?.playlistUrl}
-                />
-              )}
+              {/* the actions region: one wrapper, always mounted, so its
+                  place in the column never depends on which state is up */}
+              <div className="side-actions">
+                {/* save to spotify — primary action; everything else stays quiet */}
+                {!save.playlistUrl && (
+                  <SaveDock
+                    saving={save.saving}
+                    stage={save.stage}
+                    verified={verifiedCount(card.tracks)}
+                    total={card.tracks.length}
+                    disabled={save.saving || refine.adjusting}
+                    loggedIn={loggedIn}
+                    onSave={save.save}
+                    jam={card.mode === "jam"}
+                    // the one line under Save: a save's notice takes its place;
+                    // otherwise it stays, true while a refine or the save runs
+                    note={save.error ? "none" : "shown"}
+                    extra={
+                      card.mode === "jam" && (
+                        <ShareButton
+                          title={card.title}
+                          url={shareSet.link}
+                          kind="set"
+                          where="card"
+                          className="btn-share jam-share-set"
+                          // capitals like every other press button (L4)
+                          label="SHARE THE SET — NO SPOTIFY NEEDED"
+                          ariaLabel="Share the set — no Spotify needed"
+                          announce={setAnnounce}
+                          disabled={save.saving || refine.adjusting}
+                          onOutcome={(outcome, url) => shareSet.showUrl(outcome === "failed" ? url : null)}
+                        />
+                      )
+                    }
+                  />
+                )}
+                {/* the save's notice, right under the button that failed */}
+                {!save.playlistUrl && save.error && (
+                  <Notice
+                    {...save.error}
+                    className="save-notice"
+                    focusKey={save.errorTick}
+                    aside={save.error.aside}
+                    actions={
+                      save.error.action === "retry" ? (
+                        <button type="button" className="btn-ghost btn-ghost--text" onClick={save.save}>
+                          Try saving again
+                        </button>
+                      ) : save.error.action === "open" && save.error.playlistUrl ? (
+                        <a
+                          className="btn-ghost btn-ghost--text"
+                          href={save.error.playlistUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label="Open the playlist in Spotify (opens a new tab)"
+                        >
+                          Open it in Spotify <span aria-hidden>↗</span>
+                        </a>
+                      ) : undefined
+                    }
+                  />
+                )}
+                {/* the link itself, when neither the share sheet nor the
+                    clipboard would take it: select it by hand. A note in the
+                    one message style (L2), not a bare line */}
+                {!save.playlistUrl && shareSet.shownUrl && (
+                  <Notice
+                    {...SHARE_LINK_BY_HAND}
+                    className="share-notice jam-share-link"
+                    actions={<a href={shareSet.shownUrl}>{shareSet.shownUrl}</a>}
+                  />
+                )}
+                {!save.playlistUrl && shareSet.error && (
+                  // no "Try again" of its own: the share button is right above
+                  // it, and a second control for one action is noise (2026-11-29)
+                  <Notice {...shareSet.error} className="share-notice" focusKey={shareSet.errorTick} />
+                )}
+                {save.playlistUrl && (
+                  <PressedPanel
+                    playlistUrl={save.playlistUrl}
+                    savedToLibrary={save.savedToLibrary}
+                    card={card}
+                    announce={setAnnounce}
+                    // a save made in this page load, not one restored with the card
+                    arrived={save.playlistUrl !== restored?.playlistUrl}
+                  />
+                )}
+              </div>
 
               {/* a page action, not a card action: on a laptop it rides the
                   header band, right-aligned to this panel (card.css); on a
@@ -564,6 +628,9 @@ export default function App() {
                   trackLabel={(key) => cardTrackLabel(card, key)}
                   restored={recordRuns.length === 0 && Boolean(restored)}
                   saved={Boolean(save.playlistUrl)}
+                  // a running refine's clock: the trace's now-line moves on
+                  // its own between events (R1, 2026-11-29)
+                  startedAt={refine.startedAt ?? undefined}
                 />
               </div>
             </div>

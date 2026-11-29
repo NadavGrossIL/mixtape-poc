@@ -25,7 +25,10 @@ import { SAVE_QUOTA_PREFIX } from "./failures.ts";
 // What a notice says (components/Notice.tsx renders it and re-exports these).
 // Declared here, not in the component, so this table stays importable under
 // Node without React.
-export type NoticeTone = "error" | "limit" | "stopped" | "done";
+// "info" (2026-11-29, panel round 3 L2): a plain status that is neither an
+// outcome nor a failure (the share link to copy by hand). The tone picks
+// the notice's mark only; the box, type and spacing are the same for all.
+export type NoticeTone = "error" | "limit" | "stopped" | "done" | "info";
 export interface NoticeContent {
   tone: NoticeTone;
   title: string;
@@ -72,7 +75,9 @@ const GENERATE_BY_CODE: ByCode = {
   quota: { title: "Spotify's daily limit for this app is used up.", body: "Come back tomorrow.", tone: "limit" },
   "seed-unreadable": { title: "We couldn't read that playlist.", body: "Make sure it's public, or make the mixtape without it." },
   "spotify-auth": { title: "Mixtape's Spotify account isn't connected — our side.", body: "Try again later." },
-  deadline: { title: "The run took too long, so it was stopped.", body: "Try again — shorter, simpler prompts finish faster." },
+  // "Timed out" first (2026-11-29, panel round 3 S3): the sleeve's spine and
+  // the timeline's readout say it that way, and one cause reads one way
+  deadline: { title: "Timed out — the run took too long, so it was stopped.", body: "Try again — shorter, simpler prompts finish faster." },
   "no-card": { title: "The curator couldn't finish a card it was happy with.", body: "Try again — it starts a new run." },
   failed: { title: "Something broke on our side.", body: "Try again — it starts a new run." },
 };
@@ -85,7 +90,7 @@ const REFINE_BY_CODE: ByCode = {
   "curator-busy": { title: "The curator is busy right now.", body: "Your card is unchanged — try again in a minute." },
   quota: { title: "Spotify's daily limit for this app is used up.", body: "Your card is unchanged — you can still save it.", tone: "limit" },
   "spotify-auth": { title: "Mixtape's Spotify account isn't connected — our side.", body: "Your card is unchanged — try again later." },
-  deadline: { title: "The run took too long, so it was stopped.", body: "Your card is unchanged — try a shorter note." },
+  deadline: { title: "Timed out — the run took too long, so it was stopped.", body: "Your card is unchanged — try a shorter note." },
   "seed-unreadable": { title: "That change didn't go through.", body: "Your card is unchanged — try the same note again." },
   "no-card": { title: "That change didn't go through.", body: "Your card is unchanged — try the same note again." },
   failed: { title: "That change didn't go through.", body: "Your card is unchanged — try the same note again." },
@@ -313,6 +318,21 @@ export function shareNotice(kind: "no-songs" | "failed"): NoticeContent {
     : { tone: "error", title: "Couldn't make the share link.", body: "Try the share button again." };
 }
 
+// the link itself, when neither the share sheet nor the clipboard took it:
+// a note, not a failure — the link exists (tone "info", L2)
+export const SHARE_LINK_BY_HAND: NoticeContent = { tone: "info", title: "Here's the link — copy it by hand." };
+
+// ── saved (tone "done") ──
+
+// Under OPEN IN SPOTIFY once the playlist exists: what happened, and for a
+// guest the one step that keeps it. Was a plain "✓ Saved…" line, a fourth
+// message style (2026-11-29, panel round 3 L2).
+export function savedNotice(toLibrary: boolean): NoticeContent {
+  return toLibrary
+    ? { tone: "done", title: "Saved to your Spotify library." }
+    : { tone: "done", title: "Saved as a public playlist.", body: "Open it and tap + in Spotify to keep it." };
+}
+
 // ── outcomes (tone "done") ──
 
 // "02, 04 and 06"
@@ -322,6 +342,9 @@ export function songNumbers(positions: number[]): string {
   return nums.slice(0, -1).join(", ") + " and " + nums[nums.length - 1];
 }
 
+// The outcome lines carry no "✓ " of their own any more: the Notice draws
+// the tone's mark (2026-11-29, panel round 3 L2). ", marked NEW on the
+// card" went too (L6): the NEW stamps say it on the rows themselves.
 export function takeNotice(
   state:
     | { kind: "changed"; take: number; positions: number[] }
@@ -332,24 +355,39 @@ export function takeNotice(
 ): NoticeContent {
   switch (state.kind) {
     case "changed":
-      return { tone: "done", title: `✓ Take ${state.take} — changed ${songNumbers(state.positions)}, marked NEW on the card.` };
+      return { tone: "done", title: `Take ${state.take} — changed ${songNumbers(state.positions)}.` };
     case "words":
-      return { tone: "done", title: `✓ Take ${state.take} — rewrote the words; the songs are the same.` };
+      return { tone: "done", title: `Take ${state.take} — rewrote the words; the songs are the same.` };
     case "replaced":
-      return { tone: "done", title: `✓ Take ${state.take} — replaced ${songNumbers(state.positions)}.` };
+      return { tone: "done", title: `Take ${state.take} — replaced ${songNumbers(state.positions)}.` };
     case "undone":
-      return { tone: "done", title: `✓ Back to take ${state.backTo}.` };
+      return { tone: "done", title: `Back to take ${state.backTo}.` };
     case "redone":
       return {
         tone: "done",
         title: state.words
-          ? `✓ Take ${state.take} is back — the words are rewritten again.`
-          : `✓ Take ${state.take} is back — changed ${songNumbers(state.positions)}.`,
+          ? `Take ${state.take} is back — the words are rewritten again.`
+          : `Take ${state.take} is back — changed ${songNumbers(state.positions)}.`,
       };
   }
 }
 
-export const UNDO_ASIDE = "Undo doesn't give the refine back — it still counts toward today's.";
+// The note beside "↶ Back to take 1", said once (2026-11-29, panel round 3
+// R5): it ended "it still counts toward today's." — today's what? It names
+// the allowance, and sits beside the control it is about, so it needs no
+// "Undo doesn't give the refine back" to say which.
+//   guest      their own refines; the number when the client knows it. It
+//              doesn't yet: /auth/status sends no limits, and the server's
+//              default (2) is env-overridable, so it is never guessed here
+//   account    a connected visitor has one daily total for mixtapes and
+//              changes together (runCaps.ts perAccount), not refines
+//   owner      no allowance: nothing to say (`limited` false)
+export function undoAside(ctx: { limited: boolean; connected: boolean; refineLimit?: number | null }): string | undefined {
+  if (!ctx.limited) return undefined;
+  if (ctx.connected) return "Still counts toward today's total.";
+  const n = ctx.refineLimit;
+  return n ? `Still one of today's ${n} refines.` : "Still one of today's refines.";
+}
 
 // ── unverified songs ──
 

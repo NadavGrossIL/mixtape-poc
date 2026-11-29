@@ -9,8 +9,13 @@ export type { NoticeContent, NoticeTone };
 // the big serif "booked" cap line, a boxed banner — so every failure, cap,
 // stop and outcome reads in one voice: a title that names the cause, a body
 // that names the one thing to do, and the owner-only server line under it.
-// Tone is carried by words and the left rule, never by colour; a `done`
-// notice starts with "✓ " and has no rule.
+//
+// One box for every tone (2026-11-29, panel round 3 L2): a success, a note,
+// a failure, a cap and a stop differ only by the mark in the icon column —
+// ✓ i ! – ■ — never by type, size, spacing or where the mark sits. The
+// round before, a success had a bold ✓ line with no rule, failures a left
+// rule, and the saved and idle lines were plain text: three styles. The
+// mark is decoration (aria-hidden); the words carry the tone.
 //
 // No live role: the hook that sets a notice announces it once through App's
 // single polite live region. A role="alert" here as well read every
@@ -31,6 +36,14 @@ export interface NoticeProps extends NoticeContent {
   className?: string;
 }
 
+const MARK: Record<NoticeTone, string> = {
+  done: "✓",
+  info: "i",
+  error: "!",
+  limit: "–",
+  stopped: "■",
+};
+
 export default function Notice({ tone, title, body, detail, actions, aside, focusKey, className }: NoticeProps) {
   const ref = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
@@ -45,11 +58,16 @@ export default function Notice({ tone, title, body, detail, actions, aside, focu
       tabIndex={focusKey !== undefined ? -1 : undefined}
       ref={ref}
     >
-      <p className="notice-title">{title}</p>
-      {body && <p className="notice-body">{body}</p>}
-      {detail && <p className="notice-detail">server said: {detail}</p>}
-      {actions && <div className="notice-actions">{actions}</div>}
-      {aside && <p className="notice-aside">{aside}</p>}
+      <span className="notice-mark" aria-hidden>
+        {MARK[tone]}
+      </span>
+      <div className="notice-text">
+        <p className="notice-title">{title}</p>
+        {body && <p className="notice-body">{body}</p>}
+        {detail && <p className="notice-detail">server said: {detail}</p>}
+        {actions && <div className="notice-actions">{actions}</div>}
+        {aside && <p className="notice-aside">{aside}</p>}
+      </div>
     </div>
   );
 }

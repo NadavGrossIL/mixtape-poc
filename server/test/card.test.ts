@@ -194,6 +194,23 @@ test("tracedKeys: a song's own key, or what a search produced in its take", () =
   assert.deepStrictEqual(tracedKeys([{ ...one, sources: null }], { kind: "search", take: 1, id: 3 }), [], "nothing before done");
 });
 
+test("tracedKeys: hostile sources light nothing (no NaN, no holes, no repeats)", () => {
+  const sources = [
+    { index: Number.NaN, source: "search", from: [3] },
+    { index: -1, source: "search", from: [3] },
+    { index: 1.5, source: "search", from: [3] },
+    { index: 99, source: "search", from: [3] },
+    { index: "0", source: "search", from: [3] },
+    { source: "search", from: [3] },
+    { index: 1, source: "search", from: null },
+    { index: 2, source: "search", from: [3] },
+    { index: 2, source: "search", from: [3] },
+    { index: 0, source: "search", from: [3] },
+  ] as unknown as NonNullable<Parameters<typeof log>[3]>["sources"];
+  const one = runLogReducer(log(1, "make", "p", { sources }), { type: "keys", keys: ["k0", "k1", "k2"] });
+  assert.deepStrictEqual(tracedKeys([one], { kind: "search", take: 1, id: 3 }), ["k2", "k0"]);
+});
+
 test("refinesBehind follows the card's own chain: an undone take is off it", () => {
   const runs = [log(1, "make", "p"), log(2, "refine", "less 80s"), log(3, "refine", "more brass"), log(4, "replace", "")];
   // 1 → 2 → (undo) → 1 → 3 → 4 (a replace has no note)

@@ -1,16 +1,23 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { type Highlight, type LoggedSearch, type RunLog, formatSeconds, markStyle, yieldsOf } from "../runLog";
+import { type Highlight, type LoggedSearch, type RunLog, markStyle, formatAt, yieldText, yieldsOf } from "../runLog";
+import { MarkGlyph } from "./RunTrace";
 
 // Every search the curator asked, in the order it asked them (2026-11-29,
 // design spec §A.4 / §B). A design panel counted "7 searches" in the headline
 // and found four listed, so the trail read as decoration: now the list is all
 // of them, a repeat is its own row (it was its own call), and once the run
-// finishes each row says what it produced on the card ("→ 05 07", or "—").
-// Mid-run it says "…": which song came from which search is only known when
-// the server sends the run's sources with `done`, and nothing is guessed.
+// finishes each row says what it produced on the card.
+//
+// Second pass (2026-11-29): a header names the columns, so each figure has
+// one stated meaning — the time is when it was ASKED (the readout says the
+// same), and the last column is "results → songs": the count Spotify sent
+// back stays beside what it led to ("10 → 04 06", "10 → none"; T11). Mid-run
+// a search in flight says "searching…" in words, and an answered one shows
+// its count; which song came from which search is only known at `done`, and
+// nothing is guessed.
 //
 // Rows are list markup a screen reader reads, but not focusable: they do
-// nothing. Hovering one lights its tick on the chart and the card rows it
+// nothing. Hovering one lights its mark on the chart and the card rows it
 // produced (App's highlight). The chart is the keyboard path.
 
 export interface SearchListProps {
@@ -23,53 +30,23 @@ export interface SearchListProps {
   position?: (index: number) => string;
   // the full "05 Artist — Title" for the hover text, when known
   label?: (index: number) => string | null;
-  // searches lit from elsewhere (a card row's provenance)
+  // searches lit from elsewhere (a card row's provenance, a model call)
   litIds?: number[];
 }
 
-const OUTCOME_WORD: Partial<Record<NonNullable<LoggedSearch["outcome"]>, string>> = {
-  budget: "refused",
-  "repeat-cap": "refused",
-  failed: "no answer",
-  quota: "no answer",
-};
-
-// the last column: what the search came to, as far as is known now
-function yieldText(log: RunLog, s: LoggedSearch, mode: SearchListProps["mode"], position: (i: number) => string): string {
-  if (s.outcome && OUTCOME_WORD[s.outcome]) return OUTCOME_WORD[s.outcome]!;
-  if (s.doneAt === null) return log.status === "running" ? "waiting…" : "no answer";
-  if (log.sources) {
-    const made = yieldsOf(log, s.id);
-    return made.length ? `→ ${made.map(position).join(" ")}` : "—";
-  }
-  // answered, sources not in yet: they arrive with `done`
-  if (log.status === "running") return "…";
-  // a run that ended without them (stopped, failed, or an older server):
-  // what came back, never what it led to
-  if (mode === "halted" && s.count !== null) return `${s.count} found`;
-  return "";
-}
-
-export function SearchGlyph({ style }: { style: "filled" | "outline" | "dashed" | "pending" }) {
-  return (
-    <svg className={`search-glyph search-glyph--${style}`} width="10" height="10" viewBox="0 0 10 10" aria-hidden>
-      <rect
-        x="0.5"
-        y="0.5"
-        width="9"
-        height="9"
-        fill={style === "filled" ? "currentColor" : "none"}
-        stroke={style === "filled" ? "none" : "currentColor"}
-        strokeDasharray={style === "dashed" || style === "pending" ? "2 1.5" : undefined}
-      />
-    </svg>
-  );
+// the glyph a row shows: the chart's own mark for it
+function glyphOf(s: LoggedSearch): "call" | "cached" | "refused" | "pending" {
+  const st = markStyle(s);
+  if (st === "cached") return "cached";
+  if (st === "refused" || st === "failed") return "refused";
+  if (st === "pending") return "pending";
+  return "call";
 }
 
 const GLYPH_SAID = {
-  filled: "Spotify search",
-  outline: "from cache",
-  dashed: "refused",
+  call: "Spotify search",
+  cached: "from the cache",
+  refused: "refused or failed",
   pending: "not answered",
 } as const;
 
@@ -78,7 +55,6 @@ export default function SearchList({ log, mode, highlight, onHighlight, position
   // while live the list stays pinned to the newest row, unless the visitor
   // has scrolled up to read (then it is left where they put it)
   const pinned = useRef(true);
-  const pos = position ?? ((i: number) => String(i + 1).padStart(2, "0"));
   const n = log.searches.length;
   // which edges have more behind them (a 24px fade there)
   const [edges, setEdges] = useState({ top: false, bottom: false });
@@ -99,64 +75,68 @@ export default function SearchList({ log, mode, highlight, onHighlight, position
     pinned.current = true;
   }, [log.take, mode]);
 
-  if (n === 0) {
-    return (
-      <p className="search-empty">
-        {log.status === "running"
-          ? "None yet — each search lands here as the curator asks it."
-          : log.kind === "make"
-            ? "No searches."
-            : "No searches reported for this take."}
-      </p>
-    );
-  }
-
   const lit = (s: LoggedSearch) =>
     (highlight?.kind === "search" && highlight.take === log.take && highlight.id === s.id) || litIds.includes(s.id);
 
   return (
-    <ol
-      ref={ref}
-      className={
-        `search-list search-list--${mode}` + (edges.top ? " fade-top" : "") + (edges.bottom ? " fade-bottom" : "")
-      }
-      onScroll={(e) => {
-        const el = e.currentTarget;
-        pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 8;
-        measure();
-      }}
-      onPointerLeave={() => {
-        if (highlight?.kind === "search") onHighlight(null);
-      }}
-    >
-      {log.searches.map((s) => {
-        const style = s.doneAt === null && !s.outcome ? "pending" : markStyle(s);
-        const made = log.sources ? yieldsOf(log, s.id) : [];
-        const used = made
-          .map((i) => label?.(i) ?? null)
-          .filter((x): x is string => Boolean(x));
-        const title = [s.query, ...used.map((u) => `used for ${u}`)].join("\n");
-        const y = yieldText(log, s, mode, pos);
-        return (
-          <li
-            key={s.id}
-            className={"search-row" + (lit(s) ? " is-lit" : "") + (s.doneAt === null && !s.outcome ? " is-pending" : "")}
-            onPointerEnter={() => {
-              if (s.doneAt !== null) onHighlight({ kind: "search", take: log.take, id: s.id });
-            }}
-          >
-            <span className="search-time">{formatSeconds(s.at)}</span>
-            <span className="search-mark" title={GLYPH_SAID[style]}>
-              <SearchGlyph style={style} />
-              <span className="vh">{GLYPH_SAID[style]}: </span>
-            </span>
-            <span className="search-query" title={title}>
-              {s.query || `search ${s.id}`}
-            </span>
-            <span className={"search-yield" + (y.startsWith("→") ? " search-yield--made" : "")}>{y}</span>
-          </li>
-        );
-      })}
-    </ol>
+    <div className={`search-box search-box--${mode}`}>
+      <div className="search-head" aria-hidden>
+        <span className="search-time">asked</span>
+        <span />
+        <span>query</span>
+        <span className="search-yield">results → songs</span>
+      </div>
+      {n === 0 ? (
+        <p className="search-empty">
+          {log.status === "running"
+            ? "None yet — each search lands here as the curator asks it."
+            : log.kind === "make"
+              ? "No searches."
+              : "No searches reported for this take."}
+        </p>
+      ) : (
+        <ol
+          ref={ref}
+          className={
+            `search-list search-list--${mode}` + (edges.top ? " fade-top" : "") + (edges.bottom ? " fade-bottom" : "")
+          }
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 8;
+            measure();
+          }}
+          onPointerLeave={() => {
+            if (highlight?.kind === "search") onHighlight(null);
+          }}
+        >
+          {log.searches.map((s) => {
+            const g = glyphOf(s);
+            const made = log.sources ? yieldsOf(log, s.id) : [];
+            const used = made.map((i) => label?.(i) ?? null).filter((x): x is string => Boolean(x));
+            const title = [s.query, ...used.map((u) => `used for ${u}`)].join("\n");
+            const y = yieldText(log, s, position);
+            return (
+              <li
+                key={s.id}
+                className={"search-row" + (lit(s) ? " is-lit" : "") + (g === "pending" ? " is-pending" : "")}
+                onPointerEnter={() => {
+                  if (s.doneAt !== null) onHighlight({ kind: "search", take: log.take, id: s.id });
+                }}
+              >
+                <span className="search-time">{formatAt(s.at)}</span>
+                <span className="search-mark" title={GLYPH_SAID[g]}>
+                  <MarkGlyph style={g} />
+                  <span className="vh">{GLYPH_SAID[g]}: </span>
+                </span>
+                <span className="search-query" title={title}>
+                  {s.query || `search ${s.id}`}
+                </span>
+                <span className={"search-yield" + (/→ \d/.test(y) ? " search-yield--made" : "")}>{y}</span>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </div>
   );
 }

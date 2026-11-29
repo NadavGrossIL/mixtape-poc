@@ -192,7 +192,7 @@ test("a failure after work halts with the failure's cause", () => {
     arrival: 12000,
   });
   assert.strictEqual(s.halted?.kind, "failed");
-  assert.strictEqual(s.halted?.notice.title, "The curator is busy right now.");
+  assert.strictEqual(s.halted?.notice.title, "Too many people are making mixtapes right now.");
   assert.strictEqual(s.run?.status, "failed");
 });
 
@@ -204,7 +204,7 @@ test("a stop or failure before any work goes home with the Notice: nothing to ke
   ]);
   const stop = generationRun(early, { type: "failed", failure: { kind: "aborted" }, limited: true, arrival: 2000 });
   assert.strictEqual(stop.halted, null);
-  assert.strictEqual(stop.error?.title, "Stopped before the curator started.");
+  assert.strictEqual(stop.error?.title, "Stopped before it started.");
   assert.strictEqual(stop.error?.body, "It still counts toward today's mixtapes.");
   // the owner has no allowance to be told about
   const owner = generationRun(early, { type: "failed", failure: { kind: "aborted" }, limited: false, arrival: 2000 });
@@ -284,6 +284,7 @@ test("a model call out is thinking; searches in flight are searching; the call i
   const thinking = live([{ type: "curating", ...A(50) }, { type: "round", n: 1, ...A(60) }]);
   const p = { stage: "curating" as const, logTracks: [], run: thinking };
   assert.strictEqual(liveStep(p), "thinking");
+  // the headline names the phase, not the round: it never flips per round
   assert.strictEqual(waitHeadline(p), "Picking the songs");
   assert.strictEqual(waitCounts(p), "model call 1");
   const searching = live([
@@ -294,11 +295,11 @@ test("a model call out is thinking; searches in flight are searching; the call i
     { type: "searched", id: 1, outcome: "results", cached: false, count: 10, ...A(4400) },
   ]);
   const q = { ...p, run: searching };
-  assert.strictEqual(waitHeadline(q), "Searching Spotify");
+  assert.strictEqual(waitHeadline(q), "Picking the songs");
   assert.strictEqual(waitCounts(q), "model call 1 · 2 searches");
   // both answered, the next call not yet out: the step about to follow holds
   const answered = runLogReducer(searching, { type: "searched", id: 2, outcome: "results", cached: true, count: 10, ...A(4500) });
-  assert.strictEqual(waitHeadline({ ...p, run: answered }), "Searching Spotify");
+  assert.strictEqual(waitHeadline({ ...p, run: answered }), "Picking the songs");
   const next = runLogReducer(answered, { type: "round", n: 2, ...A(4510) });
   assert.strictEqual(waitHeadline({ ...p, run: next }), "Picking the songs");
   assert.strictEqual(waitCounts({ ...p, run: next }), "model call 2 · 2 searches");
@@ -329,7 +330,9 @@ test("finishing: still checking while the sleeve's marks go down, checked once a
   assert.strictEqual(waitHeadline(half), "Checking on Spotify");
   assert.strictEqual(waitCounts(half), "7 searches · 8 written · 3 of 8 checked");
   const all = { ...half, logTracks: eight(() => ({ resolved: true })) };
-  assert.strictEqual(waitHeadline(all), "Checked on Spotify");
+  assert.strictEqual(waitHeadline(all), "All 8 on Spotify");
+  const missed = { ...half, logTracks: eight((i) => ({ resolved: i !== 4 })) };
+  assert.strictEqual(waitHeadline(missed), "7 of 8 on Spotify");
   assert.strictEqual(waitCounts(all), "7 searches · 8 written · 8 of 8 checked");
 });
 
@@ -362,4 +365,31 @@ test("the run's own mode is kept with what was sent", () => {
   const s = generationRun(generationIdle, { type: "started", prompt: "rain", seed: null, at: 1, mode: "jam" });
   assert.strictEqual(s.submitted?.mode, "jam");
   assert.strictEqual(started().submitted?.mode, undefined);
+});
+
+// the design brief (2026-11-29): the headline only moves forward. A live run
+// showed a first commit the check sent back ("Chose the songs; the check
+// sent some back"): the model wrote again after Spotify's check had begun.
+test("the headline never goes back: a check that sends songs back keeps it on checking", () => {
+  const run = live([
+    { type: "curating", ...A(0) },
+    { type: "round", n: 1, ...A(10) },
+    { type: "write", index: 0, artist: "a", title: "1", ...A(300) },
+    { type: "rounded", n: 1, committed: true, ...A(800) },
+    { type: "checking", ...A(810) },
+    { type: "check", index: 0, resolved: false, ...A(900) },
+    { type: "round", n: 2, ...A(950) },
+  ]);
+  const order = ["Reading your prompt", "Picking the songs", "Writing the card", "Checking on Spotify"];
+  const seen = [
+    waitHeadline({ stage: null, logTracks: [], run: live([]) }),
+    waitHeadline({ stage: "curating", logTracks: [], run: live([{ type: "round", n: 1, ...A(10) }]) }),
+    waitHeadline({ stage: "curating", logTracks: [{ artist: "a", title: "1" }], run: live([{ type: "round", n: 1, ...A(10) }]) }),
+    waitHeadline({ stage: "resolving", logTracks: [{ artist: "a", title: "1", checking: true }], run }),
+    // sent back: the server is curating again and a new song is being written
+    waitHeadline({ stage: "curating", logTracks: [{ artist: "a", title: "1", resolved: false }], run }),
+  ];
+  const ranks = seen.map((h) => order.indexOf(h));
+  assert.ok(ranks.every((r) => r >= 0), seen.join(" / "));
+  for (let i = 1; i < ranks.length; i++) assert.ok(ranks[i]! >= ranks[i - 1]!, seen.join(" → "));
 });

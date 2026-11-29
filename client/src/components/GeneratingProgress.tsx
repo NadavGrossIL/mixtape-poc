@@ -160,14 +160,9 @@ export default function GeneratingProgress({
   const pool: ChatterPool = jam && (stage === null || stage === "curating") ? "jamming" : (stage ?? "reading");
 
   // ── the sleeve ──
-  // the same cause in the same words as the chart and the Notice (S3)
-  const spine = halted
-    ? halted.kind === "stopped"
-      ? "STOPPED"
-      : halted.cause === "deadline"
-        ? "TIMED OUT"
-        : "STOPPED BY AN ERROR"
-    : SLEEVE[phase].spine;
+  // one word for every halt but a timeout (2026-11-29): the Notice beside
+  // it says why, so "STOPPED BY AN ERROR" framed the same event twice
+  const spine = halted ? (halted.kind !== "stopped" && halted.cause === "deadline" ? "TIMED OUT" : "STOPPED") : SLEEVE[phase].spine;
   const eyebrow = halted ? `${written} OF ${rows} WRITTEN · NOT SAVED` : SLEEVE[phase].eyebrow;
   // rows a search on the chart produced (once `done` names them)
   const traced =
@@ -236,14 +231,13 @@ export default function GeneratingProgress({
                   <span className="sleeve-blank" />
                 )}
                 {t && t.resolved === true && <span className="sleeve-mark">✓ on Spotify</span>}
-                {t && t.resolved === false && <span className="sleeve-mark sleeve-mark--no">unverified</span>}
-                {/* Spotify checks three at a time: "checking…" only on the
-                    ones its events say are in hand, the rest wait. Not on a
+                {t && t.resolved === false && <span className="sleeve-mark sleeve-mark--no">not on Spotify</span>}
+                {/* Spotify checks three at a time: "checking" only on the
+                    ones its events say are in hand; the rest show nothing
+                    ("queued" was builder words, 2026-11-29). Not on a
                     halted sleeve: nothing is being checked any more. */}
-                {!halted && t && t.resolved === undefined && stage === "resolving" && (
-                  <span className="sleeve-mark sleeve-mark--wait" key={t.checking ? "on" : "q"}>
-                    {t.checking ? "checking…" : "queued"}
-                  </span>
+                {!halted && t && t.resolved === undefined && stage === "resolving" && t.checking && (
+                  <span className="sleeve-mark sleeve-mark--wait">checking</span>
                 )}
               </li>
             );

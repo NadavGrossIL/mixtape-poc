@@ -7,7 +7,7 @@
 import test from "node:test";
 import assert from "node:assert";
 import { type RunLog, type RunLogEvent, newRunLog, runLogReducer } from "../../client/src/runLog.ts";
-import { liveLine, lookedUp, madeLine, plainDuration, songOrigin } from "../../client/src/plainRun.ts";
+import { liveLine, lookedUp, madeLine, ordinal, plainDuration, songOrigin } from "../../client/src/plainRun.ts";
 import { waitHeadline } from "../../client/src/generationRun.ts";
 
 const A = (at: number) => ({ at, arrival: at + 100 });
@@ -18,7 +18,8 @@ const song = (resolved?: boolean) => ({ artist: "Nick Drake", title: "Pink Moon"
 
 test("the live line names what is happening now, and never says the headline again", () => {
   const start = { stage: null, logTracks: [], submitted: { prompt: "rain", seed: null } };
-  assert.strictEqual(liveLine(start), "Getting started");
+  assert.strictEqual(liveLine(start), "Sending your prompt");
+  assert.strictEqual(liveLine({ ...start, submitted: { prompt: "", seed: "Sunday Slow" } }), "Sending your playlist");
 
   const seeding = { stage: "seeding" as const, logTracks: [], submitted: { prompt: "", seed: "Sunday Slow" } };
   assert.strictEqual(liveLine(seeding), "Going through the songs in “Sunday Slow”");
@@ -50,7 +51,12 @@ test("the live line names what is happening now, and never says the headline aga
   // checking: counted as the sleeve shows its marks
   const checking = [song(true), song(false), song(), song(), song(), song(), song(), song()];
   const c = { ...p, stage: "resolving" as const, run: next, logTracks: checking };
-  assert.strictEqual(liveLine(c), "2 of 8 songs checked");
+  // found among the marks shown: one found, one not, six not shown yet
+  assert.strictEqual(liveLine(c), "1 of 8 found on Spotify");
+  // no mark down yet: never "0 of 8 found"
+  assert.strictEqual(liveLine({ ...c, logTracks: eight }), "Checking the songs on Spotify");
+  // the first mark a miss: still never "0 of 8 found"
+  assert.strictEqual(liveLine({ ...c, logTracks: [song(false), ...eight.slice(1)] }), "Checking the songs on Spotify");
   assert.notStrictEqual(liveLine(c), waitHeadline(c));
   const all = Array.from({ length: 8 }, (_, i) => song(i !== 3));
   assert.strictEqual(liveLine({ ...c, logTracks: all }), "7 of 8 found on Spotify");
@@ -132,20 +138,20 @@ test("a hovered song says where it came from in one plain line", () => {
     { index: 0, source: "search", from: [1], hits: [{ id: 1, rank: 6, of: 10 }] },
     { index: 1, source: "no-ref", from: [] },
   ]);
-  assert.strictEqual(songOrigin([run], "k0", { resolved: true }), "Found as result 6 of 10 for “pink moon era folk”.");
-  assert.strictEqual(songOrigin([run], "k1", { resolved: true }), "Named from memory, not from a search.");
+  assert.strictEqual(songOrigin([run], "k0", { resolved: true }), "Spotify's 6th result for “pink moon era folk”.");
+  assert.strictEqual(songOrigin([run], "k1", { resolved: true }), "Picked without a search.");
   // an unverified song says so, and is "picked", never "found"
   assert.strictEqual(
     songOrigin([run], "k0", { resolved: false }),
-    "Unverified — Spotify couldn't confirm it. Picked from result 6 of 10 for “pink moon era folk”."
+    "Not on Spotify — it couldn't confirm this song. Picked from Spotify's 6th result for “pink moon era folk”."
   );
   // no record at all: only what the card itself knows
-  assert.strictEqual(songOrigin([], "k0", { resolved: false }), "Unverified — Spotify couldn't confirm it.");
+  assert.strictEqual(songOrigin([], "k0", { resolved: false }), "Not on Spotify — it couldn't confirm this song.");
   assert.strictEqual(songOrigin([], "k0", { resolved: true }), null);
   // an older take's song, with several takes, says which take
   assert.strictEqual(
     songOrigin([run], "k0", { resolved: true }, { numbered: true, currentTake: 2 }),
-    "Take 1 · Found as result 6 of 10 for “pink moon era folk”."
+    "Take 1 · Spotify's 6th result for “pink moon era folk”."
   );
 });
 
@@ -166,4 +172,16 @@ test("a hovered song's line survives hostile sources and logs", () => {
   }
   assert.strictEqual(songOrigin(null, "k0", { resolved: true }), null);
   assert.strictEqual(songOrigin([madeWith([])], "k0", null), null);
+});
+
+test("a result's place in words: top, then 2nd, 3rd, 4th, and the teens", () => {
+  const cases: [number, string][] = [[1, "top"], [2, "2nd"], [3, "3rd"], [4, "4th"], [11, "11th"], [12, "12th"], [13, "13th"], [21, "21st"], [22, "22nd"], [23, "23rd"], [111, "111th"]];
+  for (const [n, w] of cases) assert.strictEqual(ordinal(n), w);
+  const run = madeWith([{ index: 0, source: "search", from: [1], hits: [{ id: 1, rank: 1, of: 10 }] }, { index: 1, source: "no-ref", from: [] }]);
+  assert.strictEqual(songOrigin([run], "k0", { resolved: true }), "Spotify's top result for “pink moon era folk”.");
+  // an unverified song from that result is "picked", never "found" or a bare claim
+  assert.strictEqual(
+    songOrigin([run], "k0", { resolved: false }),
+    "Not on Spotify — it couldn't confirm this song. Picked from Spotify's top result for “pink moon era folk”."
+  );
 });

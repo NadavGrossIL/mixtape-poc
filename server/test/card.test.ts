@@ -161,8 +161,8 @@ test("positionsOf follows the new songs through a reorder", () => {
 });
 
 test("foundOnSpotify says all, or how many of how many", () => {
-  assert.strictEqual(foundOnSpotify([A, B, C]), "all 3 found on Spotify");
-  assert.strictEqual(foundOnSpotify([A, t("x", "9", false), C]), "2 of 3 found on Spotify · the unverified one stays off the playlist");
+  assert.strictEqual(foundOnSpotify([A, B, C]), "All 3 on Spotify");
+  assert.strictEqual(foundOnSpotify([A, t("x", "9", false), C]), "2 of 3 on Spotify · the one not on Spotify stays off the playlist");
 });
 
 // ── takes (2026-11-29) ──

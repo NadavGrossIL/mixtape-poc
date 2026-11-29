@@ -284,19 +284,26 @@ export function liveStep(p: Progress): LiveStep {
 }
 
 export function waitHeadline(p: Progress): string {
-  switch (liveStep(p)) {
+  const step = liveStep(p);
+  // forward only: once Spotify's check has begun, a check that sends songs
+  // back (the model writes again) never takes the headline back to
+  // "Writing the card". Read off the run's own record, so it stays pure.
+  // (Back to "Picking" can't happen: written songs are never cleared.)
+  const checkBegun = p.run?.marks?.checkAt !== null && p.run?.marks?.checkAt !== undefined;
+  if (checkBegun && step !== "checking" && step !== "checked" && step !== "starting" && step !== "seeding") return "Checking on Spotify";
+  switch (step) {
     case "starting":
       // a playlist alone is a valid ask: then there is no prompt to read
       return p.submitted?.seed && !p.submitted.prompt ? "Reading your playlist" : "Reading your prompt";
     case "seeding":
       return "Reading your playlist";
     // 2026-11-29: the headline is level 1, read by a listener who knows
-    // nothing about models; the live line under it (plainRun.ts) says what
-    // the thinking is about. The phone's log line keeps its own words.
+    // nothing about models, and it names the phase, not the round: thinking
+    // and searching alternate several times while songs are picked, and a
+    // headline that flipped with them changed 4-5 times in 15s. The live
+    // line under it (plainRun.ts) says which of the two is happening now.
     case "thinking":
-      return "Picking the songs";
     case "searching":
-      return "Searching Spotify";
     case "picking":
       return "Picking the songs";
     case "writing":
@@ -304,8 +311,12 @@ export function waitHeadline(p: Progress): string {
     case "checking":
       // "Checking on Spotify", not "each song": the 420px column
       return "Checking on Spotify";
-    case "checked":
-      return "Checked on Spotify";
+    case "checked": {
+      // the sleeve's marks are all down: say how many Spotify has
+      const written = writtenOf(p);
+      const found = written - missedOf(p);
+      return found === written ? `All ${written} on Spotify` : `${found} of ${written} on Spotify`;
+    }
   }
 }
 

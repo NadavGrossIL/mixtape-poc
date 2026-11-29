@@ -201,15 +201,25 @@ export default function MixtapeCard({
               (2026-11-29). Here because the legend already wraps freely;
               the eyebrow's no-wrap stamps would have added a phone line. */}
           <span className="card-found">{foundOnSpotify(card.tracks)}</span>
-          {jam ? " · " + JAM_LEGEND : " — tap a song to open it there"}
-          {/* its own unbreakable phrase: the longer legend broke it as
-              "drag ⋮⋮ to / reorder" */}
-          {!saved && (
+          {/* "click" on a laptop, "tap" on a phone (card.css): the demo is
+              the laptop, where "tap" was a phone word (2026-11-29) */}
+          {jam ? (
+            " · " + JAM_LEGEND
+          ) : (
             <>
               {" · "}
-              <span className="card-legend-step">
-                {jam ? "drag ⋮⋮ to reshuffle" : "drag ⋮⋮ to reorder"}
-              </span>
+              <span className="card-legend-click">click</span>
+              <span className="card-legend-tap">tap</span> a song to play it there
+            </>
+          )}
+          {/* a jam card's reshuffle is its own move, so it keeps its hint;
+              a mixtape's handle explains itself (the "drag ⋮⋮ to reorder"
+              clause went, 2026-11-29). Its own unbreakable phrase: the
+              longer legend broke it as "drag ⋮⋮ to / reorder" */}
+          {!saved && jam && (
+            <>
+              {" · "}
+              <span className="card-legend-step">drag ⋮⋮ to reshuffle</span>
             </>
           )}
         </div>

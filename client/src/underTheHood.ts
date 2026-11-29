@@ -32,9 +32,9 @@ export function writeHoodOpen(getStorage: () => StorageLike, open: boolean): voi
 // The control's words: what it opens, where it is. Every control says what
 // it does (the owner's rule), so the open state says it hides.
 export type HoodPlace = "wait" | "halted" | "record";
-export function hoodLabel(place: HoodPlace, open: boolean): string {
-  // "trace" was builder words (2026-11-29 deletion pass)
-  if (place === "wait") return open ? "Hide the steps" : "Show the steps";
-  if (place === "halted") return open ? "Hide what it got through" : "See what it got through";
+// One control, one name, in every place (the design brief, 2026-11-29): the
+// wait's "Show the steps" and the halt's "See what it got through" were the
+// same control under three names. `place` stays for the callers' styling.
+export function hoodLabel(_place: HoodPlace, open: boolean): string {
   return open ? "Hide how it was made" : "How it was made";
 }

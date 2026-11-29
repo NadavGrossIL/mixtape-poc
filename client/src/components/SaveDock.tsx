@@ -70,7 +70,9 @@ export default function SaveDock({
                 ? "SAVE TO SPOTIFY & SHARE"
                 : `SAVE ${verified} OF ${total} TO SPOTIFY & SHARE`
               : unverified === 0
-                ? "SAVE AS A SPOTIFY PLAYLIST"
+                ? // one name for the action: Save → Saving → Saved to Spotify;
+                  // the line under it says "public playlist" (2026-11-29)
+                  "SAVE TO SPOTIFY"
                 : `SAVE ${verified} OF ${total} SONGS TO SPOTIFY`}
         </button>
       </div>

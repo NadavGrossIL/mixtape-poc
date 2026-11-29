@@ -11,8 +11,8 @@ import { takeLine } from "../runSteps";
 // beside the finished card. One component in one place: it never
 // disappears, it changes mode.
 //
-//   live    the wait screen: status (headline · STOP, the line of what is
-//           happening now, the flavour aside) and "Looked up so far"
+//   live    the wait screen: status (headline · Stop, the line of what is
+//           happening now, the flavour aside) and "Searched Spotify for"
 //   halted  a stopped or failed run that did work: its Notice, the composer
 //           (the one instance, moved here by App), start over / copy
 //   record  beside the card: one line of how its take was made — or, while
@@ -28,8 +28,8 @@ import { takeLine } from "../runSteps";
 // show. Level 3 is the owner's /runs page, linked at the region's foot.
 //
 // No elapsed clock on the closed wait (2026-11-29, the owner): the live line
-// already shows it is working. The open list's header carries it ("How it's
-// being made · 0:13"); after the run, the summary line and the list's total.
+// already shows it is working. The open list's header carries it ("Being
+// made · 0:13"); after the run, the summary line and the list's total.
 //
 // Below 1120px (a phone): live and halted show none of it (GeneratingProgress
 // keeps the phone's log lines); the record has the same control and the same
@@ -66,9 +66,13 @@ export interface RunPanelProps {
   made?: string | null; // record: the card's take, in one line
   hoverLine?: string | null; // record: a hovered card row's origin, in that line's place
   isOwner?: boolean; // the foot's "All runs →" (level 3)
+  // record: a running refine's status (RefinePanel RefineLiveStatus), in the
+  // summary line's place while it runs — the old take's line never sits
+  // over the new run, and the slot is the same height, so nothing moves
+  liveSlot?: ReactNode;
 }
 
-// "Looked up so far" shows about this many lines, then scrolls (newest in view)
+// "Searched Spotify for" shows about this many lines, then scrolls (newest in view)
 const LOOKUPS_SHOWN = 9;
 
 // which write index of `log` a highlight's key is
@@ -110,6 +114,7 @@ export default function RunPanel(props: RunPanelProps) {
     made = null,
     hoverLine = null,
     isOwner = false,
+    liveSlot = null,
   } = props;
   const regionId = useId();
   const log = runs.find((r) => r.take === shownTake) ?? runs[runs.length - 1] ?? null;
@@ -195,7 +200,7 @@ export default function RunPanel(props: RunPanelProps) {
 
   if (mode === "live") {
     return (
-      <div className="run-panel run-panel--live">
+      <div className={"run-panel run-panel--live" + (hoodOpen ? " is-hood-open" : "")}>
         {status && log && (
           <RunStatus
             variant="panel"
@@ -208,7 +213,9 @@ export default function RunPanel(props: RunPanelProps) {
             startedAt={startedAt ?? null}
             skew={log.skew}
             frozenTotalMs={log.totalMs}
-            chatter={status.chatter}
+            // the joke line goes once the run is done: it never shares a
+            // frame with the card landing
+            chatter={stopDisabled ? null : status.chatter}
             onStop={stopDisabled ? undefined : onStop}
             headingRef={headingRef}
             disc={disc}
@@ -219,7 +226,7 @@ export default function RunPanel(props: RunPanelProps) {
             the full search table below says it with its figures. */}
         {!hoodOpen && (
           <section className="run-plain run-lookups">
-            <h3 className="run-lookups-label">Looked up so far</h3>
+            <h3 className="run-lookups-label">Searched Spotify for</h3>
             {lookedUp.length ? (
               // column-reverse keeps the newest in view as the list grows
               <div className={"run-lookups-box" + (lookedUp.length > LOOKUPS_SHOWN ? " is-long" : "")}>
@@ -230,7 +237,7 @@ export default function RunPanel(props: RunPanelProps) {
                 </ol>
               </div>
             ) : (
-              <p className="run-lookups-none">Nothing yet</p>
+              <p className="run-lookups-none">Nothing yet: searches will show here</p>
             )}
           </section>
         )}
@@ -258,8 +265,16 @@ export default function RunPanel(props: RunPanelProps) {
 
   // record
   const one = runs.length <= 1;
-  // a restored card with no run data: no line and no control (2026-11-29)
-  if (!log) return null;
+  // a restored card with no run data: no line and no control (2026-11-29) —
+  // but a refine running on it still says so, in the same slot
+  if (!log)
+    return liveSlot ? (
+      <div className="run-panel run-panel--record">
+        <div className="run-plain run-made">
+          <div className="run-made-line run-made-line--live">{liveSlot}</div>
+        </div>
+      </div>
+    ) : null;
 
   return (
     <div className="run-panel run-panel--record">
@@ -268,12 +283,16 @@ export default function RunPanel(props: RunPanelProps) {
           (two lines tall, so neither moves anything); not announced — the
           row's own description carries it for a screen reader. */}
       <div className="run-plain run-made">
-        <p className={"run-made-line" + (hoverLine ? " is-origin" : "")} aria-live="off">
-          {/* at most two lines, cut at the end (a very long query) */}
-          <span className="run-made-text" title={hoverLine ?? made ?? undefined}>
-            {hoverLine ?? made}
-          </span>
-        </p>
+        {liveSlot ? (
+          <div className="run-made-line run-made-line--live">{liveSlot}</div>
+        ) : (
+          <p className={"run-made-line" + (hoverLine ? " is-origin" : "")} aria-live="off">
+            {/* at most two lines, cut at the end (a very long query) */}
+            <span className="run-made-text" title={hoverLine ?? made ?? undefined}>
+              {hoverLine ?? made}
+            </span>
+          </p>
+        )}
         {toggle("record")}
       </div>
       {region(

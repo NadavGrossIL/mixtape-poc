@@ -37,7 +37,7 @@ import ExamplePrompts from "./components/ExamplePrompts";
 import HomeNotes from "./components/HomeNotes";
 import GeneratingProgress from "./components/GeneratingProgress";
 import MixtapeCard from "./components/MixtapeCard";
-import RefinePanel from "./components/RefinePanel";
+import RefinePanel, { RefineLiveStatus } from "./components/RefinePanel";
 import SaveDock from "./components/SaveDock";
 import PressedPanel from "./components/PressedPanel";
 import ShareButton from "./components/ShareButton";
@@ -213,7 +213,10 @@ export default function App() {
     limited,
   });
 
-  if (!refineClaimed && card && (refine.adjusting || refine.outcome || refine.error)) setRefineClaimed(true);
+  // claimed by what a refine leaves under the box (its outcome or failure),
+  // not by its start: a laptop's live status is in the record's line, so
+  // pressing REFINE moves nothing (2026-11-29); a phone's slot is not held
+  if (!refineClaimed && card && (refine.outcome || refine.error)) setRefineClaimed(true);
 
   // the record's tab follows the card: a new take, an undo or a running
   // refine shows that take again, whatever was picked before
@@ -560,6 +563,9 @@ export default function App() {
                   connected={loggedIn === true}
                   // /auth/status doesn't say it yet; never guessed
                   refineLimit={null}
+                  // the slot under the box is held (an earlier refine's
+                  // outcome): a laptop's live status goes there
+                  statusHere={refineClaimed}
                 />
               )}
 
@@ -687,9 +693,14 @@ export default function App() {
                   startedAt={refine.startedAt ?? undefined}
                   hoodOpen={hoodOpen}
                   onHoodOpen={setHoodOpen}
-                  made={made}
+                  // a running refine never sits under the old take's line:
+                  // the first one's status takes the line's slot (nothing
+                  // under the box is held yet); once the box's slot is held,
+                  // the status goes there and the line stays blank
+                  made={refine.adjusting ? null : made}
                   hoverLine={hoverLine}
                   isOwner={isOwner}
+                  liveSlot={!save.playlistUrl && refine.adjusting && !refineClaimed ? <RefineLiveStatus refine={refine} /> : null}
                 />
               </div>
             </div>

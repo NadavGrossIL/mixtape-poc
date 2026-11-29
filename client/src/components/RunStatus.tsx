@@ -16,7 +16,8 @@ import { formatAt, formatClock } from "../runLog";
 //
 // Panel: no clock (2026-11-29, the owner: the live line under the headline
 // already shows it is working; the open step list's header has the time).
-// STOP stays right-aligned — the headline takes the row's free width.
+// Stop (outlined, not the Save look) stays right-aligned — the headline
+// takes the row's free width.
 //
 // Compact: the clock is one clock (runLog.ts): floor(performance.now() − startedAt −
 // skew) while the run goes; the moment it ends the same element shows the
@@ -24,7 +25,7 @@ import { formatAt, formatClock } from "../runLog";
 // beside the total, so the two can't disagree.
 export interface RunStatusProps {
   variant: "panel" | "compact";
-  headline: string; // "Searching Spotify" / refine: "Changing the songs"
+  headline: string; // "Picking the songs" / refine: "Changing the songs"
   counts: string; // "7 searches · 3 of 8 written" / refine: "2 changed"
   startedAt: number | null; // performance.now() origin; null → no clock
   skew: number; // from the RunLog; clock = floor(performance.now() − startedAt − skew)
@@ -103,14 +104,17 @@ export default function RunStatus({
           {headline}
         </h2>
         {onStop && (
+          // outlined, not the Save look (2026-11-29): the one filled cream
+          // button on a screen is its primary action, and stopping isn't
           <button
             type="button"
-            className="btn-press run-stop"
+            className="btn-share run-stop"
             aria-label={stopLabel}
             aria-disabled={stopDisabled ? "true" : undefined}
             onClick={stopDisabled ? undefined : onStop}
           >
-            STOP
+            <span className="run-stop-glyph" aria-hidden />
+            Stop
           </button>
         )}
       </div>

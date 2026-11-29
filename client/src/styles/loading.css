@@ -210,7 +210,7 @@
     opacity: 1;
   }
   .sleeve-song {
-    font-weight: 600;
+    font-weight: 700;
     font-size: var(--fs-md);
     line-height: 1.3;
     min-width: 0;
@@ -266,15 +266,6 @@
   .sleeve-mark {
     animation: lnfade 0.45s ease;
   }
-  /* the next row to be written breathes, so the eye knows where to look —
-     not on a halted sleeve, where nothing is coming */
-  .loading:not(.loading--halted) .sleeve-row--in + .sleeve-row:not(.sleeve-row--in) .sleeve-blank,
-  .loading:not(.loading--halted) .sleeve-row:first-child:not(.sleeve-row--in) .sleeve-blank {
-    animation: sleeve-wait 1.2s ease-in-out infinite alternate;
-  }
-}
-
-@keyframes sleeve-wait {
-  from { opacity: 0.35; }
-  to { opacity: 1; }
+  /* no breathing on the next blank row (2026-11-29): it said a song was
+     about to arrive when it wasn't, and the left is meant to be still */
 }

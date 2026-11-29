@@ -37,11 +37,9 @@ test("blocked or edited storage reads closed and never throws", () => {
   }
 });
 
-test("the control says what it does, open and closed, in each place", () => {
-  assert.strictEqual(hoodLabel("record", false), "How it was made");
-  assert.strictEqual(hoodLabel("record", true), "Hide how it was made");
-  assert.strictEqual(hoodLabel("wait", false), "Show the steps");
-  assert.strictEqual(hoodLabel("wait", true), "Hide the steps");
-  assert.strictEqual(hoodLabel("halted", false), "See what it got through");
-  assert.strictEqual(hoodLabel("halted", true), "Hide what it got through");
+test("the control has one name in every place, and says what it does open and closed", () => {
+  for (const place of ["record", "wait", "halted"] as const) {
+    assert.strictEqual(hoodLabel(place, false), "How it was made");
+    assert.strictEqual(hoodLabel(place, true), "Hide how it was made");
+  }
 });

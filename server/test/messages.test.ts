@@ -97,7 +97,7 @@ test("generate stops, by phase, guest and owner", () => {
   const stop = { kind: "aborted" } as const;
   assert.deepStrictEqual(runNotice("generate", stop, { limited: true, written: 0, phase: "starting" }), {
     tone: "stopped",
-    title: "Stopped before the curator started.",
+    title: "Stopped before it started.",
     body: "It still counts toward today's mixtapes.",
   });
   assert.strictEqual(runNotice("generate", stop, { limited: false, written: 0, phase: null }).body, undefined);
@@ -178,20 +178,20 @@ test("outcomes", () => {
   }
 });
 
-test("the undo note names the allowance it still counts toward (R5)", () => {
+test("the undo note says going back is free (2026-11-29: \"Still one of today's refines\" was misread)", () => {
   assert.strictEqual(
     undoAside({ limited: true, connected: false, refineLimit: 2 }),
-    "Still one of today's 2 refines."
+    "Going back doesn't use a refine."
   );
   // the client doesn't know the number: never guessed
   assert.strictEqual(
     undoAside({ limited: true, connected: false }),
-    "Still one of today's refines."
+    "Going back doesn't use a refine."
   );
   // a connected account has one total, not refines
   assert.strictEqual(
     undoAside({ limited: true, connected: true, refineLimit: 2 }),
-    "Still counts toward today's total."
+    "Going back doesn't count toward today's total."
   );
   // the owner: no allowance, nothing said
   assert.strictEqual(undoAside({ limited: false, connected: true }), undefined);
@@ -201,9 +201,9 @@ test("the undo note names the allowance it still counts toward (R5)", () => {
 });
 
 test("found legend", () => {
-  assert.strictEqual(foundLegend(8, 8), "all 8 found on Spotify");
-  assert.strictEqual(foundLegend(7, 8), "7 of 8 found on Spotify · the unverified one stays off the playlist");
-  assert.strictEqual(foundLegend(6, 8), "6 of 8 found on Spotify · the 2 unverified stay off the playlist");
+  assert.strictEqual(foundLegend(8, 8), "All 8 on Spotify");
+  assert.strictEqual(foundLegend(7, 8), "7 of 8 on Spotify · the one not on Spotify stays off the playlist");
+  assert.strictEqual(foundLegend(6, 8), "6 of 8 on Spotify · the 2 not on Spotify stay off the playlist");
   assert.strictEqual(sentence(" hi"), "Hi");
 });
 
@@ -211,7 +211,7 @@ test("saved and the share link by hand are notices too (L2)", () => {
   assert.deepStrictEqual(savedNotice(true), { tone: "done", title: "Saved to your Spotify library." });
   assert.deepStrictEqual(savedNotice(false), {
     tone: "done",
-    title: "Saved as a public playlist.",
+    title: "Saved to Spotify as a public playlist.",
     body: "Open it and tap + in Spotify to keep it.",
   });
   assert.strictEqual(SHARE_LINK_BY_HAND.tone, "info");

@@ -26,6 +26,7 @@ import {
   domainFor,
   endOf,
   fin,
+  mentions,
   songNumber,
   writingCalls,
   yieldsOf,
@@ -36,10 +37,14 @@ export type StepTone = "think" | "spotify";
 export interface StepQuery {
   id: number;
   query: string;
-  // what came of it, in words ("answered from memory", "not used"), or null
+  // what came of it, in words ("already looked up", "not used"), or null
   note: string | null;
   // the card positions (0-based) it led to; empty until the run's end names them
   songs: number[];
+  // a song it led to whose artist the query doesn't name: who it is and where
+  // it sat in the results, so "Nils Frahm" → song 01 doesn't read as a
+  // mistake when song 01 is Ólafur Arnalds (2026-11-29, a live run)
+  strangers: { index: number; artist: string; rank: number | null; of: number | null }[];
   pending: boolean; // still waiting on Spotify
   answered: boolean; // Spotify answered (live: before the songs are known)
 }
@@ -72,12 +77,16 @@ const nonNeg = (v: unknown, or = 0) => Math.max(0, fin(v) ?? or);
 const refused = (s: LoggedSearch) => s.outcome === "budget" || s.outcome === "repeat-cap";
 const arr = <T>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
 
-// A step's duration: "38 ms" under a tenth of a second, then tenths ("0.5s",
-// "12.1s", "1:04.2"). Mono, right-aligned: a column of them lines up.
+// A step's duration, in one unit: tenths of a second ("0.5s", "12.1s",
+// "1:04.2"). Mono, right-aligned: a column of them lines up. Never "0 ms" or
+// "0.0s" (2026-11-29, a live run: a check answered from what was already
+// looked up read "· 0 ms"): under a millisecond is no duration at all (""),
+// and anything else under a tenth is "0.1s".
 export function stepDuration(ms: unknown): string {
-  const v = Math.round(nonNeg(ms));
-  if (v < 100) return `${v} ms`;
-  const t = Math.round(v / 100);
+  const raw = nonNeg(ms);
+  if (raw < 1) return "";
+  const v = Math.round(raw);
+  const t = Math.max(1, Math.round(v / 100));
   if (t < 600) return `${(t / 10).toFixed(1)}s`;
   const m = Math.floor(t / 600);
   const rest = (t % 600) / 10;
@@ -87,8 +96,9 @@ export function stepDuration(ms: unknown): string {
 // the halt row, in the sleeve's spine and the Notice's words
 export function haltSentence(log: Pick<RunLog, "status" | "cause">, at: number): string | null {
   const when = stepDuration(at);
-  if (log.status === "stopped") return `Stopped by you at ${when}`;
-  if (log.status === "failed") return log.cause === "deadline" ? `Timed out at ${when}` : `Stopped by an error at ${when}`;
+  const at_ = when ? ` at ${when}` : "";
+  if (log.status === "stopped") return `Stopped by you${at_}`;
+  if (log.status === "failed") return log.cause === "deadline" ? `Timed out${at_}` : `Stopped by an error${at_}`;
   return null;
 }
 
@@ -126,9 +136,19 @@ function queryOf(log: RunLog, s: LoggedSearch, running: boolean): StepQuery {
   else if (s.outcome === "failed" || s.outcome === "quota") note = "Spotify didn't answer";
   else if (s.doneAt === null) note = running ? null : "Spotify didn't answer";
   else if (fin(s.count) === 0) note = "0 results";
-  else if (log.sources && !songs.length) note = s.cached ? "answered from memory · not used" : "not used";
-  else if (s.cached) note = "answered from memory";
-  return { id: s.id, query: q, note, songs, pending: running && s.doneAt === null && !s.outcome, answered };
+  else if (log.sources && !songs.length) note = s.cached ? "already looked up · not used" : "not used";
+  else if (s.cached) note = "already looked up";
+  const strangers = songs.flatMap((index) => {
+    const artist = text(arr<RunLog["writes"][number]>(log.writes).find((w) => w?.index === index)?.artist);
+    if (!artist || mentions(artist, q)) return [];
+    const hit = arr<{ id: number; rank: number; of: number }>(
+      arr<NonNullable<RunLog["sources"]>[number]>(log.sources).find((x) => x?.index === index)?.hits
+    ).find((h) => h?.id === s.id);
+    const rank = fin(hit?.rank);
+    const of = fin(hit?.of);
+    return [{ index, artist, rank: rank !== null && rank >= 1 ? rank : null, of: of !== null && of >= 1 ? of : null }];
+  });
+  return { id: s.id, query: q, note, songs, strangers, pending: running && s.doneAt === null && !s.outcome, answered };
 }
 
 // The steps of one run, on its own timeline. `now`: the run's clock
@@ -251,6 +271,10 @@ export function runSteps(log: RunLog | null | undefined, now?: number, opts: { p
     if (running || !n || opts.paced) sentence = running ? "Checking the songs on Spotify…" : "Checked the songs on Spotify";
     else if (all) sentence = "Checked every song on Spotify";
     else sentence = `Checked ${plural(n, kind === "make" ? "song" : "new song", kind === "make" ? "songs" : "new songs")} on Spotify`;
+    // answered at once from what was already looked up: no duration to show
+    // (stepDuration prints none), so the sentence says why
+    // (one check with no start mark has no span to judge, so it says nothing)
+    if (!running && n > 0 && (checkAt !== null || n > 1) && lastAt - startAt < 1) sentence += ", already looked up";
     step({ key: "check", tone: "spotify", sentence, start: startAt, endAt: running ? end : lastAt, running, queries: [], writes: [] });
   }
 
@@ -364,7 +388,21 @@ const plainSeconds = (ms: number) => {
   return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m${s % 60 ? ` ${s % 60}s` : ""}`;
 };
 
-// the footer: "Thinking 6.6s · Spotify 1.2s · 8.4s in all"
+// The parts of a query's "→ songs 01, 07 (Ólafur Arnalds, result 4 of 10)":
+// the card numbers (mono, the caller joins them) and, when the query doesn't
+// name a song's artist, who it is and where it sat in the results. With two
+// or more songs the aside says which number it is about.
+export function songCredits(q: StepQuery, position: (index: number) => string): { word: string; nums: string[]; aside: string | null } {
+  const nums = q.songs.map(position);
+  const one = nums.length === 1;
+  const asides = q.strangers.map((x) => {
+    const place = x.rank !== null ? `, result ${x.rank}${x.of !== null ? ` of ${x.of}` : ""}` : "";
+    return `${one ? "" : `${position(x.index)}: `}${x.artist}${place}`;
+  });
+  return { word: one ? "song" : "songs", nums, aside: asides.length ? asides.join("; ") : null };
+}
+
+// the footer: "Thinking 6.6s · Waiting on Spotify 1.2s · 8.4s in all"
 export function stepTotals(list: StepList): { thinking: string; spotify: string; total: string } {
   return {
     thinking: stepDuration(list.thinkingMs),

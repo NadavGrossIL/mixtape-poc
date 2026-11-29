@@ -120,7 +120,7 @@ export default function TrackRow({ id, t, index, accentInk, editable, adjusting,
   const title = shown;
 
   // The row a refine is replacing, said on the row: the old song fades as a
-  // replace's does, and one line names what is coming in, so the card and
+  // replace's does, and one line says it is being replaced, so the card and
   // the refine log beside it tell the same story while the run is still
   // going (2026-11-29). On a mixtape it takes the replace button's line —
   // that button is disabled for the whole run — so a phone's row does not
@@ -130,7 +130,9 @@ export default function TrackRow({ id, t, index, accentInk, editable, adjusting,
   // chatter on top of it.
   const incomingLine = incoming && (
     <div className="track-incoming" aria-hidden>
-      being replaced → {incoming.artist} — {nameOf(incoming)}
+      {/* no incoming name (2026-11-29): with the old song still drawn
+          above it the row read as two songs; the new one shows when it lands */}
+      Being replaced…
     </div>
   );
 
@@ -260,7 +262,7 @@ export default function TrackRow({ id, t, index, accentInk, editable, adjusting,
                   .join(" ") || undefined
               }
               aria-label={`${t.artist} — ${shown}${
-                t.resolved ? "" : ", unverified"
+                t.resolved ? "" : ", not on Spotify"
               }${fresh ? ", new" : ""} (opens Spotify)`}
               title={listedAs(t.title, t.artist)}
               onClick={openSong}
@@ -297,7 +299,7 @@ export default function TrackRow({ id, t, index, accentInk, editable, adjusting,
               onClick={jam ? undefined : openSong}
               aria-hidden={jam ? undefined : true}
             >
-              unverified
+              not on Spotify
             </span>
           )}
         </div>

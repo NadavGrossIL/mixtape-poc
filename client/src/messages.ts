@@ -70,15 +70,17 @@ const lookup = (table: ByCode, code: string | undefined): Msg | undefined =>
 const GENERATE_BY_CODE: ByCode = {
   locked: { title: "This Mixtape is private right now.", body: "Reload the page to enter the passcode again." },
   "cross-site": { title: "That request didn't come from this page.", body: "Reload Mixtape and try again." },
-  "curator-offline": { title: "The curator is offline — our side, not yours.", body: "Try again later; your prompt is still here." },
-  "curator-busy": { title: "The curator is busy right now.", body: "Try again in a minute." },
+  // no "curator" (builder words, 2026-11-29 design brief): the visitor made
+  // a mixtape; the codes keep their names
+  "curator-offline": { title: "Mixtape is offline — our side, not yours.", body: "Try again later; your prompt is still here." },
+  "curator-busy": { title: "Too many people are making mixtapes right now.", body: "Try again in a minute." },
   quota: { title: "Spotify's daily limit for this app is used up.", body: "Come back tomorrow.", tone: "limit" },
   "seed-unreadable": { title: "We couldn't read that playlist.", body: "Make sure it's public, or make the mixtape without it." },
   "spotify-auth": { title: "Mixtape's Spotify account isn't connected — our side.", body: "Try again later." },
   // "Timed out" first (2026-11-29, panel round 3 S3): the sleeve's spine and
   // the timeline's readout say it that way, and one cause reads one way
   deadline: { title: "Timed out — the run took too long, so it was stopped.", body: "Try again — shorter, simpler prompts finish faster." },
-  "no-card": { title: "The curator couldn't finish a card it was happy with.", body: "Try again — it starts a new run." },
+  "no-card": { title: "It couldn't finish a card it was happy with.", body: "Try again — it starts a new run." },
   failed: { title: "Something broke on our side.", body: "Try again — it starts a new run." },
 };
 
@@ -86,8 +88,8 @@ const GENERATE_BY_CODE: ByCode = {
 const REFINE_BY_CODE: ByCode = {
   locked: GENERATE_BY_CODE.locked,
   "cross-site": GENERATE_BY_CODE["cross-site"],
-  "curator-offline": { title: "The curator is offline — our side, not yours.", body: "Your card is unchanged — try again later." },
-  "curator-busy": { title: "The curator is busy right now.", body: "Your card is unchanged — try again in a minute." },
+  "curator-offline": { title: "Mixtape is offline — our side, not yours.", body: "Your card is unchanged — try again later." },
+  "curator-busy": { title: "Too many people are making mixtapes right now.", body: "Your card is unchanged — try again in a minute." },
   quota: { title: "Spotify's daily limit for this app is used up.", body: "Your card is unchanged — you can still save it.", tone: "limit" },
   "spotify-auth": { title: "Mixtape's Spotify account isn't connected — our side.", body: "Your card is unchanged — try again later." },
   deadline: { title: "Timed out — the run took too long, so it was stopped.", body: "Your card is unchanged — try a shorter note." },
@@ -114,7 +116,7 @@ function generateStopped(ctx: { limited: boolean; written: number; phase: WaitPh
     // worst case.
     return {
       tone: "stopped",
-      title: "Stopped before the curator started.",
+      title: "Stopped before it started.",
       body: ctx.limited ? "It still counts toward today's mixtapes." : undefined,
     };
   }
@@ -330,7 +332,7 @@ export const SHARE_LINK_BY_HAND: NoticeContent = { tone: "info", title: "Here's 
 export function savedNotice(toLibrary: boolean): NoticeContent {
   return toLibrary
     ? { tone: "done", title: "Saved to your Spotify library." }
-    : { tone: "done", title: "Saved as a public playlist.", body: "Open it and tap + in Spotify to keep it." };
+    : { tone: "done", title: "Saved to Spotify as a public playlist.", body: "Open it and tap + in Spotify to keep it." };
 }
 
 // ── outcomes (tone "done") ──
@@ -384,23 +386,26 @@ export function takeNotice(
 //   owner      no allowance: nothing to say (`limited` false)
 export function undoAside(ctx: { limited: boolean; connected: boolean; refineLimit?: number | null }): string | undefined {
   if (!ctx.limited) return undefined;
-  if (ctx.connected) return "Still counts toward today's total.";
-  const n = ctx.refineLimit;
-  return n ? `Still one of today's ${n} refines.` : "Still one of today's refines.";
+  // said as what going back costs (nothing), 2026-11-29: "Still one of
+  // today's refines" was meant as "undo is free" and nobody read it so
+  if (ctx.connected) return "Going back doesn't count toward today's total.";
+  return "Going back doesn't use a refine.";
 }
 
 // ── unverified songs ──
 
+// "not on Spotify", the card's tag's words (2026-11-29: "unverified" was
+// builder vocabulary)
 export function foundLegend(found: number, total: number): string {
-  if (found >= total) return `all ${total} found on Spotify`;
+  if (found >= total) return `All ${total} on Spotify`;
   const off = total - found;
   return off === 1
-    ? `${found} of ${total} found on Spotify · the unverified one stays off the playlist`
-    : `${found} of ${total} found on Spotify · the ${off} unverified stay off the playlist`;
+    ? `${found} of ${total} on Spotify · the one not on Spotify stays off the playlist`
+    : `${found} of ${total} on Spotify · the ${off} not on Spotify stay off the playlist`;
 }
 
 export const UNVERIFIED_HELP =
-  "Spotify didn't confirm this song — the curator may have misremembered it, or Spotify doesn't carry it. It stays off the playlist.";
+  "Spotify didn't confirm this song — it may have been misremembered, or Spotify doesn't carry it. It stays off the playlist.";
 export const UNVERIFIED_SEARCH_YOURSELF = " Tap to search Spotify yourself.";
 
 export const START_OVER_CONFIRM = "Start a new mixtape? This one isn't on Spotify, so it will be gone.";

@@ -705,7 +705,7 @@ export function sourceLine(log: RunLog, index: number): Provenance | null {
   if (unverified && src?.source !== "unmatched") return { ...p, line: `${p.line}${UNVERIFIED_CLAUSE}` };
   return p;
 }
-export const UNVERIFIED_CLAUSE = " · unverified: Spotify couldn't confirm it";
+export const UNVERIFIED_CLAUSE = " · not on Spotify: it couldn't confirm this song";
 
 function sourceLineOf(log: RunLog, index: number): Provenance | null {
   if (!log.sources || !isIndex(index)) return null;
@@ -733,13 +733,13 @@ function sourceLineOf(log: RunLog, index: number): Provenance | null {
       return {
         line:
           log.kind === "make"
-            ? "from search results the curator had already seen"
-            : "from search results the curator saw in an earlier take",
+            ? "from search results it had already looked up"
+            : "from search results it saw in an earlier take",
         searchIds: [],
         take: log.take,
       };
     case "no-ref":
-      return { line: "not from a search — the curator named it from memory", searchIds: [], take: log.take };
+      return { line: "picked without a search", searchIds: [], take: log.take };
     case "unmatched": {
       const resolved = log.checks.find((c) => c.index === index)?.resolved === true;
       return {

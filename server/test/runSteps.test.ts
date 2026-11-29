@@ -6,7 +6,7 @@
 import test from "node:test";
 import assert from "node:assert";
 import { type RunLog, type RunLogEvent, newRunLog, runLogReducer } from "../../client/src/runLog.ts";
-import { haltSentence, runSteps, stepDuration, stepTotals, takeLine } from "../../client/src/runSteps.ts";
+import { haltSentence, runSteps, songCredits, stepDuration, stepTotals, takeLine } from "../../client/src/runSteps.ts";
 
 const A = (at: number) => ({ at, arrival: at + 100 });
 const play = (events: RunLogEvent[], kind: RunLog["kind"] = "make", ask = "rainy sunday folk") =>
@@ -80,7 +80,7 @@ test("a typical run: thinking rows by what each call did, searches batched betwe
   assert.strictEqual(l.steps.flatMap((s) => s.queries).length, done.searches.length);
   const q = l.steps[1]!.queries;
   assert.deepStrictEqual(q.map((x) => x.songs), [[0], [1], []]);
-  assert.deepStrictEqual(q.map((x) => x.note), [null, "answered from memory", "not used"]);
+  assert.deepStrictEqual(q.map((x) => x.note), [null, "already looked up", "not used"]);
   // the writing step owns the songs, for a card-row hover
   assert.deepStrictEqual(l.steps[4]!.writes, [0, 1]);
   // totals reconcile with the rows shown
@@ -88,7 +88,8 @@ test("a typical run: thinking rows by what each call did, searches batched betwe
   assert.strictEqual(l.thinkingMs, sum("think"));
   assert.strictEqual(l.spotifyMs, sum("spotify"));
   assert.strictEqual(l.totalMs, done.totalMs);
-  assert.strictEqual(stepDuration(l.steps[5]!.ms), "38 ms");
+  // one unit everywhere: 38 ms is "0.1s", never "38 ms"
+  assert.strictEqual(stepDuration(l.steps[5]!.ms), "0.1s");
   assert.strictEqual(stepDuration(200), "0.2s");
   for (const w of words(done)) assert.doesNotMatch(w, BAD);
 });
@@ -285,4 +286,64 @@ test("paced: the run ended but the sleeve still puts its marks down, so the chec
   const done = finish(typical());
   assert.strictEqual(runSteps(done, undefined, { paced: true }).steps.at(-1)!.sentence, "Checked the songs on Spotify");
   assert.strictEqual(runSteps(done).steps.at(-1)!.sentence, "Checked every song on Spotify");
+});
+
+// 2026-11-29, a live run: "Checked every song on Spotify · 0 ms"
+test("a duration is never 0 ms or 0.0s: under a millisecond is none, under a tenth is 0.1s", () => {
+  assert.strictEqual(stepDuration(0), "");
+  assert.strictEqual(stepDuration(0.4), "");
+  assert.strictEqual(stepDuration(1), "0.1s");
+  assert.strictEqual(stepDuration(12), "0.1s");
+  assert.strictEqual(stepDuration(149), "0.1s");
+  assert.strictEqual(stepDuration(150), "0.2s");
+  assert.strictEqual(stepDuration(64_200), "1:04.2");
+  for (const v of [NaN, -5, Infinity, null, undefined, "x"]) assert.doesNotMatch(stepDuration(v), /0 ms|NaN|Infinity/);
+});
+
+test("a check answered at once from what was already looked up says so, with no duration", () => {
+  const log = play([
+    { type: "curating", ...A(0) },
+    { type: "round", n: 1, ...A(10) },
+    { type: "write", index: 0, artist: "Nick Drake", title: "Pink Moon", ...A(300) },
+    { type: "write", index: 1, artist: "Norah Jones", title: "Don't Know Why", ...A(400) },
+    { type: "rounded", n: 1, committed: true, ...A(800) },
+    { type: "checking", ...A(810) },
+    { type: "check", index: 0, resolved: true, ...A(810) },
+    { type: "check", index: 1, resolved: true, ...A(810) },
+  ]);
+  const check = runSteps(finish(log, [], "done", 820)).steps.find((s) => s.key === "check")!;
+  assert.strictEqual(check.sentence, "Checked every song on Spotify, already looked up");
+  assert.strictEqual(stepDuration(check.ms), "");
+  // a check that took time says nothing extra
+  const typ = runSteps(finish(typical())).steps.find((s) => s.key === "check")!;
+  assert.strictEqual(typ.sentence, "Checked every song on Spotify");
+});
+
+// 2026-11-29, a live run: a search for "Nils Frahm" credited with song 01,
+// which was Ólafur Arnalds, read as a mistake
+test("a song whose artist the query doesn't name says who it is and where it sat in the results", () => {
+  const log = play([
+    { type: "curating", ...A(0) },
+    { type: "round", n: 1, ...A(10) },
+    { type: "rounded", n: 1, searches: 1, ...A(200) },
+    { type: "search", id: 1, query: "Nils Frahm", ...A(210) },
+    searched(1, 500),
+    { type: "round", n: 2, ...A(510) },
+    { type: "write", index: 0, artist: "Ólafur Arnalds", title: "Saman", ...A(900) },
+    { type: "write", index: 1, artist: "Nils Frahm", title: "Says", ...A(1000) },
+    { type: "rounded", n: 2, committed: true, ...A(1200) },
+  ]);
+  const done = finish(log, [
+    { index: 0, source: "search", from: [1], hits: [{ id: 1, rank: 4, of: 10 }] },
+    { index: 1, source: "search", from: [1], hits: [{ id: 1, rank: 1, of: 10 }] },
+  ], "done", 1300);
+  const q = runSteps(done).steps.flatMap((s) => s.queries)[0]!;
+  const pos = (i: number) => String(i + 1).padStart(2, "0");
+  assert.deepStrictEqual(songCredits(q, pos), { word: "songs", nums: ["01", "02"], aside: "01: Ólafur Arnalds, result 4 of 10" });
+  // one song: the aside needs no number
+  const one = { ...q, songs: [0], strangers: q.strangers.filter((x) => x.index === 0) };
+  assert.deepStrictEqual(songCredits(one, pos), { word: "song", nums: ["01"], aside: "Ólafur Arnalds, result 4 of 10" });
+  // the artist named in the query: no aside
+  const named = { ...q, songs: [1], strangers: q.strangers.filter((x) => x.index === 1) };
+  assert.strictEqual(songCredits(named, pos).aside, null);
 });

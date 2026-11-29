@@ -139,6 +139,18 @@
 .card-found {
   color: var(--paper-ink);
 }
+/* one word per device: "click" from 1120px, "tap" below */
+.card-legend-click {
+  display: none;
+}
+@media (min-width: 1120px) {
+  .card-legend-click {
+    display: inline;
+  }
+  .card-legend-tap {
+    display: none;
+  }
+}
 .card-legend-step {
   white-space: nowrap;
 }
@@ -180,7 +192,6 @@
 
 .track-row:hover {
   background: var(--paper-hover);
-  transform: translateX(3px);
 }
 
 .track-row:hover .album-art {

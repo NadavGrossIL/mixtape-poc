@@ -8,10 +8,10 @@
 //
 //   liveLine     the wait's one line under the headline: what is happening
 //                now ("Looking up “Nick Drake Northern Sky”")
-//   lookedUp     the wait's "Looked up so far": the queries, nothing else
+//   lookedUp     the wait's "Searched Spotify for": the queries, nothing else
 //   madeLine     the card's one summary line ("Made in 23s from 8 Spotify
 //                searches.") — never "all 8 found", which the card prints
-//   songOrigin   a hovered song's one line ("Found as result 6 of 10 for …")
+//   songOrigin   a hovered song's one line ("Spotify's 6th result for …")
 //
 // Pure: no React, no DOM, no clock. Hostile input (a stored log, an older
 // server) can never print "NaN", "undefined", "null" or "Infinity":
@@ -32,12 +32,12 @@ const searchesOf = (run: RunLog | null | undefined) => (Array.isArray(run?.searc
 
 // What the curator is doing right now, in one line. Read under the
 // headline as a pair, so it never says the headline again: the headline is
-// the phase ("Searching Spotify"), this is the one thing in it now.
+// the phase ("Picking the songs"), this is the one thing in it now:
+// thinking, or which search it is waiting on.
 export function liveLine(p: WaitProgress): string {
   const tracks = Array.isArray(p?.logTracks) ? p.logTracks : [];
   const written = tracks.filter(Boolean).length;
   const total = Math.max(CARD_SLOTS, tracks.length);
-  const shown = tracks.filter((t) => t && t.resolved !== undefined).length;
   const found = tracks.filter((t) => t && t.resolved === true).length;
   const searches = searchesOf(p?.run);
   const answered = searches.some((s) => s.doneAt !== null && !refused(s) && s.outcome !== "failed" && s.outcome !== "quota");
@@ -49,7 +49,8 @@ export function liveLine(p: WaitProgress): string {
       : "Thinking about your prompt";
   switch (liveStep({ ...p, logTracks: tracks })) {
     case "starting":
-      return "Getting started";
+      // true, and not the headline again ("Reading your prompt")
+      return playlistOnly ? "Sending your playlist" : "Sending your prompt";
     case "seeding": {
       const seed = text(p?.submitted?.seed);
       return seed ? `Going through the songs in ${quote(seed)}` : "Going through the songs in your playlist";
@@ -59,8 +60,7 @@ export function liveLine(p: WaitProgress): string {
       const last = pending[pending.length - 1];
       // answered, the next call not out yet: what it is doing is reading them
       if (!last) return answered ? thinking : "Looking songs up";
-      // no "on Spotify": the headline over it says "Searching Spotify", and
-      // the 376px line cut "…and 4 more on Sp…" (2026-11-29)
+      // no "on Spotify": the 376px line cut "…and 4 more on Sp…" (2026-11-29)
       const more = pending.length - 1;
       return `Looking up ${quote(text(last.query))}${more > 0 ? ` and ${more} more` : ""}`;
     }
@@ -70,7 +70,9 @@ export function liveLine(p: WaitProgress): string {
     case "writing":
       return written >= total ? `All ${total} songs written` : `Writing song ${written + 1} of ${total}`;
     case "checking":
-      return written > 0 ? `${shown} of ${written} songs checked` : "Checking the songs on Spotify";
+      // found among the marks shown so far, never ahead of the sleeve; no
+      // "0 of 8 found" before the first song is found, which read as a failure
+      return written > 0 && found > 0 ? `${found} of ${written} found on Spotify` : "Checking the songs on Spotify";
     case "checked":
       return found === written ? `All ${written} found on Spotify` : `${found} of ${written} found on Spotify`;
   }
@@ -92,6 +94,14 @@ export function lookedUp(run: RunLog | null | undefined): string[] {
     out.push(q);
   }
   return out;
+}
+
+// "top", "2nd", "3rd", "4th", "11th", "22nd": a result's place, in words
+export function ordinal(n: number): string {
+  if (n === 1) return "top";
+  const teen = n % 100 >= 11 && n % 100 <= 13;
+  const suffix = teen ? "th" : n % 10 === 1 ? "st" : n % 10 === 2 ? "nd" : n % 10 === 3 ? "rd" : "th";
+  return `${n}${suffix}`;
 }
 
 // "23s", "1m 4s", "under a second"
@@ -135,7 +145,8 @@ export function songOrigin(
   opts: { numbered: boolean; currentTake?: number } = { numbered: false }
 ): string | null {
   if (!track) return null;
-  const unverified = track.resolved === false ? "Unverified — Spotify couldn't confirm it." : null;
+  // "not on Spotify": the card's tag says the same words
+  const unverified = track.resolved === false ? "Not on Spotify — it couldn't confirm this song." : null;
   const w = Array.isArray(logs) ? writerOf(logs, key) : null;
   const src = w && Array.isArray(w.log.sources) ? (w.log.sources.find((s) => s?.index === w.index) ?? null) : null;
   let origin: string | null = null;
@@ -146,22 +157,22 @@ export function songOrigin(
       const q = text(first?.query);
       const hit = first && Array.isArray(src.hits) ? src.hits.find((h) => h?.id === first.id) : undefined;
       const rank = fin(hit?.rank);
-      const of = fin(hit?.of);
-      if (q && rank !== null && of !== null) origin = `Found as result ${rank} of ${of} for ${quote(q)}`;
-      else if (q) origin = `Found in the results for ${quote(q)}`;
+      // a song Spotify then couldn't confirm was picked from those results,
+      // never found (2026-11-29: the old wording implied a link)
+      const lead = unverified ? "Picked from " : "";
+      if (q && rank !== null && rank >= 1 && Number.isInteger(rank)) origin = `${lead}Spotify's ${ordinal(rank)} result for ${quote(q)}`;
+      else if (q) origin = `${unverified ? "Picked from" : "Found in"} the results for ${quote(q)}`;
     } else if (src.source === "earlier") {
-      origin = w.log.kind === "make" ? "Found in results it had already looked up" : "Found in results from an earlier take";
+      const where = w.log.kind === "make" ? "results it had already looked up" : "results from an earlier take";
+      origin = `${unverified ? "Picked from" : "Found in"} ${where}`;
     } else if (src.source === "no-ref") {
-      origin = "Named from memory, not from a search";
+      origin = "Picked without a search";
     } else if (src.source === "unmatched") {
       origin =
         track.resolved === false
           ? "The search result it quoted didn't match"
           : "The search result it quoted didn't match — Spotify found the song on its own";
     }
-    // a song Spotify couldn't confirm was picked from those results, never
-    // "found" (2026-11-29: the old wording implied a link)
-    if (origin && unverified) origin = origin.replace(/^Found as result/, "Picked from result").replace(/^Found in/, "Picked from");
     const take = fin(w.log.take);
     if (origin && opts.numbered && take !== null && take !== opts.currentTake) origin = `Take ${take} · ${origin}`;
   }

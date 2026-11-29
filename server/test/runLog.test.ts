@@ -258,9 +258,9 @@ test("provenance wording follows the table", () => {
   assert.deepStrictEqual(p0.searchIds, [1]);
   const p1 = provenanceOf([log], "k1", "")!;
   // the typical run's song 02 failed its check: the line says so (2026-11-29)
-  assert.strictEqual(p1.line, "searched by name: “Earth Wind Fire September” (and 1 more search) · unverified: Spotify couldn't confirm it");
+  assert.strictEqual(p1.line, "searched by name: “Earth Wind Fire September” (and 1 more search) · not on Spotify: it couldn't confirm this song");
   assert.deepStrictEqual(p1.searchIds, [2, 3]);
-  assert.strictEqual(provenanceOf([log], "k2", "")!.line, "not from a search — the curator named it from memory");
+  assert.strictEqual(provenanceOf([log], "k2", "")!.line, "picked without a search");
   assert.strictEqual(
     provenanceOf([log], "k3", "")!.line,
     "the search result it quoted didn't match, and Spotify couldn't confirm the song"
@@ -272,7 +272,7 @@ test("a song that came up in another search's results is said so", () => {
   const log = withSources([{ index: 1, source: "search", from: [1] }]);
   assert.strictEqual(
     provenanceOf([log], "k1", "")!.line,
-    "not searched by name — it came up in the results for “Toro y Moi” · unverified: Spotify couldn't confirm it"
+    "not searched by name — it came up in the results for “Toro y Moi” · not on Spotify: it couldn't confirm this song"
   );
   assert.deepStrictEqual(yieldsOf(log, 1), [1]);
   assert.deepStrictEqual(yieldsOf(log, 2), []);
@@ -299,8 +299,8 @@ test("a refine's unchanged rows fall through to the take that wrote them; earlie
   assert.strictEqual(provenanceOf(logs, "k0", "")!.take, 1);
   const m1 = provenanceOf(logs, "m1", "")!;
   assert.strictEqual(m1.take, 2);
-  assert.strictEqual(m1.line, "from search results the curator saw in an earlier take");
-  assert.strictEqual(provenanceOf([take1], "k1", "")!.line, "from search results the curator had already seen · unverified: Spotify couldn't confirm it");
+  assert.strictEqual(m1.line, "from search results it saw in an earlier take");
+  assert.strictEqual(provenanceOf([take1], "k1", "")!.line, "from search results it had already looked up · not on Spotify: it couldn't confirm this song");
 });
 
 // ── the second pass (2026-11-29): model calls, Spotify's calls, truth ──

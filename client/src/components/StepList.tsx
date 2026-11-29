@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { type Highlight, type RunLog, formatClock, liveNow } from "../runLog";
-import { type Step, type StepQuery, runSteps, stepDuration, stepTotals } from "../runSteps";
+import { type Step, type StepQuery, runSteps, songCredits, stepDuration, stepTotals } from "../runSteps";
 
 // "How it was made", open (2026-11-29): the run as liner notes — one row per
 // thing the curator did, in order, each a plain sentence with its real
@@ -17,10 +17,9 @@ import { type Step, type StepQuery, runSteps, stepDuration, stepTotals } from ".
 // moving between two adjacent queries never passes through "nothing lit".
 //
 // Motion (none under prefers-reduced-motion, run-panel.css): live, a new row
-// slides in once and the running row's bar grows with the one clock, its
-// shimmer the only moving thing in the list; opened on a finished take, the
-// rows stagger in and the bars draw once — never again on a re-render, a
-// hover or a take switch (the intro class is latched at mount and dropped).
+// slides in once and the running row's bar grows with the one clock — the
+// one moving thing while the list is open (the design brief, 2026-11-29: one
+// loop per state; no shimmer, no stagger on open, no chip pop).
 
 export interface StepListProps {
   log: RunLog;
@@ -29,7 +28,8 @@ export interface StepListProps {
   onHighlight: (h: Highlight) => void;
   position: (index: number) => string; // the card number a write index sits at now
   linked?: { searchIds: number[]; writeIndex: number | null };
-  // live only: the header with the run's clock ("How it's being made · 0:13")
+  // live only: the header with the run's clock ("Being made · 0:13"); the
+  // clock is shown nowhere else while the run goes
   header?: boolean;
   // `done` arrived while the sleeve still paces its marks (runSteps `paced`)
   paced?: boolean;
@@ -49,11 +49,6 @@ function useTick(running: boolean): number {
   return t;
 }
 
-const songsText = (q: StepQuery, position: (i: number) => string) => {
-  const nums = q.songs.map(position);
-  return { word: nums.length === 1 ? "song" : "songs", nums };
-};
-
 export default function StepList({
   log,
   startedAt,
@@ -72,14 +67,6 @@ export default function StepList({
   const totals = stepTotals(list);
   const [opened, setOpened] = useState<Set<string>>(() => new Set());
 
-  // the open's intro: latched at mount for a finished take, dropped after it
-  const [intro, setIntro] = useState(() => !running && !reduced());
-  useEffect(() => {
-    if (!intro) return;
-    const id = window.setTimeout(() => setIntro(false), 520);
-    return () => window.clearTimeout(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
   // rows on screen at mount (or when the take changed) don't slide in; rows
   // that arrive while the run goes do, once
   const seen = useRef<{ take: number; keys: Set<string> } | null>(null);
@@ -87,19 +74,6 @@ export default function StepList({
     seen.current = { take: log.take, keys: new Set(list.steps.map((s) => s.key)) };
   }
   const isNew = (s: Step) => running && !seen.current!.keys.has(s.key);
-  // a song chip pops in when the run that it belongs to ends here, not when
-  // an old take is shown again
-  const watched = useRef<number | null>(null);
-  const [popTake, setPopTake] = useState<number | null>(null);
-  useEffect(() => {
-    if (running) watched.current = log.take;
-    else if (watched.current === log.take) {
-      watched.current = null;
-      setPopTake(log.take);
-      const id = window.setTimeout(() => setPopTake(null), 600);
-      return () => window.clearTimeout(id);
-    }
-  }, [running, log.take]);
 
   // a highlight this list set is cleared when it goes (the region closed with
   // a query focused would leave the card's rows lit)
@@ -131,20 +105,20 @@ export default function StepList({
   const halt = list.steps.find((s) => s.n === null);
 
   return (
-    <div className={"steps" + (intro ? " is-intro" : "") + (running ? " is-live" : "")}>
+    <div className={"steps" + (running ? " is-live" : "")}>
       {header && (
         <p className="steps-head">
-          How it’s being made · <span className="steps-num">{formatClock(now)}</span>
+          Being made · <span className="steps-num">{formatClock(now)}</span>
         </p>
       )}
       {rows.length === 0 ? (
-        <p className="steps-none">{running ? "Getting started…" : "Nothing was recorded for this take."}</p>
+        <p className="steps-none">{running ? "Nothing yet: each step shows here as it starts" : "Nothing was recorded for this take."}</p>
       ) : (
         <ol
           className={"steps-list" + (anyLit ? " has-lit" : "")}
           onPointerLeave={clear}
         >
-          {rows.map((s, i) => {
+          {rows.map((s) => {
             const open = opened.has(s.key);
             const qs = s.queries.length > SHOWN && !open ? s.queries.slice(0, SHOWN - 1) : s.queries;
             const more = s.queries.length - qs.length;
@@ -158,7 +132,6 @@ export default function StepList({
                   (isNew(s) ? " is-new" : "") +
                   (litStep(s) ? " is-lit" : "")
                 }
-                style={intro ? ({ "--i": Math.min(i, 6) } as React.CSSProperties) : undefined}
               >
                 {/* pointing at a step's own line, past its queries, lets go */}
                 <div className="step-line" onPointerEnter={clear}>
@@ -166,7 +139,7 @@ export default function StepList({
                     {s.n}
                   </span>
                   <span className="step-text">{s.sentence}</span>
-                  <span className="step-ms">{stepDuration(s.ms)}</span>
+                  <span className="step-ms">{s.running ? stepDuration(Math.max(s.ms, 1)) : stepDuration(s.ms)}</span>
                 </div>
                 <div className="step-track" aria-hidden>
                   <span className="step-bar" style={{ left: pct(s.start), width: `max(2px, ${pct(s.ms)})` }} />
@@ -174,7 +147,7 @@ export default function StepList({
                 {qs.length > 0 && (
                   <ul className="step-qs">
                     {qs.map((q) => {
-                      const { word, nums } = songsText(q, position);
+                      const { word, nums, aside } = songCredits(q, position);
                       const lit = litQuery(q);
                       return (
                         <li
@@ -192,9 +165,19 @@ export default function StepList({
                           {nums.length > 0 && (
                             <>
                               {" "}
-                              <span className={"step-q-songs" + (popTake === log.take ? " is-pop" : "")}>
-                                → {word} <span className="steps-num">{nums.join(", ")}</span>
+                              <span className="step-q-songs">
+                                → {word}{" "}
+                                {/* the commas in the sans, not the mono: a mono comma
+                                    sits in a full cell and read as "01 , 07" */}
+                                {nums.map((n, k) => (
+                                  <span key={k}>
+                                    {k > 0 && ", "}
+                                    <span className="steps-num">{n}</span>
+                                  </span>
+                                ))}
                               </span>
+                              {/* outside the chip's no-wrap: a long name wraps */}
+                              {aside && <span className="step-q-aside"> ({aside})</span>}
                             </>
                           )}
                           {q.note && <span className="step-q-note"> · {q.note}</span>}
@@ -223,22 +206,34 @@ export default function StepList({
       {halt && <p className="step-end">{halt.sentence}</p>}
       {rows.length > 0 && (
         <p className="steps-foot">
-          <span className="steps-swatch steps-swatch--think" aria-hidden />
-          Thinking <span className="steps-num">{totals.thinking}</span>
-          {/* live and nothing searched yet: no "Spotify 0 ms" */}
-          {(list.spotifyMs > 0 || !running) && (
-            <>
-              <span className="steps-dot"> · </span>
-              <span className="steps-swatch steps-swatch--spotify" aria-hidden />
-              Spotify <span className="steps-num">{totals.spotify}</span>
-            </>
-          )}
-          {!running && (
-            <>
-              <span className="steps-dot"> · </span>
-              <span className="steps-num">{totals.total}</span> in all
-            </>
-          )}
+          {/* a part with no time (nothing searched yet, an older log with no
+              model calls) is left out, never printed with an empty figure */}
+          {[
+            totals.thinking && (
+              <span key="t">
+                <span className="steps-swatch steps-swatch--think" aria-hidden />
+                Thinking <span className="steps-num">{totals.thinking}</span>
+              </span>
+            ),
+            totals.spotify && (
+              <span key="s">
+                <span className="steps-swatch steps-swatch--spotify" aria-hidden />
+                Waiting on Spotify <span className="steps-num">{totals.spotify}</span>
+              </span>
+            ),
+            !running && totals.total && (
+              <span key="a">
+                <span className="steps-num">{totals.total}</span> in all
+              </span>
+            ),
+          ]
+            .filter(Boolean)
+            .map((part, k) => (
+              <span key={k}>
+                {k > 0 && <span className="steps-dot"> · </span>}
+                {part}
+              </span>
+            ))}
         </p>
       )}
     </div>

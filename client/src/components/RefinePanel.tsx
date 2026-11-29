@@ -67,6 +67,43 @@ function placeholderFor(jam: boolean, hasTake: boolean): string {
   return jam ? "e.g. easier songs, more singalongs" : "e.g. less 80s, more instrumental";
 }
 
+// the live status, from the run's own events. No search count while it
+// reads the note (2026-11-29): searches are the open "How it was made"'s
+// business, not the status line's.
+function refineStatusOf({ stage, log, swapping }: Refine): { headline: string; counts: string } {
+  const changes = new Set(log.map((l) => l.index)).size;
+  const checked = log.filter((l) => l.resolved !== undefined).length;
+  if (stage === "resolving") return { headline: "Checking on Spotify", counts: `${checked} of ${changes}` };
+  if (changes > 0) return { headline: swapping !== null ? "Replacing the song" : "Changing the songs", counts: `${changes} changed` };
+  return { headline: "Reading your note", counts: "" };
+}
+
+// A laptop's running refine, said in the record's summary-line slot (App
+// passes it to RunPanel), not in a slot of its own under the box
+// (2026-11-29, the design brief): a status that appeared under the box
+// pushed the record down 102px the moment REFINE was pressed, and the old
+// take's "Made in…" line stayed on screen over the new run. Here it takes
+// that line's place, two lines tall like it, so nothing moves. null on a
+// phone (its log lines stay in the refine box) and when nothing runs.
+export function RefineLiveStatus({ refine }: { refine: Refine }) {
+  const desk = useDesk();
+  if (!desk || !refine.adjusting) return null;
+  const status = refineStatusOf(refine);
+  return (
+    <div className="refine-status">
+      <RunStatus
+        variant="compact"
+        headline={status.headline}
+        counts={status.counts}
+        startedAt={refine.startedAt}
+        skew={refine.run?.skew ?? 0}
+        frozenTotalMs={null}
+        chatter={refine.stage === "resolving" ? "resolving" : "rewinding"}
+      />
+    </div>
+  );
+}
+
 export default function RefinePanel({
   refine,
   jam = false,
@@ -75,6 +112,7 @@ export default function RefinePanel({
   connected = false,
   refineLimit = null,
   disabled = false,
+  statusHere = false,
 }: {
   refine: Refine;
   jam?: boolean;
@@ -89,8 +127,11 @@ export default function RefinePanel({
   refineLimit?: number | null;
   // a save is running: the box stays in its place, inert
   disabled?: boolean;
+  // a laptop: the slot under the box is already held, so the live status
+  // shows in it (else the record's line has it, RefineLiveStatus)
+  statusHere?: boolean;
 }) {
-  const { stage, log, error, errorTick, adjusting, swapping, changedAt, outcome, run } = refine;
+  const { stage, log, error, errorTick, adjusting, swapping, changedAt, outcome } = refine;
   const statusRef = useRef<HTMLDivElement | null>(null);
   const noteId = useId();
   const desk = useDesk();
@@ -106,19 +147,7 @@ export default function RefinePanel({
     // to watch the card mid-run is not pulled back for every song
   }, [typed, stage]);
 
-  // the live status, from the run's own events
-  const changes = new Set(log.map((l) => l.index)).size;
-  const checked = log.filter((l) => l.resolved !== undefined).length;
-  const searches = run?.searchCount ?? 0;
-  const status =
-    stage === "resolving"
-      ? { headline: "Checking on Spotify", counts: `${checked} of ${changes}` }
-      : changes > 0
-        ? { headline: swapping !== null ? "Replacing the song" : "Changing the songs", counts: `${changes} changed` }
-        : {
-            headline: "Reading your note",
-            counts: searches ? `${searches} ${searches === 1 ? "search" : "searches"}` : "",
-          };
+  const status = refineStatusOf(refine);
 
   // How the last refine ended (tone "done"; useRefine announced it once).
   // Its control and the one note about it share a row (2026-11-29, panel
@@ -136,9 +165,11 @@ export default function RefinePanel({
             type="button"
             className="btn-ghost btn-ghost--text refine-redo"
             onClick={refine.redo}
-            aria-label={`Redo — take ${outcome.take} again`}
+            aria-label={`Redo — back to take ${outcome.take}`}
           >
-            <span aria-hidden>↷</span> Take {outcome.take} again
+            {/* one verb for both ways (2026-11-29): "Back to take 1" and
+                "Back to take 2", never "Take 2 again" */}
+            <span aria-hidden>↷</span> Back to take {outcome.take}
           </button>
         ) : null,
         moved: true,
@@ -212,20 +243,12 @@ export default function RefinePanel({
           {refine.adjusting ? "STOP" : "REFINE"}
         </button>
       </div>
-      {/* the one slot: live status, a failure, the outcome, or nothing */}
+      {/* the one slot: a failure, the outcome, or nothing; a phone's live
+          log too. A laptop's live status is here once the slot is held,
+          else in the record's line (RefineLiveStatus) */}
       <div className="refine-slot" ref={statusRef}>
         {refine.adjusting && desk ? (
-          <div className="refine-status">
-            <RunStatus
-              variant="compact"
-              headline={status.headline}
-              counts={status.counts}
-              startedAt={refine.startedAt}
-              skew={run?.skew ?? 0}
-              frozenTotalMs={null}
-              chatter={stage === "resolving" ? "resolving" : "rewinding"}
-            />
-          </div>
+          statusHere ? <RefineLiveStatus refine={refine} /> : null
         ) : refine.adjusting ? (
           /* the phone keeps its log lines — every line a real SSE event;
              the flavour line sits above, in its own voice */

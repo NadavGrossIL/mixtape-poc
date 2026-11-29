@@ -30,6 +30,7 @@ import {
   songNumber,
   writingCalls,
   yieldsOf,
+  namesArtist,
 } from "./runLog.ts";
 
 export type StepTone = "think" | "spotify";
@@ -140,7 +141,8 @@ function queryOf(log: RunLog, s: LoggedSearch, running: boolean): StepQuery {
   else if (s.cached) note = "already looked up";
   const strangers = songs.flatMap((index) => {
     const artist = text(arr<RunLog["writes"][number]>(log.writes).find((w) => w?.index === index)?.artist);
-    if (!artist || mentions(artist, q)) return [];
+    // "The xx" has no word of 3+ letters for `mentions`; namesArtist reads it
+    if (!artist || mentions(artist, q) || namesArtist(artist, q)) return [];
     const hit = arr<{ id: number; rank: number; of: number }>(
       arr<NonNullable<RunLog["sources"]>[number]>(log.sources).find((x) => x?.index === index)?.hits
     ).find((h) => h?.id === s.id);
@@ -392,14 +394,19 @@ const plainSeconds = (ms: number) => {
 // the card numbers (mono, the caller joins them) and, when the query doesn't
 // name a song's artist, who it is and where it sat in the results. With two
 // or more songs the aside says which number it is about.
-export function songCredits(q: StepQuery, position: (index: number) => string): { word: string; nums: string[]; aside: string | null } {
+// `asides`: one short clause per song, each its own line under the query
+// (2026-11-30: a semicolon chain read as noise); `aside` joins them.
+export function songCredits(
+  q: StepQuery,
+  position: (index: number) => string
+): { word: string; nums: string[]; aside: string | null; asides: string[] } {
   const nums = q.songs.map(position);
   const one = nums.length === 1;
   const asides = q.strangers.map((x) => {
     const place = x.rank !== null ? `, result ${x.rank}${x.of !== null ? ` of ${x.of}` : ""}` : "";
     return `${one ? "" : `${position(x.index)}: `}${x.artist}${place}`;
   });
-  return { word: one ? "song" : "songs", nums, aside: asides.length ? asides.join("; ") : null };
+  return { word: one ? "song" : "songs", nums, aside: asides.length ? asides.join("; ") : null, asides };
 }
 
 // the footer: "Thinking 6.6s · Waiting on Spotify 1.2s · 8.4s in all"

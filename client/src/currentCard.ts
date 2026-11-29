@@ -20,6 +20,7 @@
 import type { MixCard, SearchOutcome, Track, TrackSource } from "./types.ts";
 import type { StorageLike as ReadWrite } from "./recent.ts";
 import type { LoggedCall, LoggedSearch, RunLog } from "./runLog.ts";
+import { creditSources } from "./runLog.ts";
 import { takesIdle, trimTakes, type Takes } from "./refineRun.ts";
 
 export type StorageLike = ReadWrite & { removeItem(key: string): void };
@@ -188,7 +189,8 @@ function toRunLog(v: unknown): RunLog | null {
       endAt: orNull(m.endAt),
     },
     totalMs: orNull(r.totalMs),
-    sources,
+    // a take stored before one-search-per-song (2026-11-30) is credited the same way
+    sources: creditSources(sources, searches, writes),
     rounds: orNull(r.rounds),
     searchCount: Math.max(num(r.searchCount) ?? 0, searches.length),
     changed: nums(r.changed, 16),

@@ -339,10 +339,10 @@ test("a song whose artist the query doesn't name says who it is and where it sat
   ], "done", 1300);
   const q = runSteps(done).steps.flatMap((s) => s.queries)[0]!;
   const pos = (i: number) => String(i + 1).padStart(2, "0");
-  assert.deepStrictEqual(songCredits(q, pos), { word: "songs", nums: ["01", "02"], aside: "01: Ólafur Arnalds, result 4 of 10" });
+  assert.deepStrictEqual(songCredits(q, pos), { word: "songs", nums: ["01", "02"], aside: "01: Ólafur Arnalds, result 4 of 10", asides: ["01: Ólafur Arnalds, result 4 of 10"] });
   // one song: the aside needs no number
   const one = { ...q, songs: [0], strangers: q.strangers.filter((x) => x.index === 0) };
-  assert.deepStrictEqual(songCredits(one, pos), { word: "song", nums: ["01"], aside: "Ólafur Arnalds, result 4 of 10" });
+  assert.deepStrictEqual(songCredits(one, pos), { word: "song", nums: ["01"], aside: "Ólafur Arnalds, result 4 of 10", asides: ["Ólafur Arnalds, result 4 of 10"] });
   // the artist named in the query: no aside
   const named = { ...q, songs: [1], strangers: q.strangers.filter((x) => x.index === 1) };
   assert.strictEqual(songCredits(named, pos).aside, null);

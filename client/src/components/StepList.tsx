@@ -138,12 +138,13 @@ export default function StepList({
                 {qs.length > 0 && (
                   <ul className="step-qs">
                     {qs.map((q) => {
-                      const { nums, aside } = songCredits(q, position);
+                      const { nums, asides } = songCredits(q, position);
                       const lit = litQuery(q);
                       // the second line, in the sheet's italic: what came of
                       // it in words, and who a song is when the query
                       // doesn't name its artist
-                      const notes = [q.pending ? "searching…" : q.note, aside].filter(Boolean).join("; ");
+                      // one line each: what came of it, then one clause per song
+                      const notes = [q.pending ? "searching…" : q.note, ...asides].filter((x): x is string => Boolean(x));
                       return (
                         <li
                           key={q.id}
@@ -160,7 +161,11 @@ export default function StepList({
                           {/* no quote marks: the step above says these are searches */}
                           <span className="step-q-main">
                             <span className="step-q-text">{q.query}</span>
-                            {notes && <span className="step-q-note">{notes}</span>}
+                            {notes.map((n, k) => (
+                              <span key={k} className="step-q-note">
+                                {n}
+                              </span>
+                            ))}
                           </span>
                           {nums.length > 0 && (
                             // the card's own numerals, as chips: the same

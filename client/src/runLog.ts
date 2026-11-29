@@ -480,7 +480,7 @@ export function runLogReducer(log: RunLog, e: RunLogEvent): RunLog {
         const live = nonNeg(t.searchLiveCallMs);
         if (live !== null) spotify = { searchLiveCallMs: live };
       }
-      const sources = t ? cleanSources(t.tracks) : next.sources;
+      const sources = creditSources(t ? cleanSources(t.tracks) : next.sources, searches, next.writes);
       return {
         ...next,
         status: e.status,
@@ -674,6 +674,64 @@ export function mentions(artist: string, query: string): boolean {
   const word = foldWords(artist).find((w) => w.length >= 3 && w !== "the");
   if (!word) return false;
   return foldWords(query).includes(word);
+}
+
+// Does the query name the artist in full? The artist's folded words, less a
+// leading "the", as a run of whole words in the query ("The xx" → "xx").
+export function namesArtist(artist: string, query: string): boolean {
+  let a = foldWords(artist);
+  if (a.length > 1 && a[0] === "the") a = a.slice(1);
+  if (!a.length) return false;
+  const q = foldWords(query);
+  for (let i = 0; i + a.length <= q.length; i++) if (a.every((w, k) => q[i + k] === w)) return true;
+  return false;
+}
+
+// ONE search per song (2026-11-30, from a live run: "The xx — Intro" sat in
+// the results of both "Tycho" and "The xx", so it carried a chip under both
+// and read as a mistake). The trace's `from` lists every search whose
+// results held the song; the server sends no separate citation, so:
+//  1. `from` names exactly one search this run knows → that one (cited);
+//  2. else, of those, the one whose query names the song's artist;
+//  3. else the best rank in `hits` (no rank counts as worst); ties → the
+//     earliest search.
+// null: no search to credit ("Picked without a search").
+export function creditOf(
+  src: TrackSource,
+  searches: { id: number; query: string }[],
+  artist: string | null
+): number | null {
+  if (src.source !== "search" || !Array.isArray(src.from)) return null;
+  const known = [...new Set(src.from)].filter((id) => searches.some((s) => s.id === id)).sort((a, b) => a - b);
+  if (!known.length) return null;
+  if (known.length === 1) return known[0]!;
+  const naming = artist ? known.filter((id) => namesArtist(artist, searches.find((s) => s.id === id)?.query ?? "")) : [];
+  const pool = naming.length ? naming : known;
+  const rank = (id: number) => {
+    const r = Array.isArray(src.hits) ? src.hits.find((h) => h?.id === id)?.rank : undefined;
+    return typeof r === "number" && Number.isFinite(r) && r >= 1 ? r : Infinity;
+  };
+  return [...pool].sort((a, b) => rank(a) - rank(b) || a - b)[0]!;
+}
+
+// every source's `from` cut to its one credit (hits kept for that search
+// only), so every reader — chips, "not used", the notes, the hover line,
+// the linked highlight, the thread — credits each song to one search
+export function creditSources(
+  sources: TrackSource[] | null,
+  searches: { id: number; query: string }[],
+  writes: { index: number; artist: string }[]
+): TrackSource[] | null {
+  if (!Array.isArray(sources)) return sources;
+  return sources.map((src) => {
+    if (src.source !== "search") return src;
+    const artist = writes.find((w) => w.index === src.index)?.artist ?? null;
+    const id = creditOf(src, searches, typeof artist === "string" ? artist : null);
+    // nothing this run searched held it: "Picked without a search"
+    if (id === null) return { index: src.index, source: "no-ref" as const, from: [] };
+    const hits = Array.isArray(src.hits) ? src.hits.filter((h) => h?.id === id) : undefined;
+    return { index: src.index, source: "search" as const, from: [id], ...(hits && hits.length ? { hits } : {}) };
+  });
 }
 
 const quote = (q: string) => `“${q}”`;

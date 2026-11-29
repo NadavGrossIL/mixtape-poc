@@ -258,8 +258,9 @@ test("provenance wording follows the table", () => {
   assert.deepStrictEqual(p0.searchIds, [1]);
   const p1 = provenanceOf([log], "k1", "")!;
   // the typical run's song 02 failed its check: the line says so (2026-11-29)
-  assert.strictEqual(p1.line, "searched by name: “Earth Wind Fire September” (and 1 more search) · not on Spotify: it couldn't confirm this song");
-  assert.deepStrictEqual(p1.searchIds, [2, 3]);
+  // one search per song (2026-11-30): never "(and 1 more search)"
+  assert.strictEqual(p1.line, "searched by name: “Earth Wind Fire September” · not on Spotify: it couldn't confirm this song");
+  assert.deepStrictEqual(p1.searchIds, [2]); // the one credit: the earliest, no ranks sent
   assert.strictEqual(provenanceOf([log], "k2", "")!.line, "picked without a search");
   assert.strictEqual(
     provenanceOf([log], "k3", "")!.line,
@@ -380,7 +381,7 @@ test("the trace fills what the stream never sent: calls, wait and call times, th
 
 test("T12: a song's place in a search's results is a fact about the results, never that it was searched for", () => {
   const done = runLogReducer(modernDone(), { type: "keys", keys: ["k0", "k1"] });
-  assert.strictEqual(provenanceOf([done], "k0", "")!.line, "searched by name: result 1 of 10 for “Nick Drake” (and 1 more search)");
+  assert.strictEqual(provenanceOf([done], "k0", "")!.line, "searched by name: result 1 of 10 for “Nick Drake”"); // one credit per song
   assert.strictEqual(provenanceOf([done], "k1", "")!.line, "result 6 of 10 for “Nick Drake” — not searched by name");
 });
 

@@ -150,10 +150,20 @@ const STATUS_GLYPH: Record<BookRunStatus, string> = {
   interrupted: "✕",
 };
 
+// a finished card where the check found fewer songs than it checked
+export function isPartial(r: Pick<BookRun, "status" | "verified" | "checked">): boolean {
+  return r.status === "done" && typeof r.checked === "number" && typeof r.verified === "number" && r.verified < r.checked;
+}
+
 // The right-hand result column: what came of it, in a few characters.
 function resultOf(r: BookRun): string {
   if (r.status === "running") return liveStep(r);
-  if (r.status === "done") return r.kind === "refine" ? `${r.verified}/${r.checked} new ✓` : `${r.verified}/${r.checked} ✓`;
+  // a card with songs Spotify couldn't find is partial, not the same ✓ as a
+  // full one (panel round 4)
+  if (r.status === "done") {
+    const mark = isPartial(r) ? "◐" : "✓";
+    return r.kind === "refine" ? `${r.verified}/${r.checked} new ${mark}` : `${r.verified}/${r.checked} ${mark}`;
+  }
   if (r.status === "stopped") return "visitor left";
   return r.code ?? "failed";
 }

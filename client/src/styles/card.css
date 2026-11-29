@@ -957,10 +957,10 @@
   .card-side > .card-record {
     grid-row: 3;
     max-width: none;
-    margin-top: 24px;
+    margin-top: 12px; /* item 10: the gap above the Take tab */
   }
   .card-side[data-saved] > .card-record {
-    margin-top: 24px;
+    margin-top: 12px;
   }
   /* Save: the one cream control, 56px; Refine speaks the same button
      language as Share (Archivo, outlined) at 48px, beside a 48px box */

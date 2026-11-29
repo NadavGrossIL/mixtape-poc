@@ -102,6 +102,34 @@ export default function StepList({
 
   return (
     <div className={"steps" + (running ? " is-live" : "")}>
+      {/* not while it runs (panel round 4): the counter is the one live
+          clock, and running sums beside it could only disagree with it */}
+      {!running && rows.length > 0 && (totals.thinking || totals.spotify) && (
+        // the two tones, named once, as a two-row table at the TOP (2026-11-30,
+        // the coordinator's call on item 10): the key to the two bar styles
+        // before the reader meets a bar, and in view at 1440x900. No "in all"
+        // row: the head already says "Made in 25s".
+        <dl className="steps-foot steps-key">
+          {totals.thinking && (
+            <div className="steps-tot">
+              <dt>
+                <span className="steps-swatch steps-swatch--think" aria-hidden />
+                Thinking
+              </dt>
+              <dd className="steps-num">{totals.thinking}</dd>
+            </div>
+          )}
+          {totals.spotify && (
+            <div className="steps-tot">
+              <dt>
+                <span className="steps-swatch steps-swatch--spotify" aria-hidden />
+                Waiting on Spotify
+              </dt>
+              <dd className="steps-num">{totals.spotify}</dd>
+            </div>
+          )}
+        </dl>
+      )}
       {rows.length === 0 ? (
         <p className="steps-none">{running ? "Nothing yet: each step shows here as it starts" : "Nothing was recorded for this take."}</p>
       ) : (
@@ -215,32 +243,7 @@ export default function StepList({
         </ol>
       )}
       {halt && <p className="step-end">{halt.sentence}</p>}
-      {/* not while it runs (panel round 4): the counter is the one live
-          clock, and running sums beside it could only disagree with it */}
-      {!running && rows.length > 0 && (totals.thinking || totals.spotify) && (
-        // the two tones, named once, as a two-row table: the figures line up
-        // with the step durations above them
-        <dl className="steps-foot">
-          {totals.thinking && (
-            <div className="steps-tot">
-              <dt>
-                <span className="steps-swatch steps-swatch--think" aria-hidden />
-                Thinking
-              </dt>
-              <dd className="steps-num">{totals.thinking}</dd>
-            </div>
-          )}
-          {totals.spotify && (
-            <div className="steps-tot">
-              <dt>
-                <span className="steps-swatch steps-swatch--spotify" aria-hidden />
-                Waiting on Spotify
-              </dt>
-              <dd className="steps-num">{totals.spotify}</dd>
-            </div>
-          )}
-        </dl>
-      )}
+
     </div>
   );
 }

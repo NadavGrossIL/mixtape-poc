@@ -98,11 +98,6 @@ function Marks({ r, now }: { r: BookRun; now: number }) {
           ▸
         </span>
       ) : null}
-      {end < 0.82 ? (
-        <span className="rw-prompt" style={{ left: `calc(${pct(end)} + 14px)` }} aria-hidden="true">
-          {r.prompt}
-        </span>
-      ) : null}
     </>
   );
 }
@@ -123,7 +118,7 @@ function Readout({ r, now, top, price }: { r: BookRun; now: number; top: number;
       </p>
       <p className="rw-ro-prompt">“{r.prompt}”</p>
       <dl className="rw-ro-grid">
-        <dt>Model</dt>
+        <dt>Thinking</dt>
         <dd>
           {fmtSec(p.modelMs)} · {plural(r.calls.length, "round")}
         </dd>
@@ -236,8 +231,9 @@ export default function Waterfall({
       </div>
 
       <ul className="rw-legend" aria-label="Key">
+        <li className="rw-legend-head">Bars</li>
         <li>
-          <span className="rw-key rw-key-call" /> Model call
+          <span className="rw-key rw-key-call" /> Thinking
         </li>
         <li>
           <span className="rw-key rw-key-open" /> In flight or cut off
@@ -254,17 +250,30 @@ export default function Waterfall({
         <li>
           <span className="rw-key rw-key-check" /> Check on Spotify
         </li>
+        <li className="rw-legend-break" aria-hidden="true" />
+        <li className="rw-legend-head">Rows</li>
         <li>
           <span className="rw-glyph" data-status="running" /> running
           <span className="rw-glyph" data-status="done" /> card
           <span className="rw-glyph" data-status="failed" /> failed
           <span className="rw-glyph" data-status="stopped" /> stopped
         </li>
+        <li className="rw-legend-break" aria-hidden="true" />
+        <li className="rw-legend-head">Result</li>
+        <li>8/8 ✓ every song found</li>
+        <li>5/8 ◐ partial: some not found on Spotify</li>
       </ul>
+      {/* the operator's words, glossed once (panel round 4) */}
+      <p className="rw-gloss">
+        <strong>round 2</strong> the agent's 2nd thinking round, still running · <strong>curator-busy</strong> Anthropic
+        was overloaded or rate-limiting · <strong>no-card</strong> it ended without a card the check accepted ·{" "}
+        <strong>quota</strong> Spotify's daily search limit ran out · <strong>deadline</strong> past the 6-minute limit
+      </p>
 
       <div className="rw-grid rw-axis" aria-hidden="true">
         <span className="rw-col-head">Kind</span>
         <span className="rw-col-head">Start</span>
+        <span className="rw-col-head">Prompt</span>
         <span className="rw-ticks">
           {AXIS_TICKS.map((t) => (
             <span key={t} className="rw-tick" style={{ left: pct(t / AXIS_MS) }}>
@@ -300,6 +309,10 @@ export default function Waterfall({
                   {r.kind === "new" ? "New" : "Refine"}
                 </span>
                 <span className="rw-start">{clock(r.startedAt)}</span>
+                {/* its own column, never over the bars (panel round 4) */}
+                <span className="rw-prompt-col" aria-hidden="true" title={r.prompt}>
+                  {r.prompt}
+                </span>
                 <span className="rw-plot">
                   <Marks r={r} now={now} />
                 </span>

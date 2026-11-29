@@ -20,7 +20,13 @@ export default function Searches({ s }: { s: BookSummary }) {
           <h2 className="rd-panel-title" id="rs-title">
             Searches
           </h2>
-          <p className="rd-panel-sub">{q.total} Spotify searches asked by {q.runs} runs.</p>
+          {/* the two run counts in words (panel round 4: "45 runs" beside
+              "n = 46" read as a mistake): the header counts every run that
+              asked at least one search, running ones too; "per run" counts
+              every finished run, those that asked none included */}
+          <p className="rd-panel-sub">
+            {q.total} Spotify searches, asked by the {q.runs} runs that searched at all (running ones included).
+          </p>
         </div>
       </div>
       <div className="rs-hero">
@@ -39,7 +45,7 @@ export default function Searches({ s }: { s: BookSummary }) {
             {q.perRun.p50 ?? "—"} <span className="rd-dim">median</span>
           </dd>
           <dd className="rx-fact-sub">
-            {q.perRun.n >= 20 ? `p95 ${q.perRun.p95?.toFixed(0)} · ` : ""}max {q.perRun.max ?? "—"} · n = {q.perRun.n}
+            {q.perRun.n >= 20 ? `p95 ${q.perRun.p95?.toFixed(0)} · ` : ""}max {q.perRun.max ?? "—"} · n = {q.perRun.n} finished runs, those that asked none included
           </dd>
         </div>
         <div>

@@ -34,7 +34,7 @@ function Trace({ r, now }: { r: BookRun; now: number }) {
   return (
     <figure className="rx-trace" aria-hidden="true">
       <div className="rx-lane">
-        <span className="rx-lane-label">Model</span>
+        <span className="rx-lane-label">Thinking</span>
         <span className="rx-lane-plot">
           {r.calls.map((c) => {
             const ms = c.ms ?? Math.max(0, (live ? since : total) - c.at);
@@ -167,7 +167,7 @@ export default function RunDetail({
 
       <dl className="rx-facts">
         <div>
-          <dt>Model</dt>
+          <dt>Thinking</dt>
           <dd>{fmtSec(p.modelMs)}</dd>
           <dd className="rx-fact-sub">{plural(r.calls.length, "round")}</dd>
         </div>
@@ -175,7 +175,11 @@ export default function RunDetail({
           <dt>Searches</dt>
           <dd>{fmtSec(p.searchMs)}</dd>
           <dd className="rx-fact-sub">
-            {r.searchCount} asked · {cached} cached
+            {/* header and rows agree (panel round 4): the listed rows are
+                what the counts describe; any asked past the kept list said */}
+            {r.searchCount > r.searches.length
+              ? `${r.searchCount} asked · ${r.searches.length} listed, ${cached} of them cached`
+              : `${r.searches.length} asked · ${cached} cached`}
           </dd>
         </div>
         <div>
@@ -196,7 +200,7 @@ export default function RunDetail({
 
       {r.calls.length ? (
         <table className="rx-table">
-          <caption className="rx-cap">Model rounds</caption>
+          <caption className="rx-cap">Thinking rounds</caption>
           <thead>
             <tr>
               <th scope="col">#</th>
@@ -238,7 +242,10 @@ export default function RunDetail({
         <div className="rx-scroll" tabIndex={0} role="region" aria-label="Searches">
           <table className="rx-table">
             <caption className="rx-cap">
-              Searches{r.searchCount > r.searches.length ? ` (first ${r.searches.length} of ${r.searchCount})` : ""}
+              Searches
+              {r.searchCount > r.searches.length
+                ? ` — ${r.searches.length} of ${r.searchCount} listed; the other ${r.searchCount - r.searches.length} were asked but not kept`
+                : ""}
             </caption>
             <thead>
               <tr>

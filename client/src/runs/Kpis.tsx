@@ -1,5 +1,5 @@
 import type { BookSummary, RunsKindFilter, RunsSnapshot } from "../types.ts";
-import { AXIS_MS, bucketLabel, clock, fmtPct, fmtSec, fmtTokens, fmtUsd, plural, xOf } from "../runsData.ts";
+import { isPartial, AXIS_MS, bucketLabel, clock, fmtPct, fmtSec, fmtTokens, fmtUsd, plural, xOf } from "../runsData.ts";
 
 // The header row: five numbers for the chosen window, each with its unit,
 // the n it rests on, and a small picture where the shape adds meaning.
@@ -66,6 +66,11 @@ export default function Kpis({ s, snap, kind }: { s: BookSummary; snap: RunsSnap
   const doneTimes = snap.points
     .filter((p) => p.status === "done" && p.startedAt >= s.from && p.durationMs !== null && (kind === "all" || p.kind === kind))
     .map((p) => p.durationMs!);
+  // cards Spotify found only part of (panel round 4): counted, never the
+  // same as a full card; from the kept runs in this window
+  const partial = snap.recent.filter(
+    (r) => r.startedAt >= s.from && (kind === "all" || r.kind === kind) && isPartial(r)
+  ).length;
   const modelP50 = s.model.p50;
   const spotP50 = s.spotify.p50;
   const price = snap.price;
@@ -79,7 +84,7 @@ export default function Kpis({ s, snap, kind }: { s: BookSummary; snap: RunsSnap
         </p>
         <p className="rd-kpi-sub">
           {s.running ? `${s.running} running now · ` : ""}
-          {s.done} cards, {s.failed} failed, {s.stopped} stopped
+          {s.done} cards{partial ? ` (${partial} partial)` : ""}, {s.failed} failed, {s.stopped} stopped
         </p>
         {s.started ? <Buckets s={s} /> : null}
         <p className="vh">
@@ -100,7 +105,7 @@ export default function Kpis({ s, snap, kind }: { s: BookSummary; snap: RunsSnap
           </div>
         ) : null}
         <p className="rd-kpi-sub">
-          {s.done} of {finished} finished runs.{" "}
+          {s.done} of {finished} finished runs{partial ? `, ${partial} of them partial (◐ some songs not found)` : ""}.{" "}
           {s.stopped ? `${plural(s.stopped, "run")} the visitor stopped not counted.` : "None stopped early."}
         </p>
         <N n={finished} of="finished" />
@@ -133,11 +138,11 @@ export default function Kpis({ s, snap, kind }: { s: BookSummary; snap: RunsSnap
         <N n={ttc.n} of="cards · a dot each" />
       </Tile>
 
-      <Tile label="Model vs Spotify" id="rd-k-split">
+      <Tile label="Thinking vs Spotify" id="rd-k-split">
         <div className="rd-kpi-pair">
           <p className="rd-kpi-value">
             {fmtSec(modelP50)}
-            <span className="rd-kpi-unit">model</span>
+            <span className="rd-kpi-unit">thinking</span>
           </p>
           <p className="rd-kpi-value rd-kpi-value-2">
             {fmtSec(spotP50)}
@@ -151,7 +156,7 @@ export default function Kpis({ s, snap, kind }: { s: BookSummary; snap: RunsSnap
           </div>
         ) : null}
         <p className="rd-kpi-sub">
-          Median per card. The model is {fmtPct(s.modelShare)} of a run’s wall clock; Spotify is searches plus the
+          Median per card. Thinking is {fmtPct(s.modelShare)} of a run’s wall clock; Spotify is searches plus the
           final check.
         </p>
         <N n={s.model.n} of="cards" />

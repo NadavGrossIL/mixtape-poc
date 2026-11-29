@@ -10,7 +10,7 @@ import { clock, fmtSec, niceTicks, percentile, tickLabel, windowStartOf } from "
 
 type Part = "modelMs" | "searchMs" | "checkMs" | "otherMs";
 const PARTS: { key: Part; label: string; note: string }[] = [
-  { key: "modelMs", label: "Model", note: "every model call" },
+  { key: "modelMs", label: "Thinking", note: "every model call" },
   { key: "searchMs", label: "Spotify search", note: "searches, overlap counted once" },
   { key: "checkMs", label: "Check", note: "each new song checked on Spotify" },
   { key: "otherMs", label: "Other", note: "seed read, parsing, the stream" },
@@ -116,7 +116,7 @@ export default function TimeSplit({
                 const tot = p.durationMs ?? 1;
                 const longest = runs.reduce((m, q) => Math.max(m, q.durationMs ?? 0), 1);
                 const seg = (ms: number) => `${(ms / longest) * 100}%`;
-                const label = `${p.kind === "new" ? "New" : "Refine"} at ${clock(p.startedAt)}: ${fmtSec(tot)}, model ${fmtSec(sp.modelMs)}, search ${fmtSec(sp.searchMs)}, check ${fmtSec(sp.checkMs)}, other ${fmtSec(sp.otherMs)}`;
+                const label = `${p.kind === "new" ? "New" : "Refine"} at ${clock(p.startedAt)}: ${fmtSec(tot)}, thinking ${fmtSec(sp.modelMs)}, search ${fmtSec(sp.searchMs)}, check ${fmtSec(sp.checkMs)}, other ${fmtSec(sp.otherMs)}`;
                 return (
                   <li key={p.id}>
                     <button
@@ -142,9 +142,9 @@ export default function TimeSplit({
               })}
           </ol>
           <p className="rd-panel-foot">
-            <span className="rt-key" data-part="modelMs" /> model <span className="rt-key" data-part="searchMs" /> search{" "}
+            <span className="rt-key" data-part="modelMs" /> thinking <span className="rt-key" data-part="searchMs" /> search{" "}
             <span className="rt-key" data-part="checkMs" /> check <span className="rt-key" data-part="otherMs" /> other ·
-            n = {runs.length} cards. The model is {s.modelShare === null ? "—" : `${Math.round(s.modelShare * 100)}%`} of
+            n = {runs.length} cards. Thinking is {s.modelShare === null ? "—" : `${Math.round(s.modelShare * 100)}%`} of
             a run’s time at the median.
           </p>
           <div className="vh">

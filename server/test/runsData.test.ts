@@ -119,11 +119,19 @@ test("partsOf counts overlapping searches once while a run is in flight", () => 
 });
 
 test("results and costs", () => {
-  assert.equal(resultOf(run({})), "7/8 ✓");
+  assert.equal(resultOf(run({})), "7/8 ◐"); // partial: not the same ✓ as a full card
+  assert.equal(resultOf(run({ verified: 8, checked: 8 })), "8/8 ✓");
   assert.equal(resultOf(run({ kind: "refine", checked: 2, verified: 2 })), "2/2 new ✓");
   assert.equal(resultOf(run({ status: "failed", code: "quota" })), "quota");
   assert.equal(resultOf(run({ status: "stopped" })), "visitor left");
   assert.equal(runCost(run({ tokensIn: 10_000, tokensOut: 1000 }), { inputPerMTok: 2, outputPerMTok: 10 }), 0.03);
   assert.equal(runCost(run({}), { inputPerMTok: 2, outputPerMTok: 10 }), null);
   assert.equal(percentile([1, 2, 3, 4], 0.5), 2.5);
+});
+
+test("a partial card is told apart from a full one (panel round 4)", async () => {
+  const { isPartial } = await import("../../client/src/runsData.ts");
+  assert.equal(isPartial({ status: "done", verified: 5, checked: 8 }), true);
+  assert.equal(isPartial({ status: "done", verified: 8, checked: 8 }), false);
+  assert.equal(isPartial({ status: "failed", verified: 5, checked: 8 }), false);
 });

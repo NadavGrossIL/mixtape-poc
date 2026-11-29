@@ -268,7 +268,7 @@
     display: grid;
     grid-template-columns: 24px minmax(0, 1fr) 48px;
     column-gap: 8px;
-    padding: 12px 0;
+    padding: 9px 0; /* item 10: tighter, so a typical run's steps fit at 1440x900 */
     border-top: 1px solid var(--sheet-rule);
   }
   .sheet .step:first-child {
@@ -399,9 +399,9 @@
 
   /* the totals table: figures on the durations' 48px column */
   .sheet .steps-foot {
-    margin: 0;
-    padding: 12px 0 0;
-    border-top: 1px solid var(--sheet-rule);
+    margin: 0 0 4px;
+    padding: 4px 0 10px;
+    border-bottom: 1px solid var(--sheet-rule);
     color: var(--sheet-ink);
     font-size: 15px;
   }
@@ -518,5 +518,79 @@
   }
   .sheet--live > .sheet-strip:first-child {
     margin-top: -20px;
+  }
+}
+
+/* the totals as the step list's key, at its top (item 10): a phone too */
+.steps-key {
+  margin: 0 0 8px;
+  padding: 0 0 10px;
+  border-top: 0;
+  border-bottom: 1px solid var(--trace-grid);
+}
+
+/* item 15 (panel round 4): a phone's opened steps sit on the same kraft
+   paper as the laptop's sheet, in its inks — not cream on clay */
+@media (max-width: 1119.98px) {
+  .sheet--record > .hood:not([hidden]) {
+    margin-top: 12px;
+    padding: 12px 16px 16px;
+    border-radius: 2px;
+    background: var(--sheet);
+    color: var(--sheet-ink);
+    box-shadow:
+      0 1px 2px rgba(0, 0, 0, 0.4),
+      0 6px 14px rgba(0, 0, 0, 0.28);
+  }
+  .sheet--record > .hood .steps,
+  .sheet--record > .hood .step-text,
+  .sheet--record > .hood .step-q,
+  .sheet--record > .hood .step-n,
+  .sheet--record > .hood .step-ms,
+  .sheet--record > .hood .steps-tot,
+  .sheet--record > .hood .steps-tot dd,
+  .sheet--record > .hood .run-all a {
+    color: var(--sheet-ink);
+  }
+  /* every cream ink of the clay list becomes the paper's */
+  .sheet--record > .hood .hood-inner * {
+    color: inherit;
+  }
+  .sheet--record > .hood .hood-inner .steps {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
+  .sheet--record > .hood .hood-inner .step-q-note,
+  .sheet--record > .hood .hood-inner .steps-none {
+    color: var(--sheet-dim);
+  }
+  .sheet--record > .hood .hood-inner .has-lit .step-q:not(.is-lit) :is(.step-q-text, .step-q-songs, .step-q-note) {
+    color: var(--sheet-dim);
+  }
+  .sheet--record > .hood .step {
+    border-color: var(--sheet-rule);
+  }
+  .sheet--record > .hood .steps-key {
+    border-color: var(--sheet-rule);
+  }
+  .sheet--record > .hood .step-chip {
+    border-color: var(--sheet-ink);
+    color: var(--sheet-ink);
+  }
+  .sheet--record > .hood .step-q.is-lit {
+    background: var(--sheet-lit);
+    box-shadow: inset 4px 0 0 var(--card-ink, var(--sheet-ink));
+  }
+  .sheet--record > .hood .hood-inner .step-q.is-lit .step-chip:not(.is-other) {
+    background: var(--card-ink, var(--sheet-ink));
+    border-color: var(--card-ink, var(--sheet-ink));
+    color: var(--paper);
+  }
+  .sheet--record > .hood .steps-swatch--think {
+    background: var(--bar-think);
+  }
+  .sheet--record > .hood .steps-swatch--spotify {
+    background: repeating-linear-gradient(135deg, var(--bar-spotify) 0 2.5px, color-mix(in srgb, var(--bar-spotify) 25%, var(--sheet)) 2.5px 5px);
   }
 }

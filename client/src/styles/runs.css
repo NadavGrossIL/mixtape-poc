@@ -619,7 +619,7 @@
 
   .rw-grid {
     display: grid;
-    grid-template-columns: 86px 48px minmax(0, 1fr) 62px 112px;
+    grid-template-columns: 86px 48px minmax(0, 190px) minmax(0, 1fr) 62px 112px;
     column-gap: 12px;
     align-items: center;
   }
@@ -1472,6 +1472,8 @@
       column-gap: 8px;
     }
     .rw-start,
+    .rw-prompt-col,
+    .rw-axis .rw-col-head:nth-child(3),
     .rw-result,
     .rw-axis .rw-col-head:nth-child(2),
     .rw-axis .rw-col-head:last-child,
@@ -1503,4 +1505,35 @@
       animation: none;
     }
   }
+}
+
+/* the prompt in its own column (2026-11-30, panel round 4): it used to
+   float over the plot's empty right side and sat on long runs' bars */
+.rw-prompt-col {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--fs-sm);
+  color: var(--rd-dim);
+  text-align: left;
+}
+
+/* the key split by what it describes: bar styles, row glyphs, results */
+.rw-legend-head {
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  font-size: var(--fs-2xs);
+}
+.rw-legend-break {
+  flex-basis: 100%;
+  height: 0;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+.rw-gloss {
+  margin: 4px 0 10px;
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  color: var(--rd-dim);
 }

@@ -324,7 +324,9 @@ export default function App() {
 
         {/* the card */}
         {card && (
-          <div className="card-wrap">
+          <div className="card-wrap card-wrap--desk">
+            {/* --desk: only this card-wrap gets the laptop's two columns; the
+                share page (SharedMixtape) uses .card-wrap too and has no panel */}
             <MixtapeCard
               card={card}
               editable={editable}

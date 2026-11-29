@@ -727,7 +727,7 @@
    1120px: the card, the gap and the panel, the page's own padding, and room
    for the tilted card's corner to clear the window's edge. */
 @media (min-width: 1120px) {
-  .card-wrap {
+  .card-wrap--desk {
     max-width: none;
     width: auto;
     display: grid;

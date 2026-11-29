@@ -368,10 +368,14 @@
   gap: 12px;
 }
 
+/* "Not quite right?" — a label for the box under it, at the panel's 14px
+   floor in sentence type (2026-11-29: it was 12px mono, unreadable on a
+   shared screen) */
 .refine-caption {
-  font-family: "Space Mono", monospace;
-  font-size: var(--fs-xs);
-  color: var(--ink-faint);
+  font-family: "Space Grotesk", sans-serif;
+  font-weight: 700;
+  font-size: var(--fs-base);
+  color: var(--ink-dim);
   margin-bottom: -4px; /* sits tight over its own row, not floating between */
 }
 
@@ -407,8 +411,11 @@
   border-color: transparent;
 }
 
+/* the example, in its own warmer, dimmer ink (4.1:1 on the field): it read
+   as typed text in --ink-faint, which is all but --ink (2026-11-29) */
 .refine-input::placeholder {
-  color: var(--ink-faint);
+  color: var(--ink-placeholder);
+  opacity: 1;
 }
 
 .refine-input:disabled {
@@ -429,44 +436,24 @@
    dock. The margin is the dock's height, so into view means above it. */
 .refine-input,
 .refine-btn,
-.refine-log,
-.refine-outcome {
+.refine-log {
   scroll-margin-bottom: 120px;
 }
 
-/* how the last refine ended: what changed, or "stopped". The log's type and
-   place, so the eye that watched the run finds it. */
-.refine-outcome {
+/* how the last refine ended, or its failure: a Notice (primitives.css),
+   left-aligned under the box. The live status (RunStatus compact, the
+   wait side's run-panel.css) sits in the same place while a refine runs. */
+.refine-outcome,
+.refine-notice,
+.refine-status,
+.refine-phone {
   width: 100%;
-  font-family: "Space Mono", monospace;
-  font-variant-numeric: tabular-nums;
-  font-size: var(--fs-xs);
-  line-height: 1.6;
-  color: var(--ink-dim);
+  scroll-margin-bottom: 120px;
 }
-
-/* undo, after the outcome it would undo (RefinePanel): a quiet text button
-   on its own line, the outcome's type, underlined so it reads as a control.
-   A 44px-tall box for a finger, handed back by the negative margins. */
-.refine-undo {
-  display: block;
-  margin: -6px 0 -12px;
-  min-height: 44px;
-  padding: 0;
-  background: transparent;
-  border: none;
-  font: inherit;
-  color: var(--ink);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  text-align: left;
-  cursor: pointer;
-}
-.refine-undo:hover {
-  text-decoration-thickness: 2px;
-}
-.refine-outcome:focus-visible {
-  outline: none; /* focused by script after undo, never by Tab */
+.refine-phone {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 /* "new": on a row, the song the last refine put there. A printed stamp in
@@ -488,13 +475,7 @@
   border: 1px solid currentColor;
   border-radius: 2px;
   pointer-events: none;
-}
-
-/* the same stamp quoted in the line under the refine box, on the wall */
-.fresh-tag--wall {
-  margin: 0 2px;
-  color: var(--ink);
-  vertical-align: 0;
+  white-space: nowrap;
 }
 
 /* per-track swap: quiet print furniture on the paper */
@@ -627,12 +608,6 @@
   }
 }
 
-@keyframes run-grow {
-  from {
-    transform: scaleX(0);
-  }
-}
-
 @keyframes swap-spin {
   to {
     transform: rotate(360deg);
@@ -640,20 +615,38 @@
 }
 
 /* ── save area ── */
+/* the one line under Save (what the press makes) and under OPEN IN
+   SPOTIFY (what happened): sentences, so sentence type at the panel's
+   reading size — they were 12px mono (2026-11-29, spec §G) */
 .save-note {
-  font-family: "Space Mono", monospace;
-  font-size: var(--fs-xs);
-  color: var(--ink-faint);
+  font-family: "Space Grotesk", sans-serif;
+  font-size: var(--fs-md);
+  line-height: 1.45;
+  color: var(--ink-dim);
   margin-top: 10px;
   text-align: center;
   max-width: 52ch;
   text-wrap: balance; /* no one-word last line under the button */
 }
 
-/* the draft status: the one phrase in the note that must not be skimmed */
-.save-note b {
-  color: var(--ink);
-  font-weight: 700;
+/* a refine or the save itself is running: the line's words go, its height
+   stays, so the refine box under it doesn't jump under the pointer */
+.save-idle--hidden {
+  visibility: hidden;
+}
+
+/* a save's or a share's notice, under the button that failed */
+.save-notice,
+.share-notice {
+  margin-top: 14px;
+  max-width: 560px;
+}
+
+/* the share link shown for selecting by hand: a URL is data */
+.jam-share-link {
+  font-family: "Space Mono", monospace;
+  font-size: var(--fs-base);
+  word-break: break-all;
 }
 
 .playlist-link {
@@ -801,10 +794,31 @@
   display: contents;
 }
 
-/* the run receipt is the laptop panel's (RunReceipt.tsx says why); on the
-   one-column page it would sit between the card and its save */
-.run-receipt {
+/* "+ New mixtape" on a laptop's header band, "make another one" under the
+   card on a phone: one button, its words by layout (display: none takes the
+   other out of the accessibility tree too, so the name is what shows) */
+.card-again {
+  margin-top: 20px;
+}
+.card-again-desk {
   display: none;
+}
+
+/* the run record under everything (RunPanel record mode; its own
+   run-panel.css lays it out: the chart on a laptop, a closed "How it was
+   made" on a phone) */
+.card-record {
+  width: 100%;
+  max-width: 560px;
+  margin-top: 20px;
+}
+
+/* the run panel's linked hover (spec §B): a song the highlighted search
+   produced, or the song a card row hover is about — the paper's hover tint
+   and a bar in the card's own ink, inset so the row doesn't move */
+.track-row.is-traced {
+  background: var(--paper-hover);
+  box-shadow: inset 3px 0 0 var(--card-ink, var(--paper-ink));
 }
 
 /* ── desk: on a laptop the controls sit beside the card ──
@@ -850,9 +864,35 @@
     margin-top: 32px;
     align-items: flex-start;
   }
-  .card-side > .card-again,
-  .card-side > .run-receipt {
+  /* the record of how each take was made, under the refine box */
+  .card-side > .card-record {
     order: 2;
+    max-width: none;
+    margin-top: 32px;
+  }
+  /* "+ New mixtape" (spec §G.8): a page action, not a card action, so on a
+     laptop it leaves the panel for the header band — right-aligned to the
+     panel's right edge, on the compact wordmark's line (88 − 60 = 28px from
+     the top). The panel is its containing block (relative, or sticky
+     below), so it scrolls away with the page as the header does. */
+  .card-side {
+    position: relative;
+  }
+  .card-side > .card-again {
+    position: absolute;
+    top: -60px;
+    right: 0;
+    margin: 0;
+    min-height: 36px;
+    padding: 7px 14px;
+    font-family: "Space Grotesk", sans-serif;
+    font-size: var(--fs-base);
+  }
+  .card-again-desk {
+    display: inline;
+  }
+  .card-again-phone {
+    display: none;
   }
   /* the panel is in view whenever the card is: nothing docks, so nothing
      needs the dock's fade or the scroll margin that kept clear of it */
@@ -876,125 +916,24 @@
   }
   .card-side .refine-input,
   .card-side .refine-btn,
-  .card-side .refine-log,
-  .card-side .refine-outcome {
+  .card-side .refine-status,
+  .card-side .refine-outcome,
+  .card-side .refine-notice {
     scroll-margin-bottom: 16px;
+  }
+  /* the panel's floor: a ghost control reads at 14px here (REFINE, copy
+     song list); the mono 12px ghost stays the phone's */
+  .card-side .btn-ghost {
+    font-size: var(--fs-base);
   }
   .card-side .save-note {
     text-align: left;
+    max-width: none;
+    text-wrap: pretty; /* balance halves a left-aligned line mid-phrase */
   }
-  /* the shared .error is centred for the one-column page; in this
-     left-aligned panel it read as adrift */
-  .card-side .error {
-    text-align: left;
-    margin-top: 16px;
-  }
-  /* the refine log, step first: the plain "changing the songs…" leads and
-     the studio chatter trails the log, smaller and dimmer, so the joke never
-     reads as the step (2026-11-29 design panel) */
-  .card-side .refine-log .refine-step {
-    color: var(--ink);
-  }
-  .card-side .refine-log .studio-chatter {
-    order: 1;
-    margin: 4px 0 0;
-    font-size: var(--fs-2xs);
-    color: var(--ink-faint);
-  }
-  /* how the card was made (RunReceipt): quiet print under the controls */
-  .card-side .run-receipt {
-    display: block;
-    width: 100%;
-    margin-top: 28px;
-    padding-top: 14px;
-    border-top: 1px solid var(--line);
-    font-family: "Space Mono", monospace;
-    font-size: var(--fs-2xs);
-    line-height: 1.6;
-    color: var(--ink-faint);
-  }
-  .card-side .run-receipt-head {
-    color: var(--ink-dim);
-  }
-  /* where the run's time went (RunReceipt.tsx). The fills differ by
-     pattern, not hue — solid cream, cream stripes, an outline — because
-     every ink on the wall is the same cream band. 2px of wall between
-     segments, so two neighbours never merge into one. */
-  .card-side .run-timeline {
-    margin-top: 10px;
-  }
-  .card-side .run-timeline-bar {
-    display: flex;
-    gap: 2px;
-    height: 12px;
-    transform-origin: left center;
-  }
-  .card-side .run-seg {
-    flex-basis: 0;
-    min-width: 0;
-    border-radius: 1px;
-  }
-  .card-side .run-seg--searching {
-    background: var(--accent);
-  }
-  .card-side .run-seg--writing {
-    background: repeating-linear-gradient(
-      -45deg,
-      var(--accent-soft) 0 2px,
-      transparent 2px 5px
-    );
-    box-shadow: inset 0 0 0 1px var(--accent-soft);
-  }
-  /* dotted, not hollow: an outline over the wall read as the empty part
-     of a progress bar, as if the run were half done */
-  .card-side .run-seg--checking {
-    background: radial-gradient(var(--accent-soft) 1px, transparent 1.4px) 0 0 / 4px 4px;
-    box-shadow: inset 0 0 0 1px var(--accent-soft);
-  }
-  .card-side .run-timeline-legend {
-    margin-top: 8px;
-    color: var(--ink-faint);
-  }
-  .card-side .run-timeline-key {
-    white-space: nowrap;
-  }
-  /* direct labels: one column per segment, as wide as it (flex-grow is
-     its share, as on the bar, and the bar's 2px gaps are matched) */
-  .card-side .run-timeline-labels {
-    display: flex;
-    gap: 2px;
-    margin-top: 6px;
-    color: var(--ink-dim);
-    white-space: nowrap;
-  }
-  .card-side .run-timeline-labels > span {
-    flex-basis: 0;
-    min-width: 0;
-  }
-  .card-side .run-swatch {
-    display: inline-block;
-    width: 10px;
-    height: 10px;
-    margin-right: 5px;
-    vertical-align: -1px;
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    .card-side .run-timeline-bar {
-      animation: run-grow 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
-    }
-  }
-  .card-side .run-receipt-searches summary {
-    margin-top: 6px;
-    cursor: pointer;
-    color: var(--ink-dim);
-    width: fit-content;
-  }
-  .card-side .run-receipt-searches summary:hover {
-    color: var(--ink);
-  }
-  .card-side .run-receipt-searches ol {
-    margin: 6px 0 0;
-    padding-left: 2.6em;
+  .card-side .save-notice,
+  .card-side .share-notice {
+    max-width: none;
   }
   .card-side .pressed {
     margin-top: 0;
@@ -1009,6 +948,11 @@
   .card-side .pressed-mine p {
     text-align: left;
   }
+  /* the editable-copy details, read as sentences at the panel's size */
+  .card-side .pressed-mine {
+    font-family: "Space Grotesk", sans-serif;
+    font-size: var(--fs-md);
+  }
   .card-side .pressed-mine summary {
     padding-inline: 0;
   }
@@ -1017,11 +961,11 @@
   }
 }
 
-/* it follows the page only on a screen tall enough to hold all of it: a
-   refine's log is its tallest state, about 560px with the run receipt under
-   it (measured 2026-11-29, five songs changing); the receipt's opened list
-   of searches can still run past a 680px screen's foot */
-@media (min-width: 1120px) and (min-height: 680px) {
+/* it follows the page only on a screen tall enough to hold all of it: the
+   worst case — a refine's notice with undo, three takes, a 20-search record —
+   is about 806px (design spec §A.10), plus the 24px it sticks at. Shorter
+   screens scroll it with the page, so nothing is ever out of reach. */
+@media (min-width: 1120px) and (min-height: 860px) {
   .card-side {
     position: sticky;
     top: 24px;

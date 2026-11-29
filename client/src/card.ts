@@ -4,6 +4,9 @@
 // the verified count and the accent ink.
 
 import type { Accent, MixCard, Track } from "./types.ts";
+import type { Highlight, RunLog } from "./runLog.ts";
+import { displayTitle } from "./displayTitle.ts";
+import { foundLegend } from "./messages.ts";
 
 // Identity for a track. Not guaranteed unique: a repeated curated track, or
 // two entries resolving to the same URI, would collide.
@@ -42,12 +45,11 @@ export function replacedSongs(before: MixCard, after: MixCard): ReplacedSong[] {
 // What the card says about Spotify's check, said once and on the card itself
 // (2026-11-29): the waiting screen ticks each row "✓ on Spotify", then the
 // card used to land with that proof gone. From the tracks' own `resolved`
-// flags, so a restored or shared card says it too. "found", never "on
-// Spotify": the save note under it says the playlist is "not on Spotify yet".
+// flags, so a restored or shared card says it too. With an unverified song it
+// also says what that means for the playlist (messages.ts foundLegend) — the
+// note that used to sit under the save button said it a second time.
 export function foundOnSpotify(tracks: Track[]): string {
-  const found = verifiedCount(tracks);
-  if (found === tracks.length) return `all ${found} found on Spotify`;
-  return `${found} of ${tracks.length} found on Spotify`;
+  return foundLegend(verifiedCount(tracks), tracks.length);
 }
 
 // Where those songs sit on the card now (0-based), for "changed 02, 05".
@@ -93,35 +95,61 @@ export const spotifySearchUrl = (t: Track) =>
 // how many of the tracks Spotify confirmed
 export const verifiedCount = (tracks: Track[]) => tracks.filter((t) => t.resolved).length;
 
-// The run receipt beside a laptop's card (RunReceipt.tsx): what making it
-// took, from the generate run's own record. `made` is the card that run
-// delivered, `card` the one on screen now; null when there is no run to
-// report (a card restored after a reload or Back has none) or it wrote no
-// songs. Every count is the first version's, which stays true after a
-// refine; `refined` says the songs on screen are no longer exactly those, so
-// the heading can say "the first version". By identity, so a reorder is not
-// a refine (2026-11-29). How many Spotify found is the card's own line now
-// (foundOnSpotify), so the receipt no longer says it a second time.
-export interface RunReceipt {
-  refined: boolean;
-  searches: number;
-  written: number;
+// ── takes and the run record (2026-11-29, design spec §A–B) ──
+// Run logs live beside the card in App state (runLog.ts says why); these
+// read them against the card on screen.
+
+// "05 Earth, Wind & Fire — September": the song now keyed `key`, at its
+// place on this card, in display titles; null when it is no longer on it
+export function cardTrackLabel(card: MixCard | null, key: string): string | null {
+  if (!card) return null;
+  const i = card.tracks.findIndex((t) => trackId(t) === key);
+  if (i === -1) return null;
+  const t = card.tracks[i]!;
+  return `${String(i + 1).padStart(2, "0")} ${t.artist} — ${displayTitle(t.title, t.artist)}`;
 }
-export function runReceipt(
-  searches: readonly string[],
-  logTracks: readonly unknown[],
-  made: MixCard | null,
-  card: MixCard
-): RunReceipt | null {
-  // the log is sparse until every song lands: count the slots that did
-  const written = logTracks.filter(Boolean).length;
-  if (!made || written === 0) return null;
-  const songs = (c: MixCard) => c.tracks.map(trackId).sort().join("\n");
-  return {
-    refined: songs(made) !== songs(card),
-    searches: searches.length,
-    written,
-  };
+
+// The card rows a highlight lights (the run panel's linked hover): a song's
+// own key, or every song a search produced in that take (its sources, joined
+// to card keys when the take's card arrived). Empty until `done` supplies
+// sources: nothing is guessed mid-run.
+export function tracedKeys(runs: readonly RunLog[], h: Highlight): string[] {
+  if (!h) return [];
+  if (h.kind === "track") return [h.key];
+  const log = runs.find((r) => r.take === h.take);
+  if (!log?.sources) return [];
+  return log.sources
+    .filter((s) => s.source === "search" && s.from.includes(h.id))
+    .flatMap((s) => (log.trackKeys[s.index] ? [log.trackKeys[s.index]!] : []));
+}
+
+// The refine notes behind the card on screen, oldest first: the chain of
+// takes from take 1 to `current` (`parents`: each take's parent), refines
+// only (a replace has no note). Undone takes are off the chain by
+// construction — a take made after an undo has the undone-to take as parent.
+export function refinesBehind(
+  runs: readonly RunLog[],
+  current: number,
+  parents: Readonly<Record<number, number>>
+): string[] {
+  const notes: string[] = [];
+  const seen = new Set<number>();
+  for (let t: number | undefined = current; t !== undefined && t > 1 && !seen.has(t); t = parents[t]) {
+    seen.add(t);
+    const log = runs.find((r) => r.take === t);
+    if (log?.kind === "refine" && log.ask.trim()) notes.unshift(log.ask.trim());
+  }
+  return notes;
+}
+
+// the prompt line's tail for those notes: "more instrumental";
+// "“a”, then “b”"; beyond two, the oldest dropped as "+1 earlier"
+export function refinedLine(notes: readonly string[]): string | null {
+  if (!notes.length) return null;
+  if (notes.length === 1) return notes[0]!;
+  const last = notes.slice(-2).map((n) => `“${n}”`);
+  const earlier = notes.length - 2;
+  return (earlier > 0 ? `+${earlier} earlier, ` : "") + last.join(", then ");
 }
 
 // Color tokens live in styles/tokens.css. This map is the per-mixtape accent,

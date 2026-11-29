@@ -1,34 +1,42 @@
 // The refine run's state — the refine box's text, whether a refine is in
-// flight, its stage and progress log, and its error — as one reducer, kept
+// flight, its stage and progress log, its notice, and undo / redo — as one
+// reducer, kept
 // out of the hook so it is unit-tested under Node
 // (server/test/refineRun.test.ts). useRefine dispatches these actions at the
 // points its setters used to run; what the visitor is told stays there.
 
 import type { AdjustLogLine, MixCard } from "./types.ts";
+import type { NoticeContent } from "./messages.ts";
+import type { RunLog } from "./runLog.ts";
 import { changedTrackIds, replacedSongs, type ReplacedSong } from "./card.ts";
 
 // the refine stream's stage, as its events report it
 export type RefineStage = "adjusting" | "resolving" | null;
 
-// What failed, shown under the refine box. `detail` is the server's own
-// words, under the friendly line; `booked`: the error is a cap, not a
-// fault.
-export interface RefineError {
-  message: string;
-  detail: string | null;
-  booked: boolean;
-}
+// What failed or was stopped, shown under the refine box: one Notice
+// (messages.ts runNotice, 2026-11-29), cause and action in one voice.
+export type RefineError = NoticeContent;
 
-// How the last refine ended, shown where its log was until the next run.
+// How the last refine ended, shown under the box until the next run.
 // "changed": which songs are new (card.ts changedTrackIds; empty when only
 // the words changed), what each replaced (card.ts replacedSongs), the card
-// the run delivered, and whether it was typed in the box or a row's replace.
-// "stopped": the visitor pressed STOP; the card is untouched, and saying so
-// is the only sign the tap did anything. "undone": the earlier card is back.
+// the run delivered, whether it was typed in the box or a row's replace, its
+// take number and the take it was made from. `redone`: it came back by redo.
+// "undone": the earlier card is back on screen; the result is kept as
+// `redo`, the very object, so redo can put it back (2026-11-29, spec §F).
+// A stopped run is a notice (`error`, tone "stopped"), not an outcome.
 export type RefineOutcome =
-  | { kind: "changed"; ids: string[]; replaced: ReplacedSong[]; result: MixCard; typed: boolean }
-  | { kind: "stopped" }
-  | { kind: "undone" };
+  | {
+      kind: "changed";
+      ids: string[];
+      replaced: ReplacedSong[];
+      result: MixCard;
+      typed: boolean;
+      take: number;
+      parentTake: number;
+      redone?: boolean;
+    }
+  | { kind: "undone"; ids: string[]; replaced: ReplacedSong[]; redo: MixCard; take: number; parentTake: number };
 
 export interface RefineState {
   text: string;
@@ -41,11 +49,12 @@ export interface RefineState {
   // the same object, threadId, refs and order untouched — or null. Undo puts
   // it back (one level), and useRefine hands it out as `previous`. Kept
   // across a later failed or stopped run: the card on screen is still that
-  // refine's result, so this is still what came before it.
+  // refine's result, so this is still what came before it. Kept across an
+  // undo too: redo is offered only while the card on screen is still it.
   previous: MixCard | null;
-  // Bumped on every failure, so the alert scrolls into view even when the
+  // Bumped on every failure, so the notice scrolls into view even when the
   // same line lands twice in a row (a capped visitor tapping replace again);
-  // ErrorAlert's focusKey. A replace is tapped up in the track list, and the
+  // Notice's focusKey. A replace is tapped up in the track list, and the
   // alert sits under the whole card — on a phone, off-screen. Never reset.
   errorTick: number;
 }
@@ -56,9 +65,9 @@ export type RefineAction =
   | { type: "stage"; stage: RefineStage }
   | { type: "change"; line: AdjustLogLine }
   | { type: "resolved"; index: number; resolved: boolean }
-  | { type: "succeeded"; before: MixCard; after: MixCard; typed: boolean }
+  | { type: "succeeded"; before: MixCard; after: MixCard; typed: boolean; take: number; parentTake: number }
   | { type: "undone" }
-  | { type: "stopped" }
+  | { type: "redone" }
   | { type: "failed"; error: RefineError }
   | { type: "finished" }
   | { type: "reset" };
@@ -97,6 +106,16 @@ export function canUndo(state: RefineState, card: MixCard | null): boolean {
     card !== null &&
     card === o.result
   );
+}
+
+// Redo, one level (2026-11-29): after an undo, while the card on screen is
+// still exactly the object it went back to. It puts the refine's own result
+// back — the very object, threadId and refs intact, which is what the
+// server's trusted versions hold. Any edit (a drag, a replace, a new refine)
+// makes a new card or a new run, and the offer goes.
+export function canRedo(state: RefineState, card: MixCard | null): boolean {
+  const o = state.outcome;
+  return !state.adjusting && o?.kind === "undone" && card !== null && card === state.previous;
 }
 
 // What each row of the card is being replaced with, while a refine runs: the
@@ -152,27 +171,107 @@ export function refineRun(state: RefineState, action: RefineAction): RefineState
           replaced: replacedSongs(action.before, action.after),
           result: action.after,
           typed: action.typed,
+          take: action.take,
+          parentTake: action.parentTake,
         },
       };
-    // the earlier card is App's again (useRefine hands it back); one level,
-    // so there is nothing further to put back
-    case "undone":
-      return state.outcome?.kind === "changed"
-        ? { ...state, previous: null, outcome: { kind: "undone" } }
-        : state;
-    case "stopped":
-      return { ...state, outcome: { kind: "stopped" } };
+    // the earlier card is App's again (useRefine hands it back); one level.
+    // The result is kept for redo, and `previous` with it: redo is offered
+    // while the card on screen is still that object.
+    case "undone": {
+      const o = state.outcome;
+      if (o?.kind !== "changed") return state;
+      return {
+        ...state,
+        outcome: { kind: "undone", ids: o.ids, replaced: o.replaced, redo: o.result, take: o.take, parentTake: o.parentTake },
+      };
+    }
+    // the refine's result is App's again: the outcome is the take's, as it was
+    case "redone": {
+      const o = state.outcome;
+      if (o?.kind !== "undone") return state;
+      return {
+        ...state,
+        outcome: {
+          kind: "changed",
+          ids: o.ids,
+          replaced: o.replaced,
+          result: o.redo,
+          typed: true,
+          take: o.take,
+          parentTake: o.parentTake,
+          redone: true,
+        },
+      };
+    }
     case "failed":
       return { ...state, error: action.error, errorTick: state.errorTick + 1 };
     // the run's `finally`: the log goes, the error stays on screen
     case "finished":
       return { ...state, adjusting: false, stage: null, log: [] };
     // A new run or "make another one": the old card's error and unsent
-    // text go. It used to clear the error's text and detail but not its
-    // booked flag; dropping the whole object also drops that flag, which
-    // is harmless: every later failure sets it explicitly. Only ever
-    // dispatched while no refine is in flight, so the rest is idle already.
+    // text go. Only ever dispatched while no refine is in flight, so the
+    // rest is idle already.
     case "reset":
       return { ...state, text: "", error: null, outcome: null, previous: null };
+  }
+}
+
+// ── takes (2026-11-29, design spec §A.2, §F) ──
+//
+// Every run that put a card on screen is a take: take 1 the generate run,
+// then each refine or replace that went through. App keeps their run logs
+// beside the card (never on it: runLog.ts says why) for the record panel's
+// tabs, the card's "refined: …" line and its TAKE stamp. History is runs,
+// not a stack: an undo marks its take undone and the card goes back to the
+// take it was made from; a refine after that is the next number, made from
+// the undone-to take. A stopped or failed refine changed nothing and is not
+// a take. The last MAX_TAKES are kept (runLog's ~40 events each).
+
+export const MAX_TAKES = 5;
+
+export interface Takes {
+  runs: RunLog[]; // oldest first
+  current: number; // the take on the card now
+  undone: number[];
+  parents: Record<number, number>; // take → the take it was made from
+}
+
+export const takesIdle: Takes = { runs: [], current: 1, undone: [], parents: {} };
+
+export type TakesAction =
+  // the generate run that made take 1, as it is now (it can still gain
+  // its keys after the card arrived)
+  | { type: "make"; run: RunLog }
+  | { type: "refined"; run: RunLog; parent: number }
+  | { type: "undone"; take: number; backTo: number }
+  | { type: "redone"; take: number }
+  | { type: "reset" };
+
+export function nextTake(t: Takes): number {
+  return Math.max(t.current, 0, ...t.runs.map((r) => r.take)) + 1;
+}
+
+export function takesRun(t: Takes, a: TakesAction): Takes {
+  switch (a.type) {
+    case "make": {
+      const had = t.runs.find((r) => r.kind === "make");
+      if (had === a.run) return t;
+      if (had) return { ...t, runs: t.runs.map((r) => (r === had ? a.run : r)) };
+      return { runs: [a.run], current: a.run.take, undone: [], parents: {} };
+    }
+    case "refined":
+      return {
+        runs: [...t.runs.filter((r) => r.take !== a.run.take), a.run].slice(-MAX_TAKES),
+        current: a.run.take,
+        undone: t.undone,
+        parents: { ...t.parents, [a.run.take]: a.parent },
+      };
+    case "undone":
+      return { ...t, current: a.backTo, undone: t.undone.includes(a.take) ? t.undone : [...t.undone, a.take] };
+    case "redone":
+      return { ...t, current: a.take, undone: t.undone.filter((x) => x !== a.take) };
+    case "reset":
+      return takesIdle;
   }
 }

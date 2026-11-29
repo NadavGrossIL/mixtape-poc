@@ -1,13 +1,22 @@
 import { type ReactNode } from "react";
 import SpotifyMark from "./SpotifyMark";
 
-// The save button in its sticky dock, and the notes under it: not on
-// Spotify yet, no login needed, and how many unverified songs stay off.
-// Presentational: the save run lives in useSave.
+// The save button in its sticky dock, and the one line under it that says
+// what the button makes. Presentational: the save run lives in useSave.
+//
+// 2026-11-29 (design spec §G): the note under the button said "not on
+// Spotify yet — no login needed: we make the playlist, you tap + in Spotify
+// to keep it" in every state, and a second note repeated that unverified
+// songs stay off — which the card's own legend and the button's "SAVE 7 OF 8"
+// already say. Now one idle line: what the press makes, for a guest or a
+// connected account. `note: "hidden"` keeps its height but not its words
+// (a refine or a save in flight: the refine box under it must not jump
+// under the pointer); `note: "none"` takes it out (a save notice stands in
+// its place).
 //
 // On a jam card the button says both things the press does — save, and the
 // share page it makes — and `extra` (the share-without-saving button) sits
-// right under the dock. A mixtape passes neither and renders as it always did.
+// right under the dock. A mixtape passes neither.
 export default function SaveDock({
   saving,
   stage,
@@ -18,6 +27,7 @@ export default function SaveDock({
   onSave,
   jam = false,
   extra,
+  note = "shown",
 }: {
   saving: boolean;
   stage: string | null;
@@ -28,8 +38,17 @@ export default function SaveDock({
   onSave: () => void;
   jam?: boolean;
   extra?: ReactNode;
+  note?: "shown" | "hidden" | "none";
 }) {
   const unverified = total - verified;
+  // null until /auth/status answers: a restored card is on screen before it,
+  // and a connected visitor mustn't be told about a public playlist
+  const line =
+    loggedIn === true
+      ? "Saves straight to your Spotify library."
+      : loggedIn === false
+        ? "Makes a public Spotify playlist — tap + in Spotify to keep it."
+        : "";
   return (
     <>
       {/* the dock: a strip the button rides in, so rows scroll under
@@ -55,29 +74,16 @@ export default function SaveDock({
                 : `SAVE ${verified} OF ${total} SONGS TO SPOTIFY`}
         </button>
       </div>
-      {extra}
-      {/* what a stranger wonders at this button: is it on Spotify
-          already (no — a card looked like a finished playlist to
-          the person who built the app), will it ask for my login.
-          Answered here, with the honest number of taps left. */}
-      <div className="save-note">
-        <b>not on Spotify yet</b>
-        {/* false, not null: a restored card is on screen before /auth/status
-            answers, and a connected visitor mustn't be told "no login" */}
-        {loggedIn === false &&
-          " — no login needed: we make the playlist, you tap + in Spotify to keep it"}
-      </div>
-      {/* the consequence only, not the count (2026-11-29): the card's legend
-          says "7 of 8 found on Spotify", the rows say which, and the button
-          says "SAVE 7 OF 8"; a fourth count here was noise. The tag's own
-          word, so the note points at the rows marked with it. */}
-      {unverified > 0 && (
-        <div className="save-note">
-          {unverified === 1
-            ? "the unverified song stays off the playlist\u00a0— Spotify couldn’t confirm it exists"
-            : "the unverified songs stay off the playlist\u00a0— Spotify couldn’t confirm they exist"}
+      {/* under the button it explains, before a jam card's share button */}
+      {note !== "none" && (
+        <div
+          className={"save-note save-idle" + (note === "hidden" ? " save-idle--hidden" : "")}
+          aria-hidden={note === "hidden" ? true : undefined}
+        >
+          {line}
         </div>
       )}
+      {extra}
     </>
   );
 }

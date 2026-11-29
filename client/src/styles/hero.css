@@ -87,14 +87,15 @@
   }
 }
 
-/* a laptop's run: the deck at its compact size and without its tape, as on
-   the card screen it hands over to (shell.css, "busy"); its reels still turn */
+/* a laptop's run (and its halted screen): the deck at its compact size and
+   without its tape, as on the card screen it hands over to (shell.css); its
+   reels still turn while the tape is being made */
 @media (min-width: 1120px) {
-  .app[data-busy]:has(.loading--sleeve) .deck {
+  .app:has(.loading--sleeve) .deck {
     height: 1em;
   }
-  .app[data-busy]:has(.loading--sleeve) .deck-tape,
-  .app[data-busy]:has(.loading--sleeve) .deck-tape-flow {
+  .app:has(.loading--sleeve) .deck-tape,
+  .app:has(.loading--sleeve) .deck-tape-flow {
     display: none;
   }
 }

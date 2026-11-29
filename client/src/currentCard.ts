@@ -17,14 +17,21 @@
 // so a read keeps only Spotify's own https links (as recent.ts does); the
 // server re-checks the card on any refine (server/wire.ts).
 
-import type { MixCard, Track } from "./types.ts";
+import type { MixCard, SearchOutcome, Track, TrackSource } from "./types.ts";
 import type { StorageLike as ReadWrite } from "./recent.ts";
+import type { LoggedSearch, RunLog } from "./runLog.ts";
+import { MAX_TAKES, takesIdle, type Takes } from "./refineRun.ts";
 
 export type StorageLike = ReadWrite & { removeItem(key: string): void };
 
 export const CURRENT_KEY = "mixtape.current.v1";
 
-export type CurrentCard = { card: MixCard; playlistUrl: string | null; savedToLibrary?: boolean };
+// `takes` (2026-11-29): the run logs of the takes behind the card, which
+// take is on it and which were undone, so a restored card keeps its record
+// panel and its "refined: …" line. Beside the card, never on it (runLog.ts).
+// Missing or unreadable → no takes, and the panel says the card has no run
+// record; an older stored card reads the same way.
+export type CurrentCard = { card: MixCard; playlistUrl: string | null; savedToLibrary?: boolean; takes?: Takes };
 
 function httpsOn(value: unknown, host: string): string | null {
   if (typeof value !== "string") return null;
@@ -62,6 +69,118 @@ function toTrack(value: unknown): Track | null {
   return track;
 }
 
+// ── the takes' run logs, read back field by field ──
+const nums = (v: unknown, max: number): number[] =>
+  Array.isArray(v) ? v.filter((x): x is number => typeof x === "number" && Number.isFinite(x)).slice(0, max) : [];
+const orNull = (v: unknown): number | null => num(v);
+const OUTCOMES: SearchOutcome[] = ["results", "repeat-cap", "budget", "failed", "quota"];
+const SOURCES: TrackSource["source"][] = ["search", "earlier", "no-ref", "unmatched"];
+
+function toSearch(v: unknown): LoggedSearch | null {
+  if (!v || typeof v !== "object") return null;
+  const s = v as Record<string, unknown>;
+  const id = num(s.id);
+  const at = num(s.at);
+  if (id === null || at === null || !str(s.query)) return null;
+  return {
+    id,
+    query: s.query.slice(0, 200),
+    at,
+    doneAt: orNull(s.doneAt),
+    outcome: OUTCOMES.includes(s.outcome as SearchOutcome) ? (s.outcome as SearchOutcome) : null,
+    cached: s.cached === true,
+    count: orNull(s.count),
+  };
+}
+
+function toRunLog(v: unknown): RunLog | null {
+  if (!v || typeof v !== "object") return null;
+  const r = v as Record<string, unknown>;
+  const take = num(r.take);
+  if (r.kind !== "make" && r.kind !== "refine" && r.kind !== "replace") return null;
+  if (take === null || !str(r.ask)) return null;
+  // only a finished take is a record; a running one died with the page
+  if (r.status !== "done") return null;
+  const m = (r.marks ?? {}) as Record<string, unknown>;
+  const list = <T>(x: unknown, f: (y: unknown) => T | null, max: number): T[] =>
+    Array.isArray(x) ? x.slice(0, max).map(f).filter((y): y is T => y !== null) : [];
+  const writes = list(
+    r.writes,
+    (w) => {
+      const o = w as Record<string, unknown> | null;
+      const index = num(o?.index);
+      const at = num(o?.at);
+      return o && index !== null && at !== null && str(o.artist) && str(o.title)
+        ? { index, at, artist: o.artist, title: o.title }
+        : null;
+    },
+    16
+  );
+  const checks = list(
+    r.checks,
+    (c) => {
+      const o = c as Record<string, unknown> | null;
+      const index = num(o?.index);
+      const at = num(o?.at);
+      return o && index !== null && at !== null ? { index, at, resolved: o.resolved === true } : null;
+    },
+    16
+  );
+  const sources = Array.isArray(r.sources)
+    ? list(
+        r.sources,
+        (x) => {
+          const o = x as Record<string, unknown> | null;
+          const index = num(o?.index);
+          return o && index !== null && SOURCES.includes(o.source as TrackSource["source"])
+            ? { index, source: o.source as TrackSource["source"], from: nums(o.from, 64) }
+            : null;
+        },
+        16
+      )
+    : null;
+  const searches = list(r.searches, toSearch, 64);
+  return {
+    kind: r.kind,
+    take,
+    ask: r.ask.slice(0, 500),
+    status: "done",
+    searches,
+    writes,
+    checks,
+    marks: {
+      seedAt: orNull(m.seedAt),
+      curateAt: orNull(m.curateAt),
+      firstWriteAt: orNull(m.firstWriteAt),
+      checkAt: orNull(m.checkAt),
+      endAt: orNull(m.endAt),
+    },
+    totalMs: orNull(r.totalMs),
+    sources,
+    rounds: orNull(r.rounds),
+    searchCount: Math.max(num(r.searchCount) ?? 0, searches.length),
+    changed: nums(r.changed, 16),
+    trackKeys: Array.isArray(r.trackKeys) ? r.trackKeys.filter(str).slice(0, 16) : [],
+    skew: num(r.skew) ?? 0,
+    skewSeen: true,
+  };
+}
+
+export function parseTakes(v: unknown): Takes {
+  if (!v || typeof v !== "object") return takesIdle;
+  const t = v as Record<string, unknown>;
+  const runs = (Array.isArray(t.runs) ? t.runs : []).map(toRunLog).filter((r): r is RunLog => r !== null).slice(-MAX_TAKES);
+  const current = num(t.current) ?? 1;
+  const parents: Record<number, number> = {};
+  if (t.parents && typeof t.parents === "object") {
+    for (const [k, p] of Object.entries(t.parents as Record<string, unknown>)) {
+      const take = Number(k);
+      if (Number.isInteger(take) && typeof p === "number" && Number.isInteger(p)) parents[take] = p;
+    }
+  }
+  return { runs, current, undone: nums(t.undone, 16), parents };
+}
+
 export function parseCurrentCard(raw: string | null): CurrentCard | null {
   if (!raw) return null;
   let parsed: unknown;
@@ -71,10 +190,11 @@ export function parseCurrentCard(raw: string | null): CurrentCard | null {
     return null;
   }
   if (!parsed || typeof parsed !== "object") return null;
-  const { card: c, playlistUrl, savedToLibrary } = parsed as {
+  const { card: c, playlistUrl, savedToLibrary, takes } = parsed as {
     card?: Record<string, unknown>;
     playlistUrl?: unknown;
     savedToLibrary?: unknown;
+    takes?: unknown;
   };
   if (!c || typeof c !== "object") return null;
   if (!str(c.title) || !str(c.vibe) || !str(c.accent) || !Array.isArray(c.tracks)) return null;
@@ -89,7 +209,12 @@ export function parseCurrentCard(raw: string | null): CurrentCard | null {
   if (str(c.threadId)) card.threadId = c.threadId;
   if (c.mode === "jam" || c.mode === "mix") card.mode = c.mode;
   const pressed = httpsOn(playlistUrl, "open.spotify.com");
-  return { card, playlistUrl: pressed, savedToLibrary: Boolean(pressed) && savedToLibrary === true };
+  return {
+    card,
+    playlistUrl: pressed,
+    savedToLibrary: Boolean(pressed) && savedToLibrary === true,
+    takes: parseTakes(takes),
+  };
 }
 
 export function loadCurrentCard(getStorage: () => StorageLike): CurrentCard | null {

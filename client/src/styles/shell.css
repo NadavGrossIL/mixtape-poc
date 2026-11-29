@@ -193,14 +193,14 @@
   }
 }
 
-/* ── busy: a laptop's run wears the card screen's header ──
+/* ── a laptop's run wears the card screen's header ──
    (2026-11-29) The card screen's header is the compact one (SiteHeader's
    `compact`, set once a card is on the table); a run has no card yet, so the
    header is styled down to the same box here: the wordmark at its compact
-   size and no tagline. With the composer tucked into the same band
-   (composer.css, "busy") the sleeve starts where the card will. Only for
-   the sleeve's wait, as there. The deck's reels keep turning: the tape is
-   being made (hero.css). */
+   size, no tagline, nothing else in the band (STOP is in the run panel, the
+   prompt on the sleeve). So the sleeve starts where the card will. Only for
+   the sleeve's wait and its halted screen; the deck's reels keep turning
+   (hero.css). */
 @media (min-width: 1120px) {
   /* where scrollbars take width (Windows, a Mac with a mouse), the short
      waiting page has none and the long card page has one, so the centred
@@ -209,11 +209,11 @@
   html {
     scrollbar-gutter: stable;
   }
-  .app[data-busy]:has(.loading--sleeve) .tagline,
-  .app[data-busy]:has(.loading--sleeve) .tagline-sub {
+  .app:has(.loading--sleeve) .tagline,
+  .app:has(.loading--sleeve) .tagline-sub {
     display: none;
   }
-  .app[data-busy]:has(.loading--sleeve) .wordmark-lockup {
+  .app:has(.loading--sleeve) .wordmark-lockup {
     font-size: 30px;
     letter-spacing: 2px;
     line-height: inherit;

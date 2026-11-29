@@ -1,65 +1,82 @@
-import { useEffect, useState } from "react";
-import StudioChatter from "./StudioChatter";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import StudioChatter, { type ChatterPool } from "./StudioChatter";
 import LogLine from "./LogLine";
+import RunPanel from "./RunPanel";
+import Notice from "./Notice";
 import {
   CARD_SLOTS,
+  type GenerationHalted,
   type RunTrack,
   type Stage,
   type Submitted,
   type WaitPhase,
+  phoneLogLine,
+  waitCounts,
   waitHeadline,
   waitPhase,
 } from "../generationRun";
+import { type Highlight, type RunLog, formatClock, liveNow, yieldsOf } from "../runLog";
+import { displayTitle } from "../displayTitle";
 
-// The waiting screen while a mixtape is made: the disc with its caption, then
-// the log of what the curator has really done.
+// The run, while it goes and when it halts (2026-11-29, design spec §A, §C,
+// §D, §H).
 //
-// Two voices, kept apart on purpose (2026-11-29). The caption under the disc
-// is the studio chatter: charm, keyed to the stage, and it claims nothing.
-// The log under it holds only facts, each one a backend event: the Spotify
-// searches the curator asks for, then each song as it is written and checked.
-// They used to share one column, so "checking the bpm…" read as a step, and
-// for the first ~25 seconds of a run the chatter was the only line there was:
-// the searches happened and nobody was shown them.
+// On a laptop (≥1120px, loading.css "desk") the wait is the result screen
+// already: the card's own sleeve on the left, filling in one row at a time
+// as the curator writes each song and Spotify confirms it, and the run panel
+// on the right (RunPanel live: the status with STOP on its row, the timeline
+// drawn live, every search). The card is not a thing that appears at the end
+// of a wait; it is what the visitor watches being made. The sleeve says only
+// what the events say: a row is blank until its song is written, and gets
+// its mark when it is checked.
 //
-// On a phone there is no separate status line: a fixed "step 1 of 2 · picking
-// the songs" sat stacked on the chatter saying the same thing (removed
-// 2026-11-22), and the log's own lines say the step there.
+// A run that stops or fails after doing work HALTS here instead of dropping
+// back to home (a design panel: "never throw away the agent's work"): the
+// sleeve stays as it ended (STOPPED on the spine, unwritten rows dimmed, no
+// unshown ✓ claimed), and the panel shows the Notice, the composer (App's
+// one instance, moved in) with TRY AGAIN, start over / copy the songs, then
+// the frozen trace and every search.
 //
-// On a laptop (loading.css, "desk") the screen is the result screen already:
-// the card's own sleeve on the left, filling in one row at a time as the
-// curator writes each song and Spotify confirms it, and this log beside it.
-// The card is not a thing that appears at the end of a wait; it is what the
-// visitor watches being made (2026-11-29). The sleeve says only what the
-// events say: a row is blank until its song is written, and gets its tick
-// when it is checked. The song lines leave the log there: the sleeve shows
-// them, and the same eight lines twice is noise.
+// Two voices, kept apart on purpose: the flavour line (StudioChatter) is
+// charm and claims nothing — Georgia italic, under the status, never inside a
+// list of events; everything else is a backend event.
 //
-// The laptop has a headline, though (2026-11-29, after a design panel): one
-// line in the card's type, above the chatter, saying the real phase and its
-// count (generationRun.ts waitHeadline). With the sleeve beside it the
-// screen is wide enough that the jokes read as the status, so the true step
-// goes first and the chatter under it, smaller. The log's count lines say
-// the same thing, so they leave the log there; it keeps the searches, which
-// the headline does not name, and keeps them once songs land: folded to a
-// count, the evidence of the work disappeared just as the card began.
+// On a phone there is no room for a status block or a chart: the log keeps
+// its lines, its first line gains the counts and the clock, every search is
+// listed, and the flavour line sits above the log in italic. A jam set has
+// no sleeve (taped paper, no spine), so on a laptop its run panel is one
+// centred column under the composer, which keeps its own STOP, and its
+// written songs stay listed (there is no sleeve to show them).
 
-// how many queries stay listed; older ones are in the count
-const SHOWN_SEARCHES = 4;
-
-// The laptop headline's clock (2026-11-29): seconds since this screen came
-// up, which is when the run started (App mounts it with the run). From the
-// clock, not a count of ticks, so a throttled background tab still reads
-// true when it comes back. A plain counter, nothing animates.
-function useElapsed(): string {
-  const [since] = useState(() => Date.now());
-  const [now, setNow] = useState(since);
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, []);
-  const s = Math.max(0, Math.floor((now - since) / 1000));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+export interface GeneratingProgressProps {
+  stage: Stage;
+  logTracks: (RunTrack | undefined)[];
+  // what this run sent (useGeneration's `submitted`), printed on the sleeve
+  // as the card will print it. Wins over `prompt`.
+  submitted?: Submitted | null;
+  // the older way in: the composer's text, which can change mid-run
+  prompt?: string;
+  // a jam set is being made: no sleeve, its own chatter
+  jam?: boolean;
+  // useGeneration's run, clock origin, reveal and halt
+  run: RunLog | null;
+  startedAt: number | null;
+  finishing: boolean;
+  halted: GenerationHalted | null;
+  errorTick?: number; // the halted Notice takes focus when it changes
+  onStop: () => void;
+  // "Start over": gen.dismiss() and the prompt cleared (App's)
+  onStartOver: () => void;
+  announce: (line: string) => void;
+  // halted: the one Composer instance, placed in the panel
+  composer?: ReactNode;
+  highlight: Highlight;
+  onHighlight: (h: Highlight) => void;
+  // a guest with daily allowances (isOwner → false)
+  limited: boolean;
+  // ignored: the run log's searches are read instead (kept so an older
+  // caller still type-checks)
+  searches?: string[];
 }
 
 // the sleeve's spine and eyebrow, by phase: what is true of the paper now.
@@ -73,166 +90,258 @@ const SLEEVE: Record<WaitPhase, { spine: string; eyebrow: string }> = {
   checking: { spine: "CHECKING ON SPOTIFY", eyebrow: "BEING CHECKED ON SPOTIFY" },
 };
 
+const DESK = "(min-width: 1120px)";
+const isDesk = () => typeof window !== "undefined" && window.matchMedia(DESK).matches;
+
+// the phone log line's clock: the run's one clock, ticking once a second
+function useRunClock(run: RunLog | null, startedAt: number | null): string | null {
+  const [now, setNow] = useState(() => performance.now());
+  const running = run?.status === "running";
+  useEffect(() => {
+    if (!running) return;
+    const id = window.setInterval(() => setNow(performance.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [running]);
+  if (!run || startedAt === null) return null;
+  return formatClock(liveNow(run, now - startedAt));
+}
+
 export default function GeneratingProgress({
   stage,
   logTracks,
-  searches,
   submitted,
   prompt = "",
   jam = false,
-}: {
-  stage: Stage;
-  logTracks: (RunTrack | undefined)[];
-  // what the curator has looked up on Spotify so far, oldest first
-  searches: string[];
-  // what this run sent (useGeneration's `submitted`), printed on the sleeve
-  // as the card will print it. Wins over `prompt`.
-  submitted?: Submitted | null;
-  // the older way in: the composer's text, which can change mid-run
-  prompt?: string;
-  // a jam set is being made: its own chatter while the songs are picked
-  jam?: boolean;
-}) {
-  const pool = stage ?? "reading";
-  const writing = logTracks.some(Boolean);
-  const count = `${searches.length} ${searches.length === 1 ? "search" : "searches"}`;
+  run,
+  startedAt,
+  finishing,
+  halted,
+  errorTick = 0,
+  onStop,
+  onStartOver,
+  announce,
+  composer,
+  highlight,
+  onHighlight,
+  limited: _limited,
+}: GeneratingProgressProps) {
   const rows = Math.max(CARD_SLOTS, logTracks.length);
   const asked = submitted ?? { prompt: prompt.trim(), seed: null };
-  const phase = waitPhase({ stage, logTracks, searches });
+  const searchCount = run?.searchCount ?? 0;
+  const progress = { stage, logTracks, searchCount, checks: run?.checks, submitted: asked, finishing };
+  const phase = waitPhase(progress);
   // a jam set is a different card (taped paper, no spine): no sleeve for it
   const sleeve = !jam;
-  const elapsed = useElapsed();
-  return (
-    <div className={sleeve ? "loading loading--sleeve" : "loading"}>
-      {sleeve && (
-        /* aria-hidden: the live region narrates the milestones, and every
-           fact here is also in the headline and log beside it */
-        <div className="card sleeve" aria-hidden>
-          <div className="spine">
-            <span className="spine-text">{SLEEVE[phase].spine}</span>
-          </div>
-          <div className="card-body">
-            <div className="eyebrow">
-              <span>
-                <span className="fact">SIDE A</span> ·{" "}
-                <span className="fact">{SLEEVE[phase].eyebrow}</span>
-              </span>
-            </div>
-            {/* the curator names the card last, so there is none yet */}
-            <div className="card-title sleeve-title">no title yet</div>
-            {(asked.prompt || asked.seed) && (
-              // as MixtapeCard's prompt line prints it
-              <div className="prompt-line">
-                {asked.prompt && (
-                  <>
-                    prompted: <em>{asked.prompt}</em>
-                  </>
-                )}
-                {asked.prompt && asked.seed && " · "}
-                {asked.seed && (
-                  <>
-                    in the spirit of: <em>{asked.seed}</em>
-                  </>
-                )}
-              </div>
-            )}
-            <ol className="sleeve-rows">
-              {Array.from({ length: rows }, (_, i) => {
-                const t = logTracks[i];
-                return (
-                  <li key={i} className={t ? "sleeve-row sleeve-row--in" : "sleeve-row"}>
-                    <span className="sleeve-num">{String(i + 1).padStart(2, "0")}</span>
-                    {t ? (
-                      // keyed so the line fades in when its song is written
-                      <span className="sleeve-song" key="song">
-                        {t.artist} — {t.title}
-                      </span>
-                    ) : (
-                      <span className="sleeve-blank" />
-                    )}
-                    {t && t.resolved === true && <span className="sleeve-mark">✓ on Spotify</span>}
-                    {t && t.resolved === false && (
-                      <span className="sleeve-mark sleeve-mark--no">unverified</span>
-                    )}
-                    {/* Spotify checks three at a time: "checking…" only on
-                        the ones its events say are in hand, the rest wait */}
-                    {t && t.resolved === undefined && stage === "resolving" && (
-                      <span className="sleeve-mark sleeve-mark--wait" key={t.checking ? "on" : "q"}>
-                        {t.checking ? "checking…" : "queued"}
-                      </span>
-                    )}
-                  </li>
-                );
-              })}
-            </ol>
-          </div>
+  const written = logTracks.filter(Boolean).length;
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const clock = useRunClock(run, startedAt);
+  const [copied, setCopied] = useState(false);
+  // mounted inside the home → wait view transition (viewTransition.ts): the
+  // move is the entrance, so the sleeve's deal-in and the panel's fade do
+  // not play a second time after it (the burst of frames showed a washed
+  // sleeve for ~250ms once the box had landed). Read once, at mount.
+  const [viaMove] = useState(() => typeof document !== "undefined" && document.documentElement.dataset.vt === "start");
+
+  // Run start on a laptop: focus goes to the status headline (the panel's
+  // h2), so the next Tab is STOP. Not for a jam run (its composer, with its
+  // STOP, stays where the focus was) and not on a phone.
+  useEffect(() => {
+    if (!halted && sleeve && isDesk()) headingRef.current?.focus({ preventScroll: true });
+    // on mount only: a run starts with this screen
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const pool: ChatterPool = jam && (stage === null || stage === "curating") ? "jamming" : (stage ?? "reading");
+
+  // ── the sleeve ──
+  const spine = halted
+    ? halted.kind === "stopped"
+      ? "STOPPED"
+      : "STOPPED BY AN ERROR"
+    : SLEEVE[phase].spine;
+  const eyebrow = halted ? `${written} OF ${rows} WRITTEN · NOT SAVED` : SLEEVE[phase].eyebrow;
+  // rows a search on the chart produced (once `done` names them)
+  const traced =
+    highlight?.kind === "search" && run && highlight.take === run.take ? yieldsOf(run, highlight.id) : [];
+  const pointedRow = highlight?.kind === "track" && highlight.key.startsWith("#") ? Number(highlight.key.slice(1)) : -1;
+
+  const sleeveEl = sleeve && (
+    /* aria-hidden: the live region narrates the milestones, and every fact
+       here is also in the run panel beside it */
+    <div className={"card sleeve" + (halted ? " sleeve--halted" : "")} aria-hidden>
+      <div className="spine">
+        <span className="spine-text">{spine}</span>
+      </div>
+      <div className="card-body">
+        <div className="eyebrow">
+          <span>
+            <span className="fact">SIDE A</span> · <span className="fact">{eyebrow}</span>
+          </span>
         </div>
-      )}
-      <div className="loading-desk">
-      <div className="spinner-disc" aria-hidden />
-      {/* aria-hidden, all: the live region narrates the milestones */}
-      <div className="loading-caption" aria-hidden>
-        {sleeve && (
-          <div className="loading-headline desk-only">
-            {waitHeadline({ stage, logTracks, searches, submitted: asked })}
-            <span className="loading-clock"> · {elapsed}</span>
+        {/* the curator names the card last, so there is none yet */}
+        <div className="card-title sleeve-title">no title yet</div>
+        {(asked.prompt || asked.seed) && (
+          // as MixtapeCard's prompt line prints it; the one place the
+          // prompt is shown during the wait
+          <div className="prompt-line">
+            {asked.prompt && (
+              <>
+                prompted: <em>{asked.prompt}</em>
+              </>
+            )}
+            {asked.prompt && asked.seed && " · "}
+            {asked.seed && (
+              <>
+                in the spirit of: <em>{asked.seed}</em>
+              </>
+            )}
           </div>
         )}
-        <StudioChatter
-          pool={jam && (pool === "reading" || pool === "curating") ? "jamming" : pool}
-          inline
-        />
-        <div className="loading-eta">usually under a minute</div>
+        <ol className="sleeve-rows">
+          {Array.from({ length: rows }, (_, i) => {
+            const t = logTracks[i];
+            const cls =
+              "sleeve-row" +
+              (t ? " sleeve-row--in" : "") +
+              (traced.includes(i) || pointedRow === i ? " is-traced" : "");
+            return (
+              <li
+                key={i}
+                className={cls}
+                onPointerEnter={t ? () => onHighlight({ kind: "track", key: `#${i}` }) : undefined}
+                onPointerLeave={t ? () => onHighlight(null) : undefined}
+              >
+                <span className="sleeve-num">{String(i + 1).padStart(2, "0")}</span>
+                {t ? (
+                  // keyed so the line fades in when its song is written
+                  <span className="sleeve-song" key="song">
+                    {t.artist} — {displayTitle(t.title, t.artist)}
+                  </span>
+                ) : (
+                  <span className="sleeve-blank" />
+                )}
+                {t && t.resolved === true && <span className="sleeve-mark">✓ on Spotify</span>}
+                {t && t.resolved === false && <span className="sleeve-mark sleeve-mark--no">unverified</span>}
+                {/* Spotify checks three at a time: "checking…" only on the
+                    ones its events say are in hand, the rest wait. Not on a
+                    halted sleeve: nothing is being checked any more. */}
+                {!halted && t && t.resolved === undefined && stage === "resolving" && (
+                  <span className="sleeve-mark sleeve-mark--wait" key={t.checking ? "on" : "q"}>
+                    {t.checking ? "checking…" : "queued"}
+                  </span>
+                )}
+              </li>
+            );
+          })}
+        </ol>
       </div>
-      {(searches.length > 0 || writing) && (
-        <div
-          className={
-            // on a laptop, a log with no searches yet has nothing the
-            // headline doesn't say: no empty ruled box
-            searches.length ? "progress-log" : "progress-log progress-log--counts"
-          }
-          aria-hidden
-        >
-          {searches.length > 0 &&
-            (writing ? (
-              <>
-                {/* the songs are landing: the searches fold into one line,
-                    and on a laptop the last few stay listed under it */}
-                <div className="log-line">
-                  looked songs up on Spotify · {count}
-                  <span className="log-ok"> ok</span>
-                </div>
-                {sleeve &&
-                  searches.slice(-SHOWN_SEARCHES).map((q, i) => (
-                    <div
-                      className="log-search desk-only"
-                      key={Math.max(0, searches.length - SHOWN_SEARCHES) + i}
-                    >
-                      <span className="log-arrow">⌕</span> {q}
-                    </div>
-                  ))}
-              </>
-            ) : (
-              <>
-                {/* the laptop's headline says this line */}
-                <div className="log-line phone-only">looking songs up on Spotify · {count}</div>
-                {searches.slice(-SHOWN_SEARCHES).map((q, i) => (
-                  // keyed by its place in the whole list, so a line that
-                  // scrolls up keeps its node and only the new one fades in
-                  <div
-                    className="log-search"
-                    key={Math.max(0, searches.length - SHOWN_SEARCHES) + i}
-                  >
-                    <span className="log-arrow">⌕</span> {q}
-                  </div>
-                ))}
-              </>
-            ))}
-          {/* the laptop's headline says this line, with its count */}
-          {writing && <div className="log-line phone-only">writing the card</div>}
-          {logTracks.map((t, i) => t && <LogLine key={i} index={i} track={t} />)}
+    </div>
+  );
+
+  // ── the phone's log (and a jam run's written songs on a laptop) ──
+  const searches = run?.searches ?? [];
+  const recent = Math.max(0, searches.length - 3);
+  const lineText = phoneLogLine(progress);
+  const phoneLog = (
+    <div className="run-phone">
+      {!halted && <StudioChatter pool={pool} variant="aside" />}
+      <div className="progress-log run-log" aria-hidden>
+        <div className="log-line run-log-head">
+          {lineText}
+          {clock && <span className="run-log-clock"> · {clock}</span>}
         </div>
+        {/* every search, oldest first; the older ones quieter */}
+        {searches.map((s, i) => (
+          <div className={"log-search" + (i < recent ? " log-search--old" : "")} key={s.id}>
+            <span className="log-arrow">⌕</span> {s.query}
+          </div>
+        ))}
+        {logTracks.map(
+          (t, i) => t && <LogLine key={i} index={i} track={{ ...t, title: displayTitle(t.title, t.artist) }} />
+        )}
+      </div>
+    </div>
+  );
+
+  // a jam run on a laptop keeps its written songs listed (no sleeve)
+  const jamSongs = jam && written > 0 && (
+    <div className="progress-log run-jam-songs" aria-hidden>
+      {logTracks.map(
+        (t, i) => t && <LogLine key={i} index={i} track={{ ...t, title: displayTitle(t.title, t.artist) }} />
       )}
+    </div>
+  );
+
+  // ── halted: the Notice, start over, copy the songs ──
+  const copySongs = async () => {
+    const lines = logTracks.filter(Boolean).map((t) => `${t!.artist} — ${t!.title}`);
+    try {
+      await navigator.clipboard.writeText(lines.join("\n"));
+      setCopied(true);
+      announce(`Copied ${lines.length} ${lines.length === 1 ? "song" : "songs"}.`);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      announce("Couldn't copy — select them by hand.");
+    }
+  };
+  const actions = halted && (
+    <>
+      <button type="button" className="btn-ghost run-action" onClick={onStartOver}>
+        Start over
+      </button>
+      {written > 0 && (
+        <button type="button" className="btn-ghost run-action" onClick={copySongs}>
+          {copied ? "Copied ✓" : `Copy the ${written} ${written === 1 ? "song" : "songs"}`}
+        </button>
+      )}
+    </>
+  );
+  const notice = halted && <Notice {...halted.notice} focusKey={errorTick} className="run-notice" />;
+
+  const status = {
+    headline: waitHeadline(progress),
+    counts: waitCounts(progress),
+    chatter: pool,
+  };
+
+  const panel = run && (
+    <RunPanel
+      mode={halted ? "halted" : "live"}
+      runs={[run]}
+      shownTake={run.take}
+      status={halted ? undefined : status}
+      onStop={sleeve ? onStop : undefined}
+      stopDisabled={finishing}
+      startedAt={startedAt ?? undefined}
+      highlight={highlight}
+      onHighlight={onHighlight}
+      trackLabel={() => null}
+      notice={notice}
+      composer={composer}
+      actions={actions}
+      headingRef={headingRef}
+      disc={sleeve}
+    />
+  );
+
+  return (
+    <div
+      className={
+        "loading" +
+        (sleeve ? " loading--sleeve" : " loading--jam") +
+        (halted ? " loading--halted" : "") +
+        (viaMove ? " loading--moved" : "")
+      }
+    >
+      {sleeveEl}
+      <div className="loading-desk">
+        {/* the phone: the old disc, the log; and when halted, the Notice,
+            the composer and the actions over it (the panel's desk parts are
+            hidden there) */}
+        {!halted && <div className="spinner-disc phone-disc" aria-hidden />}
+        {panel}
+        {phoneLog}
+        {jamSongs}
       </div>
     </div>
   );

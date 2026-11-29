@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef } from "react";
+import { type CSSProperties, Fragment, useEffect, useRef } from "react";
 import TrackList from "./TrackList";
 import useJamNow from "../hooks/useJamNow";
 import useWakeLock from "../hooks/useWakeLock";
@@ -30,6 +30,11 @@ export default function MixtapeCard({
   onSwap,
   arrived = true,
   announce = () => {},
+  take = 1,
+  refined = null,
+  traced,
+  onTrace,
+  provenanceOf,
 }: {
   card: MixCard;
   editable: boolean;
@@ -50,6 +55,16 @@ export default function MixtapeCard({
   arrived?: boolean;
   // App's polite live region: a jam card says which song the room is on
   announce?: (line: string) => void;
+  // the take on the card and the refine notes behind it (App's takes,
+  // refineRun.ts; 2026-11-29 spec §F): the eyebrow stamps "TAKE 2", the
+  // prompt line adds "refined: …". Display only — nothing is added to the
+  // card object, which a refine sends back to the model.
+  take?: number;
+  refined?: string | null;
+  // the run panel's linked hover and each row's provenance (TrackList)
+  traced?: readonly string[];
+  onTrace?: (key: string | null) => void;
+  provenanceOf?: (key: string, artist: string) => string | null;
 }) {
   const accentInk = accentInkFor(card);
   const titleRef = useRef<HTMLHeadingElement | null>(null);
@@ -84,7 +99,12 @@ export default function MixtapeCard({
   return (
     // a jam card is the same card with a modifier (jam.css), not a fork:
     // focus, drag and the rows stay one implementation
-    <div className={jam ? "card card--jam" : "card"} data-mode={jam ? "jam" : undefined}>
+    // --card-ink: the accent ink, for the row the run panel's hover lights
+    <div
+      className={jam ? "card card--jam" : "card"}
+      data-mode={jam ? "jam" : undefined}
+      style={{ "--card-ink": accentInk } as CSSProperties}
+    >
       {jam ? (
         // the gaffer tape over the top corners; decorative
         <>
@@ -123,16 +143,22 @@ export default function MixtapeCard({
               keep screen on
             </button>
           )}
+          {/* the right-hand stamp: the cut date, or the take once there is
+              more than one (2026-11-29: "CUT 29 NOV 26 · TAKE 2" wrapped the
+              eyebrow onto a second line at the desk card's width; both are
+              today, and the take is the one that tells versions apart) */}
           {!jam && (
             <span>
-              CUT{" "}
-              {new Date()
-                .toLocaleDateString("en-GB", {
-                  day: "2-digit",
-                  month: "short",
-                  year: "2-digit",
-                })
-                .toUpperCase()}
+              {take > 1
+                ? `TAKE ${take}`
+                : "CUT " +
+                  new Date()
+                    .toLocaleDateString("en-GB", {
+                      day: "2-digit",
+                      month: "short",
+                      year: "2-digit",
+                    })
+                    .toUpperCase()}
             </span>
           )}
         </div>
@@ -152,6 +178,12 @@ export default function MixtapeCard({
           {card.seed && (
             <>
               in the spirit of: <em>{card.seed.name}</em>
+            </>
+          )}
+          {refined && (
+            <>
+              {(card.prompt || card.seed) && " · "}
+              refined: <em>{refined}</em>
             </>
           )}
         </div>
@@ -201,6 +233,9 @@ export default function MixtapeCard({
           nextAt={playing.next}
           onOpenLink={jam ? playing.mark : undefined}
           onClearNow={playing.clear}
+          traced={traced}
+          onTrace={onTrace}
+          provenanceOf={provenanceOf}
         />
 
         <div className="card-footer">

@@ -78,8 +78,9 @@
 }
 
 .prompt-input::placeholder {
-  /* the most-read text in the box — one full step above the caption floor */
-  color: var(--ink-dim);
+  /* warmer and dimmer than typed text (2026-11-29): at --ink-dim an empty
+     box read as one already typed into. 4.1:1 on --shell-raised. */
+  color: var(--ink-placeholder, var(--ink-dim));
 }
 
 .prompt-wrap {
@@ -457,79 +458,17 @@
   }
 }
 
-/* what was asked, printed while a laptop's run goes (the busy block below) */
-.composer-asked {
-  display: none;
-}
-
-/* ── busy: on a laptop a run tucks the composer into the header's band ──
-   (2026-11-29) The card screen has the compact header and then the card; the
-   wait had the full tagline and the prompt box above the sleeve, so the card
-   landed ~260px higher than the sleeve it replaced and the eye had to find
-   it again. While a run goes the composer leaves the flow and becomes one
-   line in the header's band (shell.css compacts the header itself): what
-   was asked on the left, over the sleeve, and STOP on the right, over the
-   panel. Nothing is left between the header and the columns, so the sleeve
-   and the card share a top edge and the swap happens in place. Only for the
-   sleeve's wait: a jam set's has none, and keeps the page it had.
-   The textarea is hidden, not unmounted (App owns that): a run's prompt is
-   the one that was sent, and an invisible box being typed into would be a
-   surprise. When the run ends, failed or stopped, all of it comes back. */
+/* ── a laptop's run: the composer steps out (2026-11-29) ──
+   While the sleeve's wait shows, STOP is in the run panel's status row and
+   the prompt is printed on the sleeve, so the composer is hidden — not
+   unmounted: App keeps one instance, which comes back on home or moves
+   into the halted panel. (Before, it was tucked into the header's band as
+   a line of the prompt and a STOP alone at the top-left of the page, far
+   from the status it controlled.) A jam run has no sleeve: its composer
+   stays, with its own STOP. */
 @media (min-width: 1120px) {
-  .app[data-busy]:has(.loading--sleeve) .composer {
-    position: absolute;
-    /* the header's band: .app's top padding, the compact wordmark's height
-       (shell.css), and the two columns' width (loading.css) */
-    top: 28px;
-    left: calc(50% - 514px);
-    width: 1028px;
-    max-width: none;
-    height: 36px;
-    flex-direction: row;
-    align-items: center;
-    background: none;
-    border: none;
-    outline: none;
-    pointer-events: none; /* the wordmark under the gap is not hit-tested */
-  }
-  .app[data-busy]:has(.loading--sleeve) .composer > * {
-    pointer-events: auto;
-  }
-  .app[data-busy]:has(.loading--sleeve) .composer .seed-token,
-  .app[data-busy]:has(.loading--sleeve) .composer .prompt-wrap,
-  .app[data-busy]:has(.loading--sleeve) .composer .mode-toggle,
-  .app[data-busy]:has(.loading--sleeve) .composer-bar > span,
-  .app[data-busy]:has(.loading--sleeve) .input-hint {
+  .app:has(.loading--sleeve:not(.loading--halted)) .composer,
+  .app:has(.loading--sleeve:not(.loading--halted)) .input-hint {
     display: none;
-  }
-  /* not shown: the sleeve under it prints "prompted: …" as the card will,
-     and the same words twice a hand apart is noise. The rules below stay for
-     a run with no sleeve line to carry them. */
-  .app[data-busy]:has(.loading--sleeve) .composer-asked {
-    display: none;
-    /* clear of the centred wordmark, ~230px wide */
-    max-width: 360px;
-    margin-right: auto;
-    font-family: "Space Mono", monospace;
-    font-size: var(--fs-xs);
-    color: var(--ink-faint);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .app[data-busy]:has(.loading--sleeve) .composer-bar {
-    padding: 0;
-    border: none;
-  }
-  .app[data-busy]:has(.loading--sleeve) .composer .btn-press {
-    min-height: 36px;
-    padding: 8px 18px;
-  }
-}
-
-@media (min-width: 1120px) and (prefers-reduced-motion: no-preference) {
-  /* the line settles into the band as the run starts: a step, not a blink */
-  .app[data-busy]:has(.loading--sleeve) .composer {
-    animation: lnfade 0.3s ease;
   }
 }

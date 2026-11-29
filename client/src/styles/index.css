@@ -14,6 +14,7 @@
 @import "./composer.css" layer(components);
 @import "./recent.css" layer(components);
 @import "./loading.css" layer(components);
+@import "./run-panel.css" layer(components);
 @import "./card.css" layer(components);
 @import "./hero.css" layer(components);
 @import "./log-console.css" layer(components);

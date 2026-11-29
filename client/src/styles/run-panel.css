@@ -1,0 +1,616 @@
+/* The run panel (RunPanel.tsx, 2026-11-29, design spec §A): the right
+   column on a laptop — the run's status, its timeline and every search —
+   live while the curator works, halted when it stopped with work to keep,
+   and the record of every take beside the card. Nothing a person reads
+   here is under 14px (a design panel read the old 11–12px mono over the
+   clay wall as unreadable on a shared screen), and Space Mono is used for
+   data only (times, counts, song numbers), never for sentences.
+   Layer: components. */
+
+.run-panel {
+  width: 100%;
+  max-width: var(--panel-w, 420px);
+  font-family: "Space Grotesk", sans-serif;
+  color: var(--ink-dim);
+  text-align: left;
+}
+
+/* ── the phone: no status block, no chart (no room above the fold). The
+   halted parts (Notice, composer, actions) and the record's <details> are
+   all a phone gets from this component. ── */
+.run-panel .run-status--panel,
+.run-panel .run-desk {
+  display: none;
+}
+
+.run-halt {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+}
+.run-halt .composer {
+  max-width: none;
+}
+
+/* in the panel the composer's small controls follow the panel's floor: no
+   text under 14px in the right column (2026-11-29 panel, V2) */
+.run-halt .composer .seed-entry,
+.run-halt .composer .mode-toggle button {
+  font-size: var(--fs-base);
+}
+
+.run-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.run-action {
+  font-family: "Space Grotesk", sans-serif;
+  font-size: var(--fs-base, 14px);
+  min-height: 40px;
+  padding: 8px 16px;
+}
+
+/* the record on a phone: closed until asked for */
+.run-record-phone {
+  width: 100%;
+  margin-top: 24px;
+  border-top: 1px solid var(--trace-grid);
+  padding-top: 12px;
+}
+.run-record-phone > summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: var(--fs-base, 14px);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ink-dim);
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+.run-record-take {
+  margin-top: 12px;
+}
+.run-record-summary {
+  margin: 0;
+  font-size: var(--fs-md);
+  color: var(--ink);
+  line-height: 1.4;
+}
+.run-record-line {
+  margin: 2px 0 0;
+  font-size: var(--fs-base, 14px);
+  color: var(--ink-faint);
+}
+.run-record-searches {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+.run-record-searches li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 0;
+  font-size: var(--fs-base, 14px);
+  border-top: 1px solid var(--trace-grid);
+}
+.run-record-q {
+  color: var(--ink);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.run-record-y {
+  font-family: "Space Mono", monospace;
+  color: var(--ink-dim);
+  flex-shrink: 0;
+}
+
+/* the flavour aside: the one serif-italic line on the wall, so it cannot be
+   read as an event (StudioChatter variant="aside") */
+.run-aside {
+  margin: 2px 0 0;
+  font-family: Georgia, serif;
+  font-style: italic;
+  font-size: var(--fs-md);
+  line-height: 22px;
+  color: var(--ink-faint);
+  min-height: 22px; /* a line swap never shifts what is under it */
+}
+
+/* ── the compact status (the refine area's, RefinePanel) ── */
+.run-status--compact {
+  width: 100%;
+}
+.run-status-line {
+  margin: 0;
+  font-size: var(--fs-md);
+  line-height: 22px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.run-status-counts {
+  color: var(--ink-dim);
+}
+.run-status--compact .run-clock {
+  font-family: "Space Mono", monospace;
+  font-size: var(--fs-base, 14px);
+  color: var(--ink-dim);
+}
+
+@media (min-width: 1120px) {
+  .run-panel .run-status--panel,
+  .run-panel .run-desk {
+    display: block;
+  }
+  .run-record-phone {
+    display: none;
+  }
+
+  /* ── status ── */
+  .run-status-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: 40px;
+  }
+  .run-disc {
+    width: 32px;
+    height: 32px;
+    flex-shrink: 0;
+  }
+  .run-disc.spinner-disc {
+    border-width: 2px;
+    background:
+      radial-gradient(circle at 50% 16%, rgba(233, 232, 222, 0.55) 0 1px, transparent 2px),
+      radial-gradient(circle, var(--accent) 0 5px, #0a100e 5px 6px, transparent 6px),
+      repeating-radial-gradient(circle, #0a100e 0 1px, #22312c 1px 2px);
+  }
+  /* the run ended: the disc is gone, its place kept so nothing shifts */
+  .run-disc--done {
+    visibility: hidden;
+  }
+  .run-headline {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    font-size: var(--fs-lg);
+    font-weight: 600;
+    line-height: 1.2;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .run-headline:focus {
+    outline: none;
+  }
+  /* focused on mount so a screen reader starts here; it is never tabbed
+     to (tabIndex -1), so a ring would only frame it for no reason */
+  .run-headline:focus-visible {
+    outline: none;
+  }
+  .run-status--panel .run-clock {
+    font-family: "Space Mono", monospace;
+    font-size: var(--fs-md);
+    font-variant-numeric: tabular-nums;
+    color: var(--ink-dim);
+    min-width: 44px;
+    text-align: right;
+    white-space: nowrap;
+  }
+  .run-stop.btn-press {
+    min-height: 36px;
+    padding: 8px 16px;
+  }
+  .run-stop[aria-disabled="true"] {
+    opacity: 0.5;
+    cursor: default;
+    transform: none;
+    filter: none;
+  }
+  .run-counts {
+    margin: 4px 0 0;
+    font-size: var(--fs-md);
+    line-height: 22px;
+    color: var(--ink-dim);
+    font-variant-numeric: tabular-nums;
+  }
+  .run-status--disc .run-counts,
+  .run-status--disc .run-aside {
+    margin-left: 44px;
+  }
+
+  /* ── sections ── */
+  .run-section + .run-section,
+  .run-status + .run-desk > .run-section:first-child,
+  .run-halt + .run-desk > .run-section:first-child {
+    margin-top: 20px;
+    padding-top: 20px;
+    border-top: 1px solid var(--trace-grid);
+  }
+  .run-label {
+    margin: 0 0 10px;
+    font-size: var(--fs-base, 14px);
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-dim);
+    line-height: 14px;
+  }
+
+  /* ── the trace ── */
+  .run-trace-chart {
+    border-radius: 4px;
+  }
+  .run-trace-chart:focus {
+    outline: none;
+  }
+  .run-trace-chart:focus-visible {
+    outline: 2px solid var(--accent-soft);
+    outline-offset: 4px;
+  }
+  .run-trace-svg {
+    display: block;
+    width: 420px;
+    height: 136px;
+    overflow: visible;
+    font-family: "Space Grotesk", sans-serif;
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+  }
+  .trace-grid {
+    stroke: var(--trace-grid);
+    stroke-width: 1;
+    shape-rendering: crispEdges;
+  }
+  .trace-axis {
+    stroke: color-mix(in srgb, var(--line) 80%, transparent);
+    stroke-width: 1;
+    shape-rendering: crispEdges;
+  }
+  .trace-lane {
+    fill: var(--ink-dim);
+  }
+  .trace-tick {
+    fill: var(--ink-faint);
+  }
+  .trace-total {
+    fill: var(--ink);
+    font-weight: 600;
+  }
+  .trace-note,
+  .trace-waiting {
+    fill: var(--ink-dim);
+  }
+  .trace-wash {
+    fill: var(--trace-span);
+  }
+  .trace-hatch {
+    stroke: var(--trace-mark);
+    stroke-width: 1;
+    opacity: 0.3;
+  }
+  .trace-mark {
+    shape-rendering: crispEdges;
+  }
+  .trace-mark--filled {
+    fill: var(--trace-mark);
+  }
+  .trace-mark--outline,
+  .trace-mark--dashed {
+    fill: none;
+    stroke: var(--trace-mark);
+    stroke-width: 1;
+  }
+  .trace-mark--dashed {
+    stroke-dasharray: 3 2;
+    opacity: 0.7;
+  }
+  .trace-sep {
+    fill: var(--shell);
+  }
+  /* the event in the readout, or what a card row links to: outlined */
+  .trace-mark.is-lit {
+    stroke: var(--trace-hi);
+    stroke-width: 2;
+    paint-order: stroke;
+    opacity: 1;
+  }
+  .trace-bundle-label {
+    fill: var(--ink);
+  }
+  .trace-end line,
+  .trace-end path {
+    stroke: var(--trace-now);
+    stroke-width: 1.5;
+  }
+  .trace-end rect {
+    fill: var(--trace-now);
+  }
+  .trace-now {
+    stroke: var(--trace-now);
+    stroke-width: 1;
+    shape-rendering: crispEdges;
+  }
+  .trace-cross {
+    stroke: var(--trace-hi);
+    stroke-width: 1;
+    stroke-dasharray: 2 2;
+    shape-rendering: crispEdges;
+    pointer-events: none;
+  }
+  .trace-hit {
+    fill: transparent;
+    cursor: crosshair;
+  }
+
+  /* the readout: two lines reserved, so hovering never shifts the list */
+  .run-readout {
+    height: 44px;
+    margin-top: 4px;
+    font-size: var(--fs-md);
+    line-height: 22px;
+    font-variant-numeric: tabular-nums;
+  }
+  .run-readout p {
+    margin: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .run-readout-1 {
+    color: var(--ink);
+  }
+  /* one sentence and no second line: it may take both lines (2026-11-29) */
+  .run-readout--one .run-readout-1 {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+  .run-readout-2 {
+    color: var(--ink-dim);
+  }
+
+  /* ── the search list ── */
+  .search-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+  .search-list--live {
+    max-height: 224px; /* 8 rows */
+  }
+  .search-list--record {
+    max-height: 168px; /* 6 rows */
+  }
+  .search-list--halted {
+    max-height: 140px; /* 5 rows */
+  }
+  /* a list longer than its box fades at the edge with more behind it */
+  .search-list.fade-bottom {
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent);
+  }
+  .search-list.fade-top {
+    mask-image: linear-gradient(to top, #000 calc(100% - 24px), transparent);
+  }
+  .search-list.fade-top.fade-bottom {
+    mask-image: linear-gradient(to bottom, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+  }
+  .search-row {
+    display: grid;
+    grid-template-columns: 48px 14px minmax(0, 1fr) auto;
+    column-gap: 10px;
+    align-items: center;
+    height: 28px;
+    padding-left: 3px;
+    border-radius: 2px;
+  }
+  .search-row.is-lit {
+    box-shadow: inset 3px 0 0 var(--accent-soft);
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+  }
+  .search-row.is-lit .search-query {
+    color: var(--ink);
+  }
+  .search-time {
+    font-family: "Space Mono", monospace;
+    font-size: var(--fs-base, 14px);
+    color: var(--ink-faint);
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .search-mark {
+    display: flex;
+    align-items: center;
+    color: var(--trace-mark);
+  }
+  .search-glyph--dashed,
+  .search-glyph--pending {
+    opacity: 0.7;
+  }
+  .search-query {
+    font-size: var(--fs-md);
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .search-row.is-pending .search-query {
+    color: var(--ink-dim);
+  }
+  .search-yield {
+    font-family: "Space Mono", monospace;
+    font-size: var(--fs-base, 14px);
+    color: var(--ink-dim);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .search-yield--made {
+    color: var(--ink);
+  }
+  .search-empty {
+    margin: 0;
+    font-size: var(--fs-md);
+    line-height: 22px;
+    color: var(--ink-faint);
+  }
+
+  /* ── the record's head: takes and the summary ── */
+  .run-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .run-tab {
+    font-family: "Space Grotesk", sans-serif;
+    font-size: var(--fs-base, 14px);
+    font-variant-numeric: tabular-nums;
+    min-height: 32px;
+    padding: 4px 12px;
+    border-radius: 4px;
+    border: 1px solid var(--trace-grid);
+    background: transparent;
+    color: var(--ink-dim);
+    cursor: pointer;
+  }
+  .run-tab:hover {
+    color: var(--ink);
+    border-color: var(--line);
+  }
+  .run-tab[aria-selected="true"] {
+    color: var(--ink);
+    border-color: var(--accent-soft);
+    background: var(--trace-span);
+  }
+  .run-summary {
+    margin: 0;
+    font-size: var(--fs-md);
+    line-height: 24px;
+    color: var(--ink);
+  }
+  .run-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--trace-mark);
+    margin-right: 8px;
+    vertical-align: 1px;
+  }
+
+  /* ── halted: the Notice, the composer, the actions, then the record ── */
+  .run-panel--halted .run-halt + .run-desk {
+    margin-top: 0;
+  }
+  .run-panel--halted .run-desk > .run-section:first-child {
+    margin-top: 20px;
+    padding-top: 20px;
+    border-top: 1px solid var(--trace-grid);
+  }
+}
+
+@media (min-width: 1120px) and (prefers-reduced-motion: no-preference) {
+  /* a new mark fades in; the scale changing slides them to their new place */
+  .trace-mark-g {
+    transition: transform 0.3s var(--ease-out, ease);
+    animation: trace-in 0.2s ease;
+  }
+  .run-disc.spinner-disc {
+    animation: spin 1.4s linear infinite;
+  }
+  .run-aside {
+    animation: lnfade 0.45s ease;
+  }
+}
+@media (min-width: 1120px) and (prefers-reduced-motion: reduce) {
+  /* reduced motion: no entry movement, only a short fade on the panel */
+  .run-panel--live {
+    animation: trace-in 0.15s ease;
+  }
+}
+
+@keyframes trace-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ── home → wait, and wait → card (viewTransition.ts) ──
+   Names are scoped by screen so no two elements ever share one: the
+   composer on home and the sleeve on the wait are the same `mt-sleeve`, so
+   the box the visitor typed into visibly becomes the card being made. Only
+   while a transition of that kind runs (html[data-vt]); a laptop only. */
+@media (min-width: 1120px) {
+  html[data-vt="start"] .app:not(:has(.loading, .card-wrap--desk)) .composer,
+  html[data-vt="start"] .loading--sleeve:not(.loading--halted) .sleeve {
+    view-transition-name: mt-sleeve;
+  }
+  html[data-vt] .header .wordmark {
+    view-transition-name: mt-wordmark;
+  }
+  html[data-vt] .run-panel:not(.run-panel--halted) {
+    view-transition-name: mt-panel;
+  }
+
+  html[data-vt="start"]::view-transition-group(mt-sleeve),
+  html[data-vt="start"]::view-transition-group(mt-wordmark) {
+    animation-duration: 420ms;
+    animation-timing-function: var(--ease-out, cubic-bezier(0.2, 0.8, 0.2, 1));
+  }
+  /* the old/new images keep the default fit (aspect kept, top-aligned):
+     the box fades out as the paper fades in inside the growing frame */
+  html[data-vt="start"]::view-transition-old(mt-sleeve),
+  html[data-vt="start"]::view-transition-new(mt-sleeve) {
+    animation-duration: 420ms;
+  }
+  html[data-vt="start"]::view-transition-old(root) {
+    animation: vt-out 160ms ease both;
+  }
+  html[data-vt="start"]::view-transition-new(root) {
+    animation: vt-in 240ms ease 120ms both;
+  }
+  html[data-vt="start"]::view-transition-new(mt-panel) {
+    animation: vt-rise 240ms ease 160ms both;
+  }
+
+  /* the card lands exactly where the sleeve was: an in-place swap. The old
+     snapshot is hidden rather than blended with the new one (no doubled
+     text); only the panel moves, down under Save and Refine. */
+  html[data-vt="land"]::view-transition-old(root) {
+    animation: none;
+    opacity: 0;
+  }
+  html[data-vt="land"]::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
+  }
+  html[data-vt="land"]::view-transition-group(mt-panel) {
+    animation-duration: 420ms;
+    animation-timing-function: var(--ease-out, cubic-bezier(0.2, 0.8, 0.2, 1));
+  }
+}
+
+@keyframes vt-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes vt-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes vt-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}

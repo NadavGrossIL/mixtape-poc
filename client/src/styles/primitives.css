@@ -1,6 +1,6 @@
 /* Shared pieces more than one surface uses: the press and ghost
    buttons, the Spotify mark, the progress log (generate and refine), the
-   error line. Layer: primitives — below components, so a component's own
+   notice. Layer: primitives — below components, so a component's own
    tweak (.refine-btn, .pressed-open, .refine-log) wins by layer, not by
    happening to come later in the file. */
 
@@ -143,15 +143,6 @@
   margin-left: 4px;
 }
 
-.error {
-  margin-top: 24px;
-  font-family: "Space Mono", monospace;
-  font-size: var(--fs-sm);
-  color: var(--accent-soft);
-  max-width: 560px;
-  text-align: center;
-}
-
 .btn-ghost:disabled {
   opacity: 0.5;
   cursor: default;
@@ -159,32 +150,102 @@
   border-color: var(--line);
 }
 
-/* ── error detail ───────────────────────────────────────────────
-   It and the server log console (log-console.css) exist for the same
-   reason: this is a learning project whose failures used to surface as
-   one friendly sentence with the actual cause locked in a hosting
-   dashboard. The detail line gives the server's own words; the panel
-   gives the run around them.
-   Everything here sits on the clay shell, so the same cream-band ink
-   rules as the rest of the shell apply — no dark type. */
-.error-detail {
-  display: block;
-  margin-top: 6px;
-  font-size: var(--fs-2xs);
+/* ── the notice (Notice.tsx, 2026-11-29) ─────────────────────────
+   One message style for every failure, cap, stop and outcome. It replaced
+   three: small mono, the big serif "booked" cap line and a boxed banner —
+   a cap is a limit, the same size as any other message, in words. Tone is
+   the words and the left rule (none for a `done` outcome), never colour:
+   everything here sits on the clay shell, so only the cream band of inks
+   is available anyway. The owner-only detail line is the server's own
+   words, so a failure's real cause is never locked in a dashboard. */
+.notice {
+  width: 100%;
+  text-align: left;
+  font-family: "Space Grotesk", sans-serif;
+  border-left: 3px solid var(--accent-soft);
+  padding: 2px 0 2px 14px;
+  overflow-wrap: break-word;
+}
+.notice--done {
+  border-left: none;
+  padding-left: 0;
+}
+/* focused only so a screen reader lands on it (focusKey); it is not a
+   control, so no ring — after an Enter in the prompt the browser counts
+   that programmatic focus as :focus-visible and drew one (2026-11-29) */
+.notice:focus,
+.notice:focus-visible {
+  outline: none;
+}
+.notice-title {
+  margin: 0;
+  /* the spec's 600: index.html loads Space Grotesk 400/500/700 only, so a
+     600 renders as the 700 cut anyway — said here as what it is */
+  font-weight: 700;
+  font-size: var(--fs-input);
+  line-height: 1.35;
+  color: var(--ink);
+}
+.notice-body {
+  margin: 4px 0 0;
+  font-size: var(--fs-md);
+  line-height: 1.45;
+  color: var(--ink-dim);
+}
+.notice-detail {
+  margin: 6px 0 0;
+  font-family: "Space Mono", monospace;
+  font-size: var(--fs-base);
   color: var(--ink-faint);
   word-break: break-word;
 }
+.notice-actions {
+  margin-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.notice-aside {
+  margin: 8px 0 0;
+  font-size: var(--fs-base);
+  line-height: 1.4;
+  color: var(--ink-faint);
+}
 
-/* a daily-cap refusal is the shop being sold out, not a fault: it speaks in
-   the tagline's voice, not the error's */
-.error.booked {
-  font-family: Fraunces, "Space Grotesk", Georgia, serif;
-  /* the tagline's weight too: 500 is the only Fraunces cut index.html
-     loads, so the 400 this used to inherit was a fallback, not a choice */
-  font-weight: 500;
-  font-size: var(--fs-lg);
-  line-height: 1.3;
-  color: var(--ink);
+/* home's notice (a run refused or ended before any work): the composer's
+   width and the gap the old .error kept, under the button that started it */
+.home-notice {
+  max-width: 560px;
+  margin-top: 24px;
+}
+
+/* the extras' wrapper exists only to come and go with the screen: its
+   children lay out as main-col's own, as they did before it (2026-11-29) */
+.home-extras {
+  display: contents;
+}
+
+/* a laptop's halted screen is the two columns alone; the home extras
+   (chips, recent, sample) follow a halted run on a phone only (spec §H) */
+@media (min-width: 1120px) {
+  .app[data-screen="halted"] .home-extras {
+    display: none;
+  }
+}
+
+/* a ghost control in sentence case: the notice's actions, Start over, Undo,
+   Redo — 14px Space Grotesk, so a right-column control reads at the panel's
+   floor (the mono 12px ghost stays for the paper-side and phone controls) */
+.btn-ghost.btn-ghost--text {
+  font-family: "Space Grotesk", sans-serif;
+  font-size: var(--fs-base);
+  min-height: 36px;
+  padding: 7px 14px;
+  line-height: 1.2;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: none;
 }
 
 @media (prefers-reduced-motion: no-preference) {

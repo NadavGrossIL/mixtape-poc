@@ -14,7 +14,7 @@ test("started clears the error and the stage", () => {
   const before: SaveState = {
     ...saveIdle,
     stage: "ADDING 8 SONGS…",
-    error: { message: "Couldn't save it to Spotify. Try again.", booked: false },
+    error: { tone: "error", title: "Couldn't save to Spotify.", action: "retry" },
     errorTick: 2,
   };
   assert.deepStrictEqual(saveRun(before, { type: "started" }), {
@@ -38,7 +38,7 @@ test("succeeded sets the url and whether it is in the library", () => {
 });
 
 test("failed sets the error and bumps the tick, even for the same line twice", () => {
-  const error = { message: "No verified songs to save.", booked: false };
+  const error = { tone: "error" as const, title: "None found", action: null };
   const once = saveRun(saveIdle, { type: "failed", error });
   const twice = saveRun(once, { type: "failed", error });
   assert.deepStrictEqual(once.error, error);
@@ -47,21 +47,21 @@ test("failed sets the error and bumps the tick, even for the same line twice", (
   assert.strictEqual(once.saving, false); // the refusal before any request
 });
 
-test("a cap refusal fails booked; a fault does not", () => {
+test("a cap refusal is a limit; a fault is an error", () => {
   const cap = saveRun(saving(), {
     type: "failed",
-    error: { message: "no more playlists can be saved today — come back tomorrow.", booked: true },
+    error: { tone: "limit", title: "No more playlists can be saved today.", action: null },
   });
   const fault = saveRun(saving(), {
     type: "failed",
-    error: { message: "Couldn't save it to Spotify. Try again.", booked: false },
+    error: { tone: "error", title: "Couldn't save to Spotify.", action: "retry" },
   });
-  assert.strictEqual(cap.error?.booked, true);
-  assert.strictEqual(fault.error?.booked, false);
+  assert.strictEqual(cap.error?.tone, "limit");
+  assert.strictEqual(fault.error?.tone, "error");
 });
 
 test("finished clears saving and the stage but keeps the error and the playlist", () => {
-  const error = { message: "x", booked: true };
+  const error = { tone: "limit" as const, title: "x", action: null };
   const before = saving({ stage: "ADDING 8 SONGS…", error, errorTick: 1, playlistUrl: "u", savedToLibrary: true });
   assert.deepStrictEqual(saveRun(before, { type: "finished" }), {
     saving: false,
@@ -78,7 +78,7 @@ test("reset forgets the playlist and the error, and keeps the tick", () => {
     ...saveIdle,
     playlistUrl: "u",
     savedToLibrary: true,
-    error: { message: "x", booked: true },
+    error: { tone: "limit", title: "x", action: null },
     errorTick: 3,
   };
   assert.deepStrictEqual(saveRun(before, { type: "reset" }), { ...saveIdle, errorTick: 3 });

@@ -1,31 +1,13 @@
-// Two decisions the save and run catch blocks make about a failure, kept out
+// Decisions the save and run catch blocks make about a failure, kept out
 // of React so they are unit-tested under Node (server/test/failures.test.ts).
 
 // ── saving ──
 //
-// /api/playlist has two answers where "try again" is the wrong advice,
-// because nothing will change until tomorrow:
-// - its daily press cap, a 429 whose JSON body is the visitor's line
-//   (server/pressCaps.ts, PRESS_REFUSAL);
-// - Spotify's app-wide daily quota, which arrives as the stream's `error`
-//   event (or a 500 body without the stream) worded as below. The save route
-//   sends no `quota` flag the way generate does, so the wording is the signal;
-//   a prefix, so a reworded "— try again tomorrow" tail still matches.
-// Every other save failure stays the generic line: the route's own fault
-// text says "check the server logs", which a visitor must never see.
-const SAVE_QUOTA_PREFIX = "Spotify's daily limit for this app is used up";
-
-// what a body-less 429 says; the same words as PRESS_REFUSAL
-export const SAVE_CAP_FALLBACK = "no more playlists can be saved today — come back tomorrow.";
-
-// The server's line when this failure is a wait-until-tomorrow refusal,
-// else null (a fault: show the generic retry line). `status` is null for a
-// failure that arrived mid-stream, where the HTTP status was already 200.
-export function saveRefusal(status: number | null, message: string | null | undefined): string | null {
-  if (status === 429) return message || SAVE_CAP_FALLBACK;
-  if (message && message.startsWith(SAVE_QUOTA_PREFIX)) return message;
-  return null;
-}
+// Spotify's app-wide daily quota on /api/playlist. The save stream's `error`
+// carries `code: "quota"` since 2026-11-29 (server/failureCode.ts); an older
+// server sent only this wording, so a prefix still marks it (messages.ts
+// saveNotice), and a reworded "— try again tomorrow" tail still matches.
+export const SAVE_QUOTA_PREFIX = "Spotify's daily limit for this app is used up";
 
 // ── the connection ──
 //

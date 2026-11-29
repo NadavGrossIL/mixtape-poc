@@ -30,8 +30,8 @@ const AUTOFOCUS_PROMPT =
 // after collapsing to "auto", so it shrinks again when text is deleted; a
 // chip's prompt arrives through `prompt`, so it sizes the box too.
 //
-// Not while the box is hidden (a laptop's run tucks it away, composer.css
-// "busy"): there scrollHeight is 0, and the box would come back 0px tall.
+// Not while the box is hidden (a laptop's run hides the composer,
+// composer.css): there scrollHeight is 0, and the box would come back 0px tall.
 function fitToContent(el: HTMLTextAreaElement | null) {
   if (!el || !el.getClientRects().length) return;
   el.style.height = "auto";
@@ -54,6 +54,12 @@ interface ComposerProps {
   jamOffered: boolean;
   jam: boolean;
   onJamChange: (jam: boolean) => void;
+  // the primary button's words when not running (2026-11-29): the halted
+  // screen's "TRY AGAIN" while the text is what was sent
+  submitLabel?: string;
+  // focus the box on mount; default: on a pointer device (above). The halted
+  // panel passes false, so its remount doesn't pull focus off the Notice.
+  autoFocus?: boolean;
 }
 
 export default function Composer({
@@ -71,6 +77,8 @@ export default function Composer({
   jamOffered,
   jam,
   onJamChange,
+  submitLabel = "MAKE THE MIXTAPE",
+  autoFocus = AUTOFOCUS_PROMPT,
 }: ComposerProps) {
   // `loading` too: the box shows again when a laptop's run ends
   useLayoutEffect(() => fitToContent(inputRef.current), [prompt, seed, loading, inputRef]);
@@ -90,7 +98,7 @@ export default function Composer({
       <div className="prompt-wrap">
         <textarea
           ref={inputRef}
-          autoFocus={AUTOFOCUS_PROMPT}
+          autoFocus={autoFocus}
           value={prompt}
           onChange={(e) => onPromptChange(e.target.value)}
           onKeyDown={(e) => {
@@ -108,17 +116,10 @@ export default function Composer({
           aria-label="Playlist prompt"
         />
       </div>
-      {/* what was asked, as quiet text: on a laptop, while the run goes,
-          this and STOP are all the composer shows, one line in the header's
-          band, so the sleeve sits where the card will land (composer.css,
-          "busy", 2026-11-29). The box is hidden then, so this is what was
-          sent; a seed-only ask has its playlist's name instead. Hidden
-          everywhere else; aria-hidden, as the sleeve prints the same. */}
-      {loading && (
-        <div className="composer-asked" aria-hidden>
-          {prompt.trim() || (seed ? `in the spirit of ${seed.name}` : "")}
-        </div>
-      )}
+      {/* While a laptop's run goes the whole composer is hidden (not
+          unmounted, composer.css): STOP is in the run panel's status row and
+          the prompt is printed on the sleeve. The header-band line that
+          repeated the prompt there is gone (2026-11-29). */}
       {/* the card's control row: attached-context trigger on the
           left, the one primary action on the right */}
       <div className="composer-bar">
@@ -138,7 +139,7 @@ export default function Composer({
           onClick={loading ? onStop : () => onSubmit()}
           className="btn-press"
         >
-          {loading ? "STOP" : "MAKE THE MIXTAPE"}
+          {loading ? "STOP" : submitLabel}
         </button>
       </div>
       {/* Mixtape · Jam: two buttons, one pressed. A jam set is songs to

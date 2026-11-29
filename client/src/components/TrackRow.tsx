@@ -1,17 +1,18 @@
-import { type MouseEvent, type MutableRefObject } from "react";
+import { type MouseEvent, type MutableRefObject, useId } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { followSpotifyLink, noteOutboundLink } from "../spotifyLink";
 import { cleanTitle, jamLinks } from "../jamLinks";
 import { track } from "../analytics";
 import { type Track } from "../types";
+import { displayTitle, listedAs } from "../displayTitle";
+import { UNVERIFIED_HELP, UNVERIFIED_SEARCH_YOURSELF } from "../messages";
 
-const UNVERIFIED_TITLE =
-  "Spotify couldn't confirm this track exists — the curator may have " +
-  "misremembered it. Tap to search Spotify yourself.";
-const UNVERIFIED_JAM_TITLE =
-  "Spotify couldn't confirm this track exists — the curator may have " +
-  "misremembered it.";
+// what "unverified" means, said where the word appears: its tooltip and the
+// song link's accessible description (2026-11-29, spec §E.3). One word for
+// both "no match" and "not checked", which the client can't tell apart.
+const UNVERIFIED_TITLE = UNVERIFIED_HELP + UNVERIFIED_SEARCH_YOURSELF;
+const UNVERIFIED_JAM_TITLE = UNVERIFIED_HELP;
 
 // One row on the sleeve. The entire row is the drag surface (dnd-kit sortable);
 // while not editable it degrades to the plain link row it always was.
@@ -56,9 +57,24 @@ interface TrackRowProps {
   // any of a jam row's links was opened: it becomes the now-playing row
   onOpenLink: () => void;
   onClearNow?: () => void;
+  // the run panel's linked hover (2026-11-29, spec §B): this row is a song
+  // the highlighted search produced, or the song itself; and the row's own
+  // hover or focus, which lights its search in the panel. Visual only: no
+  // scroll, no focus move.
+  traced?: boolean;
+  onTrace?: (on: boolean) => void;
+  // where the song came from, for a screen reader (runLog.ts provenanceOf);
+  // the card itself shows nothing new per row
+  provenance?: string | null;
 }
 
-export default function TrackRow({ id, t, index, accentInk, editable, adjusting, replacing, fresh, incoming, was, href, justDragged, onSwap, jam, now, onOpenLink, onClearNow }: TrackRowProps) {
+export default function TrackRow({ id, t, index, accentInk, editable, adjusting, replacing, fresh, incoming, was, href, justDragged, onSwap, jam, now, onOpenLink, onClearNow, traced = false, onTrace, provenance = null }: TrackRowProps) {
+  const descId = useId();
+  // Display titles (displayTitle.ts): release furniture like "- Remastered
+  // 2013" goes, Spotify's own title stays in the tooltip, the href and
+  // everything sent anywhere. A jam row keeps jamLinks' cleanTitle.
+  const shown = jam ? cleanTitle(t.title) : displayTitle(t.title, t.artist);
+  const nameOf = (s: { artist: string; title: string }) => (jam ? cleanTitle(s.title) : displayTitle(s.title, s.artist));
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
     useSortable({ id, disabled: !editable || adjusting });
 
@@ -83,7 +99,7 @@ export default function TrackRow({ id, t, index, accentInk, editable, adjusting,
           ? "Swap this song for a different one that fits the set"
           : "Replace this song with a different one that fits the mixtape"
       }
-      aria-label={`Replace track ${index + 1}, ${t.artist} — ${t.title}, with a different song`}
+      aria-label={`Replace track ${index + 1}, ${t.artist} — ${shown}, with a different song`}
       // keep the button out of the row's drag-activation path —
       // each sensor listens on its own start event
       onPointerDown={(e) => e.stopPropagation()}
@@ -101,7 +117,7 @@ export default function TrackRow({ id, t, index, accentInk, editable, adjusting,
     </button>
   );
 
-  const title = jam ? cleanTitle(t.title) : t.title;
+  const title = shown;
 
   // The row a refine is replacing, said on the row: the old song fades as a
   // replace's does, and one line names what is coming in, so the card and
@@ -114,7 +130,7 @@ export default function TrackRow({ id, t, index, accentInk, editable, adjusting,
   // chatter on top of it.
   const incomingLine = incoming && (
     <div className="track-incoming" aria-hidden>
-      being replaced → {incoming.artist} — {jam ? cleanTitle(incoming.title) : incoming.title}
+      being replaced → {incoming.artist} — {nameOf(incoming)}
     </div>
   );
 
@@ -138,8 +154,13 @@ export default function TrackRow({ id, t, index, accentInk, editable, adjusting,
         // line lands; then it is marked like every other incoming row
         (replacing && !incoming ? " replacing" : "") +
         (incoming ? " incoming" : "") +
-        (now === "now" ? " jam-now" : "")
+        (now === "now" ? " jam-now" : "") +
+        (traced ? " is-traced" : "")
       }
+      onPointerEnter={onTrace ? () => onTrace(true) : undefined}
+      onPointerLeave={onTrace ? () => onTrace(false) : undefined}
+      onFocus={onTrace ? () => onTrace(true) : undefined}
+      onBlur={onTrace ? () => onTrace(false) : undefined}
       aria-current={now === "now" ? "true" : undefined}
       style={{
         transform: CSS.Transform.toString(transform),
@@ -231,13 +252,20 @@ export default function TrackRow({ id, t, index, accentInk, editable, adjusting,
               // up") come along from its `attributes`: its role="button" and
               // aria-roledescription="sortable" would have hidden that this
               // is a link, and a link is focusable on its own.
-              aria-describedby={editable ? attributes["aria-describedby"] : undefined}
-              aria-label={`${t.artist} — ${t.title}${
+              // dnd-kit's pickup instructions first, then where the song came
+              // from and what "unverified" means — appended, never replacing
+              aria-describedby={
+                [editable ? attributes["aria-describedby"] : null, provenance || !t.resolved ? descId : null]
+                  .filter(Boolean)
+                  .join(" ") || undefined
+              }
+              aria-label={`${t.artist} — ${shown}${
                 t.resolved ? "" : ", unverified"
               }${fresh ? ", new" : ""} (opens Spotify)`}
+              title={listedAs(t.title, t.artist)}
               onClick={openSong}
             >
-              {t.artist} — {t.title}
+              {t.artist} — {shown}
             </a>
           )}
           {/* what the last refine changed, said on the row itself. In the
@@ -269,7 +297,7 @@ export default function TrackRow({ id, t, index, accentInk, editable, adjusting,
             what it was. Hidden while a refine is replacing the row again. */}
         {was && !incoming && (
           <div className="track-was">
-            was: {was.artist} — {jam ? cleanTitle(was.title) : was.title}
+            was: {was.artist} — {nameOf(was)}
           </div>
         )}
         {jam && incomingLine}
@@ -290,6 +318,13 @@ export default function TrackRow({ id, t, index, accentInk, editable, adjusting,
         {/* under the note, as podcast apps put an episode's actions: beside
             the title it squeezed a phone's song name onto three lines */}
         {!jam && (incomingLine || swapButton)}
+        {!jam && (provenance || !t.resolved) && (
+          <span id={descId} className="vh">
+            {[provenance ? `Where it came from: ${provenance}.` : null, t.resolved ? null : UNVERIFIED_HELP]
+              .filter(Boolean)
+              .join(" ")}
+          </span>
+        )}
       </div>
       {/* a jam card's links, resolved or not: search pages on the sites
           musicians use (jamLinks.ts), built from the curator's own artist

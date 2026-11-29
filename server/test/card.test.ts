@@ -6,12 +6,15 @@ import test from "node:test";
 import assert from "node:assert";
 import {
   accentInkFor,
+  cardTrackLabel,
+  refinedLine,
+  refinesBehind,
+  tracedKeys,
   changedTrackIds,
   foundOnSpotify,
   replacedSongs,
   positionsOf,
   reorderTracks,
-  runReceipt,
   sortableId,
   spotifySearchUrl,
   trackId,
@@ -19,6 +22,7 @@ import {
   verifiedCount,
 } from "../../client/src/card.ts";
 import type { MixCard, Track } from "../../client/src/types.ts";
+import { newRunLog, runLogReducer, type RunLog } from "../../client/src/runLog.ts";
 
 const t = (artist: string, title: string, resolved = true): Track => ({
   artist,
@@ -156,41 +160,56 @@ test("positionsOf follows the new songs through a reorder", () => {
   assert.deepStrictEqual(positionsOf(moved, []), []);
 });
 
-// The run receipt reports the generate run as it happened: no run, no
-// receipt; a reorder is still "this"; a refine turns it into "the first
-// version", whose counts stay the delivered card's.
-test("runReceipt: nothing to report without a run or without songs", () => {
-  const made = card([A, B]);
-  assert.strictEqual(runReceipt([], [], null, made), null); // a restored card
-  assert.strictEqual(runReceipt(["q"], [], made, made), null);
-  assert.strictEqual(runReceipt(["q"], [undefined, undefined], made, made), null);
-});
-
-test("runReceipt counts the run: searches and songs written", () => {
-  const made = card([A, t("x", "9", false), C]);
-  const log = [{ artist: "a", title: "1" }, undefined, { artist: "c", title: "3" }];
-  assert.deepStrictEqual(runReceipt(["q1", "q2"], log, made, made), {
-    refined: false,
-    searches: 2,
-    written: 2, // a sparse slot is not a song
-  });
-});
-
-test("runReceipt: a reorder is not a refine; a replaced song is", () => {
-  const made = card([A, B, C]);
-  const log = [A, B, C];
-  const moved = reorderTracks(made, sortableId(A, 0), sortableId(C, 2));
-  assert.strictEqual(runReceipt([], log, made, moved)!.refined, false);
-  const refined = card([A, D, C]);
-  const r = runReceipt([], log, made, refined)!;
-  assert.strictEqual(r.refined, true);
-  // still the first version's numbers
-  assert.strictEqual(r.written, 3);
-});
-
 test("foundOnSpotify says all, or how many of how many", () => {
   assert.strictEqual(foundOnSpotify([A, B, C]), "all 3 found on Spotify");
-  assert.strictEqual(foundOnSpotify([A, t("x", "9", false), C]), "2 of 3 found on Spotify");
+  assert.strictEqual(foundOnSpotify([A, t("x", "9", false), C]), "2 of 3 found on Spotify · the unverified one stays off the playlist");
+});
+
+// ── takes (2026-11-29) ──
+
+const log = (take: number, kind: RunLog["kind"], ask: string, extra: Partial<RunLog> = {}): RunLog => ({
+  ...newRunLog(kind, take, ask),
+  status: "done",
+  ...extra,
+});
+
+test("cardTrackLabel: the song's place now, in display titles; null once it is gone", () => {
+  const c = card([A, t("Jamiroquai", "Cosmic Girl - Remastered 2013"), C]);
+  assert.strictEqual(cardTrackLabel(c, trackId(c.tracks[1]!)), "02 Jamiroquai — Cosmic Girl");
+  assert.strictEqual(cardTrackLabel(c, "nope"), null);
+  assert.strictEqual(cardTrackLabel(null, trackId(A)), null);
+});
+
+test("tracedKeys: a song's own key, or what a search produced in its take", () => {
+  const one = runLogReducer(log(1, "make", "p", { sources: [
+    { index: 0, source: "search", from: [1, 3] },
+    { index: 1, source: "no-ref", from: [] },
+    { index: 2, source: "search", from: [3] },
+  ] }), { type: "keys", keys: ["k0", "k1", "k2"] });
+  assert.deepStrictEqual(tracedKeys([one], { kind: "search", take: 1, id: 3 }), ["k0", "k2"]);
+  assert.deepStrictEqual(tracedKeys([one], { kind: "search", take: 1, id: 2 }), []);
+  assert.deepStrictEqual(tracedKeys([one], { kind: "search", take: 2, id: 3 }), [], "another take's search");
+  assert.deepStrictEqual(tracedKeys([one], { kind: "track", key: "k1" }), ["k1"]);
+  assert.deepStrictEqual(tracedKeys([one], null), []);
+  assert.deepStrictEqual(tracedKeys([{ ...one, sources: null }], { kind: "search", take: 1, id: 3 }), [], "nothing before done");
+});
+
+test("refinesBehind follows the card's own chain: an undone take is off it", () => {
+  const runs = [log(1, "make", "p"), log(2, "refine", "less 80s"), log(3, "refine", "more brass"), log(4, "replace", "")];
+  // 1 → 2 → (undo) → 1 → 3 → 4 (a replace has no note)
+  const parents = { 2: 1, 3: 1, 4: 3 };
+  assert.deepStrictEqual(refinesBehind(runs, 4, parents), ["more brass"]);
+  assert.deepStrictEqual(refinesBehind(runs, 2, parents), ["less 80s"]);
+  assert.deepStrictEqual(refinesBehind(runs, 1, parents), []);
+  // a take dropped from storage just ends the chain's notes
+  assert.deepStrictEqual(refinesBehind(runs.slice(2), 3, parents), ["more brass"]);
+});
+
+test("refinedLine: one note bare, two quoted, more counted", () => {
+  assert.strictEqual(refinedLine([]), null);
+  assert.strictEqual(refinedLine(["more instrumental"]), "more instrumental");
+  assert.strictEqual(refinedLine(["a", "b"]), "“a”, then “b”");
+  assert.strictEqual(refinedLine(["a", "b", "c"]), "+1 earlier, “b”, then “c”");
 });
 
 test("replacedSongs pairs each new song with the one in its place, by the new song's identity", () => {

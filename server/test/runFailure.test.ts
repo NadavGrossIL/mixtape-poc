@@ -147,3 +147,34 @@ test("the quota message without the flag (an older server) is still the quota", 
   noteStreamError(acc, { message: "Spotify's daily limit for this app is used up." }, "x");
   assert.ok(streamFailure(acc) instanceof CapError);
 });
+
+// ── the server's code rides along (2026-11-29) ──
+
+test("a refusal's code is on the failure", () => {
+  assert.strictEqual(classifyRunFailure(responseFailure(429, { error: "x", code: "cap-refine" }, "f"), true).code, "cap-refine");
+  assert.strictEqual(classifyRunFailure(responseFailure(401, { error: "locked", code: "locked" }, "f"), true).code, "locked");
+  const invalid = classifyRunFailure(responseFailure(400, { error: "too long" }, "f"), true);
+  assert.ok(invalid.kind === "plain");
+  assert.strictEqual(invalid.code, "invalid");
+});
+
+test("a stream error's code and detail are on the failure; its message never becomes the detail", () => {
+  const acc = noStreamErrors();
+  noteStreamError(acc, { message: "Generation failed.", code: "deadline" }, "x");
+  const f = classifyRunFailure(streamFailure(acc), true);
+  assert.ok(f.kind === "fault");
+  assert.strictEqual(f.code, "deadline");
+  assert.strictEqual(f.detail, null);
+  const owner = noStreamErrors();
+  noteStreamError(owner, { message: "busy", outage: true, code: "curator-busy", detail: "529" }, "x");
+  const g = classifyRunFailure(streamFailure(owner), true);
+  assert.ok(g.kind === "plain");
+  assert.deepStrictEqual([g.code, g.detail], ["curator-busy", "529"]);
+});
+
+test("the quota is a cap with code quota", () => {
+  const acc = noStreamErrors();
+  noteStreamError(acc, { message: "q", quota: true, code: "quota" }, "x");
+  const f = classifyRunFailure(streamFailure(acc), true);
+  assert.deepStrictEqual([f.kind, f.kind === "aborted" ? null : f.code], ["cap", "quota"]);
+});

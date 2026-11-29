@@ -86,10 +86,12 @@ export default function PressedPanel({
         <SpotifyMark />
         OPEN IN SPOTIFY
       </a>
+      {/* plain text, not a Notice: it explains the button above, it isn't
+          an event (2026-11-29, spec §A.13) */}
       <div className="save-note pressed-note">
         {savedToLibrary
-          ? "Saved — it’s in your Spotify library."
-          : "Your playlist is ready. Open it and tap + to add it to your library."}
+          ? "✓ Saved — it’s in your Spotify library."
+          : "✓ Saved as a public playlist — open it and tap + to keep it."}
       </div>
       {/* share sits right under open, as a full-width button: it was a
           small ghost button and people didn't find it. It sends the

@@ -62,13 +62,26 @@ const CHATTER = {
     "splicing in a replacement…",
     "keeping what worked…",
     "checking the segue…",
-    "re-dubbing side B…",
+    "re-dubbing side A…", // the card has only a side A (2026-11-29)
   ],
 };
-type ChatterPool = keyof typeof CHATTER;
+export type ChatterPool = keyof typeof CHATTER;
 const CHATTER_MS = 2600;
 
-export default function StudioChatter({ pool: name, inline }: { pool: ChatterPool; inline?: boolean }) {
+// `variant` (2026-11-29): "aside" is the run panel's flavour line — a
+// <p class="run-aside">, Georgia italic, faint, under the status counts and
+// never inside a list of events, so it cannot be read as one (a design
+// panel took "re-dubbing side B…" in the refine log for a real step).
+// "inline" is the older log-line form; `inline` the boolean it replaced.
+export default function StudioChatter({
+  pool: name,
+  variant,
+  inline,
+}: {
+  pool: ChatterPool;
+  variant?: "inline" | "aside";
+  inline?: boolean;
+}) {
   const pool = CHATTER[name];
   const [line, setLine] = useState(pool[0]);
   useEffect(() => {
@@ -84,9 +97,16 @@ export default function StudioChatter({ pool: name, inline }: { pool: ChatterPoo
     return () => clearInterval(id);
   }, [pool]);
   // key on the text so the fade-in re-runs on every change
+  if (variant === "aside") {
+    return (
+      <p className="run-aside" aria-hidden key={line}>
+        {line}
+      </p>
+    );
+  }
   return (
     <div
-      className={"studio-chatter" + (inline ? " inline" : "")}
+      className={"studio-chatter" + (inline || variant === "inline" ? " inline" : "")}
       aria-hidden
       key={line}
     >

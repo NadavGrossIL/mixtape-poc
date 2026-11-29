@@ -59,5 +59,24 @@
   --fs-input: 16px; /* every text field: under 16px iOS zooms on focus */
   --fs-lg: 20px; /* the "booked" line, in the tagline's voice */
   --fs-xl: 23px; /* the tagline */
+  /* 2026-11-29, the run panel (design spec §0.4). 14px is the floor for
+     anything a person reads on the wall in the right column: the panel was
+     read on a shared screen, where 11–12px cream mono vanished. The paper
+     card keeps its own 11–13px print furniture; that is the card's art
+     direction, not helper copy. */
+  --fs-base: 14px;
+  /* placeholder ink: 4.1:1 on --shell-raised, visibly warmer and dimmer
+     than typed --ink-dim (≈6:1), so an example can't read as typed text */
+  --ink-placeholder: #e2b896;
+  /* the trace: every mark is one cream ink — identity is the lane, never hue */
+  --trace-mark: var(--accent);
+  --trace-span: color-mix(in srgb, var(--accent) 16%, transparent);
+  --trace-grid: color-mix(in srgb, var(--line) 45%, transparent);
+  --trace-now: var(--ink);
+  --trace-hi: var(--ink);
+  --panel-w: 420px;
+  --desk-card-w: 560px;
+  --desk-gap: 48px;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
 }

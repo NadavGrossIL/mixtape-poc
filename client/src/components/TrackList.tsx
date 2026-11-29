@@ -45,6 +45,9 @@ class GripTouchSensor extends TouchSensor {
   ];
 }
 
+// no rows traced (the share page, and no highlight)
+const NO_KEYS: readonly string[] = [];
+
 // The card's sortable track list: the drag sensors, the drop handler, the
 // click-after-drop guard, and putting focus back on a row a keyboard drop
 // moved. The reorder itself is App's (`onReorder`, with sortableIds); this
@@ -70,6 +73,9 @@ export default function TrackList({
   nextAt = -1,
   onOpenLink,
   onClearNow,
+  traced = NO_KEYS,
+  onTrace,
+  provenanceOf,
 }: {
   tracks: Track[];
   accentInk: string;
@@ -93,6 +99,12 @@ export default function TrackList({
   nextAt?: number;
   onOpenLink?: (i: number, t: Track) => void;
   onClearNow?: () => void;
+  // the run panel's linked hover (App's highlight, 2026-11-29): the rows to
+  // mark, a row's own hover (its key, or null on leave), and each song's
+  // provenance line for a screen reader. Inert on the share page.
+  traced?: readonly string[];
+  onTrace?: (key: string | null) => void;
+  provenanceOf?: (key: string, artist: string) => string | null;
 }) {
   // drag-to-reorder: with a mouse the whole row is the drag surface, active
   // after 8px (a click still opens Spotify); on touch only the grip drags
@@ -185,6 +197,9 @@ export default function TrackList({
               now={i === nowAt ? "now" : i === nextAt ? "next" : null}
               onOpenLink={() => onOpenLink?.(i, t)}
               onClearNow={onClearNow}
+              traced={traced.includes(trackId(t))}
+              onTrace={onTrace ? (on) => onTrace(on ? trackId(t) : null) : undefined}
+              provenance={provenanceOf?.(trackId(t), t.artist) ?? null}
             />
           ))}
         </ul>

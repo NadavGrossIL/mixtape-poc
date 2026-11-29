@@ -1,7 +1,8 @@
 import { useReducer } from "react";
 import { type MixCard, type SaveStreamEvent } from "../types";
-import { CapError, readSSE } from "../sse";
-import { saveRefusal } from "../failures";
+import { readSSE } from "../sse";
+import { isNetworkFailure } from "../failures";
+import { saveNotice, type SaveFailure } from "../messages";
 import { saveIdle, saveRun } from "../saveRun";
 import { track } from "../analytics";
 
@@ -32,15 +33,27 @@ export default function useSave({
     savedToLibrary: initialSavedToLibrary,
   });
 
+  // the one way a failure reaches the screen: worded by messages.ts, and
+  // announced once (Notice has no live role)
+  const fail = (f: SaveFailure) => {
+    const notice = saveNotice(f, { limited: true });
+    dispatch({ type: "failed", error: notice });
+    announce(notice.title + (notice.body ? " " + notice.body : ""));
+  };
+
   const save = async () => {
     if (!card || state.saving) return;
     const uris = card.tracks.filter((t) => t.resolved).map((t) => t.spotifyUri);
     if (!uris.length) {
-      dispatch({ type: "failed", error: { message: "No verified songs to save.", booked: false } });
+      fail({ kind: "no-verified" });
       return;
     }
     dispatch({ type: "started" });
     track("save_requested", { tracks: uris.length });
+    // whether the create request was sent: after it, a lost connection can't
+    // say whether a playlist exists (messages.ts words the two apart)
+    let created = false;
+    let streamFailure = null as Extract<SaveFailure, { kind: "failed" }> | null;
     try {
       const response = await fetch("/api/playlist", {
         method: "POST",
@@ -58,30 +71,62 @@ export default function useSave({
         body: JSON.stringify({ title: card.title, vibe: card.vibe, uris, card: { ...card, prompt: undefined } }),
       });
       if (!response.ok) {
-        const data: { error?: string } = await response.json().catch(() => ({}));
-        const refusal = saveRefusal(response.status, data.error);
-        if (refusal) throw new CapError(refusal);
-        throw new Error(data.error || "save failed");
+        const data: {
+          error?: string;
+          code?: "quota" | "spotify-auth" | "save-failed" | "cap-save";
+          playlist?: "none" | "discarded" | "exists";
+          playlistUrl?: string | null;
+        } = await response.json().catch(() => ({}));
+        if (response.status === 429 || data.code === "cap-save") {
+          track("save_failed", { capped: true });
+          fail({ kind: "cap" });
+          return;
+        }
+        track("save_failed", { capped: data.code === "quota" });
+        fail({
+          kind: "failed",
+          code: data.code,
+          playlist: data.playlist,
+          playlistUrl: data.playlistUrl,
+          message: data.error,
+          created: false,
+        });
+        return;
       }
       // widened initializers: the assignments happen inside the readSSE
       // callback, which TS's control-flow analysis can't see
       let url = null as string | null;
       let saved = false;
-      let streamError = null as string | null;
       await readSSE<SaveStreamEvent>(response, (event, data) => {
-        if (event === "creating") dispatch({ type: "stage", stage: "CREATING PLAYLIST…" });
-        else if (event === "adding") dispatch({ type: "stage", stage: `ADDING ${data?.count} SONGS…` });
+        if (event === "creating") {
+          created = true;
+          dispatch({ type: "stage", stage: "CREATING PLAYLIST…" });
+        } else if (event === "adding") dispatch({ type: "stage", stage: `ADDING ${data?.count} SONGS…` });
         else if (event === "done") {
           url = data?.playlistUrl ?? null;
           saved = Boolean(data?.saved);
-        } else if (event === "error") streamError = data?.message || "save failed";
+        } else if (event === "error") {
+          streamFailure = {
+            kind: "failed",
+            code: data?.code,
+            playlist: data?.playlist,
+            playlistUrl: data?.playlistUrl,
+            message: data?.message,
+            created,
+          };
+        }
       });
-      if (streamError) {
-        const refusal = saveRefusal(null, streamError);
-        if (refusal) throw new CapError(refusal);
-        throw new Error(streamError);
+      if (streamFailure) {
+        track("save_failed", { capped: streamFailure.code === "quota" });
+        fail(streamFailure);
+        return;
       }
-      if (!url) throw new Error("no playlist url");
+      // no `done` and no `error`: the stream was cut
+      if (!url) {
+        track("save_failed", { capped: false });
+        fail({ kind: "dropped", created });
+        return;
+      }
       announce(
         saved
           ? "Saved. The playlist is in your Spotify library."
@@ -92,20 +137,12 @@ export default function useSave({
       // remembered here so a guest who didn't tap + can find it again
       onSaved({ title: card.title, url });
     } catch (e) {
-      // a cap (today's saves, Spotify's daily quota) is the server's own
-      // line: "try again" is wrong advice until tomorrow. Anything else is a
-      // fault, and its text is for the log, not the visitor (failures.ts).
-      track("save_failed", { capped: e instanceof CapError });
-      if (e instanceof CapError) {
-        dispatch({ type: "failed", error: { message: e.message, booked: true } });
-        announce(e.message);
-      } else {
-        console.error(e);
-        dispatch({
-          type: "failed",
-          error: { message: "Couldn't save it to Spotify. Try again.", booked: false },
-        });
-      }
+      // the connection died (no `error` event could arrive), or a bug of
+      // ours; either way the visitor is told only what is known: whether
+      // the create request had been sent
+      track("save_failed", { capped: false });
+      if (!isNetworkFailure(e, navigator.onLine)) console.error(e);
+      fail({ kind: "dropped", created });
     } finally {
       dispatch({ type: "finished" });
     }

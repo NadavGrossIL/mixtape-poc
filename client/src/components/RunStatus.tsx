@@ -1,0 +1,115 @@
+import { type RefObject, useEffect, useState } from "react";
+import StudioChatter, { type ChatterPool } from "./StudioChatter";
+import { formatClock, formatSeconds } from "../runLog";
+
+// The run's status block (2026-11-29, design spec §A.1–A.2): what the curator
+// is doing (the headline: the phase only), how far it has got (the counts),
+// how long it has taken (the clock), and STOP on the same row — the control
+// sits on the line whose state it changes. The flavour line goes under the
+// counts in its own voice (Georgia italic, StudioChatter "aside"), so it can
+// never be read as an event.
+//
+// variant "panel": the run panel's block on a laptop — the 32px disc, a 20px
+// headline, the clock and STOP. variant "compact": one 15px line and the
+// aside, no disc, no STOP (the refine area, where REFINE itself turns into
+// STOP beside the input that started it).
+//
+// The clock is one clock (runLog.ts): floor(performance.now() − startedAt −
+// skew) while the run goes; the moment it ends the same element shows the
+// run's total in tenths ("25.4s") — the frozen clock is replaced, never shown
+// beside the total, so the two can't disagree.
+export interface RunStatusProps {
+  variant: "panel" | "compact";
+  headline: string; // "Searching Spotify" / refine: "Changing the songs"
+  counts: string; // "7 searches · 3 of 8 written" / refine: "2 changed"
+  startedAt: number | null; // performance.now() origin; null → no clock
+  skew: number; // from the RunLog; clock = floor(performance.now() − startedAt − skew)
+  frozenTotalMs?: number | null; // set at end: the clock element shows formatSeconds(total) instead
+  chatter: ChatterPool | null; // flavour aside under the counts; null → none
+  onStop?: () => void; // panel only
+  stopDisabled?: boolean;
+  headingRef?: RefObject<HTMLHeadingElement>; // panel: focused on run start
+  // the disc beside the headline (panel). Off for a jam run: the composer's
+  // area already shows the run is on.
+  disc?: boolean;
+  // STOP's accessible name; a refine's says what it stops
+  stopLabel?: string;
+}
+
+// ticks at 4 Hz so the second flips within a quarter of the true moment; the
+// text only changes once a second
+function useClock(startedAt: number | null, skew: number, frozen: boolean): number | null {
+  const [now, setNow] = useState(() => performance.now());
+  useEffect(() => {
+    if (startedAt === null || frozen) return;
+    setNow(performance.now());
+    const id = window.setInterval(() => setNow(performance.now()), 250);
+    return () => window.clearInterval(id);
+  }, [startedAt, frozen]);
+  if (startedAt === null) return null;
+  return Math.max(0, now - startedAt - skew);
+}
+
+export default function RunStatus({
+  variant,
+  headline,
+  counts,
+  startedAt,
+  skew,
+  frozenTotalMs = null,
+  chatter,
+  onStop,
+  stopDisabled = false,
+  headingRef,
+  disc = true,
+  stopLabel = "Stop making this mixtape",
+}: RunStatusProps) {
+  const frozen = frozenTotalMs !== null && frozenTotalMs !== undefined;
+  const elapsed = useClock(startedAt, skew, frozen);
+  const clock = frozen ? formatSeconds(frozenTotalMs) : elapsed === null ? null : formatClock(elapsed);
+
+  if (variant === "compact") {
+    return (
+      <div className="run-status run-status--compact">
+        <p className="run-status-line">
+          <span className="run-status-head">{headline}</span>
+          {counts && <span className="run-status-counts"> · {counts}</span>}
+          {clock && <span className="run-clock"> · {clock}</span>}
+        </p>
+        {chatter && <StudioChatter pool={chatter} variant="aside" />}
+      </div>
+    );
+  }
+
+  // the disc spins while the run goes and is removed (not frozen) when it ends
+  const showDisc = disc && !frozen;
+  return (
+    <div className={"run-status run-status--panel" + (disc ? " run-status--disc" : "")}>
+      <div className="run-status-row">
+        {showDisc && <span className="spinner-disc run-disc" aria-hidden />}
+        {disc && !showDisc && <span className="run-disc run-disc--done" aria-hidden />}
+        <h2 className="run-headline" tabIndex={-1} ref={headingRef}>
+          {headline}
+        </h2>
+        {clock && (
+          <span className="run-clock" aria-hidden>
+            {clock}
+          </span>
+        )}
+        {onStop && (
+          <button
+            type="button"
+            className="btn-press run-stop"
+            aria-label={stopLabel}
+            aria-disabled={stopDisabled ? "true" : undefined}
+            onClick={stopDisabled ? undefined : onStop}
+          >
+            STOP
+          </button>
+        )}
+      </div>
+      <p className="run-counts">{counts}</p>
+      {chatter && <StudioChatter pool={chatter} variant="aside" />}
+    </div>
+  );
+}

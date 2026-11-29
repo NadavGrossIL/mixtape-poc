@@ -1,8 +1,9 @@
-/* Loading: the spinning record and the rotating chatter line. The log
-   lines themselves are primitives (the refine flow shares them). Layer:
-   components. */
+/* The run's screen (GeneratingProgress): on a phone the spinning record,
+   the flavour line and the log; on a laptop the sleeve being filled in and
+   the run panel beside it (run-panel.css). The log lines themselves are
+   primitives (the refine flow shares them). Layer: components. */
 
-/* ── loading: spinning record ── */
+/* ── phone: the record, the flavour line, the log ── */
 .loading {
   /* equal space above and below the disc: margin-top matches the gap */
   margin-top: 32px;
@@ -14,24 +15,20 @@
   max-width: 560px;
 }
 
-/* the disc, its caption and the log. Below a laptop's width it has no box of
-   its own: its children are .loading's, as they were before it existed. */
+/* the disc, the panel and the log. Below a laptop's width it has no box of
+   its own: its children are .loading's. */
 .loading-desk {
   display: contents;
 }
 
-/* the sleeve being filled in, the headline, and the searches that stay
-   listed once songs land: a laptop's screen only (the desk block at the end) */
-.loading .sleeve,
-.desk-only {
-  display: none; /* .loading: the sleeve is a .card, which is display: flex */
+/* the sleeve being filled in: a laptop's screen only (the desk block) */
+.loading .sleeve {
+  display: none; /* the sleeve is a .card, which is display: flex */
 }
 
 /* the black groove colours below are deliberately NOT tokenized: a record
    is black on any wall. Only the centre label and rim follow --accent. */
 .spinner-disc {
-  /* 88px: at 56 it was a favicon above 450px of empty wall on a laptop, for
-     the whole wait. The gradient stops scale with it. */
   width: 88px;
   height: 88px;
   border-radius: 50%;
@@ -42,15 +39,19 @@
   border: 2px solid var(--accent);
 }
 
-/* the disc's caption: the chatter and how long this takes, centred under the
-   disc and apart from the log, which holds only what really happened */
-.loading-caption {
-  margin-top: -12px; /* it belongs to the disc, not to the log below */
+/* the flavour line above the log, the log under it: the line is the run's
+   voice (Georgia italic, run-panel.css .run-aside), never one of its rows */
+.run-phone {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
+  gap: 16px;
+  width: 100%;
+  margin-top: -12px; /* it belongs to the disc */
+}
+.run-phone .run-aside {
   text-align: center;
+  margin: 0;
 }
 
 /* narrower here than the refine log's 460px: these lines are short, and a
@@ -59,25 +60,36 @@
   max-width: 380px;
 }
 
-.loading-caption .studio-chatter {
-  font-size: var(--fs-sm);
-  margin-bottom: 0;
+/* the log's first line: the phase, its counts and the run's clock */
+.run-log-head {
+  color: var(--ink);
 }
-
-.loading-eta {
-  font-family: "Space Mono", monospace;
-  font-size: var(--fs-2xs);
-  color: var(--ink-faint);
+.run-log-clock {
+  color: var(--ink-dim);
+  white-space: nowrap;
 }
 
 /* one thing the curator looked up: quieter than a song line, which is the
-   result; this is the work */
+   result; this is the work. Every search is listed, the older ones quieter. */
 .log-search {
   color: var(--ink-dim);
 }
+.log-search--old {
+  color: var(--ink-faint);
+  opacity: 0.85;
+}
 
-/* the rotating chatter line: the first line of the generate and refine logs, in the
-   log's own type */
+/* the halted screen on a phone: the panel's Notice, composer and actions
+   above the log as it ended */
+.loading--halted {
+  align-items: stretch;
+}
+.loading--halted .run-phone {
+  margin-top: 0;
+  align-items: flex-start;
+}
+
+/* the rotating chatter line in its older, inline form (the refine log) */
 .studio-chatter {
   font-family: "Space Mono", monospace;
   font-size: var(--fs-xs);
@@ -97,83 +109,51 @@
 
 /* ── desk: on a laptop the wait is the card being made ──
    The same two columns as the result screen (card.css, "desk"): the sleeve
-   where the card will land, the curator's log where the controls will be.
+   where the card will land, the run panel where the controls will be.
    The sleeve is the card's own paper with ruled, numbered rows; each fills
    in when its song is written and gets its mark when Spotify confirms it. */
 @media (min-width: 1120px) {
   .loading--sleeve {
-    /* nothing above it in the flow while it shows (composer.css, "busy"):
-       it starts where .card-wrap--desk will, flush under the header */
+    /* nothing above it in the flow while it shows (composer.css): it starts
+       where .card-wrap--desk will, flush under the header */
     margin-top: 0;
     max-width: none;
     width: auto;
     display: grid;
-    grid-template-columns: 560px 420px;
-    column-gap: 48px;
+    grid-template-columns: var(--desk-card-w, 560px) var(--panel-w, 420px);
+    column-gap: var(--desk-gap, 48px);
     align-items: start;
   }
   .loading--sleeve .sleeve {
     display: flex;
   }
-  .loading--sleeve .desk-only {
-    display: inline;
-  }
-  .loading--sleeve div.desk-only {
-    display: block;
-  }
-  /* the sleeve shows the songs; the log keeps the searches */
-  .loading--sleeve .log-track {
-    display: none;
-  }
-  /* the log's lines the headline says (the stage and its counts), and a
-     log that holds nothing else yet */
-  .loading--sleeve .phone-only,
-  .loading--sleeve .progress-log--counts {
-    display: none;
-  }
-  /* no padding on top (2026-11-29): the disc starts level with the sleeve's
-     top edge, so the two columns read as one row */
-  .loading--sleeve .loading-desk {
+  .loading .loading-desk {
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
-    gap: 24px;
+    align-items: stretch;
+    gap: 0;
+    width: var(--panel-w, 420px);
   }
-  .loading--sleeve .loading-caption {
-    margin-top: -4px;
-    align-items: flex-start;
-    gap: 6px;
-    text-align: left;
+  /* the phone's disc and log: the panel says all of it here */
+  .loading .phone-disc,
+  .loading .run-phone {
+    display: none;
   }
-  /* the real step, first and in the card's type; sized to read on a
-     screen-share, where 12px mono does not */
-  .loading-headline {
-    font-family: "Space Grotesk", sans-serif;
-    font-size: var(--fs-input);
-    font-weight: 600;
-    line-height: 1.3;
-    color: var(--ink);
-    font-variant-numeric: tabular-nums;
+
+  /* a jam set has no sleeve: one centred column under the composer, which
+     keeps its own STOP; its written songs stay listed under the panel */
+  .loading--jam {
+    margin-top: 32px;
+    align-items: center;
   }
-  /* the run's clock, after the step: quieter than it, and in fixed-width
-     digits so the line never shifts as it ticks (2026-11-29) */
-  .loading-clock {
-    font-weight: 400;
-    color: var(--ink-dim);
-    white-space: nowrap;
-  }
-  /* under the headline the chatter is flavour: smaller and dimmer */
-  .loading--sleeve .loading-caption .studio-chatter {
-    font-size: var(--fs-xs);
-    color: var(--ink-dim);
-    min-height: 0;
-  }
-  .loading--sleeve .loading-eta {
-    font-size: var(--fs-xs);
-  }
-  .loading--sleeve .progress-log {
+  .loading--jam .run-jam-songs {
+    margin-top: 20px;
+    padding-top: 0;
     max-width: none;
-    font-size: var(--fs-sm);
+    font-size: var(--fs-base, 14px);
+  }
+  .loading--jam.loading--halted .loading-desk {
+    margin: 0 auto;
   }
 
   .sleeve .spine {
@@ -183,6 +163,15 @@
   .sleeve-title {
     color: var(--paper-dim);
     opacity: 0.55;
+  }
+  /* the prompt during the wait lives here, and only here: the one sleeve
+     line the visitor must read at screen-share distance (the finished
+     card's own prompt line keeps its 11px print size) */
+  .sleeve .prompt-line {
+    font-size: var(--fs-base, 14px);
+    font-style: italic;
+    line-height: 1.45;
+    color: var(--paper-dim);
   }
   .sleeve-rows {
     list-style: none;
@@ -196,6 +185,12 @@
     min-height: 46px;
     padding: 13px 6px 13px 0;
     border-top: 1px solid var(--paper-line);
+    transition: background 0.15s ease;
+  }
+  /* a search on the chart produced it, or its mark is the one pointed at */
+  .sleeve-row.is-traced {
+    background: var(--paper-hover);
+    box-shadow: inset 3px 0 0 var(--shell-raised);
   }
   .sleeve-num {
     font-family: "Space Mono", monospace;
@@ -204,6 +199,7 @@
     color: var(--paper-dim);
     opacity: 0.5;
     flex-shrink: 0;
+    padding-left: 6px;
   }
   .sleeve-row--in .sleeve-num {
     opacity: 1;
@@ -244,21 +240,31 @@
     letter-spacing: 1px;
     border-bottom: 1px dotted var(--paper-dim);
   }
+  /* halted: the rows never written keep their rule, dimmed, still */
+  .sleeve--halted .sleeve-row:not(.sleeve-row--in) {
+    opacity: 0.4;
+  }
 }
 
 @media (min-width: 1120px) and (prefers-reduced-motion: no-preference) {
-  /* the run's start: the sleeve deals in (it is a .card) and the column
-     beside it settles with it, so home → wait reads as one move */
-  .loading--sleeve .loading-desk {
+  /* the run's start without a view transition: the sleeve deals in (it is
+     a .card) and the panel beside it settles with it */
+  .loading .loading-desk {
     animation: lnfade 0.3s ease;
+  }
+  /* arrived by the view transition, which was its entrance */
+  .loading--moved .sleeve,
+  .loading--moved .loading-desk {
+    animation: none;
   }
   .sleeve-song,
   .sleeve-mark {
     animation: lnfade 0.45s ease;
   }
-  /* the next row to be written breathes, so the eye knows where to look */
-  .sleeve-row--in + .sleeve-row:not(.sleeve-row--in) .sleeve-blank,
-  .sleeve-row:first-child:not(.sleeve-row--in) .sleeve-blank {
+  /* the next row to be written breathes, so the eye knows where to look —
+     not on a halted sleeve, where nothing is coming */
+  .loading:not(.loading--halted) .sleeve-row--in + .sleeve-row:not(.sleeve-row--in) .sleeve-blank,
+  .loading:not(.loading--halted) .sleeve-row:first-child:not(.sleeve-row--in) .sleeve-blank {
     animation: sleeve-wait 1.2s ease-in-out infinite alternate;
   }
 }

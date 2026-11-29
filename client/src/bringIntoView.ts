@@ -1,4 +1,4 @@
-// Shared by ErrorAlert (a failure line that just landed) and PressedPanel
+// Shared by Notice (a failure line that just landed) and PressedPanel
 // (the OPEN IN SPOTIFY block a save just mounted).
 //
 // Scroll something that just mounted into view and move focus onto it, so

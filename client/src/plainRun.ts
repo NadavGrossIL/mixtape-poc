@@ -165,7 +165,9 @@ export function songOrigin(
 ): string | null {
   if (!track) return null;
   // "not on Spotify": the card's tag says the same words
-  const unverified = track.resolved === false ? "Not on Spotify — it couldn't confirm this song." : null;
+  // panel round 4: "Not on Spotify" beside "Spotify's 3rd result" read as a
+  // contradiction — say what failed, and no rank on an unconfirmed song
+  const unverified = track.resolved === false ? "Couldn't confirm this exact song on Spotify." : null;
   const w = Array.isArray(logs) ? writerOf(logs, key) : null;
   const src = w && Array.isArray(w.log.sources) ? (w.log.sources.find((s) => s?.index === w.index) ?? null) : null;
   let origin: string | null = null;
@@ -179,8 +181,13 @@ export function songOrigin(
       // a song Spotify then couldn't confirm was picked from those results,
       // never found (2026-11-29: the old wording implied a link)
       const lead = unverified ? "Picked from " : "";
-      if (q && rank !== null && rank >= 1 && Number.isInteger(rank)) origin = `${lead}Spotify's ${ordinal(rank)} result for ${quote(q)}`;
+      if (q && unverified) origin = `The agent picked it after searching ${quote(q)}`;
+      else if (q && rank !== null && rank >= 1 && Number.isInteger(rank)) origin = `${lead}Spotify's ${ordinal(rank)} result for ${quote(q)}`;
       else if (q) origin = `${unverified ? "Picked from" : "Found in"} the results for ${quote(q)}`;
+    } else if (w.log.kind !== "make" && (src.source === "earlier" || src.source === "no-ref")) {
+      // a refine's new song with no search of its own (panel round 4): the
+      // same words as its step's note
+      origin = "Picked without a new search";
     } else if (src.source === "earlier") {
       const where = w.log.kind === "make" ? "results it had already looked up" : "results from an earlier take";
       origin = `${unverified ? "Picked from" : "Found in"} ${where}`;
@@ -193,7 +200,10 @@ export function songOrigin(
           : "The search result it quoted didn't match — Spotify found the song on its own";
     }
     const take = fin(w.log.take);
-    if (origin && opts.numbered && take !== null && take !== opts.currentTake) origin = `Take ${take} · ${origin}`;
+    // a song an earlier take put there and this one kept (panel round 4)
+    if (origin && opts.numbered && take !== null && opts.currentTake !== undefined && take < opts.currentTake)
+      origin = `Kept from take ${take} · ${origin}`;
+    else if (origin && opts.numbered && take !== null && take !== opts.currentTake) origin = `Take ${take} · ${origin}`;
   }
   if (unverified) return origin ? `${unverified} ${origin}.` : unverified;
   return origin ? `${origin}.` : null;

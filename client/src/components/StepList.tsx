@@ -129,11 +129,16 @@ export default function StepList({
                   <span className="step-n" aria-hidden>
                     {s.n}
                   </span>
-                  <span className="step-text">{s.sentence}</span>
+                  <span className="step-text">
+                    {s.sentence}
+                    {s.note && <span className="step-q-note step-note">{s.note}</span>}
+                  </span>
                   <span className="step-ms">{s.running ? stepDuration(Math.max(s.ms, 1)) : stepDuration(s.ms)}</span>
                 </div>
                 <div className="step-track" aria-hidden>
-                  <span className="step-bar" style={{ left: pct(s.start), width: `max(6px, ${pct(s.ms)})` }} />
+                  <span className="step-bar" // at least 14px so a short Spotify step is a bar, not a fleck (panel
+                    // round 4), pulled left so it never runs past the lane
+                    style={{ left: `min(${pct(s.start)}, calc(100% - 14px))`, width: `max(14px, ${pct(s.ms)})` }} />
                 </div>
                 {qs.length > 0 && (
                   <ul className="step-qs">
@@ -173,7 +178,15 @@ export default function StepList({
                             <span className="step-q-songs">
                               <span className="sr-only">{nums.length === 1 ? "led to song" : "led to songs"} </span>
                               {nums.map((n, k) => (
-                                <span key={k} className="step-chip">
+                                // a hovered song fills only its own chip; a hovered
+                                // query fills all of them (panel round 4)
+                                <span
+                                  key={k}
+                                  className={
+                                    "step-chip" +
+                                    (linked?.writeIndex !== null && linked?.writeIndex !== undefined && q.songs[k] !== linked.writeIndex ? " is-other" : "")
+                                  }
+                                >
                                   {k > 0 && <span className="sr-only">, </span>}
                                   {n}
                                 </span>
@@ -202,7 +215,9 @@ export default function StepList({
         </ol>
       )}
       {halt && <p className="step-end">{halt.sentence}</p>}
-      {rows.length > 0 && (totals.thinking || totals.spotify) && (
+      {/* not while it runs (panel round 4): the counter is the one live
+          clock, and running sums beside it could only disagree with it */}
+      {!running && rows.length > 0 && (totals.thinking || totals.spotify) && (
         // the two tones, named once, as a two-row table: the figures line up
         // with the step durations above them
         <dl className="steps-foot">

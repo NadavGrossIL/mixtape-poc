@@ -1,5 +1,6 @@
 import { type CSSProperties, Fragment, useEffect, useRef } from "react";
 import TrackList from "./TrackList";
+import StudioChatter, { type ChatterPool } from "./StudioChatter";
 import useJamNow from "../hooks/useJamNow";
 import useWakeLock from "../hooks/useWakeLock";
 import { BRAND } from "../brand";
@@ -35,7 +36,11 @@ export default function MixtapeCard({
   traced,
   onTrace,
   provenanceOf,
+  chatter = null,
 }: {
+  // a running refine's joke line, as a margin note at the card's foot (a
+  // laptop; panel round 4: never beside the status)
+  chatter?: ChatterPool | null;
   card: MixCard;
   editable: boolean;
   adjusting: boolean;
@@ -247,6 +252,7 @@ export default function MixtapeCard({
           provenanceOf={provenanceOf}
         />
 
+        {chatter && <StudioChatter pool={chatter} variant="margin" />}
         <div className="card-footer">
           <span className="footer-brand">
             {BRAND} · {jam ? "JAM NIGHT" : "STEREO"}

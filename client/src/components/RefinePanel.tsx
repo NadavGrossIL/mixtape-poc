@@ -197,7 +197,8 @@ export function RefineLiveStatus({ refine }: { refine: Refine }) {
         startedAt={refine.startedAt}
         skew={refine.run?.skew ?? 0}
         frozenTotalMs={null}
-        chatter={refine.stage === "resolving" ? "resolving" : "rewinding"}
+        // the joke line sits on the card's foot (MixtapeCard), not here
+        chatter={null}
       />
     </div>
   );
@@ -284,7 +285,7 @@ export default function RefinePanel({
           /* the phone keeps its log lines — every line a real SSE event;
              the flavour line sits above, in its own voice */
           <div className="refine-phone">
-            <StudioChatter pool={stage === "resolving" ? "resolving" : "rewinding"} variant="aside" />
+            <StudioChatter pool={stage === "resolving" ? "resolving" : "rewinding"} variant="margin" />
             <div className="progress-log refine-log" aria-hidden>
               <div className="log-line refine-step">
                 {status.headline.toLowerCase()}

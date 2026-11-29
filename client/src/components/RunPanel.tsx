@@ -236,7 +236,9 @@ export default function RunPanel(props: RunPanelProps) {
             frozenTotalMs={log.totalMs}
             // the joke line goes once the run is done: it never shares a
             // frame with the card landing
-            chatter={stopDisabled ? null : status.chatter}
+            // the joke line is a margin note on the sleeve now (panel
+            // round 4): the status is the headline and the one real line
+            chatter={null}
             onStop={stopDisabled ? undefined : onStop}
             headingRef={headingRef}
             disc={disc}
@@ -244,32 +246,31 @@ export default function RunPanel(props: RunPanelProps) {
         )}
         {/* the session sheet: a second paper on the wall, the run's log */}
         <div className="sheet sheet--live">
-          <div className="sheet-head">
+          {/* closed, no title (panel round 4: the status was said three
+              times); open, the title and its counter */}
+          {hoodOpen && <div className="sheet-head">
             <h3 className="sheet-title">Being made</h3>
             {/* the clock, open only (the design brief: nowhere in the
                 closed view), in a tape counter's window */}
-            {hoodOpen && log && <Counter log={log} startedAt={startedAt ?? null} />}
-          </div>
+            {log && <Counter log={log} startedAt={startedAt ?? null} />}
+          </div>}
           {/* level 1: what it has looked up, the queries only, newest last,
               like someone flipping through records. Open, the step list
               below says it with its figures. Closed, it sits ABOVE the
               strip, which is then the sheet's foot (as on the folded card
               sheet) — under the strip it read as the strip's opened content */}
-          {!hoodOpen && (
+          {/* before the first search the closed sheet is just the band */}
+          {!hoodOpen && lookedUp.length > 0 && (
             <section className="run-plain run-lookups">
               <h4 className="run-lookups-label">Searched Spotify for</h4>
-              {lookedUp.length ? (
-                // column-reverse keeps the newest in view as the list grows
-                <div className={"run-lookups-box" + (lookedUp.length > LOOKUPS_SHOWN ? " is-long" : "")}>
-                  <ol className="run-lookups-list">
-                    {lookedUp.map((q, i) => (
-                      <li key={i}>{q}</li>
-                    ))}
-                  </ol>
-                </div>
-              ) : (
-                <p className="run-lookups-none">Nothing yet: searches will show here</p>
-              )}
+              {/* column-reverse keeps the newest in view as the list grows */}
+              <div className={"run-lookups-box" + (lookedUp.length > LOOKUPS_SHOWN ? " is-long" : "")}>
+                <ol className="run-lookups-list">
+                  {lookedUp.map((q, i) => (
+                    <li key={i}>{q}</li>
+                  ))}
+                </ol>
+              </div>
             </section>
           )}
           {toggle("wait")}
@@ -365,6 +366,7 @@ export default function RunPanel(props: RunPanelProps) {
               >
                 <span className={"run-dot" + (onCard ? "" : " run-dot--off")} aria-hidden />
                 <span className="run-take-line">Take {r.take}</span>
+                {undoneTakes.includes(r.take) && <span className="run-take-undone"> undone</span>}
               </button>
             );
           })}

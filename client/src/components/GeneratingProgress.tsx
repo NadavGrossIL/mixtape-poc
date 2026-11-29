@@ -162,7 +162,10 @@ export default function GeneratingProgress({
   // ── the sleeve ──
   // one word for every halt but a timeout (2026-11-29): the Notice beside
   // it says why, so "STOPPED BY AN ERROR" framed the same event twice
-  const spine = halted ? (halted.kind !== "stopped" && halted.cause === "deadline" ? "TIMED OUT" : "STOPPED") : SLEEVE[phase].spine;
+  // FAILED is not STOPPED (panel round 4): a stop is the visitor's, a
+  // failure ours; TIMED OUT stays its own word
+  const failed = halted && halted.kind !== "stopped";
+  const spine = halted ? (failed ? (halted.cause === "deadline" ? "TIMED OUT" : "FAILED") : "STOPPED") : SLEEVE[phase].spine;
   const eyebrow = halted ? `${written} OF ${rows} WRITTEN · NOT SAVED` : SLEEVE[phase].eyebrow;
   // rows a search on the chart produced (once `done` names them)
   const traced =
@@ -172,7 +175,7 @@ export default function GeneratingProgress({
   const sleeveEl = sleeve && (
     /* aria-hidden: the live region narrates the milestones, and every fact
        here is also in the run panel beside it */
-    <div className={"card sleeve" + (halted ? " sleeve--halted" : "")} aria-hidden>
+    <div className={"card sleeve" + (halted ? " sleeve--halted" : "") + (failed ? " sleeve--failed" : "")} aria-hidden>
       <div className="spine">
         <span className="spine-text">{spine}</span>
       </div>
@@ -243,6 +246,9 @@ export default function GeneratingProgress({
             );
           })}
         </ol>
+        {/* the joke line, as a margin note on the paper: decoration, never
+            beside the status (panel round 4: it read as agent activity) */}
+        {!halted && <StudioChatter pool={pool} variant="margin" />}
       </div>
     </div>
   );
@@ -253,7 +259,7 @@ export default function GeneratingProgress({
   const lineText = phoneLogLine(progress);
   const phoneLog = (
     <div className="run-phone">
-      {!halted && <StudioChatter pool={pool} variant="aside" />}
+      {!halted && <StudioChatter pool={pool} variant="margin" />}
       <div className="progress-log run-log" aria-hidden>
         <div className="log-line run-log-head">
           {/* no clock (2026-11-29, the owner): the line says it is working */}

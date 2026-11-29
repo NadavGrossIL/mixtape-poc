@@ -500,6 +500,7 @@ export default function App() {
               card={card}
               editable={editable}
               adjusting={refine.adjusting}
+              chatter={refine.adjusting ? (refine.stage === "resolving" ? "resolving" : "rewinding") : null}
               swapping={refine.swapping}
               // only while the card can still be changed: on a saved
               // card "new" explains nothing

@@ -84,6 +84,14 @@ const GENERATE_BY_CODE: ByCode = {
   failed: { title: "Something broke on our side.", body: "Try again — it starts a new run." },
 };
 
+// a failed run's cause in the Notice's own words, for the step list's halt
+// row (panel round 4: "an error" under a headline blaming load read as two
+// stories); the generic title when the cause is unknown
+export function failureTitle(code: string | null | undefined, refine = false): string {
+  const t = lookup(refine ? REFINE_BY_CODE : GENERATE_BY_CODE, code ?? undefined) ?? GENERATE_BY_CODE.failed;
+  return t.title.replace(/\.$/, "");
+}
+
 // the refine/replace versions: every body says once that the card is unchanged
 const REFINE_BY_CODE: ByCode = {
   locked: GENERATE_BY_CODE.locked,

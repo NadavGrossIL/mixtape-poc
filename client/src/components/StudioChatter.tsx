@@ -79,7 +79,10 @@ export default function StudioChatter({
   inline,
 }: {
   pool: ChatterPool;
-  variant?: "inline" | "aside";
+  // "margin" (2026-11-30, panel round 4): a margin note on the paper —
+  // "♪ arguing about the opener…" at the sleeve's or card's foot, in the
+  // card's serif italic, never beside the status (it read as agent activity)
+  variant?: "inline" | "aside" | "margin";
   inline?: boolean;
 }) {
   const pool = CHATTER[name];
@@ -97,6 +100,13 @@ export default function StudioChatter({
     return () => clearInterval(id);
   }, [pool]);
   // key on the text so the fade-in re-runs on every change
+  if (variant === "margin") {
+    return (
+      <p className="margin-note" aria-hidden key={line}>
+        <span className="margin-note-mark">♪</span> {line}
+      </p>
+    );
+  }
   if (variant === "aside") {
     return (
       <p className="run-aside" aria-hidden key={line}>

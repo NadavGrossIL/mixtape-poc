@@ -18,6 +18,7 @@
 // row says "call N", "round", "queued", "summed" or "asked":
 // server/test/runSteps.test.ts feeds it some.
 
+import { failureTitle } from "./messages.ts";
 import {
   type LoggedCall,
   type LoggedSearch,
@@ -60,6 +61,9 @@ export interface Step {
   running: boolean;
   queries: StepQuery[];
   writes: number[]; // write indices this step wrote (a card-row hover lights it)
+  // what came of it, on its own italic line under the sentence (2026-11-30,
+  // panel round 4: never ", already looked up" in the sentence itself)
+  note?: string | null;
 }
 
 export interface StepList {
@@ -95,11 +99,12 @@ export function stepDuration(ms: unknown): string {
 }
 
 // the halt row, in the sleeve's spine and the Notice's words
-export function haltSentence(log: Pick<RunLog, "status" | "cause">, at: number): string | null {
+export function haltSentence(log: Pick<RunLog, "status" | "cause"> & { kind?: RunLog["kind"] }, at: number): string | null {
   const when = stepDuration(at);
   const at_ = when ? ` at ${when}` : "";
   if (log.status === "stopped") return `Stopped by you${at_}`;
-  if (log.status === "failed") return log.cause === "deadline" ? `Timed out${at_}` : `Stopped by an error${at_}`;
+  if (log.status === "failed")
+    return log.cause === "deadline" ? `Timed out${at_}` : `Failed${at_} — ${failureTitle(log.cause, log.kind !== undefined && log.kind !== "make")}`;
   return null;
 }
 
@@ -137,8 +142,10 @@ function queryOf(log: RunLog, s: LoggedSearch, running: boolean): StepQuery {
   else if (s.outcome === "failed" || s.outcome === "quota") note = "Spotify didn't answer";
   else if (s.doneAt === null) note = running ? null : "Spotify didn't answer";
   else if (fin(s.count) === 0) note = "0 results";
-  else if (log.sources && !songs.length) note = s.cached ? "already looked up · not used" : "not used";
-  else if (s.cached) note = "already looked up";
+  // a reused answer is still a search the agent asked for (panel round 4:
+  // "already looked up" beside "4 searches" read as one not being a search)
+  else if (log.sources && !songs.length) note = s.cached ? "searched before — answer reused · not used" : "not used";
+  else if (s.cached) note = "searched before — answer reused";
   const strangers = songs.flatMap((index) => {
     const artist = text(arr<RunLog["writes"][number]>(log.writes).find((w) => w?.index === index)?.artist);
     // "The xx" has no word of 3+ letters for `mentions`; namesArtist reads it
@@ -250,7 +257,18 @@ export function runSteps(log: RunLog | null | undefined, now?: number, opts: { p
     const first = i === 0;
     const running = open && live;
     const sentence = thinkSentence({ log: safe, kind, first, open, running, failed: c.failed === true, isWriter, isLastWriter, asked, wrote: wrote.length, hasWrites: mine.length > 0 });
-    step({ key: `think-${c.n}`, tone: "think", sentence, start: c.at, endAt: cEnd, running, queries: [], writes: isWriter ? wrote : [] });
+    // a refine's new songs with no search of their own, said on the step
+    // that wrote them, in the row's own words (panel round 4)
+    let note: string | null = null;
+    if (kind !== "make" && isLastWriter && !running && Array.isArray(safe.sources)) {
+      const fresh = writes.map((w) => w.index).filter((ix) => safe.changed.includes(ix));
+      const bare = fresh.filter((ix) => {
+        const src = arr<NonNullable<RunLog["sources"]>[number]>(safe.sources).find((x) => x?.index === ix);
+        return src && (src.source === "earlier" || src.source === "no-ref");
+      }).length;
+      if (bare) note = `Picked ${plural(bare, "song", "songs")} without a new search`;
+    }
+    step({ key: `think-${c.n}`, tone: "think", sentence, start: c.at, endAt: cEnd, running, queries: [], writes: isWriter ? wrote : [], note });
     pushBatch(i);
   });
 
@@ -276,8 +294,8 @@ export function runSteps(log: RunLog | null | undefined, now?: number, opts: { p
     // answered at once from what was already looked up: no duration to show
     // (stepDuration prints none), so the sentence says why
     // (one check with no start mark has no span to judge, so it says nothing)
-    if (!running && n > 0 && (checkAt !== null || n > 1) && lastAt - startAt < 1) sentence += ", already looked up";
-    step({ key: "check", tone: "spotify", sentence, start: startAt, endAt: running ? end : lastAt, running, queries: [], writes: [] });
+    const reused = !running && n > 0 && (checkAt !== null || n > 1) && lastAt - startAt < 1;
+    step({ key: "check", tone: "spotify", sentence, start: startAt, endAt: running ? end : lastAt, running, queries: [], writes: [], note: reused ? "searched before — answers reused" : null });
   }
 
   // in the order things began; numbered after

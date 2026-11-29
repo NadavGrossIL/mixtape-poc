@@ -143,15 +143,15 @@ test("a hovered song says where it came from in one plain line", () => {
   // an unverified song says so, and is "picked", never "found"
   assert.strictEqual(
     songOrigin([run], "k0", { resolved: false }),
-    "Not on Spotify — it couldn't confirm this song. Picked from Spotify's 6th result for “pink moon era folk”."
+    "Couldn't confirm this exact song on Spotify. The agent picked it after searching “pink moon era folk”." // no rank on an unconfirmed song
   );
   // no record at all: only what the card itself knows
-  assert.strictEqual(songOrigin([], "k0", { resolved: false }), "Not on Spotify — it couldn't confirm this song.");
+  assert.strictEqual(songOrigin([], "k0", { resolved: false }), "Couldn't confirm this exact song on Spotify.");
   assert.strictEqual(songOrigin([], "k0", { resolved: true }), null);
   // an older take's song, with several takes, says which take
   assert.strictEqual(
     songOrigin([run], "k0", { resolved: true }, { numbered: true, currentTake: 2 }),
-    "Take 1 · Spotify's 6th result for “pink moon era folk”."
+    "Kept from take 1 · Spotify's 6th result for “pink moon era folk”."
   );
 });
 
@@ -182,7 +182,7 @@ test("a result's place in words: top, then 2nd, 3rd, 4th, and the teens", () => 
   // an unverified song from that result is "picked", never "found" or a bare claim
   assert.strictEqual(
     songOrigin([run], "k0", { resolved: false }),
-    "Not on Spotify — it couldn't confirm this song. Picked from Spotify's top result for “pink moon era folk”."
+    "Couldn't confirm this exact song on Spotify. The agent picked it after searching “pink moon era folk”."
   );
 });
 
@@ -196,4 +196,14 @@ test("the sheet's summary for a take says what that take did", () => {
   assert.strictEqual(takeSummary(ended("refine", "x", [0]), { undone: true }), "Swapped 1 song for “x” in 12s. Undone.");
   assert.strictEqual(takeSummary({ ...ended("make", "rain", []), status: "running" } as RunLog), null);
   assert.strictEqual(takeSummary(null), null);
+});
+
+test("a refine accounts for every song: kept ones keep their credit, new unsearched ones say so", () => {
+  const make = { ...newRunLog("make", 1, "rain"), status: "done" as const, searches: [{ id: 1, query: "Nick Drake", at: 0, doneAt: 5 }] as RunLog["searches"],
+    writes: [{ index: 0, artist: "Nick Drake", title: "Pink Moon", at: 10 }, { index: 1, artist: "Low", title: "Words", at: 11 }],
+    trackKeys: ["a", "b"], sources: [{ index: 0, source: "search" as const, from: [1], hits: [{ id: 1, rank: 2, of: 10 }] }, { index: 1, source: "search" as const, from: [1] }] };
+  const refine = { ...newRunLog("refine", 2, "slower"), status: "done" as const, changed: [1],
+    writes: [{ index: 1, artist: "Grouper", title: "Heavy Water", at: 10 }], trackKeys: ["a", "c"], sources: [{ index: 1, source: "earlier" as const, from: [] }] };
+  assert.strictEqual(songOrigin([make, refine], "a", { resolved: true }, { numbered: true, currentTake: 2 }), "Kept from take 1 · Spotify's 2nd result for “Nick Drake”.");
+  assert.strictEqual(songOrigin([make, refine], "c", { resolved: true }, { numbered: true, currentTake: 2 }), "Picked without a new search.");
 });

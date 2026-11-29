@@ -80,7 +80,7 @@ test("a typical run: thinking rows by what each call did, searches batched betwe
   assert.strictEqual(l.steps.flatMap((s) => s.queries).length, done.searches.length);
   const q = l.steps[1]!.queries;
   assert.deepStrictEqual(q.map((x) => x.songs), [[0], [1], []]);
-  assert.deepStrictEqual(q.map((x) => x.note), [null, "already looked up", "not used"]);
+  assert.deepStrictEqual(q.map((x) => x.note), [null, "searched before — answer reused", "not used"]);
   // the writing step owns the songs, for a card-row hover
   assert.deepStrictEqual(l.steps[4]!.writes, [0, 1]);
   // totals reconcile with the rows shown
@@ -193,7 +193,9 @@ test("a halted run ends with when and why, in the spine's words; a cut-off call 
   assert.strictEqual(l.steps.at(-1)!.n, null);
   assert.strictEqual(l.steps.at(-1)!.tone, null);
   assert.strictEqual(runSteps(finish(cut, [], "failed", 11000, "deadline")).steps.at(-1)!.sentence, "Timed out at 11.0s");
-  assert.strictEqual(haltSentence({ status: "failed", cause: null }, 3000), "Stopped by an error at 3.0s");
+  // FAILED is not STOPPED, in the Notice's words (panel round 4)
+  assert.strictEqual(haltSentence({ status: "failed", cause: null }, 3000), "Failed at 3.0s — Something broke on our side");
+  assert.strictEqual(haltSentence({ status: "failed", cause: "curator-busy" }, 3000), "Failed at 3.0s — Too many people are making mixtapes right now");
   // a query Spotify never answered before the halt
   const pending = finish(play([{ type: "search", id: 1, query: "x", ...A(10) }]), [], "stopped", 900);
   assert.strictEqual(runSteps(pending).steps[0]!.queries[0]!.note, "Spotify didn't answer");
@@ -312,7 +314,9 @@ test("a check answered at once from what was already looked up says so, with no 
     { type: "check", index: 1, resolved: true, ...A(810) },
   ]);
   const check = runSteps(finish(log, [], "done", 820)).steps.find((s) => s.key === "check")!;
-  assert.strictEqual(check.sentence, "Checked every song on Spotify, already looked up");
+  // panel round 4: the sentence stays plain; what happened is its own line
+  assert.strictEqual(check.sentence, "Checked every song on Spotify");
+  assert.strictEqual(check.note, "searched before — answers reused");
   assert.strictEqual(stepDuration(check.ms), "");
   // a check that took time says nothing extra
   const typ = runSteps(finish(typical())).steps.find((s) => s.key === "check")!;

@@ -314,8 +314,8 @@
   .sheet .step--spotify .step-bar {
     background: repeating-linear-gradient(
       135deg,
-      var(--bar-spotify) 0 3px,
-      color-mix(in srgb, var(--bar-spotify) 45%, var(--sheet)) 3px 5px
+      var(--bar-spotify) 0 2.5px,
+      color-mix(in srgb, var(--bar-spotify) 25%, var(--sheet)) 2.5px 5px
     );
     box-shadow: inset 0 0 0 1px var(--bar-spotify);
   }
@@ -359,7 +359,7 @@
     background: var(--sheet-lit);
     box-shadow: inset 4px 0 0 var(--card-ink, var(--sheet-ink));
   }
-  .sheet .step-q.is-lit .step-chip {
+  .sheet .step-q.is-lit .step-chip:not(.is-other) {
     background: var(--card-ink, var(--sheet-ink));
     border-color: var(--card-ink, var(--sheet-ink));
     color: var(--paper);
@@ -417,8 +417,8 @@
   .sheet .steps-swatch--spotify {
     background: repeating-linear-gradient(
       135deg,
-      var(--bar-spotify) 0 3px,
-      color-mix(in srgb, var(--bar-spotify) 45%, var(--sheet)) 3px 5px
+      var(--bar-spotify) 0 2.5px,
+      color-mix(in srgb, var(--bar-spotify) 25%, var(--sheet)) 2.5px 5px
     );
     box-shadow: inset 0 0 0 1px var(--bar-spotify);
   }
@@ -479,9 +479,15 @@
     outline: 2px solid var(--accent-soft);
     outline-offset: 2px;
   }
-  .sheet .run-take--undone .run-take-line {
-    text-decoration: line-through;
-    text-decoration-thickness: 1.5px;
+  /* undone (panel round 4): dimmed and named, never struck through — the
+     outcome still offers to bring it back */
+  .sheet .run-take--undone {
+    opacity: 0.72;
+  }
+  .sheet .run-take-undone {
+    margin-left: 4px;
+    font-style: italic;
+    font-weight: 400;
   }
   /* the take on the card: a 6px dot in the card's ink */
   .sheet .run-dot {
@@ -501,5 +507,16 @@
     font-size: 16px;
     line-height: 24px;
     min-height: 24px;
+  }
+}
+
+/* the closed wait (panel round 4): no title — the lookups, or before the
+   first search the band alone, start at the sheet's top */
+@media (min-width: 1120px) {
+  .sheet--live > .run-lookups:first-child {
+    margin-top: 0;
+  }
+  .sheet--live > .sheet-strip:first-child {
+    margin-top: -20px;
   }
 }

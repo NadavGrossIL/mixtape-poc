@@ -269,3 +269,46 @@
   /* no breathing on the next blank row (2026-11-29): it said a song was
      about to arrive when it wasn't, and the left is meant to be still */
 }
+
+/* the joke line as a margin note on the paper (2026-11-30, panel round 4):
+   the sleeve's foot on the wait, the card's foot during a refine; the
+   card's serif italic with a leading ♪, decoration (aria-hidden) */
+.margin-note {
+  margin: 16px 0 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-style: italic;
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--sample-dim, var(--ink-faint));
+  animation: lnfade 240ms ease-out both;
+}
+.margin-note-mark {
+  font-style: normal;
+}
+.card:not(.sleeve) > .card-body > .margin-note {
+  margin: 12px 0 0;
+}
+@media (max-width: 1119.98px) {
+  /* a phone's refine keeps its line in the refine box */
+  .card:not(.sleeve) > .card-body > .margin-note {
+    display: none;
+  }
+}
+/* on the wall (a phone's wait and refine), the wall's faint ink */
+.run-phone .margin-note,
+.refine-phone .margin-note {
+  margin: 0;
+  text-align: center;
+  color: var(--ink-faint);
+}
+
+/* FAILED is not STOPPED (2026-11-30, panel round 4): a failure's spine is
+   the paper's black ink, ruled with a warning hatch, never the card's own
+   colour a visitor's stop keeps */
+.sleeve--failed .spine {
+  background: repeating-linear-gradient(-45deg, var(--paper-ink) 0 10px, #3a2414 10px 20px) !important;
+  mix-blend-mode: normal;
+}
+.sleeve--failed .spine-text {
+  color: var(--paper);
+}

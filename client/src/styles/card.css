@@ -1291,3 +1291,56 @@
   color: var(--ink-dim);
   padding: 32px 16px;
 }
+
+/* ── shared-screen legibility (2026-11-30, panel round 4): the card's
+   microtype — the eyebrow, "prompted:", the legend and "replace" — at 13px
+   and in --sample-dim (≈7.9:1 on the paper; --paper-dim was 3.74:1), and
+   "replace" a real small button, not a footnote ── */
+.card .eyebrow,
+.card .prompt-line,
+.card .card-legend {
+  font-size: var(--fs-sm);
+  color: var(--sample-dim);
+}
+.card .eyebrow {
+  letter-spacing: 1px;
+}
+.card .swap-btn {
+  padding: 0 10px;
+  border: 1px solid color-mix(in srgb, var(--sample-dim) 55%, transparent);
+  border-radius: 2px;
+  color: var(--sample-dim);
+  font-size: var(--fs-sm);
+}
+.card .swap-btn .swap-label {
+  font-size: var(--fs-sm);
+  letter-spacing: 0.3px;
+}
+.card .swap-btn:hover {
+  color: var(--paper-ink);
+  border-color: var(--paper-ink);
+}
+@media (min-width: 521px) {
+  .card .swap-btn {
+    height: 28px;
+    margin-top: 8px;
+  }
+  .card .swap-btn::after {
+    inset: -4px;
+  }
+}
+
+/* panel round 4: a disabled Save during a refine reads as paused, not
+   faded out — a flat, dimmer accent with the label at full ink (≈8:1), and
+   the refine placeholder on the bare wall at --ink-faint (4.63:1; the old
+   --ink-placeholder was 3.1:1 there) */
+.press-cta:disabled {
+  opacity: 1;
+  background: color-mix(in srgb, var(--accent) 55%, var(--shell));
+  color: var(--accent-label);
+  box-shadow: none;
+}
+.card-side .refine-input::placeholder {
+  color: var(--ink-faint);
+  opacity: 1;
+}

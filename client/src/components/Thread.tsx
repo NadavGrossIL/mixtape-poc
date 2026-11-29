@@ -104,14 +104,26 @@ export default function Thread({ log, highlight, hoodOpen }: Props) {
     if (pairs.length) setRoll({ pairs, at: Infinity });
   }, [log, hoodOpen]);
 
-  // a hover ends the roll call; so does closing the section
+  // a hover ends the roll call; so does closing the section. Only a hover
+  // that changes once the roll call has started: the pointer resting on the
+  // open wait sheet (where the visitor clicked "How it was made") lights a
+  // search there, and that highlight gains its songs the instant `done`
+  // names them — it cancelled every roll call in a real run before the card
+  // had even landed (2026-11-30, diagnosed with r9.mjs livelike: no roll
+  // with the mouse left on the sheet, a roll with it moved away).
   const hover = hoodOpen ? hoverPairs(log, highlight) : [];
+  const hoverKey = hover.map((p) => `${p.key}:${p.id}`).join(",");
   useEffect(() => {
-    if (hover.length || !hoodOpen) setRoll(null);
-  }, [hover.length, hoodOpen]);
+    if (!hoodOpen) setRoll(null);
+  }, [hoodOpen]);
+  useEffect(() => {
+    if (hoverKey) setRoll((r) => (r && r.at !== Infinity ? null : r));
+  }, [hoverKey]);
 
   // what is drawn now, measured every frame while anything is
-  const want: ThreadPair[] = hover.length ? hover : roll ? roll.pairs : [];
+  // a roll call running wins over a stale highlight; a new hover ends it (above)
+  const rollLive = roll && roll.at !== Infinity;
+  const want: ThreadPair[] = rollLive ? roll.pairs : hover.length ? hover : roll ? roll.pairs : [];
   // the roll call's one line now (-1 before it starts)
   const rollAt = roll ? Math.floor((now - roll.at) / STEP) : -1;
   const wantKey = want.map((p) => `${p.key}:${p.id}`).join(",");
@@ -135,7 +147,7 @@ export default function Thread({ log, highlight, hoodOpen }: Props) {
         setRoll(shown.length ? { pairs: shown, at: t + LAND } : null);
         return;
       }
-      if (roll && !hover.length && t > roll.at + roll.pairs.length * STEP) {
+      if (roll && t > roll.at + roll.pairs.length * STEP) {
         setRoll(null);
         return;
       }
@@ -148,7 +160,7 @@ export default function Thread({ log, highlight, hoodOpen }: Props) {
 
   if (!drawn.length) return null;
   const reduced = media(REDUCED);
-  const rolling = !hover.length && roll;
+  const rolling = rollLive ? roll : null;
   return (
     <svg
       className="thread"
@@ -175,7 +187,7 @@ export default function Thread({ log, highlight, hoodOpen }: Props) {
       </defs>
       {drawn.map((l, i) => {
         // the roll call: only its line now, in card order
-        if (rolling && roll.pairs.findIndex((p) => `${p.key}:${p.id}` === l.k) !== rollAt) return null;
+        if (rolling && rolling.pairs.findIndex((p) => `${p.key}:${p.id}` === l.k) !== rollAt) return null;
         const draw = reduced ? " is-static" : "";
         return (
           <g key={l.k} className={"thread-line" + draw} mask={l.fade ? `url(#thread-m-${i})` : undefined}>

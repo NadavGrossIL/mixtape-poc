@@ -146,7 +146,22 @@ export function adjustedShareCard(
   const { mode: _browsers, ...rest } = next;
   return {
     ...rest,
-    tracks: next.tracks.map((t, i) => (changed.has(i) ? t : parent.tracks[i]!)),
+    // An unchanged row is the parent's track with the same face as the row
+    // on screen, not the parent's track at that position: the trusted parent
+    // may be matched to a reshuffled card (trustedCards.ts matchingVersion),
+    // and copying by position then lost one song and doubled another
+    // (review 2026-11-29). Each parent track is used once; a row with no
+    // match falls back to the parent's track at that position, as before.
+    tracks: (() => {
+      const face = (t: ShareTrack) => JSON.stringify([t.artist, t.title, t.note, t.spotifyUri]);
+      const left = parent.tracks.map((t, i) => ({ t, i, f: face(t) }));
+      return next.tracks.map((t, i) => {
+        if (changed.has(i)) return t;
+        const at = left.findIndex((x) => x.f === face(t));
+        if (at < 0) return parent.tracks[i]!;
+        return left.splice(at, 1)[0]!.t;
+      });
+    })(),
     ...(parent.mode === "jam" ? { mode: "jam" as const } : {}),
   };
 }

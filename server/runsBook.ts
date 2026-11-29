@@ -369,7 +369,9 @@ function makeRunsBook({ dir, now = Date.now, model = "claude-sonnet-5", id }: Bo
   const file = path.join(dir, ".runs.json");
   let runs: RunRecord[] | null = null;
   let refusals: Refusal[] = [];
-  let rev = 1;
+  // seeded by the clock, not 1: after a restart a page holding the old
+  // process's rev could otherwise be told "unchanged" (review 2026-11-29)
+  let rev = Date.now();
   let pending: NodeJS.Timeout | null = null;
   let warned = false;
   let seq = 0;
@@ -399,8 +401,17 @@ function makeRunsBook({ dir, now = Date.now, model = "claude-sonnet-5", id }: Bo
           .map((x: Refusal) => ({ at: x.at, kind: x.kind === "refine" ? "refine" : "new", code: String(x.code).slice(0, 32) }))
           .slice(-MAX_REFUSALS);
       }
-    } catch {
-      // no file, or not ours: no history
+    } catch (err) {
+      // no file: no history. A file that is there but can't be read or
+      // parsed is set aside, not overwritten by the next flush (review
+      // 2026-11-29).
+      if ((err as { code?: string })?.code !== "ENOENT") {
+        try {
+          fs.renameSync(file, `${file}.bad`);
+        } catch {
+          // can't move it either: carry on in memory
+        }
+      }
     }
     return runs;
   }

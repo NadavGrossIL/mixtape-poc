@@ -10,7 +10,6 @@ import {
   toShareCard,
   adjustedShareCard,
   cardForPress,
-  makeTrustedCards,
   makeShares,
   withShareMeta,
   shareMeta,
@@ -80,17 +79,6 @@ test("cardForPress needs the verified tracks to be exactly the pressed uris", ()
   assert.equal(cardForPress(s, [uri(3), uri(1)]), null);
   assert.equal(cardForPress(s, [uri(1)]), null);
   assert.equal(cardForPress(undefined, [uri(1)]), null);
-});
-
-test("trusted cards are bounded, newest kept", () => {
-  const t = makeTrustedCards(2);
-  const s = toShareCard(card())!;
-  t.add("a", s);
-  t.add("b", s);
-  t.add("a", s); // refreshed
-  t.add("c", s);
-  t.add("d", null); // ignored
-  assert.ok(t.get("a") && t.get("c") && !t.get("b") && !t.get("d"));
 });
 
 test("shares persist per playlist and refuse ids that aren't Spotify's", () => {

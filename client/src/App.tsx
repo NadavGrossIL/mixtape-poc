@@ -203,7 +203,9 @@ export default function App() {
   const receipt = card ? runReceipt(gen.searches, gen.logTracks, madeCard, card) : null;
 
   return (
-    <div className="app">
+    // data-busy: a run is in flight. Styles use it to tuck the header and
+    // prompt box away on a laptop so the card's place never moves.
+    <div className="app" data-busy={gen.loading ? "" : undefined}>
       {/* screen-reader milestones: one line per stage, never per token */}
       <div className="vh" role="status" aria-live="polite">
         {announce}

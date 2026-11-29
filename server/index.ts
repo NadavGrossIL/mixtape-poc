@@ -27,16 +27,14 @@ import { playlistDescription, cleanVibe } from "./playlistDescription.ts";
 import { makeLatest, makeVouches } from "./latest.ts";
 import {
   makeShares,
-  makeTrustedCards,
   toShareCard,
   adjustedShareCard,
-  cardForPress,
   shareMeta,
   withShareMeta,
-  shareSetDecision,
   PLAYLIST_ID_RE,
   SET_ID_RE,
 } from "./shares.ts";
+import { makeTrustedCards, parentFor, pressedCard, sharedSet } from "./trustedCards.ts";
 import { makeGateThrottle } from "./gateThrottle.ts";
 import { drain } from "./drain.ts";
 import { makeOutageTracker } from "./outage.ts";
@@ -985,7 +983,10 @@ app.post("/api/share", sameOriginOnly, (req, res) => {
   if (typeof req.body?.title !== "string" || !uris) {
     return res.status(400).json({ error: "Missing title or valid track uris" });
   }
-  const decision = shareSetDecision(trustedCards.get(shelfKey(req.body.title, req.body?.vibe)), uris);
+  // `card`, optional: the card on screen, which only picks among the
+  // curator's versions (trustedCards.ts) — after an undone refine that kept
+  // the same tracks, the uris alone can't tell the two apart.
+  const decision = sharedSet(trustedCards.versions(shelfKey(req.body.title, req.body?.vibe)), uris, req.body?.card);
   if ("error" in decision) return res.status(decision.status).json({ error: decision.error });
   shares.record(decision.id, decision.card);
   console.log(`[shares] set shared → ${decision.id}`);
@@ -1322,13 +1323,13 @@ app.post("/api/adjust/stream", sameOriginOnly, async (req, res) => {
     }
     // The share page's copy is built from the trusted parent plus the tracks
     // rewritten just now — not from the tracks the browser sent (shares.ts).
+    // The parent is the version the browser holds, which after an undo is
+    // not the newest (trustedCards.ts); it is kept as the undo target.
+    const parent = parentFor(trustedCards.versions(shelfKey(card.title, card.vibe)), card);
     trustedCards.add(
       shelfKey(merged.title, merged.vibe),
-      adjustedShareCard(
-        trustedCards.get(shelfKey(card.title, card.vibe)),
-        merged,
-        new Set(diff.changes.map((c) => c.index))
-      )
+      adjustedShareCard(parent, merged, new Set(diff.changes.map((c) => c.index))),
+      parent
     );
     sseSend(res, "done", {
       card: merged,
@@ -1424,7 +1425,9 @@ app.post("/api/playlist", sameOriginOnly, async (req, res) => {
       if (curatedCards.has(shelfKey(title, req.body?.vibe))) {
         latest.record({ id, title: name, vibe: cleanVibe(req.body?.vibe) });
         // its share page, when the curator's copy lists exactly these tracks
-        const shared = cardForPress(trustedCards.get(shelfKey(title, req.body?.vibe)), uris);
+        // any kept version these uris fit, the body's optional `card` (the
+        // one on screen) tried first — same reason as POST /api/share
+        const shared = pressedCard(trustedCards.versions(shelfKey(title, req.body?.vibe)), uris, req.body?.card);
         if (shared) shares.record(id, { ...shared, title: name });
         else console.log(`[shares] ${id} has no page — no curator copy matches these tracks`);
       } else {

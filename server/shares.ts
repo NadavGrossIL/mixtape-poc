@@ -9,7 +9,9 @@
 // client sends is the sender's word. Hosting it at mixtape's own URL, with a
 // preview card in WhatsApp, would be a free defacement/phishing page. So:
 //
-//   - the generate route records the card it just curated (makeTrustedCards),
+//   - the generate route records the card it just curated (makeTrustedCards,
+//     trustedCards.ts — which keeps the last few versions of each card, so
+//     a browser that undoes a refine is still holding a trusted one),
 //   - the adjust route records the result built from the TRUSTED parent's
 //     tracks plus the ones the curator rewrote this turn — never from the
 //     tracks the browser sent back,
@@ -212,22 +214,8 @@ export function cardInOrder(card: ShareCard | undefined, uris: readonly string[]
   return { ...card, tracks };
 }
 
-// The curator's cards by the shelf key (title + vibe as pressed), in memory
-// and bounded like makeVouches in latest.ts: 500 cards of a few KB each.
-export const TRUSTED_MAX = 500;
-
-export function makeTrustedCards(max: number = TRUSTED_MAX) {
-  const cards = new Map<string, ShareCard>();
-  return {
-    add(key: string, card: ShareCard | null): void {
-      if (!card) return;
-      cards.delete(key); // re-adding moves it to the newest end
-      cards.set(key, card);
-      while (cards.size > max) cards.delete(cards.keys().next().value as string);
-    },
-    get: (key: string): ShareCard | undefined => cards.get(key),
-  };
-}
+// The curator's cards by the shelf key, a few versions each so an undone
+// refine is still recognised: trustedCards.ts.
 
 export function makeShares({ dir }: { dir: string }) {
   const folder = path.join(dir, "shares");

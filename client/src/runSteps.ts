@@ -49,6 +49,9 @@ export interface StepQuery {
   strangers: { index: number; artist: string; rank: number | null; of: number | null }[];
   pending: boolean; // still waiting on Spotify
   answered: boolean; // Spotify answered (live: before the songs are known)
+  // answered from the server's cache: a small "reused" chip on the row, not
+  // an italic line (panel round 5: the line repeated on five rows)
+  reused?: boolean;
 }
 
 export interface Step {
@@ -64,6 +67,7 @@ export interface Step {
   // what came of it, on its own italic line under the sentence (2026-11-30,
   // panel round 4: never ", already looked up" in the sentence itself)
   note?: string | null;
+  reused?: boolean; // the check answered from the cache: the "reused" chip
 }
 
 export interface StepList {
@@ -144,8 +148,7 @@ function queryOf(log: RunLog, s: LoggedSearch, running: boolean): StepQuery {
   else if (fin(s.count) === 0) note = "0 results";
   // a reused answer is still a search the agent asked for (panel round 4:
   // "already looked up" beside "4 searches" read as one not being a search)
-  else if (log.sources && !songs.length) note = s.cached ? "searched before — answer reused · not used" : "not used";
-  else if (s.cached) note = "searched before — answer reused";
+  else if (log.sources && !songs.length) note = "not used";
   const strangers = songs.flatMap((index) => {
     const artist = text(arr<RunLog["writes"][number]>(log.writes).find((w) => w?.index === index)?.artist);
     // "The xx" has no word of 3+ letters for `mentions`; namesArtist reads it
@@ -157,7 +160,8 @@ function queryOf(log: RunLog, s: LoggedSearch, running: boolean): StepQuery {
     const of = fin(hit?.of);
     return [{ index, artist, rank: rank !== null && rank >= 1 ? rank : null, of: of !== null && of >= 1 ? of : null }];
   });
-  return { id: s.id, query: q, note, songs, strangers, pending: running && s.doneAt === null && !s.outcome, answered };
+  const reused = answered && s.cached === true;
+  return { id: s.id, query: q, note, songs, strangers, pending: running && s.doneAt === null && !s.outcome, answered, reused };
 }
 
 // The steps of one run, on its own timeline. `now`: the run's clock
@@ -295,7 +299,7 @@ export function runSteps(log: RunLog | null | undefined, now?: number, opts: { p
     // (stepDuration prints none), so the sentence says why
     // (one check with no start mark has no span to judge, so it says nothing)
     const reused = !running && n > 0 && (checkAt !== null || n > 1) && lastAt - startAt < 1;
-    step({ key: "check", tone: "spotify", sentence, start: startAt, endAt: running ? end : lastAt, running, queries: [], writes: [], note: reused ? "searched before — answers reused" : null });
+    step({ key: "check", tone: "spotify", sentence, start: startAt, endAt: running ? end : lastAt, running, queries: [], writes: [], reused });
   }
 
   // in the order things began; numbered after

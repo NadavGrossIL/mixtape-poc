@@ -96,7 +96,12 @@ export default function Kpis({ s, snap, kind }: { s: BookSummary; snap: RunsSnap
       <Tile label="Success rate" id="rd-k-success">
         <p className="rd-kpi-value">
           {s.successRate === null ? "—" : fmtPct(s.successRate)}
-          <span className="rd-kpi-unit">gave a card</span>
+          <span className="rd-kpi-unit">returned a card</span>
+        </p>
+        {/* the second rate, from the same rows (panel round 5): a partial
+            card is a card, not a full one */}
+        <p className="rd-kpi-second">
+          <strong>{finished ? fmtPct((s.done - partial) / finished) : "—"}</strong> full cards (every song found)
         </p>
         {finished ? (
           <div className="rd-meter" aria-hidden="true">
@@ -105,10 +110,12 @@ export default function Kpis({ s, snap, kind }: { s: BookSummary; snap: RunsSnap
           </div>
         ) : null}
         <p className="rd-kpi-sub">
-          {s.done} of {finished} finished runs{partial ? `, ${partial} of them partial (◐ some songs not found)` : ""}.{" "}
+          {s.done} of {finished} finished runs{partial ? `, ${partial} of them partial (◐)` : ""}.{" "}
           {s.stopped ? `${plural(s.stopped, "run")} the visitor stopped not counted.` : "None stopped early."}
         </p>
-        <N n={finished} of="finished" />
+        {/* one count named one way (panel round 5): "finished" here leaves
+            out the visitor's stops; the Searches panel counts them in */}
+        <N n={finished} of={s.stopped ? `finished, not counting ${s.stopped} stopped` : "finished"} />
       </Tile>
 
       <Tile label="Time to card" id="rd-k-ttc">

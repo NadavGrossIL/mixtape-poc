@@ -99,3 +99,10 @@ test("the tilt: an edge point follows the card's rotation", () => {
   const l = edgePoint(500, 400, 480, 0, "left");
   assert.deepStrictEqual(l, { x: 260, y: 400 });
 });
+
+test("a faded end is labelled: which way, and the search's words or the row's number", async () => {
+  const { offLabel } = await import("../../client/src/thread.ts");
+  assert.strictEqual(offLabel("query", false, "Nick Drake"), "↓ “Nick Drake”");
+  assert.strictEqual(offLabel("query", true, "Iron and Wine Naked as We Came"), "↑ “Iron and Wine Nak…”");
+  assert.strictEqual(offLabel("row", true, "04"), "↑ 04");
+});

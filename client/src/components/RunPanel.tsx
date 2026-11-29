@@ -351,7 +351,11 @@ export default function RunPanel(props: RunPanelProps) {
         <div className={"run-takes" + (one ? " is-single" : "")} role="tablist" aria-label="Takes" ref={tabsRef} onKeyDown={onTabKey}>
           {runs.map((r) => {
             const selected = r.take === log.take;
-            const onCard = r.take === currentTake;
+            // the dot marks the take being made while a refine runs (panel
+            // round 5: it stayed on Take 1 while Take 2 ran), else the
+            // take on the card
+            const runningTake = runs.find((x) => x.status === "running")?.take;
+            const onCard = runningTake !== undefined ? r.take === runningTake : r.take === currentTake;
             const line = takeLine(r, { undone: undoneTakes.includes(r.take) });
             return (
               <button
@@ -361,7 +365,7 @@ export default function RunPanel(props: RunPanelProps) {
                 aria-selected={selected}
                 tabIndex={selected ? 0 : -1}
                 className={"run-take" + (undoneTakes.includes(r.take) ? " run-take--undone" : "")}
-                aria-label={`Show how it was made: ${line}${onCard ? (saved ? ", saved" : ", on the card") : ""}`}
+                aria-label={`Show how it was made: ${line}${onCard ? (runningTake !== undefined ? ", being made" : saved ? ", saved" : ", on the card") : ""}`}
                 onClick={() => onShowTake?.(r.take)}
               >
                 <span className={"run-dot" + (onCard ? "" : " run-dot--off")} aria-hidden />

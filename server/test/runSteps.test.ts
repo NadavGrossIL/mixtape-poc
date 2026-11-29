@@ -80,7 +80,9 @@ test("a typical run: thinking rows by what each call did, searches batched betwe
   assert.strictEqual(l.steps.flatMap((s) => s.queries).length, done.searches.length);
   const q = l.steps[1]!.queries;
   assert.deepStrictEqual(q.map((x) => x.songs), [[0], [1], []]);
-  assert.deepStrictEqual(q.map((x) => x.note), [null, "searched before — answer reused", "not used"]);
+  assert.deepStrictEqual(q.map((x) => x.note), [null, null, "not used"]);
+  // a reused answer is a chip, not a line (panel round 5)
+  assert.deepStrictEqual(q.map((x) => x.reused), [false, true, false]);
   // the writing step owns the songs, for a card-row hover
   assert.deepStrictEqual(l.steps[4]!.writes, [0, 1]);
   // totals reconcile with the rows shown
@@ -316,7 +318,7 @@ test("a check answered at once from what was already looked up says so, with no 
   const check = runSteps(finish(log, [], "done", 820)).steps.find((s) => s.key === "check")!;
   // panel round 4: the sentence stays plain; what happened is its own line
   assert.strictEqual(check.sentence, "Checked every song on Spotify");
-  assert.strictEqual(check.note, "searched before — answers reused");
+  assert.strictEqual(check.reused, true);
   assert.strictEqual(stepDuration(check.ms), "");
   // a check that took time says nothing extra
   const typ = runSteps(finish(typical())).steps.find((s) => s.key === "check")!;

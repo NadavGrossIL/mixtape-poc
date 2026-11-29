@@ -214,7 +214,7 @@ export default function MixtapeCard({
             <>
               {" · "}
               <span className="card-legend-click">click</span>
-              <span className="card-legend-tap">tap</span> a song to play it there
+              <span className="card-legend-tap">tap</span> to play
             </>
           )}
           {/* every interaction says what it does (the owner's rule): the

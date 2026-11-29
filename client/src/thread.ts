@@ -119,3 +119,14 @@ export function threadPath(a: Pt, b: Pt, mx: number, viewH: number): ThreadPath 
   const y1 = edge - toward * Math.min(FADE, Math.abs(edge - vis.y));
   return { d, fade: { x: f(mx), y1: f(y1), y2: f(edge) }, ends: [vis] };
 }
+
+// The label at a faded end (panel round 5: a line that just vanished
+// answered nothing): which way, and what is there. A search names its query
+// in quotes, cut at ~18 characters; a card row its number.
+export function offLabel(off: "row" | "query", up: boolean, text: string): string {
+  const arrow = up ? "↑" : "↓";
+  const t = (text ?? "").replace(/\s+/g, " ").trim();
+  if (off === "row") return `${arrow} ${t}`;
+  const cut = t.length > 18 ? `${t.slice(0, 17).trimEnd()}…` : t;
+  return `${arrow} “${cut}”`;
+}

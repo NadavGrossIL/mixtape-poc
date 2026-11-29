@@ -5,6 +5,8 @@ import Notice from "./Notice";
 import RunStatus from "./RunStatus";
 import { type Refine } from "../hooks/useRefine";
 import { takeNotice, undoAside } from "../messages";
+import { liveNow } from "../runLog";
+import { runSteps } from "../runSteps";
 
 // The refine box beside (laptop) or under (phone) the card: the input and
 // REFINE / STOP, then one slot under it that holds exactly one thing — the
@@ -70,12 +72,19 @@ function placeholderFor(jam: boolean, hasTake: boolean): string {
 // the live status, from the run's own events. No search count while it
 // reads the note (2026-11-29): searches are the open "How it was made"'s
 // business, not the status line's.
-function refineStatusOf({ stage, log, swapping }: Refine): { headline: string; counts: string } {
+// The headline is the step the step list says is running now (panel round
+// 5: "Reading your note · 0:08" sat over a list already "Reading the
+// results"): one source for both. The counts stay the refine's own.
+function refineStatusOf({ stage, log, swapping, run, startedAt }: Refine): { headline: string; counts: string } {
   const changes = new Set(log.map((l) => l.index)).size;
   const checked = log.filter((l) => l.resolved !== undefined).length;
-  if (stage === "resolving") return { headline: "Checking on Spotify", counts: `${checked} of ${changes}` };
-  if (changes > 0) return { headline: swapping !== null ? "Replacing the song" : "Changing the songs", counts: `${changes} changed` };
-  return { headline: "Reading your note", counts: "" };
+  const counts = stage === "resolving" ? `${checked} of ${changes}` : changes > 0 ? `${changes} changed` : "";
+  const now = run && startedAt !== null ? liveNow(run, performance.now() - startedAt) : undefined;
+  const current = run ? runSteps(run, now).steps.filter((s) => s.running && s.n !== null).at(-1) : undefined;
+  if (current) return { headline: current.sentence.replace(/…$/, ""), counts };
+  if (stage === "resolving") return { headline: "Checking on Spotify", counts };
+  if (changes > 0) return { headline: swapping !== null ? "Replacing the song" : "Changing the songs", counts };
+  return { headline: "Reading your note", counts };
 }
 
 // How the last refine ended (tone "done"; useRefine announced it once), as

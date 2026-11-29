@@ -1329,6 +1329,18 @@
     inset: -4px;
   }
 }
+/* the phone: the same 28px box under the note (the 44px box with its
+   negative top margin ran up over the note's last line); its hit area
+   reaches 8px past each edge, 44px tall */
+@media (max-width: 520px) {
+  .card .swap-btn {
+    height: 28px;
+    margin: 8px 0 0;
+  }
+  .card .swap-btn::after {
+    inset: -8px 0;
+  }
+}
 
 /* panel round 4: a disabled Save during a refine reads as paused, not
    faded out — a flat, dimmer accent with the label at full ink (≈8:1), and
@@ -1343,4 +1355,12 @@
 .card-side .refine-input::placeholder {
   color: var(--ink-faint);
   opacity: 1;
+}
+
+/* fewer type voices in the card's head (panel round 5): the mono stays for
+   the eyebrow's facts; "prompted:" and the legend speak in the sans, 13px */
+.card .prompt-line,
+.card .card-legend {
+  font-family: "Space Grotesk", sans-serif;
+  letter-spacing: 0;
 }

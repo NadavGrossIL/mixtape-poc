@@ -44,10 +44,12 @@ export default function TimeSplit({
   const runs = points.filter(
     (p) => p.status === "done" && p.split && p.startedAt >= since && (kind === "all" || p.kind === kind)
   );
-  const max = Math.max(0, ...runs.flatMap((p) => PARTS.map((x) => p.split![x.key])));
-  const { domain, ticks } = niceTicks(max);
   const med = (k: Part) => percentile(runs.map((p) => p.split![k]), 0.5);
   const p95 = (k: Part) => percentile(runs.map((p) => p.split![k]), 0.95);
+  // The axis ends where the data does (each part's p95, nice-rounded); one
+  // outlier no longer stretches it, its dot sits at the edge instead.
+  const max = Math.max(0, ...PARTS.map((x) => p95(x.key) ?? 0));
+  const { domain, ticks } = niceTicks(max);
 
   return (
     <section className="rd-sheet rt" aria-labelledby="rt-title">
@@ -83,7 +85,7 @@ export default function TimeSplit({
                         className="rt-dot"
                         data-part={part.key}
                         style={{
-                          left: `${(p.split![part.key] / domain) * 100}%`,
+                          left: `${Math.min(1, p.split![part.key] / domain) * 100}%`,
                           top: `${18 + jitter(p.id) * 64}%`,
                         }}
                       />

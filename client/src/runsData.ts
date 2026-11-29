@@ -150,6 +150,22 @@ const STATUS_GLYPH: Record<BookRunStatus, string> = {
   interrupted: "✕",
 };
 
+// the operator's words in plain English, for the fleet's result column's
+// title (panel round 5: the glossary moved behind a disclosure)
+export function glossOf(result: string): string | undefined {
+  const round = /^round (\d+)$/.exec(result);
+  if (round) return `The agent's thinking round ${round[1]}, still running`;
+  if (result.includes("◐")) return "A card where Spotify found only some of the songs";
+  const G: Record<string, string> = {
+    "curator-busy": "Anthropic was overloaded or rate-limiting",
+    "curator-offline": "The model could not be reached (our side)",
+    "no-card": "It ended without a card the check accepted",
+    quota: "Spotify's daily search limit ran out",
+    deadline: "Past the 6-minute limit",
+  };
+  return G[result];
+}
+
 // a finished card where the check found fewer songs than it checked
 export function isPartial(r: Pick<BookRun, "status" | "verified" | "checked">): boolean {
   return r.status === "done" && typeof r.checked === "number" && typeof r.verified === "number" && r.verified < r.checked;

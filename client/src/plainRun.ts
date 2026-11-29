@@ -130,7 +130,13 @@ export function madeLine(log: RunLog | null | undefined, opts: { numbered: boole
   const head = opts.numbered && take !== null && Number.isInteger(take) && take >= 1 ? `Take ${take} made` : "Made";
   const time = plainDuration(log.totalMs);
   const n = spotifySearches(log);
-  const from = n === 0 ? " with no Spotify searches" : ` from ${plural(n, "Spotify search", "Spotify searches")}`;
+  // the reused ones counted, when any (panel round 5): the step list marks
+  // each with its chip, and the line agrees with them
+  const reused = Array.isArray(log.searches) ? log.searches.filter((s) => s && s.cached === true && s.doneAt !== null).length : 0;
+  const from =
+    n === 0
+      ? " with no Spotify searches"
+      : ` from ${plural(n, "Spotify search", "Spotify searches")}${reused > 0 && reused <= n ? ` (${reused} reused)` : ""}`;
   return `${head}${time ? ` in ${time}` : ""}${from}.`;
 }
 

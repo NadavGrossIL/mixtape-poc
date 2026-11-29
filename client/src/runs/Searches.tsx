@@ -45,7 +45,7 @@ export default function Searches({ s }: { s: BookSummary }) {
             {q.perRun.p50 ?? "—"} <span className="rd-dim">median</span>
           </dd>
           <dd className="rx-fact-sub">
-            {q.perRun.n >= 20 ? `p95 ${q.perRun.p95?.toFixed(0)} · ` : ""}max {q.perRun.max ?? "—"} · n = {q.perRun.n} finished runs, those that asked none included
+            {q.perRun.n >= 20 ? `p95 ${q.perRun.p95?.toFixed(0)} · ` : ""}max {q.perRun.max ?? "—"} · n = {q.perRun.n} ended runs, stopped ones and those that asked none included
           </dd>
         </div>
         <div>

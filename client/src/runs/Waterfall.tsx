@@ -11,6 +11,7 @@ import {
   partsOf,
   plural,
   resultOf,
+  glossOf,
   runCost,
   rowSummary,
   tickLabel,
@@ -231,44 +232,43 @@ export default function Waterfall({
       </div>
 
       <ul className="rw-legend" aria-label="Key">
-        <li className="rw-legend-head">Bars</li>
         <li>
           <span className="rw-key rw-key-call" /> Thinking
         </li>
-        <li>
-          <span className="rw-key rw-key-open" /> In flight or cut off
+        <li title="A thinking call still in flight, or one cut off by a stop">
+          <span className="rw-key rw-key-open" /> In flight
         </li>
-        <li>
-          <span className="rw-key rw-key-failed" /> Call that failed
+        <li title="A thinking call that failed">
+          <span className="rw-key rw-key-failed" /> Failed call
         </li>
-        <li>
-          <span className="rw-key rw-key-search" /> Spotify search
+        <li title="A Spotify search, live">
+          <span className="rw-key rw-key-search" /> Search
         </li>
-        <li>
-          <span className="rw-key rw-key-cached" /> Search from cache
+        <li title="A search answered from the cache, Spotify not asked again">
+          <span className="rw-key rw-key-cached" /> Cached
         </li>
-        <li>
-          <span className="rw-key rw-key-check" /> Check on Spotify
+        <li title="The final check that every song is on Spotify">
+          <span className="rw-key rw-key-check" /> Check
         </li>
-        <li className="rw-legend-break" aria-hidden="true" />
-        <li className="rw-legend-head">Rows</li>
         <li>
           <span className="rw-glyph" data-status="running" /> running
           <span className="rw-glyph" data-status="done" /> card
           <span className="rw-glyph" data-status="failed" /> failed
           <span className="rw-glyph" data-status="stopped" /> stopped
         </li>
-        <li className="rw-legend-break" aria-hidden="true" />
-        <li className="rw-legend-head">Result</li>
-        <li>8/8 ✓ every song found</li>
-        <li>5/8 ◐ partial: some not found on Spotify</li>
+        <li title="A card where Spotify found every song, or only some">✓ all found · ◐ partial</li>
       </ul>
-      {/* the operator's words, glossed once (panel round 4) */}
+      {/* the operator's words, glossed behind one closed disclosure (panel
+          round 5: three legend rows and a paragraph sat above the data) */}
+      <details className="rw-gloss-box">
+        <summary>What do these mean?</summary>
       <p className="rw-gloss">
         <strong>round 2</strong> the agent's 2nd thinking round, still running · <strong>curator-busy</strong> Anthropic
         was overloaded or rate-limiting · <strong>no-card</strong> it ended without a card the check accepted ·{" "}
-        <strong>quota</strong> Spotify's daily search limit ran out · <strong>deadline</strong> past the 6-minute limit
+        <strong>quota</strong> Spotify's daily search limit ran out · <strong>deadline</strong> past the 6-minute limit · <strong>◐ 5/8</strong> a card where Spotify
+        found only some of the songs
       </p>
+      </details>
 
       <div className="rw-grid rw-axis" aria-hidden="true">
         <span className="rw-col-head">Kind</span>
@@ -278,7 +278,7 @@ export default function Waterfall({
           {AXIS_TICKS.map((t) => (
             <span key={t} className="rw-tick" style={{ left: pct(t / AXIS_MS) }}>
               {tickLabel(t)}
-              {t === AXIS_MS ? " s" : ""}
+              {t === 0 ? " s" : ""}
             </span>
           ))}
         </span>
@@ -319,7 +319,7 @@ export default function Waterfall({
                 <span className="rw-took rw-num" data-over={elapsedOf(r, now) > AXIS_MS || undefined}>
                   {fmtSec(elapsedOf(r, now))}
                 </span>
-                <span className="rw-result" data-status={r.status}>
+                <span className="rw-result" data-status={r.status} title={glossOf(resultOf(r))}>
                   {resultOf(r)}
                 </span>
               </button>

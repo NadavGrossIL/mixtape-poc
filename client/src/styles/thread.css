@@ -69,3 +69,32 @@
     opacity: 1 !important;
   }
 }
+
+/* a faded end's label (panel round 5): a small paper tag at the viewport's
+   edge — a search's words just inside the sheet, a card row's number
+   centred in the gutter */
+.thread-label {
+  display: none;
+}
+@media (min-width: 1120px) {
+  .thread-label {
+    display: block;
+    position: fixed;
+    z-index: 6;
+    pointer-events: none;
+    padding: 2px 6px;
+    border: 1px solid var(--card-ink, var(--paper-ink));
+    border-radius: 2px;
+    background: var(--paper);
+    color: var(--paper-ink);
+    font-family: "Space Grotesk", sans-serif;
+    font-size: 13px;
+    line-height: 18px;
+    white-space: nowrap;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  }
+  .thread-label--gutter {
+    transform: translateX(-50%);
+    font-family: "Space Mono", monospace;
+  }
+}

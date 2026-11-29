@@ -787,3 +787,40 @@
     display: none;
   }
 }
+
+/* "reused" (panel round 5): one small word chip at the right of a query
+   (before its song chips) or of the check step, never an italic line */
+.step-q {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+.step-reused {
+  align-self: start;
+  margin-top: 1px;
+  padding: 0 5px;
+  border: 1px dashed currentColor;
+  border-radius: 2px;
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 12px;
+  line-height: 16px;
+  font-style: normal;
+  color: inherit;
+  opacity: 0.85;
+  white-space: nowrap;
+}
+.step-text .step-reused {
+  display: inline-block;
+  margin-left: 8px;
+  vertical-align: 1px;
+}
+.step-q > .step-q-main {
+  grid-column: 1;
+}
+.step-q > .step-reused {
+  grid-column: 2;
+}
+.step-q > .step-q-songs {
+  grid-column: 3;
+}
+.step-q {
+  column-gap: 8px;
+}

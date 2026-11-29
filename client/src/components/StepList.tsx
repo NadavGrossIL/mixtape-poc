@@ -98,13 +98,16 @@ export default function StepList({
 
   const pct = (ms: number) => `${Math.min(100, (Math.max(0, ms) / list.domain) * 100)}%`;
   const rows = list.steps.filter((s) => s.n !== null);
+  // the Spotify total shows whenever a step drew a Spotify bar, so the
+  // totals cover every bar (a refine that only checked included)
+  const spotifyRow = Boolean(totals.spotify) || rows.some((s) => s.tone === "spotify");
   const halt = list.steps.find((s) => s.n === null);
 
   return (
     <div className={"steps" + (running ? " is-live" : "")}>
       {/* not while it runs (panel round 4): the counter is the one live
           clock, and running sums beside it could only disagree with it */}
-      {!running && rows.length > 0 && (totals.thinking || totals.spotify) && (
+      {!running && rows.length > 0 && (totals.thinking || spotifyRow) && (
         // the two tones, named once, as a two-row table at the TOP (2026-11-30,
         // the coordinator's call on item 10): the key to the two bar styles
         // before the reader meets a bar, and in view at 1440x900. No "in all"
@@ -119,13 +122,13 @@ export default function StepList({
               <dd className="steps-num">{totals.thinking}</dd>
             </div>
           )}
-          {totals.spotify && (
+          {spotifyRow && (
             <div className="steps-tot">
               <dt>
                 <span className="steps-swatch steps-swatch--spotify" aria-hidden />
                 Waiting on Spotify
               </dt>
-              <dd className="steps-num">{totals.spotify}</dd>
+              <dd className="steps-num">{totals.spotify || "<0.1s"}</dd>
             </div>
           )}
         </dl>
@@ -160,8 +163,11 @@ export default function StepList({
                   <span className="step-text">
                     {s.sentence}
                     {s.note && <span className="step-q-note step-note">{s.note}</span>}
+                    {s.reused && <ReusedChip />}
                   </span>
-                  <span className="step-ms">{s.running ? stepDuration(Math.max(s.ms, 1)) : stepDuration(s.ms)}</span>
+                  {/* every step that draws a bar has a time (panel round 5): an
+                      instant answer from the cache reads "<0.1s", not nothing */}
+                  <span className="step-ms">{s.running ? stepDuration(Math.max(s.ms, 1)) : stepDuration(s.ms) || "<0.1s"}</span>
                 </div>
                 <div className="step-track" aria-hidden>
                   <span className="step-bar" // at least 14px so a short Spotify step is a bar, not a fleck (panel
@@ -200,6 +206,7 @@ export default function StepList({
                               </span>
                             ))}
                           </span>
+                          {q.reused && <ReusedChip />}
                           {nums.length > 0 && (
                             // the card's own numerals, as chips: the same
                             // filled "04" lights here and on the card
@@ -245,5 +252,15 @@ export default function StepList({
       {halt && <p className="step-end">{halt.sentence}</p>}
 
     </div>
+  );
+}
+
+// a search Spotify had answered before: one small word, its meaning in the
+// title and for a screen reader (panel round 5)
+function ReusedChip() {
+  return (
+    <span className="step-reused" title="Searched before — Spotify's earlier answer was reused">
+      reused<span className="sr-only">: searched before, Spotify's earlier answer was reused</span>
+    </span>
   );
 }

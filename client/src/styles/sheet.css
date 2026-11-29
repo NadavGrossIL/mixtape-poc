@@ -124,8 +124,8 @@
     font-size: 15px;
     margin-left: 0;
   }
-  /* a finished refine in the line: the outcome on one line, its control
-     and note on the next — two lines, the slot's height */
+  /* a finished refine in the line: the outcome, then its control and note
+     on the next line */
   .sheet .run-made-line--outcome {
     align-items: flex-start;
   }
@@ -145,9 +145,11 @@
   .sheet .refine-outcome--sheet .notice-title {
     font-size: 15px;
     line-height: 22px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  }
+  /* a long outcome wraps to a second line rather than losing its end, so
+     only then the slot grows by a line under it */
+  .sheet .run-made-line--outcome {
+    max-height: none;
   }
   .sheet .refine-outcome--sheet .notice-actions {
     margin: 0;

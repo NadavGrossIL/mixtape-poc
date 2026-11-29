@@ -490,7 +490,10 @@
   .rd-chip:hover:not(:disabled) {
     background: var(--paper-hover);
   }
-  .rd-chip[aria-checked="true"] {
+  /* selected wins over hover (panel round 5: a hovered selected chip went
+     paper-on-paper — the hover rule out-specified this one) */
+  .rd-chip[aria-checked="true"],
+  .rd-chip[aria-checked="true"]:hover:not(:disabled) {
     background: var(--rd-ink);
     border-color: var(--rd-ink);
     color: var(--paper);
@@ -525,7 +528,7 @@
   .rw-legend {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px 18px;
+    gap: 6px 16px;
     margin: 0 0 10px;
     padding: 0;
     list-style: none;
@@ -537,11 +540,7 @@
     align-items: center;
     gap: 6px;
   }
-  .rw-legend li:last-child {
-    flex-basis: 100%;
-    gap: 5px;
-  }
-  .rw-legend li:last-child .rw-glyph:not(:first-child) {
+  .rw-legend li:nth-last-child(2) .rw-glyph:not(:first-child) {
     margin-left: 8px;
   }
   .rw-key {
@@ -1536,4 +1535,13 @@
   font-size: var(--fs-sm);
   line-height: 1.5;
   color: var(--rd-dim);
+}
+
+.rd-kpi-second {
+  margin: 2px 0 8px;
+  font-size: var(--fs-base);
+  color: var(--rd-ink, var(--paper-ink));
+}
+.rd-kpi-second strong {
+  font-size: 20px;
 }

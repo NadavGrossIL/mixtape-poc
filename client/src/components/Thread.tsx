@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { type Highlight, type RunLog } from "../runLog";
-import { type ThreadPair, edgePoint, hoverPairs, matrixAngle, rollCallPairs, runIdentity, threadPath } from "../thread";
+import { type ThreadPair, edgePoint, offLabel, hoverPairs, matrixAngle, rollCallPairs, runIdentity, threadPath } from "../thread";
 
 // The thread (2026-11-30, design brief Stage C): on a laptop, a line from a
 // card row to the Spotify search it came from, drawn over the page in one
@@ -38,6 +38,8 @@ interface Drawn {
   d: string;
   fade: { x: number; y1: number; y2: number } | null;
   ends: { x: number; y: number }[];
+  // a faded end's label: where, and what is off-screen that way
+  label: { text: string; x: number; up: boolean; place: "sheet" | "gutter" } | null;
 }
 
 const media = (q: string) => typeof window !== "undefined" && window.matchMedia(q).matches;
@@ -71,7 +73,18 @@ function measure(pairs: ThreadPair[]): Drawn[] {
     const sx = sheet.getBoundingClientRect().left;
     const mx = card ? (card.right + sx) / 2 : (a.x + b.x) / 2;
     const path = threadPath(a, b, mx, viewH);
-    if (path) out.push({ k: `${p.key}:${p.id}`, ...path });
+    if (!path) continue;
+    let label: Drawn["label"] = null;
+    if (path.fade) {
+      const up = path.fade.y2 === 0;
+      const queryOff = b.y < 0 || b.y > viewH;
+      label = queryOff
+        ? // the search is off-screen: its words, just inside the sheet's edge
+          { text: offLabel("query", up, q.querySelector(".step-q-text")?.textContent ?? ""), x: sx + 12, up, place: "sheet" }
+        : // the card row is: its number, in the gutter
+          { text: offLabel("row", up, row.querySelector(".track-num")?.textContent ?? ""), x: mx, up, place: "gutter" };
+    }
+    out.push({ k: `${p.key}:${p.id}`, ...path, label });
   }
   return out;
 }
@@ -161,7 +174,26 @@ export default function Thread({ log, highlight, hoodOpen }: Props) {
   if (!drawn.length) return null;
   const reduced = media(REDUCED);
   const rolling = rollLive ? roll : null;
+  const shown = drawn.filter((l) => !rolling || rolling.pairs.findIndex((p) => `${p.key}:${p.id}` === l.k) === rollAt);
   return (
+    <>
+    {/* a faded end's label (panel round 5): which way, and which search */}
+    {shown.map((l) =>
+      l.label ? (
+        <span
+          key={`label-${l.k}`}
+          className={"thread-label thread-label--" + l.label.place}
+          aria-hidden="true"
+          style={{
+            ...(l.label.up ? { top: 6 } : { bottom: 6 }),
+            left: l.label.x,
+            ...(ink ? ({ "--card-ink": ink } as React.CSSProperties) : {}),
+          }}
+        >
+          {l.label.text}
+        </span>
+      ) : null
+    )}
     <svg
       className="thread"
       aria-hidden="true"
@@ -200,5 +232,6 @@ export default function Thread({ log, highlight, hoodOpen }: Props) {
         );
       })}
     </svg>
+    </>
   );
 }

@@ -78,8 +78,8 @@ test("each song says which searches returned it — only when it IS the quoted r
       track(6, "q", "spotify:track:q"), // the quoted record, from no search in this run
     ]),
     [
-      { index: 0, source: "search", from: [1, 3] },
-      { index: 1, source: "search", from: [2] },
+      { index: 0, source: "search", from: [1, 3], hits: [{ id: 1, rank: 1, of: 2 }, { id: 3, rank: 1, of: 1 }] },
+      { index: 1, source: "search", from: [2], hits: [{ id: 2, rank: 1, of: 1 }] },
       { index: 2, source: "no-ref", from: [] },
       { index: 3, source: "no-ref", from: [] },
       { index: 4, source: "unmatched", from: [] },
@@ -123,4 +123,84 @@ test("the report never carries a ref", () => {
   trace.answered(1, { outcome: "results", cached: false, found: [row("secret-ref-xyz")] });
   const text = JSON.stringify(trace.report([track(0, "secret-ref-xyz", "spotify:track:secret-ref-xyz")]));
   assert.doesNotMatch(text, /secret-ref-xyz/);
+});
+
+test("a song's rank is its place among every row the model was sent, rows without a ref included", () => {
+  const trace = makeRunTrace(clock().now);
+  trace.asked(1, "bruce springsteen born to run");
+  trace.asked(2, "born to run");
+  trace.answered(1, {
+    outcome: "results",
+    cached: false,
+    found: [row("x"), { title: "no ref" }, row("y"), row("x"), row("song")],
+  });
+  trace.answered(2, { outcome: "results", cached: true, found: [row("song"), row("z")] });
+  assert.deepEqual(trace.sources([track(0, "song", "spotify:track:song"), track(1, "x", "spotify:track:x")]), [
+    { index: 0, source: "search", from: [1, 2], hits: [{ id: 1, rank: 5, of: 5 }, { id: 2, rank: 1, of: 2 }] },
+    // a ref twice in one search: its first place
+    { index: 1, source: "search", from: [1], hits: [{ id: 1, rank: 1, of: 5 }] },
+  ]);
+});
+
+test("model calls: when each left, how long it took, what it came back with", () => {
+  const c = clock();
+  const trace = makeRunTrace(c.now);
+  c.tick(10);
+  assert.deepEqual(trace.modelCall(1), { n: 1, at: 10 });
+  c.tick(20_000);
+  assert.deepEqual(trace.modelAnswer(1, { searches: 2, committed: false }), {
+    n: 1, at: 20_010, ms: 20_000, searches: 2, committed: false,
+  });
+  trace.modelCall(2);
+  c.tick(9_000);
+  trace.modelAnswer(2, { searches: 0, committed: true });
+  c.tick(5);
+  trace.modelCall(3);
+  c.tick(100);
+  assert.deepEqual(trace.modelAnswer(3, { failed: true }), { n: 3, at: 29_115, ms: 100, failed: true });
+  trace.modelCall(4); // never came back
+  assert.deepEqual(trace.report([]).calls, [
+    { n: 1, at: 10, ms: 20_000, searches: 2, committed: false },
+    { n: 2, at: 20_010, ms: 9_000, searches: 0, committed: true },
+    { n: 3, at: 29_015, ms: 100, failed: true },
+    { n: 4, at: 29_115 },
+  ]);
+});
+
+test("search timing: the wait and the call are passed through; the sums count only calls made", () => {
+  const c = clock();
+  const trace = makeRunTrace(c.now);
+  for (const id of [1, 2, 3, 4]) trace.asked(id, `q${id}`);
+  c.tick(400);
+  const live = trace.answered(1, { outcome: "results", cached: false, found: [row("a")] }, { waitMs: 0, callMs: 380 });
+  assert.equal(live.ms, 400);
+  assert.equal(live.waitMs, 0);
+  assert.equal(live.callMs, 380);
+  trace.answered(2, { outcome: "results", cached: true, found: [row("b")] }, { waitMs: 390, callMs: 2 });
+  trace.answered(3, { outcome: "failed", cached: false }, { waitMs: 5, callMs: 100 });
+  const refused = trace.answered(4, { outcome: "budget", cached: false }, { waitMs: 7 });
+  assert.equal("callMs" in refused, false);
+  // old callers: no timing, no new fields
+  const t2 = makeRunTrace(clock().now);
+  t2.asked(1, "q");
+  const bare = t2.answered(1, { outcome: "budget", cached: false });
+  assert.equal("waitMs" in bare, false);
+  const r = trace.report([]);
+  assert.equal(r.searches[0]!.callMs, 380);
+  assert.equal(r.searches[0]!.waitMs, 0);
+  assert.equal(r.searchCallMs, 482);
+  assert.equal(r.searchLiveCallMs, 480);
+});
+
+test("check time is each song's resolving → resolved, summed, even when they overlap", () => {
+  const c = clock();
+  const trace = makeRunTrace(c.now);
+  trace.checking(0);
+  trace.checking(1);
+  c.tick(300);
+  trace.checked(1);
+  c.tick(200);
+  trace.checked(0);
+  trace.checked(7); // never started: ignored
+  assert.equal(trace.report([]).checkMs, 800);
 });

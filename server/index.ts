@@ -1034,10 +1034,25 @@ app.get("/api/playlists", async (req, res) => {
   }
 });
 
+// Times each song's check for the run trace (runTrace.ts checkMs), from
+// resolveTracks' own resolving → resolved progress events. Observation only;
+// a throw here must not end the check.
+function traceCheck(trace: ReturnType<typeof makeRunTrace>, event: string, payload: { index?: unknown }) {
+  try {
+    const i = payload?.index;
+    if (typeof i !== "number") return;
+    if (event === "resolving") trace.checking(i);
+    else if (event === "resolved") trace.checked(i);
+  } catch {
+    // the trace is decoration; the check is not
+  }
+}
+
 // Streaming generate. Emits, in order:
 //   [seeding → seeded (when a seed playlist is set)]
-//   → curating → search / searched (per search, numbered `id` in the order
-//     asked) and track (per track, as Claude streams it) → curated (count)
+//   → curating → round / rounded (per model call) with search / searched
+//     (per search, numbered `id` in the order asked) and track (per track,
+//     as Claude streams it) between them → curated (count)
 //   → resolving / resolved (per track) → done (full card + trace) | error
 // `trace` on done (runTrace.ts) joins each song to the searches that
 // returned it; `code` on error (failureCode.ts) is the one cause.
@@ -1153,8 +1168,11 @@ app.post("/api/generate/stream", sameOriginOnly, async (req, res) => {
       // `id` and `at` (ms since the stream started) are what the trace
       // joins on; `searched` follows with what came back.
       onSearch: (query, id) => sseSend(res, "search", trace.asked(id, query)),
-      onSearched: (id, o) => sseSend(res, "searched", trace.answered(id, o)),
+      onSearched: (id, o, timing) => sseSend(res, "searched", trace.answered(id, o, timing)),
       onRound: (n) => trace.round(n),
+      // each model call as it leaves and comes back: the model's own lane
+      onModelCall: (n) => sseSend(res, "round", trace.modelCall(n)),
+      onModelAnswer: (n, a) => sseSend(res, "rounded", trace.modelAnswer(n, a)),
     });
     // The model answered: whatever /healthz remembered about the key is
     // stale. Cleared HERE, before resolution — a Spotify failure after this
@@ -1166,7 +1184,10 @@ app.post("/api/generate/stream", sameOriginOnly, async (req, res) => {
     card.tracks = await spotify.resolveTracks(
       card.tracks,
       3,
-      (event, payload) => sseSend(res, event, payload),
+      (event, payload) => {
+        traceCheck(trace, event, payload);
+        sseSend(res, event, payload);
+      },
       abort.signal,
       budget
     );
@@ -1236,8 +1257,8 @@ app.post("/api/generate/stream", sameOriginOnly, async (req, res) => {
 
 // Streaming refine ("second chance"). Body: { card, adjustment, kind? } — the client's
 // card is authoritative (the user may have drag-reordered it). Emits, in order:
-//   adjusting → search / searched (per search, as on generate) and change
-//   (per change, as Claude streams it) → adjusted (count)
+//   adjusting → round / rounded, search / searched (as on generate) and
+//   change (per change, as Claude streams it) → adjusted (count)
 //   → resolving / resolved (changed indices only) → done (merged card +
 //   trace of the changed rows) | error
 // Unchanged tracks never round-trip through the model or Spotify — their
@@ -1322,8 +1343,11 @@ app.post("/api/adjust/stream", sameOriginOnly, async (req, res) => {
           title: c.track.title,
         }),
       onSearch: (query, id) => sseSend(res, "search", trace.asked(id, query)),
-      onSearched: (id, o) => sseSend(res, "searched", trace.answered(id, o)),
+      onSearched: (id, o, timing) => sseSend(res, "searched", trace.answered(id, o, timing)),
       onRound: (n) => trace.round(n),
+      // each model call as it leaves and comes back: the model's own lane
+      onModelCall: (n) => sseSend(res, "round", trace.modelCall(n)),
+      onModelAnswer: (n, a) => sseSend(res, "rounded", trace.modelAnswer(n, a)),
     });
     outages.clear(); // the model answered — same as /api/generate/stream
     sseSend(res, "adjusted", { count: diff.changes.length, rounds: trace.rounds() });
@@ -1335,8 +1359,10 @@ app.post("/api/adjust/stream", sameOriginOnly, async (req, res) => {
     const resolved = await spotify.resolveTracks(
       replacements,
       3,
-      (event, payload) =>
-        sseSend(res, event, { ...payload, index: diff.changes[payload.index]!.index }),
+      (event, payload) => {
+        traceCheck(trace, event, payload);
+        sseSend(res, event, { ...payload, index: diff.changes[payload.index]!.index });
+      },
       abort.signal,
       budget
     );

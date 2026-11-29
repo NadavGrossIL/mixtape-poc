@@ -480,6 +480,7 @@ test("watchers hear each search numbered in the order asked, what came back, and
   const asked: [number, string][] = [];
   const answered: [number, string, number][] = [];
   const rounds: number[] = [];
+  const calls: unknown[] = [];
   await generateCard("x", {
     model,
     owner: owner(),
@@ -487,16 +488,58 @@ test("watchers hear each search numbered in the order asked, what came back, and
     onSearch: (q, id) => void asked.push([id, q]),
     onSearched: (id, o) => void answered.push([id, o.outcome, o.outcome === "results" ? (o.found as unknown[]).length : -1]),
     onRound: (r) => void rounds.push(r),
+    onModelCall: (n) => void calls.push(["left", n]),
+    onModelAnswer: (n, a) => void calls.push(["back", n, a]),
   });
   assert.deepEqual(asked, [[1, "first"], [2, "second"], [3, "third"]]);
   assert.deepEqual(answered.sort(), [[1, "results", 1], [2, "results", 1], [3, "results", 1]]);
   assert.deepEqual(rounds, [1, 2, 3]);
+  // each call heard leaving and coming back, in order, with what it asked for
+  assert.deepEqual(calls, [
+    ["left", 1], ["back", 1, { searches: 2, committed: false }],
+    ["left", 2], ["back", 2, { searches: 1, committed: false }],
+    ["left", 3], ["back", 3, { searches: 0, committed: true }],
+  ]);
+});
+
+test("a delivery written beside a search is reported as the delivery alone", async () => {
+  const { model } = script(says(deliver(), search("stray")));
+  const calls: unknown[] = [];
+  await generateCard("x", {
+    model,
+    owner: owner(),
+    search: catalog().search,
+    onModelAnswer: (n, a) => void calls.push([n, a]),
+  });
+  // the stray search never runs, so it is not counted
+  assert.deepEqual(calls, [[1, { searches: 0, committed: true }]]);
+});
+
+test("a model call that throws is heard coming back failed", async () => {
+  const { model } = script(Object.assign(new Error("overloaded"), { status: 529 }));
+  const calls: unknown[] = [];
+  await assert.rejects(
+    generateCard("x", {
+      model,
+      owner: owner(),
+      search: catalog().search,
+      onModelCall: (n) => void calls.push(["left", n]),
+      onModelAnswer: (n, a) => void calls.push(["back", n, a]),
+    })
+  );
+  assert.deepEqual(calls, [["left", 1], ["back", 1, { failed: true }]]);
 });
 
 test("watchers change nothing the model is sent — even ones that throw", async () => {
   const rows = (q: string) => [{ ref: `id-${q}`, artist: "A", title: q, album: "", year: "1970" }];
   const run = async (watch: boolean) => {
-    const { model } = script(says(search("one"), search("two")), says(deliver()));
+    // seven rounds of searching and a delivery on the eighth, the last: so
+    // the last-round request (modelCall.ts) is built in a watched run too
+    const { model, offered } = script(
+      says(search("one"), search("two")),
+      ...Array.from({ length: 6 }, (_, i) => says(search(`more ${i}`))),
+      says(deliver())
+    );
     const boom = () => {
       throw new Error("a broken watcher");
     };
@@ -504,15 +547,26 @@ test("watchers change nothing the model is sent — even ones that throw", async
       model,
       owner: owner(),
       search: async (q: string) => rows(q),
-      ...(watch ? { onSearch: boom, onSearched: boom, onRound: boom } : {}),
+      ...(watch
+        ? { onSearch: boom, onSearched: boom, onRound: boom, onModelCall: boom, onModelAnswer: boom }
+        : {}),
     });
-    return everythingSent(model);
+    // the messages, the system text and the tools offered on each call
+    return {
+      sent: everythingSent(model),
+      system: model.calls.map((_, i) => systemSent(model, i)),
+      offered,
+    };
   };
-  const plain = await run(false);
-  const watched = await run(true);
-  assert.deepEqual(watched, plain);
-  // not vacuous: two calls, and the second carries both searches' fenced rows
-  assert.equal(plain.length, 2);
+  const plainRun = await run(false);
+  const watchedRun = await run(true);
+  assert.deepEqual(watchedRun, plainRun);
+  const plain = plainRun.sent;
+  // not vacuous: eight calls, the last offered only the delivery and told
+  // so, and the second carries both first searches' fenced rows
+  assert.equal(plain.length, 8);
+  assert.deepEqual(plainRun.offered.at(-1)!.names, [DELIVER]);
+  assert.match(plainRun.system.at(-1)!, /This is the last round/);
   const results = plain[1]!.filter((m) => m.startsWith("tool: "));
   assert.equal(results.length, 2);
   for (const r of results) assert.match(r, /<catalog_results>/);

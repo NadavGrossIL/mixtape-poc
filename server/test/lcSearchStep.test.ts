@@ -7,7 +7,7 @@ import assert from "node:assert";
 import { makeLimiter, makeSearchStep } from "../lc/searchStep.ts";
 import { makeSearchBudget } from "../searchBudget.ts";
 
-function setup({ cached = [] as string[], loop = 20, request = 30, maxCached = undefined as number | undefined, search = async (q: string) => [{ ref: q }] } = {}) {
+function setup({ cached = [] as string[], loop = 20, request = 30, maxCached = undefined as number | undefined, search = async (q: string) => [{ ref: q }], now = undefined as (() => number) | undefined } = {}) {
   const calls: string[] = [];
   const fatal: unknown[] = [];
   const budgets = { loop: makeSearchBudget(loop), request: makeSearchBudget(request) };
@@ -21,6 +21,7 @@ function setup({ cached = [] as string[], loop = 20, request = 30, maxCached = u
     concurrency: 2,
     onFatal: (err) => fatal.push(err),
     maxCached,
+    now,
   });
   return { step, calls, fatal, ...budgets };
 }
@@ -146,16 +147,52 @@ test("an observer is told which path each search took", async () => {
 });
 
 test("observing a search changes nothing the model gets back — even an observer that throws", async () => {
-  const paths = (s: ReturnType<typeof setup>, observe?: (o: unknown) => void) =>
+  const paths = (s: ReturnType<typeof setup>, observe?: (o: unknown, timing: unknown) => void) =>
     Promise.all(["a", "b", "c", "a"].map((q) => s.step(q, observe)));
+  // the watched runs also move the clock the timing is read from
+  let t = 0;
+  const ticking = () => (t += 37);
+  const timings: unknown[] = [];
   const plain = await paths(setup({ cached: ["a"], loop: 1, maxCached: 1 }));
-  const watched = await paths(setup({ cached: ["a"], loop: 1, maxCached: 1 }), () => {});
-  const throwing = await paths(setup({ cached: ["a"], loop: 1, maxCached: 1 }), () => {
+  const watched = await paths(setup({ cached: ["a"], loop: 1, maxCached: 1, now: ticking }), (_o, timing) => void timings.push(timing));
+  const throwing = await paths(setup({ cached: ["a"], loop: 1, maxCached: 1, now: ticking }), () => {
     throw new Error("a broken watcher");
   });
   assert.deepEqual(watched, plain);
   assert.deepEqual(throwing, plain);
-  const failing = (observe?: (o: unknown) => void) =>
-    setup({ search: async () => Promise.reject(new Error("502")) }).step("x", observe);
+  assert.equal(timings.length, 4, "not vacuous: every path was timed");
+  const failing = (observe?: (o: unknown, timing: unknown) => void) =>
+    setup({ search: async () => Promise.reject(new Error("502")), now: ticking }).step("x", observe);
   assert.equal(await failing(() => { throw new Error("no"); }), await failing());
+});
+
+test("the observer is told the wait for a slot and the call apart", async () => {
+  let t = 0;
+  const timings: { q: string; timing: unknown }[] = [];
+  const gates: (() => void)[] = [];
+  const step = makeSearchStep({
+    isCached: () => false,
+    // each search answers when the test opens its gate, 100 ms of clock later
+    search: (q) => new Promise((go) => gates.push(() => ((t += 100), go([{ ref: q }])))),
+    loop: makeSearchBudget(2),
+    request: makeSearchBudget(30),
+    concurrency: 1,
+    onFatal: () => {},
+    now: () => t,
+  });
+  const watch = (q: string) => (_o: unknown, timing: unknown) => void timings.push({ q, timing });
+  const a = step("a", watch("a"));
+  const b = step("b", watch("b")); // waits for a's slot
+  const c = step("c", watch("c")); // waits, then over the run's cap: no call
+  await new Promise((r) => setImmediate(r));
+  gates.shift()!();
+  await a;
+  await new Promise((r) => setImmediate(r));
+  gates.shift()!();
+  await Promise.all([b, c]);
+  assert.deepEqual(timings, [
+    { q: "a", timing: { waitMs: 0, callMs: 100 } },
+    { q: "b", timing: { waitMs: 100, callMs: 100 } },
+    { q: "c", timing: { waitMs: 200 } },
+  ]);
 });

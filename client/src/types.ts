@@ -114,6 +114,9 @@ export interface SearchAsked {
 
 // `searched`: that search was answered or refused. `cached`: served from the
 // server's search cache, no Spotify quota spent. `count` only on "results".
+// `ms` = search.at → searched.at (wait for a slot + the call). `waitMs` the
+// wait for a slot alone; `callMs` the call alone (Spotify, or a ~0 cache
+// read), absent when nothing was called (repeat-cap, budget).
 export interface SearchAnswered {
   id: number;
   outcome: SearchOutcome;
@@ -121,6 +124,30 @@ export interface SearchAnswered {
   count?: number;
   ms: number;
   at: number;
+  waitMs?: number;
+  callMs?: number;
+}
+
+// What a model call came back with: `searches` it will run, `committed` it
+// called create_mixtape (the check may still send the card back), `failed`
+// it threw (an error event follows). Absent fields are not known.
+export interface ModelAnswer {
+  searches?: number;
+  committed?: boolean;
+  failed?: true;
+}
+
+// `round`: model call n left (`at`). `rounded`: it came back (`at` = answer
+// in, `ms` = since it left: thinking, writing — the card streams inside the
+// delivering round — and any SDK retries).
+export interface RoundStarted {
+  n: number;
+  at: number;
+}
+export interface RoundEnded extends ModelAnswer {
+  n: number;
+  at: number;
+  ms: number;
 }
 
 // Where one song came from:
@@ -131,10 +158,14 @@ export interface SearchAnswered {
 //   no-ref    the curator said it took the song from no search result
 //   unmatched the quoted record did not turn out to be the song on the card
 // `from` is empty unless source is "search".
+// `hits` (source "search" only): for each id in `from`, the record's place
+// in that search, 1-based `rank` of the `of` rows the model was sent
+// (Spotify's order).
 export interface TrackSource {
   index: number;
   source: "search" | "earlier" | "no-ref" | "unmatched";
   from: number[];
+  hits?: { id: number; rank: number; of: number }[];
 }
 
 export type RunPhase = "seed" | "curate" | "check";
@@ -142,7 +173,16 @@ export type RunPhase = "seed" | "curate" | "check";
 // On `done`, beside the card. On a refine, `tracks` holds the changed rows
 // only, by their place on the card; `searches` and ids are that run's own.
 export interface RunTrace {
-  searches: (SearchAsked & { id: number; at: number; outcome?: SearchOutcome; cached?: boolean; count?: number; ms?: number })[];
+  searches: (SearchAsked & {
+    id: number;
+    at: number;
+    outcome?: SearchOutcome;
+    cached?: boolean;
+    count?: number;
+    ms?: number;
+    waitMs?: number;
+    callMs?: number;
+  })[];
   // every search asked; `searches` lists the first 64
   searchCount: number;
   // model calls this run made
@@ -150,6 +190,13 @@ export interface RunTrace {
   tracks: TrackSource[];
   phases: { phase: RunPhase; at: number; ms: number }[];
   totalMs: number;
+  // every model call; `at` = when it left, no `ms` = it never came back
+  calls?: ({ n: number; at: number; ms?: number } & ModelAnswer)[];
+  // summed ms (calls overlap, so a sum can exceed wall time): every search
+  // call, only the non-cached ones (Spotify requests), each song's check
+  searchCallMs?: number;
+  searchLiveCallMs?: number;
+  checkMs?: number;
 }
 
 // The one cause of a failed generate or refine (server/failureCode.ts).
@@ -194,6 +241,8 @@ export type GenerateStreamEvent =
   | ["seeding", { name?: string } | null]
   | ["seeded", { count: number; total: number } | null]
   | ["curating", { prompt?: string } | null]
+  | ["round", RoundStarted]
+  | ["rounded", RoundEnded]
   | ["search", SearchAsked]
   | ["searched", SearchAnswered]
   | ["track", { index: number; artist: string; title: string }]
@@ -205,6 +254,8 @@ export type GenerateStreamEvent =
 
 export type AdjustStreamEvent =
   | ["adjusting", { adjustment?: string } | null]
+  | ["round", RoundStarted]
+  | ["rounded", RoundEnded]
   | ["search", SearchAsked]
   | ["searched", SearchAnswered]
   | ["change", { index: number; artist: string; title: string }]

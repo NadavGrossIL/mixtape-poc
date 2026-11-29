@@ -13,7 +13,10 @@
 
 import type { MixtapeCard, AdjustDiff } from "./curator.ts";
 import type { SearchBudget } from "./searchBudget.ts";
-import type { SearchObservation } from "./lc/searchStep.ts";
+import type { SearchObservation, SearchTiming } from "./lc/searchStep.ts";
+// type only, erased at load: the agent itself is still imported below, after
+// the tracing guard
+import type { ModelAnswer } from "./lc/curator-lc.ts";
 
 // What the route may watch while a run works, for the browser's trace of it.
 // Observation only: nothing here changes what the model is sent
@@ -21,8 +24,11 @@ import type { SearchObservation } from "./lc/searchStep.ts";
 // the model asked for them.
 type RunWatchers = {
   onSearch?: (query: string, id: number) => void;
-  onSearched?: (id: number, o: SearchObservation) => void;
+  onSearched?: (id: number, o: SearchObservation, timing: SearchTiming) => void;
   onRound?: (round: number) => void;
+  // model call n leaving, and coming back (or throwing)
+  onModelCall?: (n: number) => void;
+  onModelAnswer?: (n: number, a: ModelAnswer) => void;
 };
 
 // What index.ts needs from a curator — the two calls and nothing else.

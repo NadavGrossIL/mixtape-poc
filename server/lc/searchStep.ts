@@ -20,6 +20,14 @@
 // the text the model gets back is the same with or without an observer, and
 // an observer that throws is ignored (a throw inside a tool would become a
 // message to the model).
+//
+// The observer's second argument is how long the search took, split in two
+// (measured with `now`, ms):
+//   waitMs  from this step being called to a slot being free (searches leave
+//           two at a time; the model often asks for more in one go)
+//   callMs  the `search` call alone — a Spotify request, or a cache read when
+//           `cached` (searchCatalog answers a cached query itself). Absent
+//           when no call was made (repeat-cap, budget).
 
 import { claimSearch, catalogResultContent } from "../curator.ts";
 import type { SearchBudget } from "../searchBudget.ts";
@@ -55,7 +63,8 @@ const MAX_CACHED_SEARCHES = 40;
 type SearchObservation =
   | { outcome: "results"; cached: boolean; found: unknown }
   | { outcome: "repeat-cap" | "budget" | "failed" | "quota"; cached: boolean };
-type SearchObserver = (o: SearchObservation) => void;
+type SearchTiming = { waitMs: number; callMs?: number };
+type SearchObserver = (o: SearchObservation, timing: SearchTiming) => void;
 
 function makeSearchStep({
   isCached,
@@ -65,6 +74,7 @@ function makeSearchStep({
   concurrency,
   onFatal,
   maxCached = MAX_CACHED_SEARCHES,
+  now = Date.now,
 }: {
   isCached: (query: string) => boolean;
   search: (query: string) => Promise<unknown>;
@@ -76,14 +86,18 @@ function makeSearchStep({
   // model, so throwing alone would not stop it.)
   onFatal: (err: unknown) => void;
   maxCached?: number; // this run's cap on cache hits
+  now?: () => number; // for the observer's timing only
 }): (query: string, observe?: SearchObserver) => Promise<string> {
   const limit = makeLimiter(concurrency);
   let cachedHits = 0;
-  return (query, observe) =>
-    limit(async () => {
+  return (query, observe) => {
+    const called = now();
+    return limit(async () => {
+      const slot = now();
+      let callMs: number | undefined;
       const tell = (o: SearchObservation) => {
         try {
-          observe?.(o);
+          observe?.(o, { waitMs: slot - called, ...(callMs !== undefined ? { callMs } : {}) });
         } catch {
           // observation must never change the run
         }
@@ -109,10 +123,13 @@ function makeSearchStep({
       }
       let found: unknown;
       let content: string;
+      const asked = now();
       try {
         found = await search(query);
+        callMs = now() - asked;
         content = catalogResultContent(found);
       } catch (err) {
+        callMs ??= now() - asked;
         if (isQuotaError(err)) {
           tell({ outcome: "quota", cached });
           onFatal(err);
@@ -125,7 +142,8 @@ function makeSearchStep({
       tell({ outcome: "results", cached, found });
       return content;
     });
+  };
 }
 
-export type { SearchObservation, SearchObserver };
+export type { SearchObservation, SearchObserver, SearchTiming };
 export { makeLimiter, makeSearchStep, MAX_CACHED_SEARCHES };

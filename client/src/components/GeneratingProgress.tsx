@@ -18,27 +18,106 @@ import { type Stage } from "../generationRun";
 // sat stacked on the chatter saying the same thing (removed 2026-11-22). The
 // search lines are not that: they are new information, not the stage again.
 
+//
+// On a laptop (loading.css, "desk") the screen is the result screen already:
+// the card's own sleeve on the left, filling in one row at a time as the
+// curator writes each song and Spotify confirms it, and this log beside it.
+// The card is not a thing that appears at the end of a wait; it is what the
+// visitor watches being made (2026-11-29). The sleeve says only what the
+// events say: a row is blank until its song is written, and gets its tick
+// when it is checked. The song lines leave the log there: the sleeve shows
+// them, and the same eight lines twice is noise. The log keeps the counts.
+
 // how many queries stay listed; older ones are in the count
 const SHOWN_SEARCHES = 4;
+// a mixtape is eight songs (curator.ts); the sleeve rules that many rows
+const SLOTS = 8;
 
 export default function GeneratingProgress({
   stage,
   logTracks,
   searches,
+  prompt = "",
   jam = false,
 }: {
   stage: Stage;
   logTracks: (LogTrack | undefined)[];
   // what the curator has looked up on Spotify so far, oldest first
   searches: string[];
+  // what was asked for, printed on the sleeve as it is on the card
+  prompt?: string;
   // a jam set is being made: its own chatter while the songs are picked
   jam?: boolean;
 }) {
   const pool = stage ?? "reading";
   const writing = logTracks.some(Boolean);
   const count = `${searches.length} ${searches.length === 1 ? "search" : "searches"}`;
+  const written = logTracks.filter(Boolean).length;
+  const checked = logTracks.filter((t) => t && t.resolved !== undefined).length;
+  const rows = Math.max(SLOTS, logTracks.length);
+  // a jam set is a different card (taped paper, no spine): no sleeve for it
+  const sleeve = !jam;
   return (
-    <div className="loading">
+    <div className={sleeve ? "loading loading--sleeve" : "loading"}>
+      {sleeve && (
+        /* aria-hidden: the live region narrates the milestones, and every
+           fact here is also in the log beside it */
+        <div className="card sleeve" aria-hidden>
+          <div className="spine">
+            <span className="spine-text">NOW PRESSING</span>
+          </div>
+          <div className="card-body">
+            <div className="eyebrow">
+              <span>
+                <span className="fact">SIDE A</span> ·{" "}
+                <span className="fact">
+                  {written} OF {rows} WRITTEN
+                </span>
+                {checked > 0 && (
+                  <>
+                    {" · "}
+                    <span className="fact">
+                      {checked} CHECKED ON SPOTIFY
+                    </span>
+                  </>
+                )}
+              </span>
+            </div>
+            <div className="card-title sleeve-title">untitled, so far</div>
+            {prompt.trim() && (
+              <div className="prompt-line">
+                prompted: <em>{prompt.trim()}</em>
+              </div>
+            )}
+            <ol className="sleeve-rows">
+              {Array.from({ length: rows }, (_, i) => {
+                const t = logTracks[i];
+                return (
+                  <li key={i} className={t ? "sleeve-row sleeve-row--in" : "sleeve-row"}>
+                    <span className="sleeve-num">{String(i + 1).padStart(2, "0")}</span>
+                    {t ? (
+                      // keyed so the line fades in when its song is written
+                      <span className="sleeve-song" key="song">
+                        {t.artist} — {t.title}
+                      </span>
+                    ) : (
+                      <span className="sleeve-blank" />
+                    )}
+                    {t && t.resolved === true && <span className="sleeve-mark">✓ on Spotify</span>}
+                    {t && t.resolved === false && (
+                      <span className="sleeve-mark sleeve-mark--no">unverified</span>
+                    )}
+                    {t && t.resolved === undefined && stage === "resolving" && (
+                      <span className="sleeve-mark sleeve-mark--wait">checking…</span>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+        </div>
+      )}
+      <div className="loading-desk">
       <div className="spinner-disc" aria-hidden />
       {/* aria-hidden, both: the live region narrates the milestones */}
       <div className="loading-caption" aria-hidden>
@@ -72,10 +151,27 @@ export default function GeneratingProgress({
                 ))}
               </>
             ))}
-          {writing && <div className="log-line">writing the card</div>}
+          {writing && (
+            <div className="log-line">
+              writing the card
+              {/* the counts stand in for the song lines the sleeve shows */}
+              {sleeve && (
+                <span className="desk-only">
+                  {" "}· {written} of {rows}
+                  {written === rows && <span className="log-ok"> ok</span>}
+                </span>
+              )}
+            </div>
+          )}
+          {sleeve && stage === "resolving" && (
+            <div className="log-line desk-only">
+              checking each song on Spotify · {checked} of {rows}
+            </div>
+          )}
           {logTracks.map((t, i) => t && <LogLine key={i} index={i} track={t} />)}
         </div>
       )}
+      </div>
     </div>
   );
 }

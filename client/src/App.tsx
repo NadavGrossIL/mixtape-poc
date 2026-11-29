@@ -317,6 +317,7 @@ export default function App() {
             stage={gen.stage}
             logTracks={gen.logTracks}
             searches={gen.searches}
+            prompt={prompt}
             jam={jamMode && jam}
           />
         )}
@@ -340,6 +341,14 @@ export default function App() {
               announce={setAnnounce}
             />
 
+            {/* everything that acts on the card. On a laptop this is the
+                panel beside the card (card.css, "desk"), so the refine box,
+                its log and the save button stay in view next to all eight
+                rows; narrower it has no box of its own (display: contents)
+                and the page is the one column it always was. MixtapeCard
+                stays outside it, first in .card-wrap: see its note on
+                remounting. */}
+            <div className="card-side">
             {/* second chance: refine the card in place — only in the editable
                 window, same gating as drag-to-reorder */}
             {editable && <RefinePanel refine={refine} jam={card.mode === "jam"} />}
@@ -411,6 +420,7 @@ export default function App() {
             >
               make another one
             </button>
+            </div>
           </div>
         )}
       </main>

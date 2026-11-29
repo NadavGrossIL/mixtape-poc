@@ -14,6 +14,19 @@
   max-width: 560px;
 }
 
+/* the disc, its caption and the log. Below a laptop's width it has no box of
+   its own: its children are .loading's, as they were before it existed. */
+.loading-desk {
+  display: contents;
+}
+
+/* the sleeve being filled in, and the counts that stand in for the log's
+   song lines: a laptop's screen only (the desk block at the end) */
+.loading .sleeve,
+.desk-only {
+  display: none; /* .loading: the sleeve is a .card, which is display: flex */
+}
+
 /* the black groove colours below are deliberately NOT tokenized: a record
    is black on any wall. Only the centre label and rim follow --accent. */
 .spinner-disc {
@@ -80,4 +93,128 @@
   .studio-chatter {
     animation: lnfade 0.45s ease;
   }
+}
+
+/* ── desk: on a laptop the wait is the card being made ──
+   The same two columns as the result screen (card.css, "desk"): the sleeve
+   where the card will land, the curator's log where the controls will be.
+   The sleeve is the card's own paper with ruled, numbered rows; each fills
+   in when its song is written and gets its mark when Spotify confirms it. */
+@media (min-width: 1120px) {
+  .loading--sleeve {
+    max-width: none;
+    width: auto;
+    display: grid;
+    grid-template-columns: 560px 420px;
+    column-gap: 48px;
+    align-items: start;
+  }
+  .loading--sleeve .sleeve {
+    display: flex;
+  }
+  .loading--sleeve .desk-only {
+    display: inline;
+  }
+  .loading--sleeve div.desk-only {
+    display: block;
+  }
+  /* the sleeve shows the songs; the log keeps the counts */
+  .loading--sleeve .log-track {
+    display: none;
+  }
+  .loading--sleeve .loading-desk {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 24px;
+    padding-top: 8px;
+  }
+  .loading--sleeve .loading-caption {
+    margin-top: -8px;
+    align-items: flex-start;
+    text-align: left;
+  }
+  .loading--sleeve .progress-log {
+    max-width: none;
+  }
+
+  .sleeve .spine {
+    background: var(--shell-raised);
+    mix-blend-mode: normal;
+  }
+  .sleeve-title {
+    color: var(--paper-dim);
+    opacity: 0.55;
+  }
+  .sleeve-rows {
+    list-style: none;
+    margin: 4px 0 6px;
+    padding: 0;
+  }
+  .sleeve-row {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    min-height: 46px;
+    padding: 13px 6px 13px 0;
+    border-top: 1px solid var(--paper-line);
+  }
+  .sleeve-num {
+    font-family: "Space Mono", monospace;
+    font-size: var(--fs-xs);
+    font-weight: 700;
+    color: var(--paper-dim);
+    opacity: 0.5;
+    flex-shrink: 0;
+  }
+  .sleeve-row--in .sleeve-num {
+    opacity: 1;
+  }
+  .sleeve-song {
+    font-weight: 600;
+    font-size: var(--fs-md);
+    line-height: 1.3;
+    min-width: 0;
+    flex: 1;
+  }
+  /* a row not written yet: the rule a song will be printed on */
+  .sleeve-blank {
+    flex: 1;
+    align-self: center;
+    height: 8px;
+    border-radius: 2px;
+    background: var(--paper-line);
+    opacity: 0.7;
+  }
+  .sleeve-row:nth-child(3n + 1) .sleeve-blank { max-width: 58%; }
+  .sleeve-row:nth-child(3n + 2) .sleeve-blank { max-width: 74%; }
+  .sleeve-row:nth-child(3n) .sleeve-blank { max-width: 46%; }
+  .sleeve-mark {
+    font-family: "Space Mono", monospace;
+    font-size: var(--fs-2xs);
+    color: var(--paper-ink);
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .sleeve-mark--no,
+  .sleeve-mark--wait {
+    color: var(--paper-dim);
+  }
+}
+
+@media (min-width: 1120px) and (prefers-reduced-motion: no-preference) {
+  .sleeve-song,
+  .sleeve-mark {
+    animation: lnfade 0.45s ease;
+  }
+  /* the next row to be written breathes, so the eye knows where to look */
+  .sleeve-row--in + .sleeve-row:not(.sleeve-row--in) .sleeve-blank,
+  .sleeve-row:first-child:not(.sleeve-row--in) .sleeve-blank {
+    animation: sleeve-wait 1.2s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes sleeve-wait {
+  from { opacity: 0.35; }
+  to { opacity: 1; }
 }

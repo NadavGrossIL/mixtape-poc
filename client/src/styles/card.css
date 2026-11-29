@@ -711,6 +711,100 @@
   }
 }
 
+/* the card's controls. Below a laptop's width the wrapper has no box, so its
+   children lay out as .card-wrap's own, exactly as before it existed. */
+.card-side {
+  display: contents;
+}
+
+/* ── desk: on a laptop the controls sit beside the card ──
+   One 560px column on a 1440px screen left two thirds of it bare and put
+   the refine box and the save button under ~870px of track rows: to change
+   the card you scrolled away from it, and a refine's progress ran where the
+   card could not be seen. Here the card keeps its size and its place as the
+   object on the wall, and what acts on it rides beside it: the run's log,
+   what it changed and the save button are on screen with all eight rows.
+   1120px: the card, the gap and the panel, the page's own padding, and room
+   for the tilted card's corner to clear the window's edge. */
+@media (min-width: 1120px) {
+  .card-wrap {
+    max-width: none;
+    width: auto;
+    display: grid;
+    grid-template-columns: 560px 420px;
+    column-gap: 48px;
+    align-items: start;
+  }
+  .card-side {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    /* clear of the card's deal-in tilt, level with its title */
+    padding-top: 8px;
+  }
+  .card-side .refine-area {
+    margin-top: 0;
+    align-items: flex-start;
+  }
+  /* the panel is in view whenever the card is: nothing docks, so nothing
+     needs the dock's fade or the scroll margin that kept clear of it */
+  .card-side .save-dock {
+    position: static;
+    margin-top: 28px;
+    padding: 0;
+    justify-content: flex-start;
+    pointer-events: auto;
+  }
+  .card-side .save-dock::before {
+    content: none;
+  }
+  .card-side .press-cta,
+  .card-side .btn-share {
+    width: 100%;
+    max-width: none;
+  }
+  .card-side .refine-input {
+    text-overflow: ellipsis;
+  }
+  .card-side .refine-input,
+  .card-side .refine-btn,
+  .card-side .refine-log,
+  .card-side .refine-outcome {
+    scroll-margin-bottom: 16px;
+  }
+  .card-side .save-note {
+    text-align: left;
+  }
+  .card-side .pressed {
+    margin-top: 0;
+    width: 100%;
+    align-items: flex-start;
+  }
+  .card-side .pressed-open,
+  .card-side .pressed-share {
+    max-width: none;
+  }
+  .card-side .pressed-mine summary,
+  .card-side .pressed-mine p {
+    text-align: left;
+  }
+  .card-side .pressed-mine summary {
+    padding-inline: 0;
+  }
+  .card-side .pressed-mine .btn-ghost {
+    margin: 0;
+  }
+}
+
+/* it follows the page only on a screen tall enough to hold all of it: a
+   refine's log is its tallest state, about 520px */
+@media (min-width: 1120px) and (min-height: 680px) {
+  .card-side {
+    position: sticky;
+    top: 24px;
+  }
+}
+
 /* ── the sample card on the empty state: the real card's sleeve, spine and
    type at a smaller size, with nothing that reacts to the pointer. It is the
    sleeve in the wall's shade: kraft instead of sunlit paper, and a spine in

@@ -160,6 +160,10 @@ type Run = {
   check: Check;
   budget: SearchBudget; // the request-wide search allowance
   onCommit?: (attempt: number, gap: string | null) => void;
+  // Told each query as the model asks for it, before the search runs, so the
+  // waiting screen can show what the agent is doing (index.ts sends it on as
+  // a "search" event). Nothing the model is sent changes.
+  onSearch?: (query: string) => void;
   rounds: number; // model calls so far in THIS run (the thread may hold older ones)
   // For the run's log line (runLog.ts).
   tokensIn: number;
@@ -189,12 +193,18 @@ function searchTool(run: Run) {
       run.stop.abort();
     },
   });
-  return tool(({ query }) => step(query), {
+  return tool(
+    ({ query }) => {
+      run.onSearch?.(query);
+      return step(query);
+    },
+    {
     name: SEARCH_TOOL.name,
     description: SEARCH_TOOL.description,
-    schema: z.object({ query: z.string().describe("Free-text search") }),
-    extras: { providerToolDefinition: SEARCH_TOOL },
-  });
+      schema: z.object({ query: z.string().describe("Free-text search") }),
+      extras: { providerToolDefinition: SEARCH_TOOL },
+    }
+  );
 }
 
 // Tool 2: delivering the card is a TOOL, as in the hand-written loop — not the model's
@@ -338,6 +348,7 @@ type Seams = {
 
 type RunOpts = {
   onCommit?: (attempt: number, gap: string | null) => void;
+  onSearch?: (query: string) => void;
   signal?: AbortSignal;
   budget?: SearchBudget;
   // jam mode (specs/0006). generateCard takes it from here; adjustCard
@@ -361,7 +372,7 @@ async function runOnThread(
   content: string,
   check: Check,
   onItem: ((index: number, track: any) => void) | undefined,
-  { onCommit, signal, budget, model, search, mode = "mix" }: RunOpts,
+  { onCommit, onSearch, signal, budget, model, search, mode = "mix" }: RunOpts,
   // What kind of run this is, for its log line.
   about: { kind: "generate" | "adjust"; remembered?: boolean }
 ): Promise<MixtapeCard> {
@@ -373,6 +384,7 @@ async function runOnThread(
     // private one of its own size and behaves as if it were alone.
     budget: budget ?? makeSearchBudget(SEARCH_LIMIT),
     onCommit,
+    onSearch,
     rounds: 0,
     tokensIn: 0,
     tokensOut: 0,

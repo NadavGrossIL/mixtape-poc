@@ -23,6 +23,7 @@ interface Curator {
     opts?: {
       seed?: { name: string; tracks: { artist: string; title: string }[]; total: number } | null;
       onTrack?: (index: number, t: { artist: string; title: string }) => void;
+      onSearch?: (query: string) => void;
       signal?: AbortSignal;
       budget?: SearchBudget;
       owner?: string;

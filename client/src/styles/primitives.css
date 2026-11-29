@@ -192,6 +192,7 @@
     animation: lnblink 1s steps(1) infinite;
   }
   .log-line,
+  .log-search,
   .log-track {
     animation: lnfade 0.35s ease;
   }

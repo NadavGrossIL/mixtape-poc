@@ -96,6 +96,7 @@ export default function useGeneration({
       // callback, which TS's control-flow analysis can't see
       let doneCard = null as MixCard | null;
       const streamErrors = noStreamErrors();
+      let searched = false;
       await readSSE<GenerateStreamEvent>(response, (event, data) => {
         if (event === "seeding") {
           dispatch({ type: "seeding" });
@@ -106,6 +107,11 @@ export default function useGeneration({
         } else if (event === "curating") {
           dispatch({ type: "stage", stage: "curating" });
           announce("Picking the songs.");
+        } else if (event === "search") {
+          // said once: the live region narrates milestones, never each line
+          if (!searched) announce("Looking songs up on Spotify.");
+          searched = true;
+          dispatch({ type: "search", query: data.query });
         } else if (event === "track") {
           dispatch({ type: "track", index: data.index, artist: data.artist, title: data.title });
         } else if (event === "curated") {
@@ -203,6 +209,7 @@ export default function useGeneration({
     loading: state.loading,
     stage: state.stage,
     logTracks: state.logTracks,
+    searches: state.searches,
     error: state.error,
     errorTick: state.errorTick,
     generate,

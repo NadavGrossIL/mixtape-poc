@@ -26,6 +26,7 @@ test("started clears the error, stage and log but keeps the text", () => {
     stage: "resolving",
     log: [line(1)],
     error: { message: "x", detail: "d", booked: true },
+    outcome: { kind: "stopped" },
     errorTick: 1,
   };
   assert.deepStrictEqual(refineRun(before, { type: "started" }), {
@@ -34,6 +35,7 @@ test("started clears the error, stage and log but keeps the text", () => {
     stage: null,
     log: [],
     error: null,
+    outcome: null,
     errorTick: 1,
   });
 });
@@ -61,8 +63,28 @@ test("resolved marks every line with that index and no other", () => {
   ]);
 });
 
-test("succeeded empties the box", () => {
-  assert.strictEqual(refineRun(running({ text: "less 80s" }), { type: "succeeded" }).text, "");
+test("succeeded empties the box and keeps which songs changed", () => {
+  const s = refineRun(running({ text: "less 80s" }), { type: "succeeded", ids: ["a", "b"] });
+  assert.strictEqual(s.text, "");
+  assert.deepStrictEqual(s.outcome, { kind: "changed", ids: ["a", "b"] });
+});
+
+test("the outcome outlives the run's end, and the next run clears it", () => {
+  const done = refineRun(refineRun(running(), { type: "succeeded", ids: ["a"] }), { type: "finished" });
+  assert.strictEqual(done.outcome?.kind, "changed");
+  assert.strictEqual(refineRun(done, { type: "started" }).outcome, null);
+});
+
+test("stopped says so, and leaves text and error alone", () => {
+  const s = refineRun(running({ text: "less 80s" }), { type: "stopped" });
+  assert.deepStrictEqual(s.outcome, { kind: "stopped" });
+  assert.strictEqual(s.text, "less 80s");
+  assert.strictEqual(s.error, null);
+});
+
+test("reset drops the outcome too", () => {
+  const changed = refineRun(running(), { type: "succeeded", ids: ["a"] });
+  assert.strictEqual(refineRun(changed, { type: "reset" }).outcome, null);
 });
 
 test("failed sets the error as given", () => {
@@ -91,6 +113,7 @@ test("finished clears adjusting, stage and log but keeps the error and text", ()
     stage: null,
     log: [],
     error,
+    outcome: null,
     errorTick: 0,
   });
 });

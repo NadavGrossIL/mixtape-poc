@@ -4,6 +4,10 @@
 /* ── shell ── */
 .app {
   min-height: 100vh;
+  /* the save dock's fade is 100vw wide (card.css), which is wider than the
+     page by a classic scrollbar's width. clip, not hidden: hidden would make
+     this a scroll container and the dock's `sticky` would stick to it. */
+  overflow-x: clip;
   /* Lit from above, but see the note on --shell-top: the sunlit colour can
      only occupy the top edge, above the header. Everything a cream ink
      touches stays at or below --shell luminance, which is what the palette's

@@ -77,6 +77,7 @@ export default function App() {
   // empty generate and "make another one"
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const focusPrompt = () => inputRef.current?.focus();
+  const seedEntryRef = useRef<HTMLButtonElement | null>(null);
 
   const seed = useSeedPicker({
     loggedIn,
@@ -230,6 +231,7 @@ export default function App() {
               seedOpen={seed.open}
               onToggleSeed={seed.toggle}
               inputRef={inputRef}
+              seedEntryRef={seedEntryRef}
               jamOffered={jamMode}
               jam={jam}
               onJamChange={setJam}
@@ -258,9 +260,12 @@ export default function App() {
                 {/* the seed picker, opened from the composer-bar trigger; a
                     chosen playlist collapses into the token docked on the
                     composer */}
-                {seed.open && !seed.armed && (
-                  <SeedPanel picker={seed} loggedIn={loggedIn} />
-                )}
+                <SeedPanel
+                  open={seed.open && !seed.armed}
+                  picker={seed}
+                  loggedIn={loggedIn}
+                  onClosed={() => seedEntryRef.current?.focus()}
+                />
 
                 {/* the prompt-optional contract while a seed is armed. The
                     unseeded caption ("takes about a minute — every track is

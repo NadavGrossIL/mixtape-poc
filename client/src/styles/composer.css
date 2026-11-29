@@ -21,7 +21,11 @@
   border-color: var(--accent-soft); /* hover speaks the focus ring's language */
 }
 
-.composer:focus-within {
+/* the ring also holds while the seed picker is open: the picker is part of
+   composing, and its paste field taking focus used to blink the ring off,
+   so the prompt box's frame changed on every open and close */
+.composer:focus-within,
+.composer:has(.seed-entry[aria-expanded="true"]) {
   outline: 2px solid var(--accent-soft);
   outline-offset: 0;
   border-color: transparent;
@@ -53,8 +57,18 @@
   transition: color 0.15s ease;
 }
 
-.seed-entry:hover {
+.seed-entry:hover,
+.seed-entry[aria-expanded="true"] {
   color: var(--ink);
+}
+
+.seed-entry-mark {
+  display: inline-block;
+  color: var(--accent-soft);
+}
+
+.seed-entry[aria-expanded="true"] .seed-entry-mark {
+  transform: rotate(45deg);
 }
 
 .prompt-input {
@@ -141,9 +155,31 @@
 }
 
 /* ── inline seed picker panel (opened from the composer-bar trigger) ── */
-.seed-panel {
+/* the drawer: grid rows 0fr→1fr folds its real height open and shut, so the
+   chips under it slide instead of jumping (SeedPanel's usePresence keeps it
+   mounted while it closes). The motion lives in the reduced-motion block. */
+.seed-drawer {
+  display: grid;
+  grid-template-rows: 0fr;
   width: 100%;
   max-width: 560px;
+  opacity: 0;
+  pointer-events: none; /* not clickable while folding shut */
+}
+
+.seed-drawer[data-shown] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.seed-drawer-clip {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.seed-panel {
+  width: 100%;
   margin-top: 10px;
   border: 1px solid var(--line);
   border-radius: 4px;
@@ -414,8 +450,32 @@
   .chip:nth-child(4) {
     animation-delay: 0.21s;
   }
+  /* 280ms = EXIT_MS in SeedPanel.tsx */
+  .seed-drawer {
+    transition:
+      grid-template-rows 0.28s cubic-bezier(0.2, 0.8, 0.2, 1),
+      opacity 0.2s ease;
+  }
   .seed-panel {
-    animation: seed-open 0.22s ease;
+    transform: translateY(-8px) scale(0.98);
+    transform-origin: top center;
+    transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .seed-drawer[data-shown] .seed-panel {
+    transform: none;
+  }
+  /* the first frame of an opening drawer starts from the closed pose */
+  @starting-style {
+    .seed-drawer[data-shown] {
+      grid-template-rows: 0fr;
+      opacity: 0;
+    }
+    .seed-drawer[data-shown] .seed-panel {
+      transform: translateY(-8px) scale(0.98);
+    }
+  }
+  .seed-entry-mark {
+    transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   .seed-token {
     animation: seed-dock 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);

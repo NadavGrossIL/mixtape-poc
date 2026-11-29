@@ -64,6 +64,40 @@ export const spotifySearchUrl = (t: Track) =>
 // how many of the tracks Spotify confirmed
 export const verifiedCount = (tracks: Track[]) => tracks.filter((t) => t.resolved).length;
 
+// The run receipt beside a laptop's card (RunReceipt.tsx): what making it
+// took, from the generate run's own record. `made` is the card that run
+// delivered, `card` the one on screen now; null when there is no run to
+// report (a card restored after a reload or Back has none) or it wrote no
+// songs. Every count is the first version's, which stays true after a
+// refine; `refined` says the songs on screen are no longer exactly those, so
+// the heading can say "the first version". By identity, so a reorder is not
+// a refine (2026-11-29).
+export interface RunReceipt {
+  refined: boolean;
+  searches: number;
+  written: number;
+  found: number;
+  total: number;
+}
+export function runReceipt(
+  searches: readonly string[],
+  logTracks: readonly unknown[],
+  made: MixCard | null,
+  card: MixCard
+): RunReceipt | null {
+  // the log is sparse until every song lands: count the slots that did
+  const written = logTracks.filter(Boolean).length;
+  if (!made || written === 0) return null;
+  const songs = (c: MixCard) => c.tracks.map(trackId).sort().join("\n");
+  return {
+    refined: songs(made) !== songs(card),
+    searches: searches.length,
+    written,
+    found: verifiedCount(made.tracks),
+    total: made.tracks.length,
+  };
+}
+
 // Color tokens live in styles/tokens.css. This map is the per-mixtape accent,
 // darkened per hue to hold ≥4.5:1 contrast as ink on the cream card.
 // Record<string, string>: the accent name arrives from the server, and the

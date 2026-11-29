@@ -542,7 +542,36 @@
   border-color: var(--paper-dim);
 }
 
+/* a row a refine is replacing (TrackRow's `incoming`): the old song fades
+   the way a replace's does, and the line naming what comes in stays at full
+   ink, so it is the row's one legible thing. The fade is on the line's
+   siblings, not on .track-main, whose opacity no child could undo. */
+.track-row.incoming .track-main > :not(.track-incoming),
+.track-row.incoming .album-art,
+.track-row.incoming .album-art-placeholder {
+  opacity: 0.45;
+}
+
+/* in the replace button's place under the note (on a mixtape) and at its
+   height, so a phone's row does not grow; one line, cut short */
+.track-incoming {
+  margin-top: 6px;
+  min-height: 18px;
+  font-family: "Space Mono", monospace;
+  font-size: var(--fs-2xs);
+  letter-spacing: 0.5px;
+  line-height: 18px;
+  color: var(--paper-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
 @media (prefers-reduced-motion: no-preference) {
+  .track-incoming {
+    animation: lnfade 0.45s ease;
+  }
   .track-row.replacing .swap-icon {
     display: inline-block;
     animation: swap-spin 1s linear infinite;
@@ -717,6 +746,12 @@
   display: contents;
 }
 
+/* the run receipt is the laptop panel's (RunReceipt.tsx says why); on the
+   one-column page it would sit between the card and its save */
+.run-receipt {
+  display: none;
+}
+
 /* ── desk: on a laptop the controls sit beside the card ──
    One 560px column on a 1440px screen left two thirds of it bare and put
    the refine box and the save button under ~870px of track rows: to change
@@ -739,18 +774,30 @@
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    /* clear of the card's deal-in tilt, level with its title */
-    padding-top: 8px;
   }
-  .card-side .refine-area {
-    margin-top: 0;
+  /* Save first, the refine box under it (2026-11-29). Below the box, a
+     refine's log opens to ~200px and then closes; above it, it pushed the
+     save button down by that much and back, under the pointer that was
+     heading for it. `order`, not the DOM: the one-column page reads the
+     panel's children in their source order and must keep it. SaveDock is a
+     fragment (dock, the jam share button, notes), as are the save's errors
+     and the pressed block, so everything stays first by default and the
+     refine box, "make another one" and the receipt move down. Tab still
+     follows the source: refine before save. */
+  .card-side > .refine-area {
+    order: 1;
+    margin-top: 32px;
     align-items: flex-start;
+  }
+  .card-side > .card-again,
+  .card-side > .run-receipt {
+    order: 2;
   }
   /* the panel is in view whenever the card is: nothing docks, so nothing
      needs the dock's fade or the scroll margin that kept clear of it */
   .card-side .save-dock {
     position: static;
-    margin-top: 28px;
+    margin-top: 0;
     padding: 0;
     justify-content: flex-start;
     pointer-events: auto;
@@ -775,6 +822,52 @@
   .card-side .save-note {
     text-align: left;
   }
+  /* the shared .error is centred for the one-column page; in this
+     left-aligned panel it read as adrift */
+  .card-side .error {
+    text-align: left;
+    margin-top: 16px;
+  }
+  /* the refine log, step first: the plain "changing the songs…" leads and
+     the studio chatter trails the log, smaller and dimmer, so the joke never
+     reads as the step (2026-11-29 design panel) */
+  .card-side .refine-log .refine-step {
+    color: var(--ink);
+  }
+  .card-side .refine-log .studio-chatter {
+    order: 1;
+    margin: 4px 0 0;
+    font-size: var(--fs-2xs);
+    color: var(--ink-faint);
+  }
+  /* how the card was made (RunReceipt): quiet print under the controls */
+  .card-side .run-receipt {
+    display: block;
+    width: 100%;
+    margin-top: 28px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+    font-family: "Space Mono", monospace;
+    font-size: var(--fs-2xs);
+    line-height: 1.6;
+    color: var(--ink-faint);
+  }
+  .card-side .run-receipt-head {
+    color: var(--ink-dim);
+  }
+  .card-side .run-receipt-searches summary {
+    margin-top: 6px;
+    cursor: pointer;
+    color: var(--ink-dim);
+    width: fit-content;
+  }
+  .card-side .run-receipt-searches summary:hover {
+    color: var(--ink);
+  }
+  .card-side .run-receipt-searches ol {
+    margin: 6px 0 0;
+    padding-left: 2.6em;
+  }
   .card-side .pressed {
     margin-top: 0;
     width: 100%;
@@ -797,7 +890,9 @@
 }
 
 /* it follows the page only on a screen tall enough to hold all of it: a
-   refine's log is its tallest state, about 520px */
+   refine's log is its tallest state, about 560px with the run receipt under
+   it (measured 2026-11-29, five songs changing); the receipt's opened list
+   of searches can still run past a 680px screen's foot */
 @media (min-width: 1120px) and (min-height: 680px) {
   .card-side {
     position: sticky;

@@ -9,6 +9,7 @@ import {
   changedTrackIds,
   positionsOf,
   reorderTracks,
+  runReceipt,
   sortableId,
   spotifySearchUrl,
   trackListText,
@@ -150,4 +151,39 @@ test("positionsOf follows the new songs through a reorder", () => {
   const moved = reorderTracks(after, sortableId(X, 1), sortableId(D, 3));
   assert.deepStrictEqual(positionsOf(moved, ids), [3]);
   assert.deepStrictEqual(positionsOf(moved, []), []);
+});
+
+// The run receipt reports the generate run as it happened: no run, no
+// receipt; a reorder is still "this"; a refine turns it into "the first
+// version", whose counts stay the delivered card's.
+test("runReceipt: nothing to report without a run or without songs", () => {
+  const made = card([A, B]);
+  assert.strictEqual(runReceipt([], [], null, made), null); // a restored card
+  assert.strictEqual(runReceipt(["q"], [], made, made), null);
+  assert.strictEqual(runReceipt(["q"], [undefined, undefined], made, made), null);
+});
+
+test("runReceipt counts the run: searches, songs written, found on Spotify", () => {
+  const made = card([A, t("x", "9", false), C]);
+  const log = [{ artist: "a", title: "1" }, undefined, { artist: "c", title: "3" }];
+  assert.deepStrictEqual(runReceipt(["q1", "q2"], log, made, made), {
+    refined: false,
+    searches: 2,
+    written: 2, // a sparse slot is not a song
+    found: 2,
+    total: 3,
+  });
+});
+
+test("runReceipt: a reorder is not a refine; a replaced song is", () => {
+  const made = card([A, B, C]);
+  const log = [A, B, C];
+  const moved = reorderTracks(made, sortableId(A, 0), sortableId(C, 2));
+  assert.strictEqual(runReceipt([], log, made, moved)!.refined, false);
+  const refined = card([A, D, C]);
+  const r = runReceipt([], log, made, refined)!;
+  assert.strictEqual(r.refined, true);
+  // still the first version's numbers
+  assert.strictEqual(r.found, 3);
+  assert.strictEqual(r.total, 3);
 });

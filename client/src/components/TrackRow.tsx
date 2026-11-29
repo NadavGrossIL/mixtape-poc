@@ -40,6 +40,9 @@ interface TrackRowProps {
   replacing: boolean;
   // the last refine or replace put this song here: it carries a "new" tag
   fresh: boolean;
+  // a typed refine's change line names this row's place: the song coming in
+  // (refineRun.ts incomingSongs), or null
+  incoming: { artist: string; title: string } | null;
   href: string;
   justDragged: MutableRefObject<boolean>;
   onSwap: () => void;
@@ -52,7 +55,7 @@ interface TrackRowProps {
   onClearNow?: () => void;
 }
 
-export default function TrackRow({ id, t, index, accentInk, editable, adjusting, replacing, fresh, href, justDragged, onSwap, jam, now, onOpenLink, onClearNow }: TrackRowProps) {
+export default function TrackRow({ id, t, index, accentInk, editable, adjusting, replacing, fresh, incoming, href, justDragged, onSwap, jam, now, onOpenLink, onClearNow }: TrackRowProps) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
     useSortable({ id, disabled: !editable || adjusting });
 
@@ -97,6 +100,21 @@ export default function TrackRow({ id, t, index, accentInk, editable, adjusting,
 
   const title = jam ? cleanTitle(t.title) : t.title;
 
+  // The row a refine is replacing, said on the row: the old song fades as a
+  // replace's does, and one line names what is coming in, so the card and
+  // the refine log beside it tell the same story while the run is still
+  // going (2026-11-29). On a mixtape it takes the replace button's line —
+  // that button is disabled for the whole run — so a phone's row does not
+  // grow; on a jam card the button sits in the artist line, so this goes
+  // under the note. One line, cut short with an ellipsis. aria-hidden: the
+  // live region narrates the run's milestones, and a line per row would be
+  // chatter on top of it.
+  const incomingLine = incoming && (
+    <div className="track-incoming" aria-hidden>
+      being replaced → {incoming.artist} — {jam ? cleanTitle(incoming.title) : incoming.title}
+    </div>
+  );
+
   return (
     <li
       ref={setNodeRef}
@@ -113,7 +131,10 @@ export default function TrackRow({ id, t, index, accentInk, editable, adjusting,
       className={
         "track-row" +
         (isDragging ? " dragging" : "") +
-        (replacing ? " replacing" : "") +
+        // a replace's own row keeps its spinning button until its change
+        // line lands; then it is marked like every other incoming row
+        (replacing && !incoming ? " replacing" : "") +
+        (incoming ? " incoming" : "") +
         (now === "now" ? " jam-now" : "")
       }
       aria-current={now === "now" ? "true" : undefined}
@@ -237,6 +258,7 @@ export default function TrackRow({ id, t, index, accentInk, editable, adjusting,
           </div>
         )}
         <div className="track-note">{t.note}</div>
+        {jam && incomingLine}
         {/* under the note, not in the chrome column: as a sibling it
             squeezed a phone's title column to ~110px. Above the link's
             overlay so its tooltip shows; a click on it still opens the
@@ -253,7 +275,7 @@ export default function TrackRow({ id, t, index, accentInk, editable, adjusting,
         )}
         {/* under the note, as podcast apps put an episode's actions: beside
             the title it squeezed a phone's song name onto three lines */}
-        {!jam && swapButton}
+        {!jam && (incomingLine || swapButton)}
       </div>
       {/* a jam card's links, resolved or not: search pages on the sites
           musicians use (jamLinks.ts), built from the curator's own artist

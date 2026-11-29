@@ -17,7 +17,8 @@ import {
 } from "@dnd-kit/sortable";
 import TrackRow from "./TrackRow";
 import { sortableId, spotifySearchUrl, trackId } from "../card";
-import { type Track } from "../types";
+import { incomingSongs } from "../refineRun";
+import { type AdjustLogLine, type Track } from "../types";
 
 // On a touch screen only the row's grip (⋮⋮) drags, and at once, after 4px
 // of movement so a tap stays a tap. The rest of the row is a link and a
@@ -60,6 +61,7 @@ export default function TrackList({
   adjusting,
   swapping,
   fresh,
+  incoming,
   onReorder,
   onSwap,
   jam,
@@ -75,6 +77,9 @@ export default function TrackList({
   swapping: number | null;
   // identities (card.ts trackId) of the songs the last refine put here
   fresh: string[];
+  // a typed refine's change lines so far (useRefine's log): each row whose
+  // place one names shows what is replacing it
+  incoming: AdjustLogLine[];
   onReorder: (activeId: string, overId: string) => void;
   onSwap: (i: number, t: Track) => void;
   // a jam card: every row gets its play-this-song links
@@ -140,6 +145,10 @@ export default function TrackList({
     }
   };
 
+  // computed here, not in each row, so a row gets the song or null and
+  // nothing else about the run
+  const replacements = incomingSongs(incoming, tracks);
+
   return (
     <DndContext
       sensors={sensors}
@@ -162,6 +171,7 @@ export default function TrackList({
               adjusting={adjusting}
               replacing={swapping === i}
               fresh={fresh.includes(trackId(t))}
+              incoming={replacements[i] ?? null}
               href={
                 t.resolved && t.spotifyUrl ? t.spotifyUrl : spotifySearchUrl(t)
               }

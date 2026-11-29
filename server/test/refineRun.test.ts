@@ -5,7 +5,12 @@
 
 import test from "node:test";
 import assert from "node:assert";
-import { refineIdle, refineRun, type RefineState } from "../../client/src/refineRun.ts";
+import {
+  incomingSongs,
+  refineIdle,
+  refineRun,
+  type RefineState,
+} from "../../client/src/refineRun.ts";
 
 const line = (index: number, artist = "a", title = "t") => ({ index, artist, title });
 
@@ -134,4 +139,19 @@ test("reset clears the error and the text", () => {
     error: { message: "nope", detail: "d", booked: true },
   };
   assert.deepStrictEqual(refineRun(before, { type: "reset" }), refineIdle);
+});
+
+// The card marks a row only when a change line names its place with a
+// different song: rows with no line stay unmarked, the last line for a place
+// wins, a line naming the song already there (a rewritten note) marks
+// nothing, and a line past the card's end marks no row.
+test("incomingSongs marks exactly the rows a change line replaces", () => {
+  const tracks = [
+    { artist: "A", title: "one" },
+    { artist: "B", title: "two" },
+    { artist: "C", title: "three" },
+  ];
+  assert.deepStrictEqual(incomingSongs([], tracks), [null, null, null]);
+  const log = [line(1, "X", "first"), line(1, "Y", "second"), line(2, " c ", "THREE"), line(7, "Z", "z")];
+  assert.deepStrictEqual(incomingSongs(log, tracks), [null, line(1, "Y", "second"), null]);
 });

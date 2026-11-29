@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { type MixCard } from "./types";
-import { reorderTracks, verifiedCount } from "./card";
+import { reorderTracks, runReceipt, verifiedCount } from "./card";
 import { SHOW_LOGS } from "./debug";
 import { loadCurrentCard, saveCurrentCard } from "./currentCard";
 
@@ -34,6 +34,7 @@ import SaveDock from "./components/SaveDock";
 import PressedPanel from "./components/PressedPanel";
 import ShareButton from "./components/ShareButton";
 import LogConsole from "./components/LogConsole";
+import RunReceipt from "./components/RunReceipt";
 
 // The one screen, as a composition root: it owns what several concerns
 // share (the prompt and its hint, the card, the live region, the prompt's
@@ -66,6 +67,9 @@ export default function App() {
   // (currentCard.ts): read once here, written by the effect below.
   const [restored] = useState(() => loadCurrentCard(tabStorage));
   const [card, setCard] = useState<MixCard | null>(restored?.card ?? null);
+  // the card the last generate delivered, before any refine: the run
+  // receipt's "first version" (card.ts runReceipt). Null for a restored card.
+  const [madeCard, setMadeCard] = useState<MixCard | null>(null);
   const [inputHint, setInputHint] = useState<string | null>(null);
   const [announce, setAnnounce] = useState(""); // screen-reader milestones
   // the composer's Mixtape · Jam toggle (shown only when the server offers
@@ -121,6 +125,7 @@ export default function App() {
     onStart: () => clearDraft(),
     onCard: (doneCard) => {
       setCard(doneCard);
+      setMadeCard(doneCard);
       // The card records the seed (card.seed, printed on the sleeve); the
       // armed seed must not silently ride along into the next generation.
       // A failed run keeps it, so "try the same prompt again" stays true.
@@ -151,6 +156,7 @@ export default function App() {
   // (and a refine needs a card, so `adjusting ⇒ card`).
   const clearDraft = () => {
     setCard(null);
+    setMadeCard(null);
     save.reset();
     refine.reset();
     shareSet.reset();
@@ -192,6 +198,9 @@ export default function App() {
       if (!c) return c; // unreachable: a drag can only start on a rendered card
       return reorderTracks(c, activeId, overId);
     });
+
+  // the run receipt beside the card (RunReceipt.tsx); null without a run
+  const receipt = card ? runReceipt(gen.searches, gen.logTracks, madeCard, card) : null;
 
   return (
     <div className="app">
@@ -317,7 +326,7 @@ export default function App() {
             stage={gen.stage}
             logTracks={gen.logTracks}
             searches={gen.searches}
-            prompt={prompt}
+            submitted={gen.submitted}
             jam={jamMode && jam}
           />
         )}
@@ -335,6 +344,9 @@ export default function App() {
               // only while the card can still be changed: on a saved
               // card "new" explains nothing
               fresh={editable ? refine.fresh : undefined}
+              // the refine in flight's change lines: its rows say what is
+              // replacing them (empty when no refine is running)
+              incoming={refine.log}
               saved={Boolean(save.playlistUrl)}
               onReorder={reorderCard}
               onSwap={refine.swap}
@@ -349,7 +361,11 @@ export default function App() {
                 rows; narrower it has no box of its own (display: contents)
                 and the page is the one column it always was. MixtapeCard
                 stays outside it, first in .card-wrap: see its note on
-                remounting. */}
+                remounting. On a laptop the save comes first and the refine
+                box under it (card.css `order`, 2026-11-29), so a refine's
+                log grows into the space below instead of shoving the save
+                button down and back; the DOM keeps this order, which the
+                one-column page reads top to bottom. */}
             <div className="card-side">
             {/* second chance: refine the card in place — only in the editable
                 window, same gating as drag-to-reorder */}
@@ -417,11 +433,15 @@ export default function App() {
               // disabled while adjusting or saving: the in-flight refine or
               // press would land its result right back on the cleared state
               disabled={refine.adjusting || save.saving}
-              className="btn-ghost"
+              className="btn-ghost card-again"
               style={{ marginTop: 20 }}
             >
               make another one
             </button>
+
+            {/* how this card was made, from the run that made it; laptop
+                only (card.css) and absent for a restored card */}
+            {receipt && <RunReceipt receipt={receipt} searches={gen.searches} />}
             </div>
           </div>
         )}

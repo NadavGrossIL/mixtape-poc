@@ -1,7 +1,14 @@
 import StudioChatter from "./StudioChatter";
 import LogLine from "./LogLine";
-import { type LogTrack } from "../types";
-import { type Stage } from "../generationRun";
+import {
+  CARD_SLOTS,
+  type RunTrack,
+  type Stage,
+  type Submitted,
+  type WaitPhase,
+  waitHeadline,
+  waitPhase,
+} from "../generationRun";
 
 // The waiting screen while a mixtape is made: the disc with its caption, then
 // the log of what the curator has really done.
@@ -14,10 +21,9 @@ import { type Stage } from "../generationRun";
 // for the first ~25 seconds of a run the chatter was the only line there was:
 // the searches happened and nobody was shown them.
 //
-// There is no separate status line: a fixed "step 1 of 2 · picking the songs"
-// sat stacked on the chatter saying the same thing (removed 2026-11-22). The
-// search lines are not that: they are new information, not the stage again.
-
+// On a phone there is no separate status line: a fixed "step 1 of 2 · picking
+// the songs" sat stacked on the chatter saying the same thing (removed
+// 2026-11-22), and the log's own lines say the step there.
 //
 // On a laptop (loading.css, "desk") the screen is the result screen already:
 // the card's own sleeve on the left, filling in one row at a time as the
@@ -26,25 +32,47 @@ import { type Stage } from "../generationRun";
 // visitor watches being made (2026-11-29). The sleeve says only what the
 // events say: a row is blank until its song is written, and gets its tick
 // when it is checked. The song lines leave the log there: the sleeve shows
-// them, and the same eight lines twice is noise. The log keeps the counts.
+// them, and the same eight lines twice is noise.
+//
+// The laptop has a headline, though (2026-11-29, after a design panel): one
+// line in the card's type, above the chatter, saying the real phase and its
+// count (generationRun.ts waitHeadline). With the sleeve beside it the
+// screen is wide enough that the jokes read as the status, so the true step
+// goes first and the chatter under it, smaller. The log's count lines say
+// the same thing, so they leave the log there; it keeps the searches, which
+// the headline does not name, and keeps them once songs land: folded to a
+// count, the evidence of the work disappeared just as the card began.
 
 // how many queries stay listed; older ones are in the count
 const SHOWN_SEARCHES = 4;
-// a mixtape is eight songs (curator.ts); the sleeve rules that many rows
-const SLOTS = 8;
+
+// the sleeve's spine and eyebrow, by phase: what is true of the paper now.
+// While songs are picked the rows stay blank for a while, so the sleeve says
+// why, instead of a "0 OF 8 WRITTEN" that reads as stalled.
+const SLEEVE: Record<WaitPhase, { spine: string; eyebrow: string }> = {
+  starting: { spine: "PICKING SONGS", eyebrow: "SONGS APPEAR HERE ONCE CHOSEN" },
+  seeding: { spine: "READING YOUR PLAYLIST", eyebrow: "SONGS APPEAR HERE ONCE CHOSEN" },
+  searching: { spine: "PICKING SONGS", eyebrow: "SONGS APPEAR HERE ONCE CHOSEN" },
+  writing: { spine: "WRITING THE CARD", eyebrow: "BEING WRITTEN" },
+  checking: { spine: "CHECKING ON SPOTIFY", eyebrow: "BEING CHECKED ON SPOTIFY" },
+};
 
 export default function GeneratingProgress({
   stage,
   logTracks,
   searches,
+  submitted,
   prompt = "",
   jam = false,
 }: {
   stage: Stage;
-  logTracks: (LogTrack | undefined)[];
+  logTracks: (RunTrack | undefined)[];
   // what the curator has looked up on Spotify so far, oldest first
   searches: string[];
-  // what was asked for, printed on the sleeve as it is on the card
+  // what this run sent (useGeneration's `submitted`), printed on the sleeve
+  // as the card will print it. Wins over `prompt`.
+  submitted?: Submitted | null;
+  // the older way in: the composer's text, which can change mid-run
   prompt?: string;
   // a jam set is being made: its own chatter while the songs are picked
   jam?: boolean;
@@ -52,41 +80,43 @@ export default function GeneratingProgress({
   const pool = stage ?? "reading";
   const writing = logTracks.some(Boolean);
   const count = `${searches.length} ${searches.length === 1 ? "search" : "searches"}`;
-  const written = logTracks.filter(Boolean).length;
-  const checked = logTracks.filter((t) => t && t.resolved !== undefined).length;
-  const rows = Math.max(SLOTS, logTracks.length);
+  const rows = Math.max(CARD_SLOTS, logTracks.length);
+  const asked = submitted ?? { prompt: prompt.trim(), seed: null };
+  const phase = waitPhase({ stage, logTracks, searches });
   // a jam set is a different card (taped paper, no spine): no sleeve for it
   const sleeve = !jam;
   return (
     <div className={sleeve ? "loading loading--sleeve" : "loading"}>
       {sleeve && (
         /* aria-hidden: the live region narrates the milestones, and every
-           fact here is also in the log beside it */
+           fact here is also in the headline and log beside it */
         <div className="card sleeve" aria-hidden>
           <div className="spine">
-            <span className="spine-text">NOW PRESSING</span>
+            <span className="spine-text">{SLEEVE[phase].spine}</span>
           </div>
           <div className="card-body">
             <div className="eyebrow">
               <span>
                 <span className="fact">SIDE A</span> ·{" "}
-                <span className="fact">
-                  {written} OF {rows} WRITTEN
-                </span>
-                {checked > 0 && (
-                  <>
-                    {" · "}
-                    <span className="fact">
-                      {checked} CHECKED ON SPOTIFY
-                    </span>
-                  </>
-                )}
+                <span className="fact">{SLEEVE[phase].eyebrow}</span>
               </span>
             </div>
-            <div className="card-title sleeve-title">untitled, so far</div>
-            {prompt.trim() && (
+            {/* the curator names the card last, so there is none yet */}
+            <div className="card-title sleeve-title">no title yet</div>
+            {(asked.prompt || asked.seed) && (
+              // as MixtapeCard's prompt line prints it
               <div className="prompt-line">
-                prompted: <em>{prompt.trim()}</em>
+                {asked.prompt && (
+                  <>
+                    prompted: <em>{asked.prompt}</em>
+                  </>
+                )}
+                {asked.prompt && asked.seed && " · "}
+                {asked.seed && (
+                  <>
+                    in the spirit of: <em>{asked.seed}</em>
+                  </>
+                )}
               </div>
             )}
             <ol className="sleeve-rows">
@@ -107,8 +137,12 @@ export default function GeneratingProgress({
                     {t && t.resolved === false && (
                       <span className="sleeve-mark sleeve-mark--no">unverified</span>
                     )}
+                    {/* Spotify checks three at a time: "checking…" only on
+                        the ones its events say are in hand, the rest wait */}
                     {t && t.resolved === undefined && stage === "resolving" && (
-                      <span className="sleeve-mark sleeve-mark--wait">checking…</span>
+                      <span className="sleeve-mark sleeve-mark--wait" key={t.checking ? "on" : "q"}>
+                        {t.checking ? "checking…" : "queued"}
+                      </span>
                     )}
                   </li>
                 );
@@ -119,8 +153,13 @@ export default function GeneratingProgress({
       )}
       <div className="loading-desk">
       <div className="spinner-disc" aria-hidden />
-      {/* aria-hidden, both: the live region narrates the milestones */}
+      {/* aria-hidden, all: the live region narrates the milestones */}
       <div className="loading-caption" aria-hidden>
+        {sleeve && (
+          <div className="loading-headline desk-only">
+            {waitHeadline({ stage, logTracks, searches, submitted: asked })}
+          </div>
+        )}
         <StudioChatter
           pool={jam && (pool === "reading" || pool === "curating") ? "jamming" : pool}
           inline
@@ -128,17 +167,37 @@ export default function GeneratingProgress({
         <div className="loading-eta">usually under a minute</div>
       </div>
       {(searches.length > 0 || writing) && (
-        <div className="progress-log" aria-hidden>
+        <div
+          className={
+            // on a laptop, a log with no searches yet has nothing the
+            // headline doesn't say: no empty ruled box
+            searches.length ? "progress-log" : "progress-log progress-log--counts"
+          }
+          aria-hidden
+        >
           {searches.length > 0 &&
             (writing ? (
-              // the songs are landing: the searches fold into one line
-              <div className="log-line">
-                looked songs up on Spotify · {count}
-                <span className="log-ok"> ok</span>
-              </div>
+              <>
+                {/* the songs are landing: the searches fold into one line,
+                    and on a laptop the last few stay listed under it */}
+                <div className="log-line">
+                  looked songs up on Spotify · {count}
+                  <span className="log-ok"> ok</span>
+                </div>
+                {sleeve &&
+                  searches.slice(-SHOWN_SEARCHES).map((q, i) => (
+                    <div
+                      className="log-search desk-only"
+                      key={Math.max(0, searches.length - SHOWN_SEARCHES) + i}
+                    >
+                      <span className="log-arrow">⌕</span> {q}
+                    </div>
+                  ))}
+              </>
             ) : (
               <>
-                <div className="log-line">looking songs up on Spotify · {count}</div>
+                {/* the laptop's headline says this line */}
+                <div className="log-line phone-only">looking songs up on Spotify · {count}</div>
                 {searches.slice(-SHOWN_SEARCHES).map((q, i) => (
                   // keyed by its place in the whole list, so a line that
                   // scrolls up keeps its node and only the new one fades in
@@ -151,23 +210,8 @@ export default function GeneratingProgress({
                 ))}
               </>
             ))}
-          {writing && (
-            <div className="log-line">
-              writing the card
-              {/* the counts stand in for the song lines the sleeve shows */}
-              {sleeve && (
-                <span className="desk-only">
-                  {" "}· {written} of {rows}
-                  {written === rows && <span className="log-ok"> ok</span>}
-                </span>
-              )}
-            </div>
-          )}
-          {sleeve && stage === "resolving" && (
-            <div className="log-line desk-only">
-              checking each song on Spotify · {checked} of {rows}
-            </div>
-          )}
+          {/* the laptop's headline says this line, with its count */}
+          {writing && <div className="log-line phone-only">writing the card</div>}
           {logTracks.map((t, i) => t && <LogLine key={i} index={i} track={t} />)}
         </div>
       )}

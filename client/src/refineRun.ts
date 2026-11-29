@@ -67,6 +67,27 @@ export const refineIdle: RefineState = {
   errorTick: 0,
 };
 
+// What each row of the card is being replaced with, while a refine runs: the
+// song its `change` line names, or null. The refine log listed the incoming
+// songs while the card still showed the old ones unmarked, so the screen told
+// two stories at once (2026-11-29 design panel); this lets each row say it.
+// Positions, not identities: a change line's index is a place on the card
+// that was sent, and drag is off while a refine is in flight, so the places
+// hold. The last line for a place wins. A line naming the song already there
+// (cardDiff.ts reports a rewritten note as a change) replaces nothing, so it
+// marks nothing.
+const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+export function incomingSongs(
+  log: AdjustLogLine[],
+  tracks: { artist: string; title: string }[]
+): (AdjustLogLine | null)[] {
+  return tracks.map((t, i) => {
+    const line = log.findLast((l) => l.index === i);
+    if (!line || (same(line.artist, t.artist) && same(line.title, t.title))) return null;
+    return line;
+  });
+}
+
 export function refineRun(state: RefineState, action: RefineAction): RefineState {
   switch (action.type) {
     case "textChanged":

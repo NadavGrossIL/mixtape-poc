@@ -62,7 +62,9 @@ export default function useGeneration({
     // everything from here to the fetch is synchronous, so App's resets
     // and the run's start land in one render
     onStart();
-    dispatch({ type: "started" });
+    // what is sent, kept with the run: the waiting sleeve prints it, not the
+    // composer, which stays editable while the run goes (2026-11-29)
+    dispatch({ type: "started", prompt: thePrompt, seed: seed?.name ?? null });
     const startedAt = Date.now();
     // the prompt's length, never its text (analytics.ts). No typed-vs-chip
     // flag: a chip only fills the box (App's pickPrompt), so every run
@@ -99,9 +101,9 @@ export default function useGeneration({
       let searched = false;
       await readSSE<GenerateStreamEvent>(response, (event, data) => {
         if (event === "seeding") {
-          dispatch({ type: "seeding" });
           // a pasted seed learns its real name from the server
           const name = data?.name;
+          dispatch({ type: "seeding", name });
           if (name) onSeedNamed(name);
           announce("Reading your playlist.");
         } else if (event === "curating") {
@@ -117,6 +119,9 @@ export default function useGeneration({
         } else if (event === "curated") {
           dispatch({ type: "stage", stage: "resolving" });
           announce("Checking each song on Spotify.");
+        } else if (event === "resolving") {
+          // one song going to Spotify: the sleeve marks it, and only it
+          if (data) dispatch({ type: "checking", index: data.index });
         } else if (event === "resolved") {
           dispatch({ type: "resolved", index: data.index, resolved: data.resolved });
         } else if (event === "done") {
@@ -210,6 +215,8 @@ export default function useGeneration({
     stage: state.stage,
     logTracks: state.logTracks,
     searches: state.searches,
+    // the prompt and seed name this run sent; null before the first run
+    submitted: state.submitted,
     error: state.error,
     errorTick: state.errorTick,
     generate,

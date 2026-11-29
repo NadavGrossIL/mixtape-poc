@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import StudioChatter from "./StudioChatter";
 import LogLine from "./LogLine";
 import ErrorAlert from "./ErrorAlert";
@@ -20,6 +20,24 @@ import { type Refine } from "../hooks/useRefine";
 // dock: no log, no STOP, a card that seemed to do nothing (2026-11-29).
 // card.css gives the panel's parts a scroll margin the height of the dock.
 
+// The laptop layout's width (card.css, "desk"), where the box sits in a
+// 420px panel beside REFINE and the phone's example ran past its end
+// ("…more instrument…", 2026-11-29). A placeholder is an attribute, so CSS
+// cannot swap it: the panel asks the same media query the stylesheet does.
+const DESK = "(min-width: 1120px)";
+function useDesk() {
+  const [desk, setDesk] = useState(() => window.matchMedia?.(DESK).matches ?? false);
+  useEffect(() => {
+    const mq = window.matchMedia?.(DESK);
+    if (!mq) return;
+    const on = () => setDesk(mq.matches);
+    on();
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+  return desk;
+}
+
 const cursor = (
   <span className="cursor" aria-hidden>
     ▮
@@ -29,6 +47,7 @@ const cursor = (
 export default function RefinePanel({ refine, jam = false }: { refine: Refine; jam?: boolean }) {
   const { stage, log, error, errorTick, adjusting, swapping, changedAt } = refine;
   const logRef = useRef<HTMLDivElement | null>(null);
+  const desk = useDesk();
   // Only for a refine typed here. A row's own ↻ replace shows its work on
   // the row, where the visitor is looking: pulling the page down to this box
   // would take them away from it.
@@ -59,9 +78,14 @@ export default function RefinePanel({ refine, jam = false }: { refine: Refine; j
             }
           }}
           placeholder={
-            jam
-              ? "tweak it — easier songs, more singalongs, add a ukulele…"
-              : "tweak it — less 80s, more instrumental…"
+            // the same examples, shorter where the box is narrower
+            desk
+              ? jam
+                ? "easier songs, more singalongs…"
+                : "less 80s, more instrumental…"
+              : jam
+                ? "tweak it — easier songs, more singalongs, add a ukulele…"
+                : "tweak it — less 80s, more instrumental…"
           }
           className="refine-input"
           disabled={refine.adjusting}
@@ -82,7 +106,9 @@ export default function RefinePanel({ refine, jam = false }: { refine: Refine; j
             pool={stage === "resolving" ? "resolving" : "rewinding"}
             inline
           />
-          <div className="log-line">
+          {/* the step, said plainly; on a laptop it leads and the chatter
+              above trails under the log, smaller (card.css) */}
+          <div className="log-line refine-step">
             changing the songs…
             {stage === "resolving" ? (
               <span className="log-ok"> ok</span>

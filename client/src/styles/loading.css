@@ -20,8 +20,8 @@
   display: contents;
 }
 
-/* the sleeve being filled in, and the counts that stand in for the log's
-   song lines: a laptop's screen only (the desk block at the end) */
+/* the sleeve being filled in, the headline, and the searches that stay
+   listed once songs land: a laptop's screen only (the desk block at the end) */
 .loading .sleeve,
 .desk-only {
   display: none; /* .loading: the sleeve is a .card, which is display: flex */
@@ -118,24 +118,52 @@
   .loading--sleeve div.desk-only {
     display: block;
   }
-  /* the sleeve shows the songs; the log keeps the counts */
+  /* the sleeve shows the songs; the log keeps the searches */
   .loading--sleeve .log-track {
     display: none;
   }
+  /* the log's lines the headline says (the stage and its counts), and a
+     log that holds nothing else yet */
+  .loading--sleeve .phone-only,
+  .loading--sleeve .progress-log--counts {
+    display: none;
+  }
+  /* no padding on top (2026-11-29): the disc starts level with the sleeve's
+     top edge, so the two columns read as one row */
   .loading--sleeve .loading-desk {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
     gap: 24px;
-    padding-top: 8px;
   }
   .loading--sleeve .loading-caption {
-    margin-top: -8px;
+    margin-top: -4px;
     align-items: flex-start;
+    gap: 6px;
     text-align: left;
+  }
+  /* the real step, first and in the card's type; sized to read on a
+     screen-share, where 12px mono does not */
+  .loading-headline {
+    font-family: "Space Grotesk", sans-serif;
+    font-size: var(--fs-input);
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  /* under the headline the chatter is flavour: smaller and dimmer */
+  .loading--sleeve .loading-caption .studio-chatter {
+    font-size: var(--fs-xs);
+    color: var(--ink-dim);
+    min-height: 0;
+  }
+  .loading--sleeve .loading-eta {
+    font-size: var(--fs-xs);
   }
   .loading--sleeve .progress-log {
     max-width: none;
+    font-size: var(--fs-sm);
   }
 
   .sleeve .spine {

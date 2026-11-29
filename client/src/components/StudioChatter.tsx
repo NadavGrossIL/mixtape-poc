@@ -2,9 +2,10 @@ import { useEffect, useState } from "react";
 
 // Studio chatter: the rotating flavour line ("thumbing the dividers…"), the
 // product's version of an assistant's "thinking…". Cosmetic on purpose: the
-// step line above it states the stage in plain words, and this is the part
-// that keeps moving while no song has landed yet, keyed to the stage so it
-// never claims a step that isn't happening. It was cut from the generate
+// log's lines (and on a laptop's waiting screen the headline above it,
+// 2026-11-29) state the step in plain words, and this is the part that
+// keeps moving while no song has landed yet, keyed to the stage so it never
+// claims a step that isn't happening. It was cut from the generate
 // screen for a day as noise (2026-11-21) and put back the same day: the
 // owner missed it, and it is the screen's charm. aria-hidden: the live
 // region narrates the milestones.

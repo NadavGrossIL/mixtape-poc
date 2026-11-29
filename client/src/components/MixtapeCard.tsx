@@ -4,7 +4,7 @@ import useJamNow from "../hooks/useJamNow";
 import useWakeLock from "../hooks/useWakeLock";
 import { BRAND } from "../brand";
 import { accentInkFor } from "../card";
-import { cardFacts, type MixCard, type Track } from "../types";
+import { cardFacts, type AdjustLogLine, type MixCard, type Track } from "../types";
 
 // The mixtape card itself: spine, eyebrow, title, vibe, prompt line, the
 // legend, the sortable track list and the footer. `saved` is "a playlist
@@ -12,6 +12,8 @@ import { cardFacts, type MixCard, type Track } from "../types";
 // when it mounts, which is when a card arrives.
 // a card nothing was refined on (the share page, a restored card)
 const NO_FRESH: string[] = [];
+// and no refine in flight
+const NO_INCOMING: AdjustLogLine[] = [];
 
 export default function MixtapeCard({
   card,
@@ -19,6 +21,7 @@ export default function MixtapeCard({
   adjusting,
   swapping,
   fresh = NO_FRESH,
+  incoming = NO_INCOMING,
   saved,
   onReorder,
   onSwap,
@@ -31,6 +34,9 @@ export default function MixtapeCard({
   swapping: number | null;
   // the songs the last refine or replace put on the card (useRefine)
   fresh?: string[];
+  // the change lines of the refine in flight (useRefine's log), so the rows
+  // being replaced say so on the card, not only in the log beside it
+  incoming?: AdjustLogLine[];
   saved: boolean;
   onReorder: (activeId: string, overId: string) => void;
   onSwap: (i: number, t: Track) => void;
@@ -171,6 +177,7 @@ export default function MixtapeCard({
           adjusting={adjusting}
           swapping={swapping}
           fresh={fresh}
+          incoming={incoming}
           onReorder={onReorder}
           onSwap={onSwap}
           // the card's own mode, not the composer's toggle

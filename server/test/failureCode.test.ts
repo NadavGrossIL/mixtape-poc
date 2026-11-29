@@ -1,0 +1,57 @@
+// Every failure reaches the browser as one stable cause: the quota breaker,
+// Anthropic's two verdicts, the run's own endings, a seed that can't be read
+// — and a failed save says truthfully whether it left a playlist behind.
+
+import test from "node:test";
+import assert from "node:assert";
+import { playlistLeft, runFailureCode, saveFailureCode } from "../failureCode.ts";
+import { classifyUpstream } from "../outage.ts";
+
+const none = classifyUpstream(null, false);
+const anthropic = (status: number, message = "x") => {
+  const err = Object.assign(new Error(message), { status });
+  return { err, upstream: classifyUpstream(err, true) };
+};
+
+test("the quota breaker wins over everything", () => {
+  const err = Object.assign(new Error("q"), { quotaExceeded: true, status: 429 });
+  assert.equal(runFailureCode(err, none, "check"), "quota");
+});
+
+test("Anthropic: a dead key or no credit is offline, a 429 or 5xx is busy", () => {
+  for (const [status, message, code] of [
+    [401, "invalid x-api-key", "curator-offline"],
+    [400, "Your credit balance is too low", "curator-offline"],
+    [529, "overloaded", "curator-busy"],
+    [429, "rate limited", "curator-busy"],
+  ] as const) {
+    const { err, upstream } = anthropic(status, message);
+    assert.equal(runFailureCode(err, upstream, "curate"), code, `${status} ${message}`);
+  }
+});
+
+test("the run's own endings carry their code; a foreign `code` is not ours", () => {
+  assert.equal(runFailureCode(Object.assign(new Error("d"), { code: "deadline" }), none, "curate"), "deadline");
+  assert.equal(runFailureCode(Object.assign(new Error("n"), { code: "no-card" }), none, "curate"), "no-card");
+  assert.equal(runFailureCode(Object.assign(new Error("r"), { code: "ECONNRESET" }), none, "curate"), "failed");
+});
+
+test("a seed failure is the seed's; a Spotify 401 is the account's", () => {
+  assert.equal(runFailureCode(Object.assign(new Error("403"), { status: 403 }), none, "seed"), "seed-unreadable");
+  assert.equal(runFailureCode(Object.assign(new Error("401"), { status: 401 }), none, "check"), "spotify-auth");
+  assert.equal(runFailureCode(new Error("?"), none, "check"), "failed");
+  assert.equal(runFailureCode("a string", none, "curate"), "failed");
+});
+
+test("save: quota, a disconnected account, or the generic code", () => {
+  assert.equal(saveFailureCode(Object.assign(new Error("q"), { quotaExceeded: true })), "quota");
+  assert.equal(saveFailureCode(Object.assign(new Error("a"), { status: 401 })), "spotify-auth");
+  assert.equal(saveFailureCode(new Error("500")), "save-failed");
+});
+
+test("a failed save: none before Spotify made one, discarded after, exists once returned", () => {
+  assert.equal(playlistLeft(null, false), "none");
+  assert.equal(playlistLeft("creating", false), "none");
+  assert.equal(playlistLeft("adding", false), "discarded");
+  assert.equal(playlistLeft("adding", true), "exists");
+});

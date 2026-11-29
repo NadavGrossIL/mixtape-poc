@@ -120,3 +120,24 @@ test("a new day starts every allowance over", () => {
 test("the guest total adds every kind, for the press cap to derive from", () => {
   assert.strictEqual(guestTotal(limits), 9);
 });
+
+test("a refusal says which cap fired, in the same words as before", () => {
+  const caps = makeRunCaps({ ...limits, perIp: 3, allGuests: 4 });
+  spend(caps, "anon:a", "mixtape");
+  spend(caps, "anon:a", "mixtape");
+  const mine = caps.verdict("anon:a", "1.1.1.1", DAY, "mixtape");
+  assert.equal(mine?.code, "cap-mixtape");
+  assert.equal(mine?.line, caps.refusal("anon:a", "1.1.1.1", DAY, "mixtape"));
+  spend(caps, "anon:b", "refine"); // the network's third run
+  assert.equal(caps.verdict("anon:c", "1.1.1.1", DAY, "replace")?.code, "cap-network");
+  spend(caps, "anon:d", "replace", "2.2.2.2"); // everyone's fourth
+  assert.equal(caps.verdict("anon:e", "3.3.3.3", DAY, "replace")?.code, "cap-everyone");
+  assert.equal(caps.verdict("anon:e", "3.3.3.3", DAY, "replace")?.line, "today’s mixtapes are all taken — come back tomorrow.");
+  assert.equal(caps.verdict("anon:a", "9.9.9.9", "2026-11-24", "mixtape"), null);
+});
+
+test("a connected account's refusal is cap-account", () => {
+  const caps = makeRunCaps({ ...limits, perAccount: 1 });
+  spend(caps, "spotifyuser", "mixtape");
+  assert.equal(caps.verdict("spotifyuser", "1.1.1.1", DAY, "refine")?.code, "cap-account");
+});

@@ -38,6 +38,11 @@ export interface RunLimits {
 
 const ALL_GUESTS = "guests:all";
 
+// Which cap refused a run: the guest's own allowance for that kind, a
+// connected account's daily total, the per-network total, or everyone's.
+export type CapCode = `cap-${RunKind}` | "cap-account" | "cap-network" | "cap-everyone";
+export type CapVerdict = { code: CapCode; line: string };
+
 // what each kind is called in a refusal, singular and plural
 const NOUN: Record<RunKind, [string, string]> = {
   mixtape: ["new mixtape", "new mixtapes"],
@@ -76,26 +81,36 @@ function makeRunCaps(limits: RunLimits) {
     return `${head} this mixtape is still yours to save.`;
   }
 
+  // The refusal, or null when the run may go ahead: which cap fired
+  // (`code`, sent to the browser beside the line) and the line itself.
+  // Counting is a separate call so a refused request never spends anything.
+  function verdict(user: string, ip: string, day: string, kind: RunKind): CapVerdict | null {
+    if (!isAnon(user)) {
+      return used(user, day) < limits.perAccount
+        ? null
+        : {
+            code: "cap-account",
+            line: `that’s your ${limits.perAccount} mixtapes and changes for today — come back tomorrow.`,
+          };
+    }
+    if (left(user, kind, day) <= 0) return { code: `cap-${kind}`, line: guestLine(user, kind, day) };
+    if (used(`ip:${ip}`, day) >= limits.perIp) {
+      // many guests behind one address (or one visitor minting cookies)
+      return { code: "cap-network", line: "that’s all for today from this network — come back tomorrow." };
+    }
+    if (used(ALL_GUESTS, day) >= limits.allGuests) {
+      // the public ceiling: Spotify's daily search quota is shared by
+      // everyone, so "sold out" is the honest state — say it like one
+      return { code: "cap-everyone", line: "today’s mixtapes are all taken — come back tomorrow." };
+    }
+    return null;
+  }
+
   return {
-    // The refusal line, or null when the run may go ahead. Counting is a
-    // separate call so a refused request never spends anything.
+    verdict,
+    // The refusal line alone, or null when the run may go ahead.
     refusal(user: string, ip: string, day: string, kind: RunKind): string | null {
-      if (!isAnon(user)) {
-        return used(user, day) < limits.perAccount
-          ? null
-          : `that’s your ${limits.perAccount} mixtapes and changes for today — come back tomorrow.`;
-      }
-      if (left(user, kind, day) <= 0) return guestLine(user, kind, day);
-      if (used(`ip:${ip}`, day) >= limits.perIp) {
-        // many guests behind one address (or one visitor minting cookies)
-        return "that’s all for today from this network — come back tomorrow.";
-      }
-      if (used(ALL_GUESTS, day) >= limits.allGuests) {
-        // the public ceiling: Spotify's daily search quota is shared by
-        // everyone, so "sold out" is the honest state — say it like one
-        return "today’s mixtapes are all taken — come back tomorrow.";
-      }
-      return null;
+      return verdict(user, ip, day, kind)?.line ?? null;
     },
     count(user: string, ip: string, day: string, kind: RunKind) {
       if (!isAnon(user)) {

@@ -55,6 +55,7 @@ import type { SearchBudget } from "../searchBudget.ts";
 import { makeCardStream } from "./cardStream.ts";
 import { adjustMessage, diffCards, isEmptyDiff, sameTrack } from "./cardDiff.ts";
 import { makeSearchStep } from "./searchStep.ts";
+import type { SearchObservation } from "./searchStep.ts";
 import { deliverNudge, deliveryAlone, lastRoundRequest, modelFailure } from "./modelCall.ts";
 import { makeThreadBook } from "./threads.ts";
 import { runSummary, tokensOf } from "./runLog.ts";
@@ -163,7 +164,14 @@ type Run = {
   // Told each query as the model asks for it, before the search runs, so the
   // waiting screen can show what the agent is doing (index.ts sends it on as
   // a "search" event). Nothing the model is sent changes.
-  onSearch?: (query: string) => void;
+  // `id` numbers this run's searches 1, 2, 3 … in the order the model asked
+  // for them. onSearched is told what became of search `id` (searchStep.ts),
+  // and onRound each model call as it finishes — both for the browser's trace
+  // of the run, both observation only.
+  onSearch?: (query: string, id: number) => void;
+  onSearched?: (id: number, o: SearchObservation) => void;
+  onRound?: (round: number) => void;
+  searchesAsked: number;
   rounds: number; // model calls so far in THIS run (the thread may hold older ones)
   // For the run's log line (runLog.ts).
   tokensIn: number;
@@ -176,6 +184,16 @@ type Run = {
   fatal?: unknown;
   stop: AbortController;
 };
+
+// A watcher (the route's SSE writer) must never be the reason a run changes:
+// LangChain hands what a tool throws back to the model as a message.
+function observe(fn: () => void) {
+  try {
+    fn();
+  } catch (err) {
+    console.warn(`[curator-lc] an observer threw: ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
 
 // Tool 1: the Spotify search. Results go back to the model fenced exactly as
 // the hand-written loop fences them (catalog rows are untrusted). The rules —
@@ -195,8 +213,12 @@ function searchTool(run: Run) {
   });
   return tool(
     ({ query }) => {
-      run.onSearch?.(query);
-      return step(query);
+      // Numbered here, synchronously, at ask time: two searches run at once
+      // and finish out of order, so the order they were asked in is the one
+      // that holds.
+      const id = ++run.searchesAsked;
+      observe(() => run.onSearch?.(query, id));
+      return step(query, (o) => run.onSearched?.(id, o));
     },
     {
     name: SEARCH_TOOL.name,
@@ -313,6 +335,7 @@ const makeAgent = (run: Run) =>
           canJumpTo: ["model"],
           hook: (state) => {
             run.rounds++;
+            observe(() => run.onRound?.(run.rounds));
             const used = tokensOf(state.messages.at(-1));
             run.tokensIn += used.in;
             run.tokensOut += used.out;
@@ -348,7 +371,9 @@ type Seams = {
 
 type RunOpts = {
   onCommit?: (attempt: number, gap: string | null) => void;
-  onSearch?: (query: string) => void;
+  onSearch?: (query: string, id: number) => void;
+  onSearched?: (id: number, o: SearchObservation) => void;
+  onRound?: (round: number) => void;
   signal?: AbortSignal;
   budget?: SearchBudget;
   // jam mode (specs/0006). generateCard takes it from here; adjustCard
@@ -372,7 +397,7 @@ async function runOnThread(
   content: string,
   check: Check,
   onItem: ((index: number, track: any) => void) | undefined,
-  { onCommit, onSearch, signal, budget, model, search, mode = "mix" }: RunOpts,
+  { onCommit, onSearch, onSearched, onRound, signal, budget, model, search, mode = "mix" }: RunOpts,
   // What kind of run this is, for its log line.
   about: { kind: "generate" | "adjust"; remembered?: boolean }
 ): Promise<MixtapeCard> {
@@ -385,6 +410,9 @@ async function runOnThread(
     budget: budget ?? makeSearchBudget(SEARCH_LIMIT),
     onCommit,
     onSearch,
+    onSearched,
+    onRound,
+    searchesAsked: 0,
     rounds: 0,
     tokensIn: 0,
     tokensOut: 0,
@@ -438,7 +466,11 @@ async function runOnThread(
     // A visitor who left wins over the deadline: index.ts recognises its own
     // signal and stops quietly. A deadline alone becomes a named error.
     if (deadline.aborted && !signal?.aborted) {
-      throw new Error(`Curator run exceeded its ${RUN_DEADLINE_MS / 60000}-minute deadline`);
+      // `code`: which way the run ended, for the route's failure code
+      // (../failureCode.ts) — so it never has to match on these words.
+      throw Object.assign(new Error(`Curator run exceeded its ${RUN_DEADLINE_MS / 60000}-minute deadline`), {
+        code: "deadline",
+      });
     }
     throw err;
   }
@@ -453,10 +485,13 @@ async function runOnThread(
   const card = run.card;
   logRun(card ? "card" : "no card");
   if (!card) {
-    throw new Error(
-      run.rounds >= ROUND_LIMIT
-        ? `The curator used all ${ROUND_LIMIT} rounds without finishing a card.`
-        : "The curator stopped without delivering a card."
+    throw Object.assign(
+      new Error(
+        run.rounds >= ROUND_LIMIT
+          ? `The curator used all ${ROUND_LIMIT} rounds without finishing a card.`
+          : "The curator stopped without delivering a card."
+      ),
+      { code: "no-card" }
     );
   }
   const tracks = toTrackList(card.tracks);

@@ -13,6 +13,17 @@
 
 import type { MixtapeCard, AdjustDiff } from "./curator.ts";
 import type { SearchBudget } from "./searchBudget.ts";
+import type { SearchObservation } from "./lc/searchStep.ts";
+
+// What the route may watch while a run works, for the browser's trace of it.
+// Observation only: nothing here changes what the model is sent
+// (lc/curator-lc.ts). `id` numbers the run's searches 1, 2, 3 … in the order
+// the model asked for them.
+type RunWatchers = {
+  onSearch?: (query: string, id: number) => void;
+  onSearched?: (id: number, o: SearchObservation) => void;
+  onRound?: (round: number) => void;
+};
 
 // What index.ts needs from a curator — the two calls and nothing else.
 // `owner` is the caller's identity: the curator keeps a memory thread per card
@@ -20,10 +31,9 @@ import type { SearchBudget } from "./searchBudget.ts";
 interface Curator {
   generateCard(
     prompt: string,
-    opts?: {
+    opts?: RunWatchers & {
       seed?: { name: string; tracks: { artist: string; title: string }[]; total: number } | null;
       onTrack?: (index: number, t: { artist: string; title: string }) => void;
-      onSearch?: (query: string) => void;
       signal?: AbortSignal;
       budget?: SearchBudget;
       owner?: string;
@@ -35,7 +45,7 @@ interface Curator {
   adjustCard(
     card: MixtapeCard,
     adjustment: string,
-    opts?: {
+    opts?: RunWatchers & {
       onChange?: (i: number, c: { index: number; track: { artist: string; title: string } }) => void;
       signal?: AbortSignal;
       budget?: SearchBudget;

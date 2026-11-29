@@ -91,6 +91,102 @@ export interface AdjustLogLine {
   resolved?: boolean;
 }
 
+// ── the run trace (server/runTrace.ts) ──
+// Every field below is new since 2026-11-29 and optional, so a client that
+// ignores it keeps working. Times are the server's clock: `at` is ms since
+// the stream started, `ms` a duration.
+
+// What became of one search (server/lc/searchStep.ts):
+//   results    answered — `count` rows came back
+//   repeat-cap refused: the run's repeat searches were used up
+//   budget     refused: the run's search allowance was used up
+//   failed     Spotify errored; the curator was told search is unavailable
+//   quota      Spotify's daily quota ran out; the run is ending
+export type SearchOutcome = "results" | "repeat-cap" | "budget" | "failed" | "quota";
+
+// `search`: the curator asked. `id` numbers this run's searches 1, 2, 3 …
+// in the order asked (they can finish out of order).
+export interface SearchAsked {
+  query: string;
+  id?: number;
+  at?: number;
+}
+
+// `searched`: that search was answered or refused. `cached`: served from the
+// server's search cache, no Spotify quota spent. `count` only on "results".
+export interface SearchAnswered {
+  id: number;
+  outcome: SearchOutcome;
+  cached: boolean;
+  count?: number;
+  ms: number;
+  at: number;
+}
+
+// Where one song came from:
+//   search    the song is the record the curator quoted; `from` lists the ids
+//             of this run's searches that returned it
+//   earlier   the song is the quoted record, but no search in THIS run
+//             returned it (a refine continuing the card's conversation)
+//   no-ref    the curator said it took the song from no search result
+//   unmatched the quoted record did not turn out to be the song on the card
+// `from` is empty unless source is "search".
+export interface TrackSource {
+  index: number;
+  source: "search" | "earlier" | "no-ref" | "unmatched";
+  from: number[];
+}
+
+export type RunPhase = "seed" | "curate" | "check";
+
+// On `done`, beside the card. On a refine, `tracks` holds the changed rows
+// only, by their place on the card; `searches` and ids are that run's own.
+export interface RunTrace {
+  searches: (SearchAsked & { id: number; at: number; outcome?: SearchOutcome; cached?: boolean; count?: number; ms?: number })[];
+  // every search asked; `searches` lists the first 64
+  searchCount: number;
+  // model calls this run made
+  rounds: number;
+  tracks: TrackSource[];
+  phases: { phase: RunPhase; at: number; ms: number }[];
+  totalMs: number;
+}
+
+// The one cause of a failed generate or refine (server/failureCode.ts).
+export type RunFailureCode =
+  | "quota"
+  | "curator-offline"
+  | "curator-busy"
+  | "deadline"
+  | "no-card"
+  | "seed-unreadable"
+  | "spotify-auth"
+  | "failed";
+
+// `code` on a refused request's JSON body (400 / 401 / 403 / 429 / 500
+// before any stream starts), beside its `error` line.
+export type RefusalCode =
+  | "invalid"
+  | "locked"
+  | "cross-site"
+  | "curator-offline"
+  | "cap-mixtape"
+  | "cap-refine"
+  | "cap-replace"
+  | "cap-account"
+  | "cap-network"
+  | "cap-everyone"
+  | "cap-save";
+
+type RunError = {
+  message?: string;
+  detail?: string;
+  quota?: boolean;
+  outage?: boolean;
+  code?: RunFailureCode;
+  phase?: RunPhase;
+} | null;
+
 // SSE payloads, per stream, as [event, data] tuples — a discriminated tuple
 // union, so narrowing on the event name types the data in the callback.
 // Events the client ignores ("seeded", "resolving") are listed for honesty.
@@ -98,22 +194,25 @@ export type GenerateStreamEvent =
   | ["seeding", { name?: string } | null]
   | ["seeded", { count: number; total: number } | null]
   | ["curating", { prompt?: string } | null]
-  | ["search", { query: string }]
+  | ["search", SearchAsked]
+  | ["searched", SearchAnswered]
   | ["track", { index: number; artist: string; title: string }]
-  | ["curated", { count: number; title: string } | null]
+  | ["curated", { count: number; title: string; rounds?: number } | null]
   | ["resolving", { index: number; artist: string; title: string } | null]
   | ["resolved", { index: number; resolved: boolean }]
-  | ["done", { card?: MixCard; verified?: number } | null]
-  | ["error", { message?: string; detail?: string; quota?: boolean; outage?: boolean } | null];
+  | ["done", { card?: MixCard; verified?: number; trace?: RunTrace } | null]
+  | ["error", RunError];
 
 export type AdjustStreamEvent =
   | ["adjusting", { adjustment?: string } | null]
+  | ["search", SearchAsked]
+  | ["searched", SearchAnswered]
   | ["change", { index: number; artist: string; title: string }]
-  | ["adjusted", { count: number } | null]
+  | ["adjusted", { count: number; rounds?: number } | null]
   | ["resolving", { index: number; artist: string; title: string } | null]
   | ["resolved", { index: number; resolved: boolean }]
-  | ["done", { card?: MixCard } | null]
-  | ["error", { message?: string; detail?: string; quota?: boolean; outage?: boolean } | null];
+  | ["done", { card?: MixCard; verified?: number; trace?: RunTrace } | null]
+  | ["error", RunError];
 
 export type SaveStreamEvent =
   | ["creating", { name?: string } | null]
@@ -121,4 +220,20 @@ export type SaveStreamEvent =
   // saved: the server followed the playlist straight into the caller's own
   // library (connected accounts only); everyone else keeps it with one tap
   | ["done", { playlistUrl?: string; playlistId?: string; saved?: boolean } | null]
-  | ["error", { message?: string; detail?: string } | null];
+  // code: the one cause. playlist: what this attempt left on Spotify —
+  // "none"; "discarded" (made in the Mixtape account, adding songs failed,
+  // then deleted as best the server could — not confirmable, never in the
+  // visitor's library); "exists" (with playlistUrl / playlistId, and saved:
+  // already followed into the caller's library)
+  | [
+      "error",
+      {
+        message?: string;
+        detail?: string;
+        code?: "quota" | "spotify-auth" | "save-failed";
+        playlist?: "none" | "discarded" | "exists";
+        playlistUrl?: string | null;
+        playlistId?: string;
+        saved?: boolean;
+      } | null,
+    ];

@@ -117,3 +117,45 @@ test("cached searches are capped per run, so a prompt can't loop the model on fr
   // a live search still goes through
   assert.match(await s.step("fresh"), /<catalog_results>/);
 });
+
+// ── observation (the browser's trace of a run) ──
+
+test("an observer is told which path each search took", async () => {
+  const quota = Object.assign(new Error("quota"), { quotaExceeded: true });
+  const seen: unknown[] = [];
+  const watch = (o: unknown) => void seen.push(o);
+  const fresh = setup({ cached: ["old"], loop: 2, maxCached: 1 });
+  await fresh.step("old", watch); // cached, answered
+  await fresh.step("old", watch); // cached, over the repeat cap
+  await fresh.step("new", watch); // live, answered
+  await fresh.step("newer", watch); // live, answered
+  await fresh.step("newest", watch); // live, over the run's cap
+  const broken = setup({ search: async () => Promise.reject(new Error("502")) });
+  await broken.step("x", watch);
+  const gone = setup({ search: async () => Promise.reject(quota) });
+  await assert.rejects(gone.step("y", watch));
+  assert.deepEqual(seen, [
+    { outcome: "results", cached: true, found: [{ ref: "old" }] },
+    { outcome: "repeat-cap", cached: true },
+    { outcome: "results", cached: false, found: [{ ref: "new" }] },
+    { outcome: "results", cached: false, found: [{ ref: "newer" }] },
+    { outcome: "budget", cached: false },
+    { outcome: "failed", cached: false },
+    { outcome: "quota", cached: false },
+  ]);
+});
+
+test("observing a search changes nothing the model gets back — even an observer that throws", async () => {
+  const paths = (s: ReturnType<typeof setup>, observe?: (o: unknown) => void) =>
+    Promise.all(["a", "b", "c", "a"].map((q) => s.step(q, observe)));
+  const plain = await paths(setup({ cached: ["a"], loop: 1, maxCached: 1 }));
+  const watched = await paths(setup({ cached: ["a"], loop: 1, maxCached: 1 }), () => {});
+  const throwing = await paths(setup({ cached: ["a"], loop: 1, maxCached: 1 }), () => {
+    throw new Error("a broken watcher");
+  });
+  assert.deepEqual(watched, plain);
+  assert.deepEqual(throwing, plain);
+  const failing = (observe?: (o: unknown) => void) =>
+    setup({ search: async () => Promise.reject(new Error("502")) }).step("x", observe);
+  assert.equal(await failing(() => { throw new Error("no"); }), await failing());
+});

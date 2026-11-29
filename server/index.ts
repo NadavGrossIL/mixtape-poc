@@ -39,6 +39,9 @@ import { makeGateThrottle } from "./gateThrottle.ts";
 import { drain } from "./drain.ts";
 import { makeOutageTracker } from "./outage.ts";
 import { errorMessage, errorStatus, isQuotaError, messageOf } from "./errors.ts";
+import { makeRunTrace } from "./runTrace.ts";
+import type { Phase } from "./runTrace.ts";
+import { playlistLeft, runFailureCode, saveFailureCode } from "./failureCode.ts";
 // The curator agent (LangChain, lc/curator-lc.ts) comes in through
 // loadCurator, which guards LangSmith tracing before LangChain is loaded.
 // `fromAnthropic` answers the one question outage.ts cannot on its own —
@@ -141,10 +144,10 @@ app.use(express.json({ limit: "32kb" }));
 app.use((err: unknown, _req: Request, res: Response, next: NextFunction) => {
   const type = typeof err === "object" && err !== null && "type" in err ? err.type : undefined;
   if (type === "entity.too.large") {
-    return res.status(400).json({ error: "That request is too large." });
+    return res.status(400).json({ error: "That request is too large.", code: "invalid" });
   }
   if (type === "entity.parse.failed") {
-    return res.status(400).json({ error: "Malformed JSON body." });
+    return res.status(400).json({ error: "Malformed JSON body.", code: "invalid" });
   }
   next(err);
 });
@@ -228,7 +231,7 @@ function sameOriginOnly(req: Request, res: Response, next: NextFunction) {
   console.warn(
     `[origin] refused ${req.method} ${req.path} from ${JSON.stringify(String(req.headers.origin))}`
   );
-  res.status(403).json({ error: "Cross-site request refused." });
+  res.status(403).json({ error: "Cross-site request refused.", code: "cross-site" });
 }
 
 // ── startup credential check (warn, never crash) ─────────────
@@ -387,7 +390,7 @@ if (APP_SECRET) {
       gateThrottle.fail(ip, now);
     }
     if (req.path.startsWith("/api/") || req.path.startsWith("/auth/")) {
-      return res.status(401).json({ error: "Locked — reload the page and enter the secret key." });
+      return res.status(401).json({ error: "Locked — reload the page and enter the secret key.", code: "locked" });
     }
     res.status(401).type("html").send(GATE_PAGE);
   });
@@ -732,8 +735,9 @@ const pressCaps = makePressCaps({
   allGuests: runLimits.allGuests,
 });
 
-function capExceeded(user: string, req: Request, kind: RunKind): string | null {
-  return runCaps.refusal(user, String(req.ip), today(), kind);
+// The refusal (its line and which cap fired, runCaps.ts), or null.
+function capExceeded(user: string, req: Request, kind: RunKind) {
+  return runCaps.verdict(user, String(req.ip), today(), kind);
 }
 
 function countGeneration(user: string, req: Request, kind: RunKind) {
@@ -1032,8 +1036,11 @@ app.get("/api/playlists", async (req, res) => {
 
 // Streaming generate. Emits, in order:
 //   [seeding → seeded (when a seed playlist is set)]
-//   → curating → track (per track, as Claude streams it) → curated (count)
-//   → resolving / resolved (per track) → done (full card) | error
+//   → curating → search / searched (per search, numbered `id` in the order
+//     asked) and track (per track, as Claude streams it) → curated (count)
+//   → resolving / resolved (per track) → done (full card + trace) | error
+// `trace` on done (runTrace.ts) joins each song to the searches that
+// returned it; `code` on error (failureCode.ts) is the one cause.
 app.post("/api/generate/stream", sameOriginOnly, async (req, res) => {
   const prompt = String(req.body?.prompt || "").trim();
   // seed: {id, name} — an existing playlist to build "in the spirit of".
@@ -1047,19 +1054,21 @@ app.post("/api/generate/stream", sameOriginOnly, async (req, res) => {
   if (seedRaw && !seedId) {
     return res.status(400).json({
       error: "That doesn't look like a Spotify playlist link.",
+      code: "invalid",
     });
   }
   if (!prompt && !seedId) {
-    return res.status(400).json({ error: "Missing prompt" });
+    return res.status(400).json({ error: "Missing prompt", code: "invalid" });
   }
   if (prompt.length > MAX_PROMPT_CHARS) {
     return res.status(400).json({
       error: `That prompt is too long — keep it under ${MAX_PROMPT_CHARS} characters.`,
+      code: "invalid",
     });
   }
   // Jam mode (specs/0006): refused before anything is charged or counted.
   const mode = generateMode(req.body?.mode, jamAllowedFor(req));
-  if (typeof mode !== "string") return res.status(400).json({ error: mode.error });
+  if (typeof mode !== "string") return res.status(400).json({ error: mode.error, code: "invalid" });
   if (!curator.anthropicConfigured()) {
     // Counted, unlike the 400s above: a missing or rotated key 500s on every
     // visitor, and an unconfigured server reading `0 errors` is the exact
@@ -1068,18 +1077,22 @@ app.post("/api/generate/stream", sameOriginOnly, async (req, res) => {
     metrics.count("errors");
     return res
       .status(500)
-      .json({ error: "ANTHROPIC_API_KEY is not configured on the server." });
+      .json({ error: "ANTHROPIC_API_KEY is not configured on the server.", code: "curator-offline" });
   }
   const user = callerIdentity(req, res);
   const refusal = capExceeded(user, req, "mixtape");
   if (refusal) {
     metrics.count("capped");
-    return res.status(429).json({ error: refusal });
+    return res.status(429).json({ error: refusal.line, code: refusal.code });
   }
   countGeneration(user, req, "mixtape");
   usage.record(user, isAnon(user) ? "guest" : spotify.getDisplayName(user), "generation");
   metrics.count("prompts");
   sseInit(res);
+  // The facts for the browser's trace of this run (runTrace.ts). The server's
+  // clock; `at` is ms since this stream started.
+  const trace = makeRunTrace();
+  let phase: Phase = "curate";
   // One allowance for the whole request: the curator loop spends from it while
   // it searches, resolution spends what is left. Per-request, so it cannot be a
   // module singleton.
@@ -1094,6 +1107,10 @@ app.post("/api/generate/stream", sameOriginOnly, async (req, res) => {
     let seed: { name: string; tracks: { artist: string; title: string }[]; total: number } | null =
       null;
     if (seedId) {
+      // before the first Spotify read, so a link that can't be read fails as
+      // the seed's failure
+      phase = "seed";
+      trace.enter("seed");
       const reader = readerFor(user);
       if (!seedName) {
         // pasted link: the client only knows the id
@@ -1105,6 +1122,8 @@ app.post("/api/generate/stream", sameOriginOnly, async (req, res) => {
         metrics.count("errors");
         sseSend(res, "error", {
           message: "Couldn't read that playlist — it may be empty.",
+          code: "seed-unreadable",
+          phase,
         });
         return res.end();
       }
@@ -1116,6 +1135,8 @@ app.post("/api/generate/stream", sameOriginOnly, async (req, res) => {
         `prompt=${JSON.stringify(prompt)}` +
         (seedId ? ` seed=${seedId}` : "")
     );
+    phase = "curate";
+    trace.enter("curate");
     sseSend(res, "curating", { prompt });
     const card = await agent.generateCard(prompt, {
       seed,
@@ -1129,13 +1150,19 @@ app.post("/api/generate/stream", sameOriginOnly, async (req, res) => {
       // real lines, seconds in, where it used to show nothing true until the
       // card was being written. The query is the model's own words about the
       // visitor's own prompt; capped so a runaway string cannot flood the stream.
-      onSearch: (query) => sseSend(res, "search", { query: String(query).slice(0, 80) }),
+      // `id` and `at` (ms since the stream started) are what the trace
+      // joins on; `searched` follows with what came back.
+      onSearch: (query, id) => sseSend(res, "search", trace.asked(id, query)),
+      onSearched: (id, o) => sseSend(res, "searched", trace.answered(id, o)),
+      onRound: (n) => trace.round(n),
     });
     // The model answered: whatever /healthz remembered about the key is
     // stale. Cleared HERE, before resolution — a Spotify failure after this
     // point must not keep blaming a key that just worked.
     outages.clear();
-    sseSend(res, "curated", { count: card.tracks.length, title: card.title });
+    sseSend(res, "curated", { count: card.tracks.length, title: card.title, rounds: trace.rounds() });
+    phase = "check";
+    trace.enter("check");
     card.tracks = await spotify.resolveTracks(
       card.tracks,
       3,
@@ -1158,7 +1185,13 @@ app.post("/api/generate/stream", sameOriginOnly, async (req, res) => {
     metrics.count("generated");
     curatedCards.add(shelfKey(card.title, card.vibe));
     trustedCards.add(shelfKey(card.title, card.vibe), toShareCard(card));
-    sseSend(res, "done", { card, verified });
+    // beside the card, never on it: the card is wire-checked, trusted and
+    // shared (wire.ts, trustedCards.ts)
+    sseSend(res, "done", {
+      card,
+      verified,
+      trace: trace.report(card.tracks.map((t, index) => ({ ...t, index }))),
+    });
   } catch (err) {
     if (abort.signal.aborted) {
       console.log("[generate/stream] client disconnected — stopped");
@@ -1187,6 +1220,10 @@ app.post("/api/generate/stream", sameOriginOnly, async (req, res) => {
       message: isQuotaError(err)
         ? "Spotify's daily limit for this app is used up."
         : (upstream.message ?? "Generation failed."),
+      // the one cause, machine-readable (failureCode.ts), and where the run
+      // was when it failed
+      code: runFailureCode(err, upstream, phase),
+      phase,
       ...(isQuotaError(err) ? { quota: true } : {}),
       // `outage`: the message IS the whole story — the client shows it as the
       // headline instead of the generic "dropped the needle" line.
@@ -1199,18 +1236,21 @@ app.post("/api/generate/stream", sameOriginOnly, async (req, res) => {
 
 // Streaming refine ("second chance"). Body: { card, adjustment, kind? } — the client's
 // card is authoritative (the user may have drag-reordered it). Emits, in order:
-//   adjusting → change (per change, as Claude streams it) → adjusted (count)
-//   → resolving / resolved (changed indices only) → done (merged card) | error
+//   adjusting → search / searched (per search, as on generate) and change
+//   (per change, as Claude streams it) → adjusted (count)
+//   → resolving / resolved (changed indices only) → done (merged card +
+//   trace of the changed rows) | error
 // Unchanged tracks never round-trip through the model or Spotify — their
 // spotifyUri/albumArt/resolved fields survive byte-identical by construction.
 app.post("/api/adjust/stream", sameOriginOnly, async (req, res) => {
   const adjustment = String(req.body?.adjustment || "").trim();
   if (!adjustment || !req.body?.card) {
-    return res.status(400).json({ error: "Missing card or adjustment" });
+    return res.status(400).json({ error: "Missing card or adjustment", code: "invalid" });
   }
   if (adjustment.length > MAX_ADJUSTMENT_CHARS) {
     return res.status(400).json({
       error: `That note is too long — keep it under ${MAX_ADJUSTMENT_CHARS} characters.`,
+      code: "invalid",
     });
   }
   // The card is the caller's: it is checked against the shape this server
@@ -1218,42 +1258,45 @@ app.post("/api/adjust/stream", sameOriginOnly, async (req, res) => {
   // is used from here on, so fields the caller added are dropped, not echoed.
   const parsedCard = WireCardSchema.safeParse(req.body.card);
   if (!parsedCard.success) {
-    return res.status(400).json({ error: "That card doesn't look like a mixtape." });
+    return res.status(400).json({ error: "That card doesn't look like a mixtape.", code: "invalid" });
   }
   const card = parsedCard.data;
   // which allowance this spends (runCaps.ts): the per-song replace button
   // says "replace"; anything else, or nothing, is a typed refine
   const kind: RunKind = req.body?.kind === "replace" ? "replace" : "refine";
   if (card.tracks.length === 0) {
-    return res.status(400).json({ error: "Missing card or adjustment" });
+    return res.status(400).json({ error: "Missing card or adjustment", code: "invalid" });
   }
   // The card comes back from the client, so its size is theirs to choose, and
   // every track in it is re-sent to the model on every turn of the loop.
   if (card.tracks.length > MAX_CARD_TRACKS) {
-    return res.status(400).json({ error: "That card has too many tracks." });
+    return res.status(400).json({ error: "That card has too many tracks.", code: "invalid" });
   }
   // The mode is the card's, never the body's, and the flag guards it here
   // too: the card is the browser's, so with JAM_MODE off a hand-edited jam
   // card is refused, before anything is charged or counted (jamMode.ts).
   // The curator reads card.mode itself (lc/curator-lc.ts adjustCard).
   const mode = adjustMode(card, jamAllowedFor(req));
-  if (typeof mode !== "string") return res.status(400).json({ error: mode.error });
+  if (typeof mode !== "string") return res.status(400).json({ error: mode.error, code: "invalid" });
   if (!curator.anthropicConfigured()) {
     metrics.count("errors"); // same reasoning as /api/generate/stream
     return res
       .status(500)
-      .json({ error: "ANTHROPIC_API_KEY is not configured on the server." });
+      .json({ error: "ANTHROPIC_API_KEY is not configured on the server.", code: "curator-offline" });
   }
   const user = callerIdentity(req, res);
   const refusal = capExceeded(user, req, kind);
   if (refusal) {
     metrics.count("capped");
-    return res.status(429).json({ error: refusal });
+    return res.status(429).json({ error: refusal.line, code: refusal.code });
   }
   countGeneration(user, req, kind);
   usage.record(user, isAnon(user) ? "guest" : spotify.getDisplayName(user), "adjust");
   metrics.count("adjusts");
   sseInit(res);
+  // Same trace as /api/generate/stream; its `tracks` are the changed rows.
+  const trace = makeRunTrace();
+  let phase: Phase = "curate";
   // Same one-allowance-per-request rule as /api/generate/stream.
   const budget = makeSearchBudget(REQUEST_SEARCH_BUDGET);
   // Same disconnect handling as /api/generate/stream.
@@ -1265,6 +1308,7 @@ app.post("/api/adjust/stream", sameOriginOnly, async (req, res) => {
     `[adjust/stream] (${whoLabel(user)}) ` +
       `adjustment=${JSON.stringify(adjustment)}`
   );
+  trace.enter("curate");
   sseSend(res, "adjusting", { adjustment });
   try {
     const diff = await agent.adjustCard(card, adjustment, {
@@ -1277,9 +1321,14 @@ app.post("/api/adjust/stream", sameOriginOnly, async (req, res) => {
           artist: c.track.artist,
           title: c.track.title,
         }),
+      onSearch: (query, id) => sseSend(res, "search", trace.asked(id, query)),
+      onSearched: (id, o) => sseSend(res, "searched", trace.answered(id, o)),
+      onRound: (n) => trace.round(n),
     });
     outages.clear(); // the model answered — same as /api/generate/stream
-    sseSend(res, "adjusted", { count: diff.changes.length });
+    sseSend(res, "adjusted", { count: diff.changes.length, rounds: trace.rounds() });
+    phase = "check";
+    trace.enter("check");
     // Resolve ONLY the replacements; remap the subset index back to the
     // track's position on the card so the client updates the right row.
     const replacements = diff.changes.map((c) => c.track);
@@ -1334,6 +1383,8 @@ app.post("/api/adjust/stream", sameOriginOnly, async (req, res) => {
     sseSend(res, "done", {
       card: merged,
       verified: tracks.filter((t) => t.resolved).length,
+      // the changed rows only, at their place on the card
+      trace: trace.report(diff.changes.map((c) => ({ ...tracks[c.index]!, index: c.index }))),
     });
   } catch (err) {
     if (abort.signal.aborted) {
@@ -1349,6 +1400,8 @@ app.post("/api/adjust/stream", sameOriginOnly, async (req, res) => {
       message: isQuotaError(err)
         ? "Spotify's daily limit for this app is used up."
         : (upstream.message ?? "Adjustment failed."),
+      code: runFailureCode(err, upstream, phase),
+      phase,
       ...(isQuotaError(err) ? { quota: true } : {}),
       ...(upstream.message ? { outage: true } : {}),
       ...((await isOwner(req)) ? { detail: messageOf(err) } : {}),
@@ -1374,7 +1427,7 @@ app.post("/api/playlist", sameOriginOnly, async (req, res) => {
   // 400 rather than something to filter down.
   const uris = parseTrackUris(req.body?.uris);
   if (!title || !uris) {
-    return res.status(400).json({ error: "Missing title or valid track uris" });
+    return res.status(400).json({ error: "Missing title or valid track uris", code: "invalid" });
   }
   const user = callerIdentity(req, res);
   // Checked before anything is created. This route reads its title and uris
@@ -1383,15 +1436,20 @@ app.post("/api/playlist", sameOriginOnly, async (req, res) => {
   const refusal = pressExceeded(user, req);
   if (refusal) {
     metrics.count("capped");
-    return res.status(429).json({ error: refusal });
+    return res.status(429).json({ error: refusal, code: "cap-save" });
   }
   countPress(user, req);
   const host = spotify.hostUser();
   const name = spotify.sanitizePlaylistName(title);
   const wantsStream = String(req.headers.accept || "").includes("text/event-stream");
   if (wantsStream) sseInit(res);
+  // What a failure leaves behind (failureCode.ts playlistLeft): the last step
+  // createPlaylist announced, and the playlist once it has returned one.
+  let lastStep: string | null = null;
+  let pressed: { id: string; url: string | null } | null = null;
+  let saved = false;
   try {
-    const { id, url } = await spotify.createPlaylist(
+    const { id, url } = (pressed = await spotify.createPlaylist(
       {
         name,
         // The card's vibe line, never the prompt — playlistDescription.ts
@@ -1400,13 +1458,17 @@ app.post("/api/playlist", sameOriginOnly, async (req, res) => {
         uris,
         isPublic: true,
       },
-      wantsStream ? (event, data) => sseSend(res, event, data) : undefined,
+      // always listened to, so a failure can say how far it got; sent on
+      // only to a streaming caller
+      (event, data) => {
+        lastStep = event;
+        if (wantsStream) sseSend(res, event, data);
+      },
       host
-    );
+    ));
     // Follow it into the caller's own library when they have a token — a
     // failure here must not fail the press: the playlist exists and the
     // one-tap path still works.
-    let saved = false;
     if (!isAnon(user) && user !== host) {
       try {
         await spotify.followPlaylist(id, user);
@@ -1455,11 +1517,22 @@ app.post("/api/playlist", sameOriginOnly, async (req, res) => {
       : errorStatus(err) === 401
         ? "The Mixtape account isn't connected on the server."
         : "Pressing the playlist failed — check the server logs.";
+    // `code`: the one cause. `playlist`: whether this attempt left a playlist
+    // on Spotify — "none", "discarded" (made, then deleted as best spotify.ts
+    // can; the outcome is only in the log) or "exists" (with its link, and
+    // `saved` when it was already followed into the caller's library). Only
+    // "exists" can be in the visitor's own library.
+    const left = playlistLeft(lastStep, pressed !== null);
+    const facts = {
+      code: saveFailureCode(err),
+      playlist: left,
+      ...(left === "exists" && pressed ? { playlistUrl: pressed.url, playlistId: pressed.id, saved } : {}),
+    };
     if (wantsStream) {
-      sseSend(res, "error", { message });
+      sseSend(res, "error", { message, ...facts });
       return res.end();
     }
-    res.status(500).json({ error: message });
+    res.status(500).json({ error: message, ...facts });
   }
 });
 

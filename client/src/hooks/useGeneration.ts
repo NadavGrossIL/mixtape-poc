@@ -69,6 +69,27 @@ export default function useGeneration({
     dispatch({ type: "started", prompt: thePrompt, seed: seed?.name ?? null, at: performance.now() });
     let delivered = false;
     const startedAt = Date.now();
+    // Each song's Spotify result is shown a beat after the one before, and
+    // the card waits for the last of them (2026-11-29). Live, all eight
+    // results land within ~100ms of each other and the card follows at once:
+    // the sleeve's "✓ on Spotify" marks, the one place the check is shown,
+    // were on screen for no frame at all. Nothing is invented: every mark is
+    // the server's own result, shown in order, at most ~2s late in a run of
+    // 25–50s. The timeline's end is taken before the wait (endedAt), so the
+    // receipt reports the run and not the reveal. Not under reduced motion,
+    // and a stopped run drops what is still queued.
+    const paced = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const REVEAL_STEP = 170;
+    const REVEAL_HOLD = 650;
+    let revealAt = 0;
+    let endedAt: number | null = null;
+    const reveals: number[] = [];
+    const reveal = (show: () => void) => {
+      if (!paced) return show();
+      const now = performance.now();
+      revealAt = Math.max(now, revealAt + REVEAL_STEP);
+      reveals.push(window.setTimeout(show, revealAt - now));
+    };
     // the prompt's length, never its text (analytics.ts). No typed-vs-chip
     // flag: a chip only fills the box (App's pickPrompt), so every run
     // arrives here the same way; the chip click itself is autocaptured.
@@ -132,7 +153,9 @@ export default function useGeneration({
           // one song going to Spotify: the sleeve marks it, and only it
           if (data) dispatch({ type: "checking", index: data.index });
         } else if (event === "resolved") {
-          dispatch({ type: "resolved", index: data.index, resolved: data.resolved });
+          reveal(() =>
+            dispatch({ type: "resolved", index: data.index, resolved: data.resolved })
+          );
         } else if (event === "done") {
           doneCard = data?.card ?? null;
         } else if (event === "error") {
@@ -142,6 +165,13 @@ export default function useGeneration({
       const streamError = streamFailure(streamErrors);
       if (streamError) throw streamError;
       if (!doneCard?.tracks?.length) throw new StreamDroppedError();
+      endedAt = performance.now();
+      const wait = revealAt - endedAt;
+      if (paced && wait > -REVEAL_HOLD) {
+        await new Promise((r) => window.setTimeout(r, Math.max(0, wait) + REVEAL_HOLD));
+        // Stop pressed during the reveal is still a stop
+        if (controller.signal.aborted) throw new DOMException("stopped", "AbortError");
+      }
       const verified = verifiedCount(doneCard.tracks);
       announce(
         `Mixtape ready: ${doneCard.tracks.length} tracks, ${verified} verified on Spotify.`
@@ -216,7 +246,8 @@ export default function useGeneration({
       }
     } finally {
       abortRef.current = null;
-      dispatch({ type: "finished", ok: delivered, at: performance.now() });
+      reveals.forEach((id) => window.clearTimeout(id));
+      dispatch({ type: "finished", ok: delivered, at: endedAt ?? performance.now() });
     }
   };
 

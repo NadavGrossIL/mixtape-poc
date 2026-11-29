@@ -1,0 +1,504 @@
+/* The session sheet (RunPanel.tsx, 2026-11-29, design-visual.md §2–§3):
+   the run's log as a second, smaller paper on the wall beside the card, in
+   the landing sample's kraft. On paper the ink is dark, so the column gets
+   real hierarchy (12:1 ink, 5.8:1 dim) where cream on clay had none. One
+   bold thing: the sheet itself. It is not tilted (the brief: only if every
+   line stayed as crisp as untilted; the card keeps its own tilt).
+
+   Laptop only. Below 1120px a phone keeps today's step list on the clay
+   (run-panel.css), and the live and halted sheets are not shown at all.
+   Layer: components (after run-panel.css, so these win on a laptop). */
+
+@media (max-width: 1119.98px) {
+  .sheet--live,
+  .sheet--halted {
+    display: none;
+  }
+}
+
+@media (min-width: 1120px) {
+  .sheet {
+    position: relative;
+    margin-top: 24px;
+    padding: 20px 20px 20px;
+    border-radius: 2px;
+    background: var(--sheet);
+    color: var(--sheet-ink);
+    box-shadow:
+      0 1px 2px rgba(0, 0, 0, 0.4),
+      0 6px 14px rgba(0, 0, 0, 0.28),
+      inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  }
+  .sheet::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background-image: var(--grain);
+    opacity: 0.05;
+    mix-blend-mode: multiply;
+    pointer-events: none;
+  }
+  /* the record follows the refine box by its own 24px */
+  .run-panel--record .sheet {
+    margin-top: 0;
+  }
+  .sheet :focus-visible {
+    outline: 2px solid var(--sheet-ink);
+    outline-offset: 2px;
+  }
+
+  /* ── the head: a title (live, halted) or the take's line (record) ── */
+  .sheet-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    min-height: 28px;
+  }
+  .sheet-title {
+    margin: 0;
+    font-family: "Fraunces", Georgia, serif;
+    font-size: 20px;
+    font-weight: 500;
+    line-height: 26px;
+    color: var(--sheet-ink);
+  }
+  /* the open live sheet's clock: a tape counter's window */
+  .sheet-counter {
+    padding: 2px 8px;
+    border-radius: 3px;
+    background: var(--sheet-ink);
+    color: var(--accent);
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.6);
+    font-family: "Space Mono", monospace;
+    font-variant-numeric: tabular-nums;
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 28px;
+  }
+  .sheet-total {
+    font-family: "Space Mono", monospace;
+    font-variant-numeric: tabular-nums;
+    font-size: var(--fs-base);
+    color: var(--sheet-ink);
+  }
+  /* the record's head is the take's line: two lines tall, bottom-aligned,
+     so an origin, a running refine or its outcome takes its place and
+     nothing moves */
+  .sheet--record .sheet-head {
+    display: block;
+  }
+  /* top-aligned: the line reads first, the slot's spare height sits
+     between it and the strip as the head's own space */
+  .sheet .run-made-line {
+    min-height: 44px;
+    max-height: 44px;
+    align-items: flex-start;
+    color: var(--sheet-ink);
+    font-size: 15px;
+    line-height: 22px;
+  }
+  .sheet .run-made-line.is-origin {
+    color: var(--sheet-ink);
+  }
+  /* a running refine in the line: its status and the italic aside, in the
+     sheet's inks */
+  .sheet .run-made-line--live {
+    align-items: flex-start;
+  }
+  .sheet .run-made-line--live .refine-status {
+    width: 100%;
+  }
+  .sheet .run-status-line,
+  .sheet .run-status-head {
+    color: var(--sheet-ink);
+    font-size: 15px;
+  }
+  .sheet .run-status-counts,
+  .sheet .run-status--compact .run-clock {
+    color: var(--sheet-dim);
+  }
+  .sheet .run-aside {
+    color: var(--sheet-dim);
+    font-size: 15px;
+    margin-left: 0;
+  }
+  /* a finished refine in the line: the outcome on one line, its control
+     and note on the next — two lines, the slot's height */
+  .sheet .run-made-line--outcome {
+    align-items: flex-start;
+  }
+  .sheet .refine-outcome--sheet {
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--sheet-ink);
+    font-size: 15px;
+    line-height: 22px;
+  }
+  .sheet .refine-outcome--sheet * {
+    color: inherit;
+  }
+  .sheet .refine-outcome--sheet .notice-title {
+    font-size: 15px;
+    line-height: 22px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .sheet .refine-outcome--sheet .notice-actions {
+    margin: 0;
+    gap: 12px;
+    align-items: baseline;
+  }
+  .sheet .refine-outcome--sheet .btn-ghost--text {
+    min-height: 22px;
+    padding: 0;
+    border: 0;
+    font-size: 15px;
+    line-height: 22px;
+    font-weight: 500;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .sheet .refine-outcome--sheet .notice-aside {
+    color: var(--sheet-dim);
+    font-size: 14px;
+  }
+
+  /* ── the control strip: a tinted band of the paper itself, full bleed,
+     directly under the head so it never moves ── */
+  .sheet .sheet-strip {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    width: calc(100% + 40px);
+    min-height: 48px;
+    margin: 12px -20px 0;
+    padding: 0 20px;
+    border: 0;
+    border-block: 1px solid var(--sheet-rule);
+    border-radius: 0;
+    background: color-mix(in srgb, var(--sheet-ink) 6%, var(--sheet));
+    color: var(--sheet-ink);
+    font-family: "Space Grotesk", sans-serif;
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 20px;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  /* folded: the strip is the sheet's foot */
+  .sheet:not(.sheet--live):has(> .hood[hidden]) {
+    padding-bottom: 0;
+  }
+  .sheet:not(.sheet--live):has(> .hood[hidden]) > .sheet-strip {
+    border-bottom: 0;
+    border-radius: 0 0 2px 2px;
+  }
+  .sheet .sheet-strip:hover {
+    background: color-mix(in srgb, var(--sheet-ink) 10%, var(--sheet));
+    color: var(--sheet-ink);
+  }
+  .sheet .sheet-strip:focus-visible {
+    outline: 2px solid var(--sheet-ink);
+    outline-offset: -4px;
+  }
+  .sheet .hood-label {
+    flex: 1;
+    text-align: left;
+  }
+  .sheet .hood-count {
+    font-weight: 400;
+    color: var(--sheet-dim);
+  }
+  .sheet .hood-chevron {
+    width: 9px;
+    height: 9px;
+    border-right-width: 2px;
+    border-bottom-width: 2px;
+  }
+
+  /* ── the wait's lookups, folded ── */
+  .sheet .run-lookups {
+    margin-top: 16px;
+    padding-top: 0;
+    border-top: 0;
+  }
+  .sheet .run-lookups-label {
+    margin: 0 0 4px;
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 22px;
+    color: var(--sheet-dim);
+  }
+  .sheet .run-lookups-box {
+    max-height: calc(9 * 32px);
+  }
+  .sheet .run-lookups-list li {
+    font-size: 15px;
+    line-height: 31px;
+    color: var(--sheet-ink);
+    border-top: 1px solid var(--sheet-rule);
+  }
+  .sheet .run-lookups-none {
+    color: var(--sheet-dim);
+    font-size: 15px;
+  }
+
+  /* ── the steps on paper ── */
+  .sheet .steps {
+    margin-top: 4px;
+    padding-top: 0;
+    border-top: 0;
+    color: var(--sheet-dim);
+  }
+  .sheet .steps-none {
+    padding-top: 12px;
+    color: var(--sheet-dim);
+  }
+  /* no DOM move: the row becomes the grid and its line dissolves into it,
+     so each duration sits at the end of its own bar's lane */
+  .sheet .step {
+    display: grid;
+    grid-template-columns: 24px minmax(0, 1fr) 48px;
+    column-gap: 8px;
+    padding: 12px 0;
+    border-top: 1px solid var(--sheet-rule);
+  }
+  .sheet .step:first-child {
+    border-top: 0;
+  }
+  .sheet .step-line {
+    display: contents;
+  }
+  .sheet .step-n {
+    grid-area: 1 / 1;
+    align-self: start;
+    justify-self: start;
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--sheet-dim);
+  }
+  .sheet .step-text {
+    grid-area: 1 / 2 / 2 / 4;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 20px;
+    color: var(--sheet-ink);
+  }
+  .sheet .step-track {
+    grid-area: 2 / 2;
+    height: 10px;
+    margin: 6px 0 0;
+    border-bottom: 1px dotted var(--sheet-dim);
+  }
+  .sheet .step-ms {
+    grid-area: 2 / 3;
+    align-self: end;
+    font-size: 14px;
+    line-height: 16px;
+    color: var(--sheet-ink);
+  }
+  .sheet .step-bar {
+    height: 10px;
+    border-radius: 2px 2px 0 0;
+    background: var(--bar-think);
+  }
+  /* Spotify: a hatch, so the two tones differ by more than colour */
+  .sheet .step--spotify .step-bar {
+    background: repeating-linear-gradient(
+      135deg,
+      var(--bar-spotify) 0 3px,
+      color-mix(in srgb, var(--bar-spotify) 45%, var(--sheet)) 3px 5px
+    );
+    box-shadow: inset 0 0 0 1px var(--bar-spotify);
+  }
+  .sheet .step-qs {
+    grid-area: 3 / 2 / 4 / 4;
+    margin: 8px 0 0;
+  }
+  .sheet .step-end {
+    padding: 12px 0 0 32px;
+    border-top: 1px solid var(--sheet-rule);
+    color: var(--sheet-ink);
+  }
+
+  /* the queries: text on the left, the song chips in a right column */
+  .sheet .step-q {
+    margin: 0 -8px;
+    padding: 4px 8px;
+    border-radius: 2px;
+    color: var(--sheet-ink);
+  }
+  .sheet .step-q-text {
+    font-size: 15px;
+    line-height: 22px;
+    color: var(--sheet-ink);
+  }
+  .sheet .step-q-note {
+    color: var(--sheet-dim);
+    line-height: 20px;
+  }
+  .sheet .step-chip {
+    border-color: var(--sheet-ink);
+    color: var(--sheet-ink);
+  }
+  .sheet .step-q.is-pending .step-q-text {
+    color: var(--sheet-dim);
+  }
+  /* the hero: a lit query is pulled onto the card's own paper with the
+     card's ink bar, and its chip fills — the same filled numeral the card
+     row shows */
+  .sheet .step-q.is-lit {
+    background: var(--sheet-lit);
+    box-shadow: inset 4px 0 0 var(--card-ink, var(--sheet-ink));
+  }
+  .sheet .step-q.is-lit .step-chip {
+    background: var(--card-ink, var(--sheet-ink));
+    border-color: var(--card-ink, var(--sheet-ink));
+    color: var(--paper);
+  }
+  .sheet .step-q:focus-visible {
+    outline: 2px solid var(--sheet-ink);
+    outline-offset: 1px;
+    box-shadow: inset 4px 0 0 var(--card-ink, var(--sheet-ink));
+    background: var(--sheet-lit);
+  }
+  .sheet .has-lit .step-q:not(.is-lit) .step-q-text,
+  .sheet .has-lit .step-q:not(.is-lit) .step-q-songs,
+  .sheet .has-lit .step-q:not(.is-lit) .step-q-note {
+    color: var(--sheet-dim);
+  }
+  .sheet .has-lit .step-q:not(.is-lit) .step-chip {
+    border-color: var(--sheet-dim);
+  }
+  /* a card row pointed at: the step that wrote it gets the same filled
+     numeral chip */
+  .sheet .step.is-lit .step-n {
+    padding: 0 3px;
+    border-radius: 2px;
+    background: var(--card-ink, var(--sheet-ink));
+    color: var(--paper);
+  }
+  .sheet .step.is-lit .step-text {
+    text-decoration: none;
+  }
+  .sheet .step-more {
+    color: var(--sheet-ink);
+    text-decoration-color: var(--sheet-dim);
+  }
+  .sheet .step-more:hover {
+    color: var(--sheet-ink);
+  }
+
+  /* the totals table: figures on the durations' 48px column */
+  .sheet .steps-foot {
+    margin: 0;
+    padding: 12px 0 0;
+    border-top: 1px solid var(--sheet-rule);
+    color: var(--sheet-ink);
+    font-size: 15px;
+  }
+  .sheet .steps-tot dd {
+    width: 48px;
+    text-align: right;
+    font-size: 14px;
+    color: var(--sheet-ink);
+  }
+  .sheet .steps-swatch {
+    background: var(--bar-think);
+  }
+  .sheet .steps-swatch--spotify {
+    background: repeating-linear-gradient(
+      135deg,
+      var(--bar-spotify) 0 3px,
+      color-mix(in srgb, var(--bar-spotify) 45%, var(--sheet)) 3px 5px
+    );
+    box-shadow: inset 0 0 0 1px var(--bar-spotify);
+  }
+
+  /* level 3, the owner's: a plain link under the totals */
+  .sheet .run-all {
+    margin: 12px 0 0;
+    text-align: left;
+    font-size: 14px;
+    font-weight: 500;
+  }
+  .sheet .run-all a,
+  .sheet .run-all a:hover {
+    color: var(--sheet-ink);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  /* ── takes: folder tabs on the sheet's top edge ── */
+  .sheet.has-takes {
+    margin-top: 40px;
+  }
+  .sheet .run-takes {
+    position: absolute;
+    bottom: 100%;
+    left: 12px;
+    right: 12px;
+    display: flex;
+    flex-direction: row;
+    gap: 4px;
+    margin: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .sheet .run-take {
+    flex: none;
+    min-height: 36px;
+    padding: 8px 14px 6px;
+    border: 0;
+    border-radius: 4px 4px 0 0;
+    background: color-mix(in srgb, var(--sheet-ink) 10%, var(--sheet));
+    color: var(--sheet-ink);
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 20px;
+  }
+  .sheet .run-take:hover {
+    border: 0;
+    background: color-mix(in srgb, var(--sheet-ink) 4%, var(--sheet));
+    color: var(--sheet-ink);
+  }
+  .sheet .run-take[aria-selected="true"] {
+    background: var(--sheet);
+    border: 0;
+    color: var(--sheet-ink);
+  }
+  .sheet .run-take:focus-visible {
+    outline: 2px solid var(--accent-soft);
+    outline-offset: 2px;
+  }
+  .sheet .run-take--undone .run-take-line {
+    text-decoration: line-through;
+    text-decoration-thickness: 1.5px;
+  }
+  /* the take on the card: a 6px dot in the card's ink */
+  .sheet .run-dot {
+    width: 6px;
+    height: 6px;
+    margin-right: 8px;
+    background: var(--card-ink, var(--sheet-ink));
+  }
+  .sheet .run-dot--off {
+    display: none;
+  }
+}
+
+/* the wall's joke line, 16/24 beside the 16px live line (design-visual §3.9) */
+@media (min-width: 1120px) {
+  .run-status--panel .run-aside {
+    font-size: 16px;
+    line-height: 24px;
+    min-height: 24px;
+  }
+}

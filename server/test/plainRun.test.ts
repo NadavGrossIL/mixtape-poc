@@ -7,7 +7,7 @@
 import test from "node:test";
 import assert from "node:assert";
 import { type RunLog, type RunLogEvent, newRunLog, runLogReducer } from "../../client/src/runLog.ts";
-import { liveLine, lookedUp, madeLine, ordinal, plainDuration, songOrigin } from "../../client/src/plainRun.ts";
+import { liveLine, lookedUp, madeLine, ordinal, plainDuration, songOrigin, takeSummary } from "../../client/src/plainRun.ts";
 import { waitHeadline } from "../../client/src/generationRun.ts";
 
 const A = (at: number) => ({ at, arrival: at + 100 });
@@ -184,4 +184,16 @@ test("a result's place in words: top, then 2nd, 3rd, 4th, and the teens", () => 
     songOrigin([run], "k0", { resolved: false }),
     "Not on Spotify — it couldn't confirm this song. Picked from Spotify's top result for “pink moon era folk”."
   );
+});
+
+test("the sheet's summary for a take says what that take did", () => {
+  const ended = (kind: RunLog["kind"], ask: string, changed: number[], ms = 12_000) =>
+    ({ ...newRunLog(kind, 2, ask), status: "done", totalMs: ms, changed, searchCount: 3 }) as RunLog;
+  assert.strictEqual(takeSummary(ended("refine", "more instrumental", [1, 3, 5])), "Swapped 3 songs for “more instrumental” in 12s.");
+  assert.strictEqual(takeSummary(ended("refine", "more instrumental", [])), "Rewrote the notes for “more instrumental” in 12s.");
+  assert.strictEqual(takeSummary(ended("replace", "", [3], 9000)), "Replaced song 04 in 9s.");
+  assert.strictEqual(takeSummary(ended("make", "rain", [], 22_000)), "Made in 22s from 3 Spotify searches.");
+  assert.strictEqual(takeSummary(ended("refine", "x", [0]), { undone: true }), "Swapped 1 song for “x” in 12s. Undone.");
+  assert.strictEqual(takeSummary({ ...ended("make", "rain", []), status: "running" } as RunLog), null);
+  assert.strictEqual(takeSummary(null), null);
 });

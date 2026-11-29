@@ -46,6 +46,16 @@
   --sample-paper: #e6d2b3;
   --sample-dim: #5e4837;
   --sample-line: #d3bc98;
+  /* the session sheet (2026-11-29, design-visual §3.1): the run's log as a
+     second paper on the wall, in the sample's kraft so it sits a step back
+     from the cream card and never out-shines the cream Save button */
+  --sheet: var(--sample-paper);
+  --sheet-ink: var(--paper-ink); /* 12.08:1 on kraft */
+  --sheet-dim: var(--sample-dim); /* 5.79:1 on kraft; never --paper-dim (3.74:1) */
+  --sheet-rule: color-mix(in srgb, var(--sample-dim) 35%, var(--sample-paper)); /* decorative hairlines */
+  --sheet-lit: var(--paper); /* a lit row is pulled onto the card's own stock */
+  --bar-think: var(--paper-ink);
+  --bar-spotify: var(--shell-raised); /* hatched; 5.06:1 on kraft */
   /* type scale: every font-size in the app is one of these. It had drifted
      to 17 sizes, half-pixel steps among them (10.5, 11.5, 12.5, 14.5), which
      read as near-misses rather than as tiers. Only the display faces (the

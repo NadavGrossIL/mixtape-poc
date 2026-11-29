@@ -16,12 +16,15 @@ export function HoodToggle({
   onToggle,
   controls,
   className = "",
+  count = null,
 }: {
   place: HoodPlace;
   open: boolean;
   onToggle: (open: boolean) => void;
   controls: string;
   className?: string;
+  // "6 steps": plain text beside the name, never part of it
+  count?: string | null;
 }) {
   return (
     <button
@@ -31,7 +34,8 @@ export function HoodToggle({
       aria-controls={controls}
       onClick={() => onToggle(!open)}
     >
-      {hoodLabel(place, open)}
+      <span className="hood-label">{hoodLabel(place, open)}</span>
+      {count && <span className="hood-count">{count}</span>}
       <span className="hood-chevron" aria-hidden />
     </button>
   );

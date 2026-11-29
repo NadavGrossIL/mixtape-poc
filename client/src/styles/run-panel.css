@@ -302,13 +302,16 @@
   .run-disc--done {
     visibility: hidden;
   }
+  /* the wait sounds like the product, not a tool: the landing tagline's
+     Fraunces (design-visual §3.9) */
   .run-headline {
     flex: 1;
     min-width: 0;
     margin: 0;
-    font-size: var(--fs-lg);
+    font-family: "Fraunces", Georgia, serif;
+    font-size: 28px;
     font-weight: 500;
-    line-height: 1.2;
+    line-height: 34px;
     color: var(--ink);
     white-space: nowrap;
     overflow: hidden;
@@ -344,8 +347,8 @@
   }
   .run-counts {
     margin: 4px 0 0;
-    font-size: var(--fs-md);
-    line-height: 22px;
+    font-size: 16px;
+    line-height: 24px;
     color: var(--ink-dim);
     font-variant-numeric: tabular-nums;
   }
@@ -503,7 +506,13 @@
   margin: 6px 0 0 34px;
   padding: 0;
 }
+/* the query on the left (its note in italic on a second line), the songs it
+   led to as numeral chips in a right column (design-visual §3.5, §7) */
 .step-q {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 12px;
+  align-items: start;
   margin: 0 -6px;
   padding: 3px 6px;
   border-radius: 3px;
@@ -532,20 +541,42 @@
 /* the others step back by colour, not opacity: dim ink still passes AA,
    a .55 opacity didn't */
 .has-lit .step-q:not(.is-lit) .step-q-text,
-.has-lit .step-q:not(.is-lit) .step-q-songs {
+.has-lit .step-q:not(.is-lit) .step-q-songs,
+.has-lit .step-q:not(.is-lit) .step-q-note {
   color: var(--ink-dim);
 }
 .step-q.is-pending .step-q-text {
   color: var(--ink-dim);
 }
-.step-q-songs,
+.step-q-main {
+  min-width: 0;
+}
 .step-q-note {
-  /* never a lone word on its own line ("memory") */
-  white-space: nowrap;
+  display: block;
+  font-family: Georgia, serif;
+  font-style: italic;
+  font-size: var(--fs-base);
+  line-height: 20px;
+  color: var(--ink-faint);
 }
 .step-q-songs {
-  display: inline-block;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+  max-width: 120px;
   color: var(--ink);
+}
+/* the card's numeral, a chip: mono 14/700 (data, not a label) */
+.step-chip {
+  font-family: "Space Mono", monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-base);
+  font-weight: 700;
+  line-height: 18px;
+  padding: 0 4px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
 }
 .step-more {
   margin: 2px 0 0;
@@ -575,20 +606,33 @@
   font-weight: 500;
   color: var(--ink);
 }
-/* the totals, with the two tones named once */
+/* the totals, with the two tones named once: a two-row table, figures
+   right-aligned on the durations' column */
 .steps-foot {
   margin: 10px 0 0;
   padding-top: 10px;
   border-top: 1px solid var(--trace-grid);
-  line-height: 20px;
+  line-height: 22px;
+  color: var(--ink-dim);
+}
+.steps-tot {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.steps-tot dt,
+.steps-tot dd {
+  margin: 0;
+}
+.steps-tot dd {
   color: var(--ink-dim);
 }
 .steps-swatch {
   display: inline-block;
-  width: 10px;
-  height: 5px;
-  margin-right: 6px;
-  vertical-align: 2px;
+  width: 16px;
+  height: 10px;
+  margin-right: 8px;
+  vertical-align: -1px;
   border-radius: 1px;
   background: var(--accent);
 }
@@ -733,5 +777,13 @@
   from {
     opacity: 0;
     transform: translateY(12px);
+  }
+}
+
+/* a lone take's tab: a laptop holds the tab row's room with it (sheet.css);
+   a phone has nothing to pick between */
+@media (max-width: 1119.98px) {
+  .run-takes.is-single {
+    display: none;
   }
 }

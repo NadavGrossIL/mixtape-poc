@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { type Highlight, type RunLog, formatClock, liveNow } from "../runLog";
+import { type Highlight, type RunLog, liveNow } from "../runLog";
 import { type Step, type StepQuery, runSteps, songCredits, stepDuration, stepTotals } from "../runSteps";
 
 // "How it was made", open (2026-11-29): the run as liner notes — one row per
@@ -28,9 +28,6 @@ export interface StepListProps {
   onHighlight: (h: Highlight) => void;
   position: (index: number) => string; // the card number a write index sits at now
   linked?: { searchIds: number[]; writeIndex: number | null };
-  // live only: the header with the run's clock ("Being made · 0:13"); the
-  // clock is shown nowhere else while the run goes
-  header?: boolean;
   // `done` arrived while the sleeve still paces its marks (runSteps `paced`)
   paced?: boolean;
 }
@@ -56,12 +53,11 @@ export default function StepList({
   onHighlight,
   position,
   linked,
-  header = false,
   paced = false,
 }: StepListProps) {
   const running = log.status === "running";
   const tick = useTick(running && startedAt !== null);
-  // the run's one clock: the header, the bars and the running row all read it
+  // the run's one clock: the bars and the running row both read it
   const now = running && startedAt !== null ? liveNow(log, tick - startedAt) : liveNow(log, 0);
   const list = useMemo(() => runSteps(log, now, { paced }), [log, now, paced]);
   const totals = stepTotals(list);
@@ -106,11 +102,6 @@ export default function StepList({
 
   return (
     <div className={"steps" + (running ? " is-live" : "")}>
-      {header && (
-        <p className="steps-head">
-          Being made · <span className="steps-num">{formatClock(now)}</span>
-        </p>
-      )}
       {rows.length === 0 ? (
         <p className="steps-none">{running ? "Nothing yet: each step shows here as it starts" : "Nothing was recorded for this take."}</p>
       ) : (
@@ -142,13 +133,17 @@ export default function StepList({
                   <span className="step-ms">{s.running ? stepDuration(Math.max(s.ms, 1)) : stepDuration(s.ms)}</span>
                 </div>
                 <div className="step-track" aria-hidden>
-                  <span className="step-bar" style={{ left: pct(s.start), width: `max(2px, ${pct(s.ms)})` }} />
+                  <span className="step-bar" style={{ left: pct(s.start), width: `max(6px, ${pct(s.ms)})` }} />
                 </div>
                 {qs.length > 0 && (
                   <ul className="step-qs">
                     {qs.map((q) => {
-                      const { word, nums, aside } = songCredits(q, position);
+                      const { nums, aside } = songCredits(q, position);
                       const lit = litQuery(q);
+                      // the second line, in the sheet's italic: what came of
+                      // it in words, and who a song is when the query
+                      // doesn't name its artist
+                      const notes = [q.pending ? "searching…" : q.note, aside].filter(Boolean).join("; ");
                       return (
                         <li
                           key={q.id}
@@ -161,27 +156,24 @@ export default function StepList({
                             if (!(e.relatedTarget as HTMLElement | null)?.classList?.contains("step-q")) clear();
                           }}
                         >
-                          <span className="step-q-text">“{q.query}”</span>
+                          {/* no quote marks: the step above says these are searches */}
+                          <span className="step-q-main">
+                            <span className="step-q-text">{q.query}</span>
+                            {notes && <span className="step-q-note">{notes}</span>}
+                          </span>
                           {nums.length > 0 && (
-                            <>
-                              {" "}
-                              <span className="step-q-songs">
-                                → {word}{" "}
-                                {/* the commas in the sans, not the mono: a mono comma
-                                    sits in a full cell and read as "01 , 07" */}
-                                {nums.map((n, k) => (
-                                  <span key={k}>
-                                    {k > 0 && ", "}
-                                    <span className="steps-num">{n}</span>
-                                  </span>
-                                ))}
-                              </span>
-                              {/* outside the chip's no-wrap: a long name wraps */}
-                              {aside && <span className="step-q-aside"> ({aside})</span>}
-                            </>
+                            // the card's own numerals, as chips: the same
+                            // filled "04" lights here and on the card
+                            <span className="step-q-songs">
+                              <span className="sr-only">{nums.length === 1 ? "led to song" : "led to songs"} </span>
+                              {nums.map((n, k) => (
+                                <span key={k} className="step-chip">
+                                  {k > 0 && <span className="sr-only">, </span>}
+                                  {n}
+                                </span>
+                              ))}
+                            </span>
                           )}
-                          {q.note && <span className="step-q-note"> · {q.note}</span>}
-                          {q.pending && <span className="step-q-note"> · searching…</span>}
                         </li>
                       );
                     })}
@@ -204,37 +196,29 @@ export default function StepList({
         </ol>
       )}
       {halt && <p className="step-end">{halt.sentence}</p>}
-      {rows.length > 0 && (
-        <p className="steps-foot">
-          {/* a part with no time (nothing searched yet, an older log with no
-              model calls) is left out, never printed with an empty figure */}
-          {[
-            totals.thinking && (
-              <span key="t">
+      {rows.length > 0 && (totals.thinking || totals.spotify) && (
+        // the two tones, named once, as a two-row table: the figures line up
+        // with the step durations above them
+        <dl className="steps-foot">
+          {totals.thinking && (
+            <div className="steps-tot">
+              <dt>
                 <span className="steps-swatch steps-swatch--think" aria-hidden />
-                Thinking <span className="steps-num">{totals.thinking}</span>
-              </span>
-            ),
-            totals.spotify && (
-              <span key="s">
+                Thinking
+              </dt>
+              <dd className="steps-num">{totals.thinking}</dd>
+            </div>
+          )}
+          {totals.spotify && (
+            <div className="steps-tot">
+              <dt>
                 <span className="steps-swatch steps-swatch--spotify" aria-hidden />
-                Waiting on Spotify <span className="steps-num">{totals.spotify}</span>
-              </span>
-            ),
-            !running && totals.total && (
-              <span key="a">
-                <span className="steps-num">{totals.total}</span> in all
-              </span>
-            ),
-          ]
-            .filter(Boolean)
-            .map((part, k) => (
-              <span key={k}>
-                {k > 0 && <span className="steps-dot"> · </span>}
-                {part}
-              </span>
-            ))}
-        </p>
+                Waiting on Spotify
+              </dt>
+              <dd className="steps-num">{totals.spotify}</dd>
+            </div>
+          )}
+        </dl>
       )}
     </div>
   );

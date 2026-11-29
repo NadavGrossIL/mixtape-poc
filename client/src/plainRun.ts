@@ -18,7 +18,7 @@
 // server/test/plainRun.test.ts feeds it some.
 
 import { CARD_SLOTS, liveStep } from "./generationRun.ts";
-import { type RunLog, writerOf } from "./runLog.ts";
+import { type RunLog, songNumber, writerOf } from "./runLog.ts";
 
 export type WaitProgress = Parameters<typeof liveStep>[0];
 
@@ -132,6 +132,25 @@ export function madeLine(log: RunLog | null | undefined, opts: { numbered: boole
   const n = spotifySearches(log);
   const from = n === 0 ? " with no Spotify searches" : ` from ${plural(n, "Spotify search", "Spotify searches")}`;
   return `${head}${time ? ` in ${time}` : ""}${from}.`;
+}
+
+// The sheet's summary for one take, when its tab is picked (2026-11-29,
+// the session sheet): the prompt's take is the card's own line ("Made in
+// 22s from 8 Spotify searches."); a refine or a replace says what it
+// changed, since the tab above it only says "Take 2". null while running.
+export function takeSummary(log: RunLog | null | undefined, opts: { undone?: boolean } = {}): string | null {
+  if (!log || log.status !== "done") return null;
+  const time = plainDuration(log.totalMs);
+  const inTime = time ? ` in ${time}` : "";
+  const changed = (Array.isArray(log.changed) ? log.changed : []).filter((i) => Number.isInteger(i) && i >= 0 && i < 64);
+  const note = text(log.ask);
+  const forNote = note ? ` for ${quote(note.length > 40 ? `${note.slice(0, 37).trimEnd()}…` : note)}` : "";
+  let line: string | null;
+  if (log.kind === "refine") line = changed.length ? `Swapped ${plural(changed.length, "song", "songs")}${forNote}${inTime}.` : `Rewrote the notes${forNote}${inTime}.`;
+  else if (log.kind === "replace") line = changed.length ? `Replaced song ${songNumber(changed[0])}${inTime}.` : `Replaced a song${inTime}.`;
+  else line = madeLine(log, { numbered: false });
+  if (line && opts.undone) line += " Undone.";
+  return line;
 }
 
 // Where the song keyed `key` came from, in one plain line for the card's

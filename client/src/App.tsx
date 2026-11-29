@@ -1,7 +1,7 @@
 import { useEffect, useReducer, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { type MixCard } from "./types";
-import { cardTrackLabel, refinedLine, refinesBehind, reorderTracks, trackId, tracedKeys, verifiedCount } from "./card";
+import { accentInkFor, cardTrackLabel, refinedLine, refinesBehind, reorderTracks, trackId, tracedKeys, verifiedCount } from "./card";
 import { SHOW_LOGS } from "./debug";
 import { loadCurrentCard, saveCurrentCard } from "./currentCard";
 import { nextTake, takesIdle, takesRun } from "./refineRun";
@@ -37,7 +37,7 @@ import ExamplePrompts from "./components/ExamplePrompts";
 import HomeNotes from "./components/HomeNotes";
 import GeneratingProgress from "./components/GeneratingProgress";
 import MixtapeCard from "./components/MixtapeCard";
-import RefinePanel, { RefineLiveStatus } from "./components/RefinePanel";
+import RefinePanel, { RefineLiveStatus, RefineOutcome } from "./components/RefinePanel";
 import SaveDock from "./components/SaveDock";
 import PressedPanel from "./components/PressedPanel";
 import ShareButton from "./components/ShareButton";
@@ -103,13 +103,6 @@ export default function App() {
     setHoodOpenState(open);
     writeHoodOpen(browserStorage, open);
   };
-  // (2026-11-29) the refine box's status slot reserves its height only once
-  // a refine has started on this card: before that, a 90px hole sat under
-  // the box. From the first refine on it stays reserved, so status, outcome,
-  // undo and redo all swap in one slot and nothing under it moves again.
-  // Not tied to the detail being open: opening it would then move the
-  // control the visitor just clicked.
-  const [refineClaimed, setRefineClaimed] = useState(false);
   const [inputHint, setInputHint] = useState<string | null>(null);
   const [announce, setAnnounce] = useState(""); // screen-reader milestones
   // the composer's Mixtape · Jam toggle (shown only when the server offers
@@ -213,10 +206,6 @@ export default function App() {
     limited,
   });
 
-  // claimed by what a refine leaves under the box (its outcome or failure),
-  // not by its start: a laptop's live status is in the record's line, so
-  // pressing REFINE moves nothing (2026-11-29); a phone's slot is not held
-  if (!refineClaimed && card && (refine.outcome || refine.error)) setRefineClaimed(true);
 
   // the record's tab follows the card: a new take, an undo or a running
   // refine shows that take again, whatever was picked before
@@ -243,7 +232,6 @@ export default function App() {
     dispatchTakes({ type: "reset" });
     setHighlight(null);
     setShownChoice(null);
-    setRefineClaimed(false);
   };
 
   // the composer's MAKE THE MIXTAPE; not while a refine is in flight (the
@@ -502,7 +490,9 @@ export default function App() {
 
         {/* the card */}
         {card && (
-          <div className="card-wrap card-wrap--desk">
+          // --card-ink on the wrap too, so the session sheet beside the card
+          // (a sibling) lights its query chips in the card's own ink
+          <div className="card-wrap card-wrap--desk" style={{ "--card-ink": accentInkFor(card) } as React.CSSProperties}>
             {/* --desk: only this card-wrap gets the laptop's two columns; the
                 share page (SharedMixtape) uses .card-wrap too and has no panel */}
             <MixtapeCard
@@ -547,7 +537,6 @@ export default function App() {
               className="card-side"
               data-saved={save.playlistUrl ? "" : undefined}
               data-jam={card.mode === "jam" ? "" : undefined}
-              data-slot={refineClaimed ? "" : undefined}
             >
               {/* second chance: refine the card in place — only in the
                   editable window, same gating as drag-to-reorder */}
@@ -563,9 +552,6 @@ export default function App() {
                   connected={loggedIn === true}
                   // /auth/status doesn't say it yet; never guessed
                   refineLimit={null}
-                  // the slot under the box is held (an earlier refine's
-                  // outcome): a laptop's live status goes there
-                  statusHere={refineClaimed}
                 />
               )}
 
@@ -693,14 +679,18 @@ export default function App() {
                   startedAt={refine.startedAt ?? undefined}
                   hoodOpen={hoodOpen}
                   onHoodOpen={setHoodOpen}
-                  // a running refine never sits under the old take's line:
-                  // the first one's status takes the line's slot (nothing
-                  // under the box is held yet); once the box's slot is held,
-                  // the status goes there and the line stays blank
-                  made={refine.adjusting ? null : made}
+                  // a running refine, then its outcome and undo, take the
+                  // sheet head's line (a laptop): never under the old take's
+                  // line, and nothing under the box moves the sheet
+                  made={made}
                   hoverLine={hoverLine}
                   isOwner={isOwner}
-                  liveSlot={!save.playlistUrl && refine.adjusting && !refineClaimed ? <RefineLiveStatus refine={refine} /> : null}
+                  liveSlot={!save.playlistUrl && refine.adjusting ? <RefineLiveStatus refine={refine} /> : null}
+                  outcomeSlot={
+                    !save.playlistUrl && refine.outcome && !refine.adjusting ? (
+                      <RefineOutcome refine={refine} limited={limited} connected={loggedIn === true} />
+                    ) : null
+                  }
                 />
               </div>
             </div>

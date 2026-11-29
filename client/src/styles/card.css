@@ -190,9 +190,6 @@
   position: relative; /* holds the title link's overlay */
 }
 
-.track-row:hover {
-  background: var(--paper-hover);
-}
 
 .track-row:hover .album-art {
   filter: saturate(1.1);
@@ -851,9 +848,34 @@
 /* the run panel's linked hover (spec §B): a song the highlighted search
    produced, or the song a card row hover is about — the paper's hover tint
    and a bar in the card's own ink, inset so the row doesn't move */
-.track-row.is-traced {
-  background: var(--paper-hover);
-  box-shadow: inset 3px 0 0 var(--card-ink, var(--paper-ink));
+/* 2026-11-29 (design-visual §3.6): visible from the back of a room — a 10%
+   wash of the card's own ink, a 4px ink bar, and the track number as a
+   filled chip, the same filled numeral the session sheet lights. A direct
+   hover looks the same. No translate: the row never moves under a pointer.
+   The mix is written here, where --card-ink is inherited (never in :root). */
+.track-row.is-traced,
+.track-row:hover {
+  background: color-mix(in srgb, var(--card-ink, var(--paper-ink)) 10%, var(--paper));
+  box-shadow: inset 4px 0 0 var(--card-ink, var(--paper-ink));
+}
+.track-row.is-traced .track-num,
+.track-row:hover .track-num {
+  padding: 0 3px;
+  border-radius: 2px;
+  background: var(--card-ink, var(--paper-ink));
+  /* beats TrackRow's inline accent colour: paper on every ink is ≥4.74:1,
+     where forest ink on the wash would be 4.16:1 */
+  color: var(--paper) !important;
+}
+/* the secondary text re-inked: --paper-dim falls to ~3.9:1 on the wash */
+.track-row.is-traced :is(.track-note, .swap-btn, .track-was),
+.track-row:hover :is(.track-note, .swap-btn, .track-was) {
+  color: var(--sample-dim);
+}
+.track-row.is-traced .fresh-tag,
+.track-row:hover .fresh-tag {
+  color: var(--paper-ink) !important;
+  border-color: var(--paper-ink);
 }
 
 /* ── desk: on a laptop the controls sit beside the card ──
@@ -895,13 +917,10 @@
      the one-column page reads refine before save and must keep it (Tab
      follows the source: refine before save). */
   .card-side {
-    --side-actions-h: 82px; /* Save 48 + 10 + one 22px line, rounded */
-    /* 32 above + label 18 − 4 + 12 + box 44, then the status slot and its
-       12px gap once reserved (data-slot, App: 2026-11-29 — the slot is only
-       held once a refine has started on this card; before,
-       its 90px stood empty under the box as a hole above the record) */
-    --side-slot-h: 0px;
-    --side-refine-h: calc(102px + var(--side-slot-h));
+    --side-actions-h: 86px; /* Save 56 + 8 + one 22px line */
+    /* no status slot is held under the box any more: a refine's status
+       and outcome are in the session sheet's head (2026-11-29) */
+    --side-refine-h: 98px; /* 24 above + label 22 − 4 + 8 + box 48 */
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(var(--side-actions-h), auto) minmax(var(--side-refine-h), auto) auto;
@@ -911,10 +930,7 @@
     align-content: start;
   }
   .card-side[data-jam] {
-    --side-actions-h: 144px; /* + 14 + the 48px share button */
-  }
-  .card-side[data-slot] {
-    --side-slot-h: 102px; /* 12 + the slot's 90 */
+    --side-actions-h: 148px; /* + 14 + the 48px share button */
   }
   .side-actions {
     grid-row: 1;
@@ -932,30 +948,46 @@
   }
   .card-side > .refine-area {
     grid-row: 2;
-    margin-top: 32px;
+    margin-top: 24px;
     align-items: flex-start;
   }
-  /* the status slot: one thing at a time, one height whichever — the live
-     status, the outcome with Undo or Redo (and its one-line note), or a
-     short failure. Not held before the first refine (above): the record's
-     line follows the box. */
-  .card-side[data-slot] .refine-slot,
-  .card-side[data-slot] .refine-slot:empty {
-    display: block;
-    /* two title lines + a 36px control row (2026-11-29): "Take 7 is back —
-       changed 01, 02, 03, 05, 06 and 08." wraps in this column, and with a
-       one-line floor the record dropped 21px whenever a long outcome landed */
-    min-height: 90px;
-  }
+  /* the slot under the box holds only a failure now: a laptop's live
+     status and outcome are in the session sheet's head (2026-11-29) */
   /* the record of how each take was made, under the refine box */
   .card-side > .card-record {
     grid-row: 3;
     max-width: none;
-    margin-top: 16px;
+    margin-top: 24px;
   }
-  /* saved: the pressed block is the column's head, the record 32px under */
   .card-side[data-saved] > .card-record {
-    margin-top: 32px;
+    margin-top: 24px;
+  }
+  /* Save: the one cream control, 56px; Refine speaks the same button
+     language as Share (Archivo, outlined) at 48px, beside a 48px box */
+  .card-side .save-dock .press-cta {
+    min-height: 56px;
+    font-size: 15px;
+    letter-spacing: 0.5px;
+  }
+  .card-side .save-note {
+    margin-top: 8px;
+  }
+  .card-side .refine-input {
+    min-height: 48px;
+  }
+  .card-side .refine-btn {
+    min-height: 48px;
+    padding: 8px 18px;
+    border: 1.5px solid var(--accent-soft);
+    border-radius: 4px;
+    background: transparent;
+    color: var(--ink);
+    font-family: "Archivo Black", sans-serif;
+    font-size: var(--fs-base);
+    letter-spacing: 0.5px;
+  }
+  .card-side .refine-btn:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
   }
   /* "+ New mixtape" (spec §G.8): a page action, not a card action, so on a
      laptop it leaves the panel for the header band — right-aligned to the

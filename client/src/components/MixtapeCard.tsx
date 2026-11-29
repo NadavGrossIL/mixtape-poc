@@ -212,14 +212,13 @@ export default function MixtapeCard({
               <span className="card-legend-tap">tap</span> a song to play it there
             </>
           )}
-          {/* a jam card's reshuffle is its own move, so it keeps its hint;
-              a mixtape's handle explains itself (the "drag ⋮⋮ to reorder"
-              clause went, 2026-11-29). Its own unbreakable phrase: the
+          {/* every interaction says what it does (the owner's rule): the
+              drag gets its shortest hint. Its own unbreakable phrase: the
               longer legend broke it as "drag ⋮⋮ to / reorder" */}
-          {!saved && jam && (
+          {!saved && (
             <>
               {" · "}
-              <span className="card-legend-step">drag ⋮⋮ to reshuffle</span>
+              <span className="card-legend-step">{jam ? "drag ⋮⋮ to reshuffle" : "drag ⋮⋮ to reorder"}</span>
             </>
           )}
         </div>

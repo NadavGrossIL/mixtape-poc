@@ -1,10 +1,11 @@
-import { type ReactNode, type RefObject, useId, useMemo, useRef } from "react";
+import { type ReactNode, type RefObject, useEffect, useId, useMemo, useRef, useState } from "react";
 import RunStatus from "./RunStatus";
 import { HoodRegion, HoodToggle } from "./UnderTheHood";
 import StepList from "./StepList";
 import { type ChatterPool } from "./StudioChatter";
-import { type Highlight, type RunLog, songName, songNumber } from "../runLog";
-import { takeLine } from "../runSteps";
+import { type Highlight, type RunLog, formatClock, liveNow, songName, songNumber } from "../runLog";
+import { runSteps, stepDuration, takeLine } from "../runSteps";
+import { takeSummary } from "../plainRun";
 
 // The run panel (2026-11-29, design spec §A): the right column is the run,
 // observed — live while the curator works, and the record of every take
@@ -18,6 +19,14 @@ import { takeLine } from "../runSteps";
 //   record  beside the card: one line of how its take was made — or, while
 //           a card row is hovered, where that song came from
 //
+// On desk all three sit on one kraft "session sheet" (2026-11-30, sheet.css).
+// The record's head line is one fixed 44px slot showing, in order: a running
+// refine's status (liveSlot), a hovered row's origin, the refine's outcome
+// with its undo (outcomeSlot), else the take's summary — so a refine starting
+// or landing moves nothing below it. The folder tabs ("Take 1", "Take 2"…)
+// are always rendered on desk, a lone one included, for the same reason;
+// the phone hides a lone tab.
+//
 // That is level 1, plain words (plainRun.ts). The owner: "the simple user
 // doesn't really care about all of the stats — put them in an 'under the
 // hood' feature that opens if needed." Level 2, behind one labelled control
@@ -28,8 +37,8 @@ import { takeLine } from "../runSteps";
 // show. Level 3 is the owner's /runs page, linked at the region's foot.
 //
 // No elapsed clock on the closed wait (2026-11-29, the owner): the live line
-// already shows it is working. The open list's header carries it ("Being
-// made · 0:13"); after the run, the summary line and the list's total.
+// already shows it is working. The open sheet's head carries it, a counter
+// window beside "Being made"; after the run, the summary line and the totals.
 //
 // Below 1120px (a phone): live and halted show none of it (GeneratingProgress
 // keeps the phone's log lines); the record has the same control and the same
@@ -42,8 +51,8 @@ export interface RunPanelProps {
   currentTake?: number; // record: the take on the card now
   undoneTakes?: number[]; // record
   status?: { headline: string; counts: string; chatter: ChatterPool | null }; // live only
-  onStop?: () => void; // live: shown in the status row (desk). Omit → no STOP here (jam/phone)
-  // `done` arrived: the run is over, so STOP is removed (not greyed — S1)
+  onStop?: () => void; // live: shown in the status row (desk). Omit → no Stop here (jam/phone)
+  // `done` arrived: the run is over, so Stop is removed (not greyed — S1)
   stopDisabled?: boolean;
   startedAt?: number; // performance.now() origin, live clock
   highlight: Highlight;
@@ -70,6 +79,9 @@ export interface RunPanelProps {
   // summary line's place while it runs — the old take's line never sits
   // over the new run, and the slot is the same height, so nothing moves
   liveSlot?: ReactNode;
+  // record: a finished refine's outcome and its undo/redo (RefinePanel
+  // RefineOutcome), in the same slot until the next thing replaces it
+  outcomeSlot?: ReactNode;
 }
 
 // "Searched Spotify for" shows about this many lines, then scrolls (newest in view)
@@ -115,6 +127,7 @@ export default function RunPanel(props: RunPanelProps) {
     hoverLine = null,
     isOwner = false,
     liveSlot = null,
+    outcomeSlot = null,
   } = props;
   const regionId = useId();
   const log = runs.find((r) => r.take === shownTake) ?? runs[runs.length - 1] ?? null;
@@ -160,7 +173,7 @@ export default function RunPanel(props: RunPanelProps) {
     next?.focus();
   };
 
-  const steps = (header: boolean) =>
+  const steps = () =>
     log && (
       <StepList
         // `done` arrived and the sleeve still puts its marks down: the check
@@ -172,21 +185,28 @@ export default function RunPanel(props: RunPanelProps) {
         onHighlight={onHighlight}
         position={position}
         linked={linked}
-        header={header}
       />
     );
+  // "6 steps", plain text beside the control (the design brief allows it)
+  const stepCount = log ? runSteps(log).steps.filter((x) => x.n !== null).length : 0;
 
-  // level 2's one control (a laptop's; a phone's record keeps its <details>)
+  // level 2's one control: on a laptop the sheet's full-width strip, under
+  // its head so it never moves; a phone's record keeps today's toggle
   const toggle = (place: "wait" | "halted" | "record") =>
     onHoodOpen && (
-      <HoodToggle place={place} open={hoodOpen} onToggle={onHoodOpen} controls={regionId}
-        className={place === "record" ? "hood-toggle--record" : "hood-toggle--desk"}
+      <HoodToggle
+        place={place}
+        open={hoodOpen}
+        onToggle={onHoodOpen}
+        controls={regionId}
+        className={(place === "record" ? "hood-toggle--record" : "hood-toggle--desk") + " sheet-strip"}
+        count={stepCount > 0 ? `${stepCount} ${stepCount === 1 ? "step" : "steps"}` : null}
       />
     );
-  // level 3: the owner's every-run page, at the foot of the open detail
+  // level 3: the owner's every-run page, at the detail's foot
   const ownerLink = isOwner && (
     <p className="run-all">
-      <a href="/runs">All runs →</a>
+      <a href="/runs">All runs</a>
     </p>
   );
   const region = (body: ReactNode) => (
@@ -221,28 +241,37 @@ export default function RunPanel(props: RunPanelProps) {
             disc={disc}
           />
         )}
-        {/* level 1: what it has looked up, as plain words — the queries
-            only, newest last, like someone flipping through records. Open,
-            the full search table below says it with its figures. */}
-        {!hoodOpen && (
-          <section className="run-plain run-lookups">
-            <h3 className="run-lookups-label">Searched Spotify for</h3>
-            {lookedUp.length ? (
-              // column-reverse keeps the newest in view as the list grows
-              <div className={"run-lookups-box" + (lookedUp.length > LOOKUPS_SHOWN ? " is-long" : "")}>
-                <ol className="run-lookups-list">
-                  {lookedUp.map((q, i) => (
-                    <li key={i}>{q}</li>
-                  ))}
-                </ol>
-              </div>
-            ) : (
-              <p className="run-lookups-none">Nothing yet: searches will show here</p>
-            )}
-          </section>
-        )}
-        {toggle("wait")}
-        {region(steps(true))}
+        {/* the session sheet: a second paper on the wall, the run's log */}
+        <div className="sheet sheet--live">
+          <div className="sheet-head">
+            <h3 className="sheet-title">Being made</h3>
+            {/* the clock, open only (the design brief: nowhere in the
+                closed view), in a tape counter's window */}
+            {hoodOpen && log && <Counter log={log} startedAt={startedAt ?? null} />}
+          </div>
+          {toggle("wait")}
+          {/* level 1: what it has looked up, the queries only, newest last,
+              like someone flipping through records. Open, the step list
+              below says it with its figures. */}
+          {!hoodOpen && (
+            <section className="run-plain run-lookups">
+              <h4 className="run-lookups-label">Searched Spotify for</h4>
+              {lookedUp.length ? (
+                // column-reverse keeps the newest in view as the list grows
+                <div className={"run-lookups-box" + (lookedUp.length > LOOKUPS_SHOWN ? " is-long" : "")}>
+                  <ol className="run-lookups-list">
+                    {lookedUp.map((q, i) => (
+                      <li key={i}>{q}</li>
+                    ))}
+                  </ol>
+                </div>
+              ) : (
+                <p className="run-lookups-none">Nothing yet: searches will show here</p>
+              )}
+            </section>
+          )}
+          {region(steps())}
+        </div>
       </div>
     );
   }
@@ -257,74 +286,108 @@ export default function RunPanel(props: RunPanelProps) {
         </div>
         {/* the kept work's detail, never opened for the visitor: the Notice
             says what happened, this offers what it got through */}
-        {toggle("halted")}
-        {region(steps(false))}
+        <div className="sheet sheet--halted">
+          <div className="sheet-head">
+            <h3 className="sheet-title">What it got through</h3>
+            {log && <span className="sheet-total">{stepDuration(log.totalMs ?? 0)}</span>}
+          </div>
+          {toggle("halted")}
+          {region(steps())}
+        </div>
       </div>
     );
   }
 
   // record
   const one = runs.length <= 1;
+  // the take's line: what the picked take did. A hovered card row's origin
+  // takes its place, then a running refine's status, then a finished
+  // refine's outcome with its undo; two lines tall, so none of them moves
+  // anything (the sheet head holds them all; 2026-11-29 the session sheet)
+  const lineFor = (l: RunLog | null) => (l ? (takeSummary(l, { undone: undoneTakes.includes(l.take) }) ?? made) : null);
+  const head = (l: RunLog | null) => (
+    <div className="sheet-head run-plain run-made">
+      {liveSlot ? (
+        <div className="run-made-line run-made-line--live">{liveSlot}</div>
+      ) : hoverLine ? (
+        <p className="run-made-line is-origin" aria-live="off">
+          {/* at most two lines, cut at the end (a very long query) */}
+          <span className="run-made-text" title={hoverLine}>
+            {hoverLine}
+          </span>
+        </p>
+      ) : outcomeSlot ? (
+        <div className="run-made-line run-made-line--outcome">{outcomeSlot}</div>
+      ) : (
+        <p className="run-made-line" aria-live="off">
+          <span className="run-made-text" title={lineFor(l) ?? undefined}>
+            {lineFor(l)}
+          </span>
+        </p>
+      )}
+    </div>
+  );
   // a restored card with no run data: no line and no control (2026-11-29) —
-  // but a refine running on it still says so, in the same slot
+  // but a refine running on it, or its outcome, still says so in the line
   if (!log)
-    return liveSlot ? (
+    return liveSlot || outcomeSlot ? (
       <div className="run-panel run-panel--record">
-        <div className="run-plain run-made">
-          <div className="run-made-line run-made-line--live">{liveSlot}</div>
-        </div>
+        <div className="sheet sheet--record">{head(null)}</div>
       </div>
     ) : null;
 
   return (
     <div className="run-panel run-panel--record">
-      {/* level 1: the card's take in one line, with the control under it.
-          A hovered card row puts where its song came from in the same slot
-          (two lines tall, so neither moves anything); not announced — the
-          row's own description carries it for a screen reader. */}
-      <div className="run-plain run-made">
-        {liveSlot ? (
-          <div className="run-made-line run-made-line--live">{liveSlot}</div>
-        ) : (
-          <p className={"run-made-line" + (hoverLine ? " is-origin" : "")} aria-live="off">
-            {/* at most two lines, cut at the end (a very long query) */}
-            <span className="run-made-text" title={hoverLine ?? made ?? undefined}>
-              {hoverLine ?? made}
-            </span>
-          </p>
-        )}
+      <div className="sheet sheet--record has-takes">
+        {/* folder tabs on the sheet's top edge, "Take 2"; the full line of
+            what the take did is the tab's name for a screen reader. A laptop
+            shows the one tab too: the tab row's room is held from the
+            first take, so a refine adding "Take 2" moves nothing (a phone
+            hides a lone tab, run-panel.css) */}
+        <div className={"run-takes" + (one ? " is-single" : "")} role="tablist" aria-label="Takes" ref={tabsRef} onKeyDown={onTabKey}>
+          {runs.map((r) => {
+            const selected = r.take === log.take;
+            const onCard = r.take === currentTake;
+            const line = takeLine(r, { undone: undoneTakes.includes(r.take) });
+            return (
+              <button
+                key={r.take}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                tabIndex={selected ? 0 : -1}
+                className={"run-take" + (undoneTakes.includes(r.take) ? " run-take--undone" : "")}
+                aria-label={`Show how it was made: ${line}${onCard ? (saved ? ", saved" : ", on the card") : ""}`}
+                onClick={() => onShowTake?.(r.take)}
+              >
+                <span className={"run-dot" + (onCard ? "" : " run-dot--off")} aria-hidden />
+                <span className="run-take-line">Take {r.take}</span>
+              </button>
+            );
+          })}
+        </div>
+        {head(log)}
         {toggle("record")}
+        {region(steps())}
       </div>
-      {region(
-        <>
-          {!one && (
-            // one row per take, in words; the row is the tab that shows its steps
-            <div className="run-takes" role="tablist" aria-label="Takes" ref={tabsRef} onKeyDown={onTabKey}>
-              {runs.map((r) => {
-                const selected = r.take === log.take;
-                const onCard = r.take === currentTake;
-                const line = takeLine(r, { undone: undoneTakes.includes(r.take) });
-                return (
-                  <button
-                    key={r.take}
-                    type="button"
-                    role="tab"
-                    aria-selected={selected}
-                    tabIndex={selected ? 0 : -1}
-                    className={"run-take" + (undoneTakes.includes(r.take) ? " run-take--undone" : "")}
-                    aria-label={`Show how it was made: ${line}${onCard ? (saved ? ", saved" : ", on the card") : ""}`}
-                    onClick={() => onShowTake?.(r.take)}
-                  >
-                    <span className={"run-dot" + (onCard ? "" : " run-dot--off")} aria-hidden />
-                    <span className="run-take-line">{line}</span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-          {steps(false)}
-        </>
-      )}
     </div>
+  );
+}
+
+// the open live sheet's clock, in a tape counter's window: its own 4 Hz
+// tick, so nothing else re-renders for it
+function Counter({ log, startedAt }: { log: RunLog; startedAt: number | null }) {
+  const [t, setT] = useState(() => performance.now());
+  const running = log.status === "running" && startedAt !== null;
+  useEffect(() => {
+    if (!running) return;
+    const id = window.setInterval(() => setT(performance.now()), 250);
+    return () => window.clearInterval(id);
+  }, [running]);
+  const now = running ? liveNow(log, t - startedAt!) : liveNow(log, 0);
+  return (
+    <span className="sheet-counter" aria-label={`Elapsed ${formatClock(now)}`}>
+      {formatClock(now)}
+    </span>
   );
 }

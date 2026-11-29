@@ -42,19 +42,8 @@
   }
 }
 
-/* seed picker transitions: the panel unfolds from under the chip, and the
-   chosen playlist "docks" onto the prompt box from the panel's direction */
-@keyframes seed-open {
-  from {
-    opacity: 0;
-    transform: translateY(-8px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
+/* the chosen playlist "docks" onto the prompt box from the panel's
+   direction (the panel itself opens and closes as a drawer: .seed-drawer) */
 @keyframes seed-dock {
   from {
     opacity: 0;

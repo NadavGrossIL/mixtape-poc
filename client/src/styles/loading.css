@@ -277,9 +277,12 @@
   margin: 16px 0 0;
   font-family: Georgia, "Times New Roman", serif;
   font-style: italic;
-  font-size: 15px;
-  line-height: 22px;
-  color: var(--sample-dim, var(--ink-faint));
+  /* large and dark enough to be seen from across a shared screen (owner,
+     2026-11-30: at 15px in the faint ink it looked removed) */
+  font-size: 18px;
+  line-height: 26px;
+  color: var(--paper-ink);
+  opacity: 0.78;
   animation: lnfade 240ms ease-out both;
 }
 .margin-note-mark {

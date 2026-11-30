@@ -48,6 +48,7 @@ import { playlistLeft, runFailureCode, saveFailureCode } from "./failureCode.ts"
 // `fromAnthropic` answers the one question outage.ts cannot on its own —
 // Spotify errors carry a `status` too. See curatorLoader.ts.
 import { loadCurator, fromAnthropic } from "./curatorLoader.ts";
+import * as mockRuns from "./mockRuns.ts";
 
 // Tee console.* into the in-app logbook before anything logs, so even the
 // startup config warnings below are readable from the browser.
@@ -81,6 +82,17 @@ const DEPLOYED =
   HOST !== "127.0.0.1" ||
   Boolean(process.env.APP_SECRET) ||
   isRemoteUrl(CLIENT_URL);
+
+// Mock runs (mockRuns.ts): MOCK_RUNS=1 replays recorded runs instead of paying
+// the model and Spotify, for clicking through the UI locally. Never on a
+// deployed host. `mock` is null whenever the switch is off, and every mock
+// branch below is behind it, so with it off nothing here runs.
+const mockSwitch = mockRuns.mockSwitch(process.env, DEPLOYED);
+if (!mockSwitch.on && mockSwitch.refused) console.error(mockSwitch.refused);
+const mock = mockSwitch.on
+  ? { speed: mockSwitch.speed, recordings: mockRuns.loadRecordings(path.join(import.meta.dirname, "mock")) }
+  : null;
+if (mock) console.warn(mockRuns.banner(mock.speed));
 
 // The funnel counters. DATA_DIR is the host's volume when there is one, else
 // beside the code — see metrics.ts for what that costs. Built here rather
@@ -917,6 +929,20 @@ function sseSend(res: Response, event: string, data?: unknown) {
   res.write(`event: ${event}\ndata: ${JSON.stringify(data || {})}\n\n`);
 }
 
+// A mock run's stream (mockRuns.ts): recorded frames at their recorded pace.
+// No runs book (no watchRun), no caps, no usage, no metrics. STOP closes the
+// connection, which ends the replay at once.
+async function mockStream(res: Response, speed: number, events: mockRuns.Recorded[], label: string) {
+  sseInit(res);
+  const abort = new AbortController();
+  res.on("close", () => {
+    if (!res.writableEnded) abort.abort();
+  });
+  const end = await mockRuns.replay(events, (e, d) => sseSend(res, e, d), { signal: abort.signal, speed });
+  console.log(`[mock] ${label} — ${end === "aborted" ? "stopped by the client" : "replayed"}`);
+  res.end();
+}
+
 // ── logbook ──────────────────────────────────────────────────
 
 // The server's own log tail — OWNER only, not merely gated: log lines carry
@@ -1125,6 +1151,10 @@ app.post("/api/generate/stream", sameOriginOnly, async (req, res) => {
   // Jam mode (specs/0006): refused before anything is charged or counted.
   const mode = generateMode(req.body?.mode, jamAllowedFor(req));
   if (typeof mode !== "string") return res.status(400).json({ error: mode.error, code: "invalid" });
+  if (mock) {
+    const events = mockRuns.planGenerate(mock.recordings.generate, prompt, { mode });
+    return mockStream(res, mock.speed, events, `generate (${mockRuns.generateScenario(prompt)})`);
+  }
   if (!curator.anthropicConfigured()) {
     // Counted, unlike the 400s above: a missing or rotated key 500s on every
     // visitor, and an unconfigured server reading `0 errors` is the exact
@@ -1343,6 +1373,10 @@ app.post("/api/adjust/stream", sameOriginOnly, async (req, res) => {
   // The curator reads card.mode itself (lc/curator-lc.ts adjustCard).
   const mode = adjustMode(card, jamAllowedFor(req));
   if (typeof mode !== "string") return res.status(400).json({ error: mode.error, code: "invalid" });
+  if (mock) {
+    const events = mockRuns.planAdjust(mock.recordings, card, adjustment, kind);
+    return mockStream(res, mock.speed, events, kind);
+  }
   if (!curator.anthropicConfigured()) {
     metrics.count("errors"); // same reasoning as /api/generate/stream
     runsBook.refused("refine", "curator-offline");
@@ -1501,6 +1535,15 @@ app.post("/api/playlist", sameOriginOnly, async (req, res) => {
   const uris = parseTrackUris(req.body?.uris);
   if (!title || !uris) {
     return res.status(400).json({ error: "Missing title or valid track uris", code: "invalid" });
+  }
+  if (mock) {
+    // nothing is created on Spotify; the link's id names no playlist
+    const { events, result } = mockRuns.planPress(spotify.sanitizePlaylistName(title), uris.length, `mock${Date.now().toString(36)}`);
+    if (String(req.headers.accept || "").includes("text/event-stream")) {
+      return mockStream(res, mock.speed, events, "save");
+    }
+    console.log("[mock] save — answered");
+    return res.json(result);
   }
   const user = callerIdentity(req, res);
   // Checked before anything is created. This route reads its title and uris

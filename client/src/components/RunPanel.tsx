@@ -1,9 +1,9 @@
-import { type ReactNode, type RefObject, useEffect, useId, useMemo, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useId, useMemo, useRef } from "react";
 import RunStatus from "./RunStatus";
 import { HoodRegion, HoodToggle } from "./UnderTheHood";
 import StepList from "./StepList";
 import { type ChatterPool } from "./StudioChatter";
-import { type Highlight, type RunLog, formatClock, liveNow, songName, songNumber } from "../runLog";
+import { type Highlight, type RunLog, songName, songNumber } from "../runLog";
 import { runSteps, stepDuration, takeLine } from "../runSteps";
 import { takeSummary } from "../plainRun";
 
@@ -248,16 +248,9 @@ export default function RunPanel(props: RunPanelProps) {
         )}
         {/* the session sheet: a second paper on the wall, the run's log */}
         <div className="sheet sheet--live">
-          {/* no title, open or closed (panel round 4: the status was said
-              three times; round 6: "Being made" over the headline still
-              said it again). Open, the clock alone, right-aligned (the
-              design brief: nowhere in the closed view), in a tape
-              counter's window. The plain line under the headline is
-              hidden while it is open (sheet.css): the running step row
-              says the same thing */}
-          {hoodOpen && <div className="sheet-head sheet-head--clock">
-            {log && <Counter log={log} startedAt={startedAt ?? null} />}
-          </div>}
+          {/* no title and no clock, open or closed (owner, 2026-11-30: a
+              running clock told the visitor nothing the steps and their
+              times do not; after the run the summary line gives the total) */}
           {/* level 1: what it has looked up, the queries only, newest last,
               like someone flipping through records. Open, the step list
               below says it with its figures. Closed, it sits ABOVE the
@@ -389,23 +382,5 @@ export default function RunPanel(props: RunPanelProps) {
         {region(steps())}
       </div>
     </div>
-  );
-}
-
-// the open live sheet's clock, in a tape counter's window: its own 4 Hz
-// tick, so nothing else re-renders for it
-function Counter({ log, startedAt }: { log: RunLog; startedAt: number | null }) {
-  const [t, setT] = useState(() => performance.now());
-  const running = log.status === "running" && startedAt !== null;
-  useEffect(() => {
-    if (!running) return;
-    const id = window.setInterval(() => setT(performance.now()), 250);
-    return () => window.clearInterval(id);
-  }, [running]);
-  const now = running ? liveNow(log, t - startedAt!) : liveNow(log, 0);
-  return (
-    <span className="sheet-counter" aria-label={`Elapsed ${formatClock(now)}`}>
-      {formatClock(now)}
-    </span>
   );
 }

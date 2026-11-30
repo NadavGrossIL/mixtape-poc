@@ -64,29 +64,6 @@
     line-height: 26px;
     color: var(--sheet-ink);
   }
-  /* the open wait's head is the clock alone, at the right (panel round 6) */
-  .sheet-head--clock {
-    justify-content: flex-end;
-  }
-  /* open, the line under the headline goes: the running step row says it.
-     Hidden, not removed, so its 28px stays and opening moves nothing. A
-     phone's wait has no sheet, so it keeps the line (this is laptop only) */
-  .run-panel--live.is-hood-open .run-counts--live {
-    visibility: hidden;
-  }
-  /* the open live sheet's clock: a tape counter's window */
-  .sheet-counter {
-    padding: 2px 8px;
-    border-radius: 3px;
-    background: var(--sheet-ink);
-    color: var(--accent);
-    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.6);
-    font-family: "Space Mono", monospace;
-    font-variant-numeric: tabular-nums;
-    font-size: 20px;
-    font-weight: 700;
-    line-height: 28px;
-  }
   .sheet-total {
     font-family: "Space Mono", monospace;
     font-variant-numeric: tabular-nums;

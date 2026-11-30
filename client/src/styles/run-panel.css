@@ -362,11 +362,8 @@
   .run-disc.spinner-disc {
     animation: spin 1.4s linear infinite;
   }
-  /* "How it was made" open: the running step's bar is the one thing that
-     moves, so the disc holds still (one loop per state) */
-  .run-panel--live.is-hood-open .run-disc.spinner-disc {
-    animation: none;
-  }
+  /* the disc spins for as long as the mixtape is being made, the section
+     open or closed (owner, 2026-11-30: a still disc read as a stalled run) */
   /* the joke line never fades below 40%: every frame of it is readable */
   .run-aside {
     animation: aside-in 0.2s var(--ease-out, ease-out);

@@ -73,7 +73,11 @@ const GENERATE_BY_CODE: ByCode = {
   // no "curator" (builder words, 2026-11-29 design brief): the visitor made
   // a mixtape; the codes keep their names
   "curator-offline": { title: "Mixtape is offline — our side, not yours.", body: "Try again later; your prompt is still here." },
-  "curator-busy": { title: "Too many people are making mixtapes right now.", body: "Try again in a minute." },
+  // the truth (2026-11-30, inspector plan item 10): the AI service was
+  // rate-limiting us, in outage.ts's "our side, not yours" voice. It said
+  // "Too many people are making mixtapes", a cause the visitor can't check
+  // and the Runs page never told.
+  "curator-busy": { title: "The AI service we use is rate-limiting us — our side, not yours.", body: "Try again in a minute." },
   quota: { title: "Spotify's daily limit for this app is used up.", body: "Come back tomorrow.", tone: "limit" },
   "seed-unreadable": { title: "We couldn't read that playlist.", body: "Make sure it's public, or make the mixtape without it." },
   "spotify-auth": { title: "Mixtape's Spotify account isn't connected — our side.", body: "Try again later." },
@@ -97,7 +101,7 @@ const REFINE_BY_CODE: ByCode = {
   locked: GENERATE_BY_CODE.locked,
   "cross-site": GENERATE_BY_CODE["cross-site"],
   "curator-offline": { title: "Mixtape is offline — our side, not yours.", body: "Your card is unchanged — try again later." },
-  "curator-busy": { title: "Too many people are making mixtapes right now.", body: "Your card is unchanged — try again in a minute." },
+  "curator-busy": { title: GENERATE_BY_CODE["curator-busy"].title, body: "Your card is unchanged — try again in a minute." },
   quota: { title: "Spotify's daily limit for this app is used up.", body: "Your card is unchanged — you can still save it.", tone: "limit" },
   "spotify-auth": { title: "Mixtape's Spotify account isn't connected — our side.", body: "Your card is unchanged — try again later." },
   deadline: { title: "Timed out — the run took too long, so it was stopped.", body: "Your card is unchanged — try a shorter note." },
@@ -157,7 +161,10 @@ function generateNotice(f: RunFailure, ctx: { limited: boolean; written: number;
   const code = f.code;
   // a failure after work: the partial songs stay on screen, and a guest is
   // told the retry is another of today's (the run was counted at its start)
-  const again = worked(ctx) && ctx.limited ? " It uses another of today's mixtapes." : "";
+  // — unless the server gave this one back (`refunded`, a failure on our
+  // side, 2026-11-30 inspector plan item 12): then that is what is said,
+  // instead, whether or not work was kept
+  const again = !ctx.limited ? "" : f.refunded ? ` ${REFUNDED.generate}` : worked(ctx) ? " It uses another of today's mixtapes." : "";
   const out = (title: string, body: string | undefined, tone: NoticeContent["tone"] = "error"): NoticeContent => ({
     tone,
     title,
@@ -182,6 +189,15 @@ function generateNotice(f: RunFailure, ctx: { limited: boolean; written: number;
   return out(GENERATE_BY_CODE.failed.title, GENERATE_BY_CODE.failed.body);
 }
 
+// a run that failed on our side and was given back (the error frame's
+// `refunded: true`, server/runCaps.ts refundsRun): said once, after the
+// action, for a visitor with daily allowances only
+const REFUNDED = {
+  generate: "This one didn't count toward today's mixtapes.",
+  refine: "This one didn't count toward today's refines.",
+  replace: "This one didn't count toward today's replaces.",
+} as const;
+
 function refineNotice(run: "refine" | "replace", f: RunFailure, limited: boolean): NoticeContent {
   if (f.kind === "aborted") {
     return {
@@ -192,7 +208,13 @@ function refineNotice(run: "refine" | "replace", f: RunFailure, limited: boolean
   }
   const detail = f.detail ?? null;
   const code = f.code;
-  const out = (title: string, body: string, tone: NoticeContent["tone"] = "error"): NoticeContent => ({ tone, title, body, detail });
+  const back = limited && f.refunded ? ` ${REFUNDED[run]}` : "";
+  const out = (title: string, body: string, tone: NoticeContent["tone"] = "error"): NoticeContent => ({
+    tone,
+    title,
+    body: body + (tone === "error" ? back : ""),
+    detail,
+  });
   const serverLine = f.kind === "cap" || f.kind === "plain" ? f.error.message : "";
 
   if (code === "cap-refine") {
@@ -405,17 +427,26 @@ export function undoAside(ctx: { limited: boolean; connected: boolean; refineLim
 // ── unverified songs ──
 
 // "not on Spotify", the card's tag's words (2026-11-29: "unverified" was
-// builder vocabulary)
+// builder vocabulary). The count only (2026-11-30, inspector plan item 8):
+// what that means for the playlist is said once, on the song's own row
+// (UNSURE_*), where the choice is.
 export function foundLegend(found: number, total: number): string {
   if (found >= total) return `All ${total} on Spotify`;
-  const off = total - found;
-  return off === 1
-    ? `${found} of ${total} on Spotify · the one not on Spotify stays off the playlist`
-    : `${found} of ${total} on Spotify · the ${off} not on Spotify stay off the playlist`;
+  return `${found} of ${total} on Spotify`;
 }
+
+// The "it wasn't sure" block on an unconfirmed song's row (2026-11-30,
+// inspector plan item 8): what was checked, in one line, then the choice
+// right there. "couldn't confirm", never "not found": spotify.ts leaves a
+// song unresolved both when no result matched well enough and when the
+// run's search allowance ran out, and the client can't tell those apart.
+// The keep half names what the Save button already does ("SAVE 7 OF 8"),
+// with no number: the row doesn't know the count.
+export const UNSURE_CHECKED = "We looked for this artist and title on Spotify and couldn't confirm it.";
+export const UNSURE_KEEP = "or keep it — saving leaves it off the playlist.";
+export const UNSURE_KEPT = "It stays off the playlist.";
 
 export const UNVERIFIED_HELP =
   "Spotify didn't confirm this song — it may have been misremembered, or Spotify doesn't carry it. It stays off the playlist.";
-export const UNVERIFIED_SEARCH_YOURSELF = " Tap to search Spotify yourself.";
 
 export const START_OVER_CONFIRM = "Start a new mixtape? This one isn't on Spotify, so it will be gone.";

@@ -41,7 +41,7 @@
    live (the +) instead of floating as a sibling of the example chips */
 .seed-entry {
   font-family: "Space Mono", monospace;
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm); /* 13px, 2026-11-30 item 13 (was 12px) */
   background: transparent;
   color: var(--ink-dim);
   border: none;
@@ -239,11 +239,13 @@
 
 /* em-dash-flanked heading over each alternate way in — track-listing style.
    One tier above the faint captions: headings must outrank what they organize */
+/* 13px at full --ink (5.46:1 on the wall) since 2026-11-30 (inspector plan
+   item 13): at 11px --ink-dim it vanished on a shared screen */
 .section-note {
   font-family: "Space Mono", monospace;
-  font-size: var(--fs-2xs);
-  letter-spacing: 2px;
-  color: var(--ink-dim);
+  font-size: var(--fs-sm);
+  letter-spacing: 1.5px;
+  color: var(--ink);
   text-align: center;
 }
 
@@ -375,7 +377,9 @@
   font-family: "Space Mono", monospace;
   font-size: var(--fs-sm); /* control tier: chips must out-size the labels around them */
   background: transparent;
-  color: var(--ink-dim);
+  /* full --ink (5.46:1), 2026-11-30 item 13: thin 13px mono at --ink-dim
+     read faint on a shared screen */
+  color: var(--ink);
   border: 1px dashed var(--line);
   border-radius: 999px;
   padding: 7px 14px;

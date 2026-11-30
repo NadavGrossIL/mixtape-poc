@@ -190,7 +190,7 @@ test("a halted run ends with when and why, in the spine's words; a cut-off call 
   assert.strictEqual(runSteps(finish(cut, [], "failed", 11000, "deadline")).steps.at(-1)!.sentence, "Timed out at 11.0s");
   // FAILED is not STOPPED, in the Notice's words (panel round 4)
   assert.strictEqual(haltSentence({ status: "failed", cause: null }, 3000), "Failed at 3.0s — Something broke on our side");
-  assert.strictEqual(haltSentence({ status: "failed", cause: "curator-busy" }, 3000), "Failed at 3.0s — Too many people are making mixtapes right now");
+  assert.strictEqual(haltSentence({ status: "failed", cause: "curator-busy" }, 3000), "Failed at 3.0s — The AI service we use is rate-limiting us — our side, not yours");
   // a query Spotify never answered before the halt
   const pending = finish(play([{ type: "search", id: 1, query: "x", ...A(10) }]), [], "stopped", 900);
   assert.strictEqual(runSteps(pending).steps[0]!.queries[0]!.note, "Spotify didn't answer");

@@ -131,13 +131,14 @@ export default function StepList({
                 {qs.length > 0 && (
                   <ul className="step-qs">
                     {qs.map((q) => {
-                      const { nums, asides } = songCredits(q, position);
+                      const { nums } = songCredits(q, position);
                       const lit = litQuery(q);
                       // the second line, in the sheet's italic: what came of
                       // it in words, and who a song is when the query
                       // doesn't name its artist
                       // one line each: what came of it, then one clause per song
-                      const notes = [q.pending ? "searching…" : q.note, ...asides].filter((x): x is string => Boolean(x));
+                      // (the per-song asides left on 2026-11-30: each song row now says its own source)
+                      const notes = [q.pending ? "searching…" : q.note].filter((x): x is string => Boolean(x));
                       return (
                         <li
                           key={q.id}

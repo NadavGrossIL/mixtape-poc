@@ -178,3 +178,20 @@ test("the quota is a cap with code quota", () => {
   const f = classifyRunFailure(streamFailure(acc), true);
   assert.deepStrictEqual([f.kind, f.kind === "aborted" ? null : f.code], ["cap", "quota"]);
 });
+
+test("refunded rides from the error frame to the failure, and sticks once said", () => {
+  const acc = noStreamErrors();
+  noteStreamError(acc, { message: "busy", outage: true, code: "curator-busy", refunded: true }, "x");
+  noteStreamError(acc, { message: "busy again", outage: true, code: "curator-busy" }, "x");
+  const f = classifyRunFailure(streamFailure(acc), true);
+  assert.ok(f.kind === "plain");
+  assert.strictEqual(f.refunded, true);
+  const plain = noStreamErrors();
+  noteStreamError(plain, { message: "Generation failed.", code: "deadline", refunded: true }, "x");
+  const g = classifyRunFailure(streamFailure(plain), true);
+  assert.deepStrictEqual([g.kind, g.kind === "aborted" ? null : g.refunded], ["fault", true]);
+  const none = noStreamErrors();
+  noteStreamError(none, { message: "x", code: "deadline" }, "x");
+  const h = classifyRunFailure(streamFailure(none), true);
+  assert.ok(h.kind !== "aborted" && !("refunded" in h), "absent when the server didn't say so");
+});

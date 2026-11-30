@@ -27,7 +27,7 @@ const REFUSAL: [number, RefusalCode][] = [
 const home = { limited: true, written: 0, phase: null };
 
 // a failure the way a hook would hold it: thrown, then classified
-function fromStream(code: RunFailureCode, extra: { outage?: boolean; quota?: boolean; detail?: string } = {}) {
+function fromStream(code: RunFailureCode, extra: { outage?: boolean; quota?: boolean; detail?: string; refunded?: boolean } = {}) {
   const acc = noStreamErrors();
   noteStreamError(acc, { message: "server line", code, ...extra }, "x failed");
   return classifyRunFailure(streamFailure(acc), true);
@@ -204,8 +204,8 @@ test("the undo note says going back is free (2026-11-29: \"Still one of today's 
 
 test("found legend", () => {
   assert.strictEqual(foundLegend(8, 8), "All 8 on Spotify");
-  assert.strictEqual(foundLegend(7, 8), "7 of 8 on Spotify · the one not on Spotify stays off the playlist");
-  assert.strictEqual(foundLegend(6, 8), "6 of 8 on Spotify · the 2 not on Spotify stay off the playlist");
+  assert.strictEqual(foundLegend(7, 8), "7 of 8 on Spotify");
+  assert.strictEqual(foundLegend(6, 8), "6 of 8 on Spotify");
   assert.strictEqual(sentence(" hi"), "Hi");
 });
 
@@ -217,4 +217,38 @@ test("saved and the share link by hand are notices too (L2)", () => {
     body: "Open it and tap + in Spotify to keep it.",
   });
   assert.strictEqual(SHARE_LINK_BY_HAND.tone, "info");
+});
+
+// 2026-11-30, inspector plan item 10: the AI service's rate limit, said as it is
+test("curator-busy says the AI service was limiting us, our side, for a make and a refine", () => {
+  const make = runNotice("generate", fromStream("curator-busy", { outage: true }), home);
+  assert.strictEqual(make.title, "The AI service we use is rate-limiting us — our side, not yours.");
+  assert.strictEqual(make.body, "Try again in a minute.");
+  const refine = runNotice("refine", fromStream("curator-busy", { outage: true }), home);
+  assert.strictEqual(refine.title, make.title);
+  assert.strictEqual(refine.body, "Your card is unchanged — try again in a minute.");
+  for (const n of [make, refine]) assert.ok(!/too many people/i.test(n.title));
+});
+
+// 2026-11-30, inspector plan item 12: `refunded: true` on the error frame
+test("a refunded failure tells a guest it didn't count, instead of the retry warning", () => {
+  const f = fromStream("curator-busy", { outage: true, refunded: true });
+  assert.strictEqual(f.kind !== "aborted" && f.refunded, true);
+  const halted = runNotice("generate", f, { limited: true, written: 5, phase: "writing" });
+  assert.strictEqual(halted.body, "Try again in a minute. This one didn't count toward today's mixtapes.");
+  assert.ok(!/another of today's/.test(halted.body ?? ""));
+  // no work kept: still said, since it is the reason a retry is free
+  assert.strictEqual(runNotice("generate", f, { limited: true, written: 0, phase: null }).body, "Try again in a minute. This one didn't count toward today's mixtapes.");
+  // the owner has no allowance: nothing to say
+  assert.strictEqual(runNotice("generate", f, { limited: false, written: 5, phase: "writing" }).body, "Try again in a minute.");
+  // a refine and a replace name their own allowance
+  assert.strictEqual(runNotice("refine", f, { limited: true, written: 0, phase: null }).body, "Your card is unchanged — try again in a minute. This one didn't count toward today's refines.");
+  assert.strictEqual(runNotice("replace", fromStream("deadline", { refunded: true }), { limited: true, written: 0, phase: null }).body, "Your card is unchanged — try a shorter note. This one didn't count toward today's replaces.");
+  assert.strictEqual(runNotice("refine", f, { limited: false, written: 0, phase: null }).body, "Your card is unchanged — try again in a minute.");
+});
+
+test("without refunded, a halted guest is still told the retry uses another of today's", () => {
+  const f = fromStream("curator-busy", { outage: true });
+  assert.strictEqual(f.kind !== "aborted" && f.refunded, undefined);
+  assert.strictEqual(runNotice("generate", f, { limited: true, written: 5, phase: "writing" }).body, "Try again in a minute. It uses another of today's mixtapes.");
 });

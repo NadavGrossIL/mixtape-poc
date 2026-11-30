@@ -232,6 +232,9 @@ type RunError = {
   outage?: boolean;
   code?: RunFailureCode;
   phase?: RunPhase;
+  // the run was given back to the visitor's daily allowance (a failure on
+  // our side, server/runCaps.ts refundsRun); sent only when true
+  refunded?: boolean;
 } | null;
 
 // SSE payloads, per stream, as [event, data] tuples — a discriminated tuple

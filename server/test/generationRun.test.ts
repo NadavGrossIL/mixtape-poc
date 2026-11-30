@@ -22,7 +22,7 @@ import {
   type GenerationAction,
   type GenerationState,
 } from "../../client/src/generationRun.ts";
-import { CapError } from "../../client/src/sse.ts";
+import { CapError, PlainError } from "../../client/src/sse.ts";
 import { classifyRunFailure } from "../../client/src/runFailure.ts";
 import { endWord, newRunLog, runLogReducer, type RunLogEvent } from "../../client/src/runLog.ts";
 
@@ -192,7 +192,7 @@ test("a failure after work halts with the failure's cause", () => {
     arrival: 12000,
   });
   assert.strictEqual(s.halted?.kind, "failed");
-  assert.strictEqual(s.halted?.notice.title, "Too many people are making mixtapes right now.");
+  assert.strictEqual(s.halted?.notice.title, "The AI service we use is rate-limiting us — our side, not yours.");
   assert.strictEqual(s.run?.status, "failed");
 });
 
@@ -392,4 +392,14 @@ test("the headline never goes back: a check that sends songs back keeps it on ch
   const ranks = seen.map((h) => order.indexOf(h));
   assert.ok(ranks.every((r) => r >= 0), seen.join(" / "));
   for (let i = 1; i < ranks.length; i++) assert.ok(ranks[i]! >= ranks[i - 1]!, seen.join(" → "));
+});
+
+test("a refunded failure halts with the didn't-count line for a guest", () => {
+  const s = generationRun(worked(), {
+    type: "failed",
+    failure: { kind: "plain", error: new PlainError("busy"), code: "curator-busy", detail: null, refunded: true },
+    limited: true,
+    arrival: 12000,
+  });
+  assert.strictEqual(s.halted?.notice.body, "Try again in a minute. This one didn't count toward today's mixtapes.");
 });

@@ -299,13 +299,16 @@ export default function GeneratingProgress({
       announce("Couldn't copy — select them by hand.");
     }
   };
+  // quiet text controls under the composer (2026-11-30, inspector plan item
+  // 11): TRY AGAIN, the composer's own button, is the one primary; these
+  // two were boxed buttons the same weight as it
   const actions = halted && (
     <>
-      <button type="button" className="btn-ghost run-action" onClick={onStartOver}>
+      <button type="button" className="btn-quiet run-action" onClick={onStartOver}>
         Start over
       </button>
       {written > 0 && (
-        <button type="button" className="btn-ghost run-action" onClick={copySongs}>
+        <button type="button" className="btn-quiet run-action" onClick={copySongs}>
           {copied ? "Copied ✓" : `Copy the ${written} ${written === 1 ? "song" : "songs"}`}
         </button>
       )}

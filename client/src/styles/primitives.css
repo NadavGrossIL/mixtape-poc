@@ -72,6 +72,32 @@
   border-color: var(--ink-faint);
 }
 
+/* a secondary action said as words, not a box (2026-11-30, inspector plan
+   item 11: the halted run's Start over and Copy the songs sat in boxes the
+   weight of TRY AGAIN). --ink-dim (≥4.5:1 on the shell), underlined so it
+   reads as a control; a 40px-tall hit area all the same. */
+.btn-quiet {
+  font-family: "Space Grotesk", sans-serif;
+  font-size: var(--fs-base);
+  background: transparent;
+  color: var(--ink-dim);
+  border: none;
+  padding: 8px 2px;
+  min-height: 40px;
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.btn-quiet:hover {
+  color: var(--ink);
+  text-decoration-color: currentColor;
+}
+.btn-quiet:focus-visible {
+  outline: 2px solid var(--accent-soft);
+  outline-offset: 2px;
+}
+
 /* the second action beside a .btn-press: same weight of type, outlined in
    the accent instead of filled, so the primary stays the primary */
 .btn-share {

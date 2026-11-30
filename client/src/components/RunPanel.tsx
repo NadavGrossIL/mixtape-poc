@@ -1,4 +1,4 @@
-import { type ReactNode, type RefObject, useId, useMemo, useRef } from "react";
+import { type ReactNode, type RefObject, useId, useMemo, useRef, useState } from "react";
 import RunStatus from "./RunStatus";
 import { HoodRegion, HoodToggle } from "./UnderTheHood";
 import StepList from "./StepList";
@@ -132,6 +132,14 @@ export default function RunPanel(props: RunPanelProps) {
     outcomeSlot = null,
   } = props;
   const regionId = useId();
+  // a halted run's sheet opens on its own (2026-11-30, inspector plan item
+  // 11): what it got through is what the visitor still has, so it is shown,
+  // not folded away. Local to this panel, so the visitor's "How it was made"
+  // preference (closed by default) is never changed by a failure; the strip
+  // still folds it.
+  const [haltOpen, setHaltOpen] = useState(true);
+  const open = mode === "halted" ? haltOpen : hoodOpen;
+  const setOpen = mode === "halted" ? setHaltOpen : onHoodOpen;
   const log = runs.find((r) => r.take === shownTake) ?? runs[runs.length - 1] ?? null;
   const tabsRef = useRef<HTMLDivElement | null>(null);
   // a write index → the card's label for it now (record), else the run's own
@@ -198,11 +206,12 @@ export default function RunPanel(props: RunPanelProps) {
   // foot of a folded sheet, under the head of an open one; the closed wait's
   // strip moves down as lookups arrive); a phone's record keeps today's toggle
   const toggle = (place: "wait" | "halted" | "record") =>
-    onHoodOpen && (
+    onHoodOpen &&
+    setOpen && (
       <HoodToggle
         place={place}
-        open={hoodOpen}
-        onToggle={onHoodOpen}
+        open={open}
+        onToggle={setOpen}
         controls={regionId}
         className={(place === "record" ? "hood-toggle--record" : "hood-toggle--desk") + " sheet-strip"}
         count={stepCount > 0 ? `${stepCount} ${stepCount === 1 ? "step" : "steps"}` : null}
@@ -215,7 +224,7 @@ export default function RunPanel(props: RunPanelProps) {
     </p>
   );
   const region = (body: ReactNode) => (
-    <HoodRegion open={hoodOpen} id={regionId}>
+    <HoodRegion open={open} id={regionId}>
       <div className="run-desk">
         {body}
         {ownerLink}
@@ -287,8 +296,8 @@ export default function RunPanel(props: RunPanelProps) {
           {composer}
           {actions && <div className="run-actions">{actions}</div>}
         </div>
-        {/* the kept work's detail, never opened for the visitor: the Notice
-            says what happened, this offers what it got through */}
+        {/* the kept work's detail, open from the start (item 11): the
+            Notice says what happened, this shows what it got through */}
         <div className="sheet sheet--halted">
           {/* no time beside the title (2026-11-30): the halt row inside says
               when it stopped */}

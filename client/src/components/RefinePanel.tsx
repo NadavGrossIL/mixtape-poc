@@ -84,7 +84,9 @@ function refineStatusOf({ stage, log, swapping, run, startedAt }: Refine): { hea
   if (current) return { headline: current.sentence.replace(/…$/, ""), counts };
   if (stage === "resolving") return { headline: "Checking on Spotify", counts };
   if (changes > 0) return { headline: swapping !== null ? "Replacing the song" : "Changing the songs", counts };
-  return { headline: "Reading your note", counts };
+  // a replace has no note (owner, 2026-11-30): it said "Reading your note"
+  // until its first step arrived
+  return { headline: swapping !== null ? "Finding another song" : "Reading your note", counts };
 }
 
 // How the last refine ended (tone "done"; useRefine announced it once), as

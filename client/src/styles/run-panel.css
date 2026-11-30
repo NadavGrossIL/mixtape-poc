@@ -111,18 +111,17 @@
 
 /* ── the three levels (2026-11-29) ──
    Level 1 is words a listener reads; level 2, the detail below, opens
-   under one control and eases its height and opacity (~200ms), so nothing
-   above it moves. Closed, the column is only what a listener needs. */
-.hood {
-  grid-template-rows: 0fr;
-  opacity: 0;
-  transition:
-    grid-template-rows 0.2s var(--ease-out, ease),
-    opacity 0.2s ease;
+   under one control at its full height and fades in (2026-11-30: a height
+   ease lagged behind the card's rows, which grow in the same click — see
+   HoodRegion), so nothing above it moves. Closed, the column is only what
+   a listener needs. */
+.hood.is-fading-in {
+  animation: hood-in 0.16s ease-out;
 }
-.hood.is-open {
-  grid-template-rows: 1fr;
-  opacity: 1;
+@keyframes hood-in {
+  from {
+    opacity: 0;
+  }
 }
 .hood-inner {
   min-height: 0;
@@ -298,6 +297,20 @@
       radial-gradient(circle, var(--accent) 0 5px, #0a100e 5px 6px, transparent 6px),
       repeating-radial-gradient(circle, #0a100e 0 1px, #22312c 1px 2px);
   }
+  /* a refine's or replace's status line: the same disc, at the line's size */
+  .run-disc--small {
+    display: inline-block;
+    width: 18px;
+    height: 18px;
+    margin-right: 8px;
+    vertical-align: -3px;
+  }
+  .run-disc--small.spinner-disc {
+    border-width: 1px;
+    background:
+      radial-gradient(circle, var(--accent) 0 3px, #0a100e 3px 4px, transparent 4px),
+      repeating-radial-gradient(circle, #0a100e 0 1px, #22312c 1px 2px);
+  }
   /* the run ended: the disc is gone, its place kept so nothing shifts */
   .run-disc--done {
     visibility: hidden;
@@ -375,7 +388,9 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .hood,
+  .hood.is-fading-in {
+    animation: none;
+  }
   .hood-chevron,
   .step-q,
   .step-text {

@@ -1,6 +1,5 @@
-import { type RefObject, useEffect, useState } from "react";
+import { type RefObject } from "react";
 import StudioChatter, { type ChatterPool } from "./StudioChatter";
-import { formatAt, formatClock } from "../runLog";
 
 // The run's status block (2026-11-29, design spec §A.1–A.2): what the curator
 // is doing (the headline: the phase only), how far it has got (the counts),
@@ -46,26 +45,10 @@ export interface RunStatusProps {
   live?: string;
 }
 
-// ticks at 4 Hz so the second flips within a quarter of the true moment; the
-// text only changes once a second
-function useClock(startedAt: number | null, skew: number, frozen: boolean): number | null {
-  const [now, setNow] = useState(() => performance.now());
-  useEffect(() => {
-    if (startedAt === null || frozen) return;
-    setNow(performance.now());
-    const id = window.setInterval(() => setNow(performance.now()), 250);
-    return () => window.clearInterval(id);
-  }, [startedAt, frozen]);
-  if (startedAt === null) return null;
-  return Math.max(0, now - startedAt - skew);
-}
-
 export default function RunStatus({
   variant,
   headline,
   counts,
-  startedAt,
-  skew,
   frozenTotalMs = null,
   chatter,
   onStop,
@@ -77,16 +60,16 @@ export default function RunStatus({
 }: RunStatusProps) {
   const frozen = frozenTotalMs !== null && frozenTotalMs !== undefined;
   // compact only: the panel shows no clock, so it doesn't tick either
-  const elapsed = useClock(variant === "compact" ? startedAt : null, skew, frozen);
-  const clock = frozen ? formatAt(frozenTotalMs) : elapsed === null ? null : formatClock(elapsed);
 
   if (variant === "compact") {
     return (
       <div className="run-status run-status--compact">
+        {/* the disc spins for a refine or a replace too, and no clock (owner,
+            2026-11-30): the same two rules as the first wait */}
         <p className="run-status-line">
+          <span className="spinner-disc run-disc run-disc--small" aria-hidden />
           <span className="run-status-head">{headline}</span>
           {counts && <span className="run-status-counts"> · {counts}</span>}
-          {clock && <span className="run-clock"> · {clock}</span>}
         </p>
         {chatter && <StudioChatter pool={chatter} variant="aside" />}
       </div>

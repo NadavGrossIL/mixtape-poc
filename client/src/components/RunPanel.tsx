@@ -327,7 +327,8 @@ export default function RunPanel(props: RunPanelProps) {
   const lineFor = (l: RunLog | null) => (l ? (takeSummary(l, { undone: undoneTakes.includes(l.take) }) ?? made) : null);
   const head = (l: RunLog | null) => (
     <div className="sheet-head run-plain run-made">
-      {liveSlot ? (
+      {liveSlot && (!l || l.status === "running") ? (
+        // only on the tab of the take being made: an earlier take's tab keeps its own line
         <div className="run-made-line run-made-line--live">{liveSlot}</div>
       ) : hoverLine ? (
         <p className="run-made-line is-origin" aria-live="off">

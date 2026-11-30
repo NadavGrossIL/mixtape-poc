@@ -1,12 +1,11 @@
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { type HoodPlace, hoodLabel } from "../underTheHood";
 
 // "Under the hood" (2026-11-29): the run panel's detail behind one labelled
 // control. The toggle is a real button (aria-expanded, aria-controls) whose
 // words are the same open or closed — "How it was made" — with a chevron
 // that turns (aria-expanded says which). The region opens below it, so nothing above the
-// region moves; it eases its height and opacity over ~200ms (none under
-// reduced motion, run-panel.css) and is unmounted when closed: the chart,
+// region moves; it fades in (see HoodRegion) and is unmounted when closed: the chart,
 // its hidden table and the search list leave the tab order and the
 // accessibility tree, not only the screen.
 
@@ -41,51 +40,31 @@ export function HoodToggle({
   );
 }
 
-// opening: mounted collapsed; expanding: easing open; open: settled
-type Phase = "closed" | "opening" | "expanding" | "open" | "closing";
-const reduced = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-const EASE_MS = 200;
-
+// Opens at its full height in one frame and fades in (2026-11-30): it used
+// to ease its height over 200ms, starting two frames after the click, while
+// the card's eight source lines (TrackRow) appeared at once — the card
+// jumped, then the sheet followed a beat behind, re-rasterising the sheet
+// every frame. Now both change in the same frame and only opacity moves
+// (compositor-only); closing is instant. No fade under reduced motion
+// (run-panel.css) and none when mounted open (a page load, a new screen):
+// only on the visitor's own click.
 export function HoodRegion({ open, id, children }: { open: boolean; id: string; children: ReactNode }) {
-  // mounted open when the preference already says open: no animation on a
-  // page load or a new screen, only on the visitor's own click
-  const [phase, setPhase] = useState<Phase>(open ? "open" : "closed");
-  useEffect(() => {
-    if (open && phase !== "closed" && phase !== "closing") return;
-    if (!open && (phase === "closed" || phase === "closing")) return;
-    if (reduced()) {
-      setPhase(open ? "open" : "closed");
-      return;
-    }
-    if (open) {
-      setPhase("opening");
-      // rendered collapsed first, then expanded on the next frame, so the
-      // height has something to ease from
-      let b = 0;
-      const a = requestAnimationFrame(() => {
-        b = requestAnimationFrame(() => setPhase("expanding"));
-      });
-      const t = window.setTimeout(() => setPhase("open"), EASE_MS + 60);
-      return () => {
-        cancelAnimationFrame(a);
-        cancelAnimationFrame(b);
-        window.clearTimeout(t);
-      };
-    }
-    setPhase("closing");
-    const t = window.setTimeout(() => setPhase("closed"), EASE_MS + 20);
-    return () => window.clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  // set during render, not in an effect, so the first open frame already
+  // carries the fade (an effect would paint one frame at full opacity first)
+  const [fade, setFade] = useState(false);
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    setFade(open);
+  }
 
-  if (phase === "closed") return <div id={id} className="hood" hidden />;
-  const expanded = phase === "open" || phase === "expanding";
+  if (!open) return <div id={id} className="hood" hidden />;
   return (
     <div
       id={id}
-      className={"hood" + (expanded ? " is-open" : "") + (phase === "open" ? " is-settled" : "")}
-      // closing: still on screen for its fade, but no longer announced
-      aria-hidden={phase === "closing" ? true : undefined}
+      className={"hood is-open is-settled" + (fade ? " is-fading-in" : "")}
+      // the steps' own animations bubble here too; only the region's ends the fade
+      onAnimationEnd={(e) => e.target === e.currentTarget && setFade(false)}
     >
       <div className="hood-inner">{children}</div>
     </div>

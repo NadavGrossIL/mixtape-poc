@@ -65,9 +65,9 @@ test("a typical run: thinking rows by what each call did, searches batched betwe
     l.steps.map((s) => s.sentence),
     [
       "Read your prompt and chose what to look up",
-      "Searched Spotify for 3 things",
+      "Turned your prompt into 3 Spotify searches",
       "Read the results and chose what else to look up",
-      "Searched Spotify for 1 more",
+      "Ran 1 more Spotify search",
       "Chose the 2 songs and wrote the notes",
       "Checked every song on Spotify",
     ]
@@ -134,10 +134,10 @@ test("refused searches are not run, and a batch of only refusals says the limit"
   );
   const l = runSteps(log);
   const batches = l.steps.filter((s) => s.key.startsWith("batch"));
-  assert.strictEqual(batches[0]!.sentence, "Searched Spotify for 1 thing");
+  assert.strictEqual(batches[0]!.sentence, "Turned your prompt into 1 Spotify search");
   // the run ended with sources naming no song: the one that ran led nowhere
   assert.deepStrictEqual(batches[0]!.queries.map((q) => q.note), ["not used", "not run: search limit reached"]);
-  assert.strictEqual(batches[1]!.sentence, "Searched Spotify for 1 more");
+  assert.strictEqual(batches[1]!.sentence, "Ran 1 more Spotify search");
   assert.deepStrictEqual(batches[1]!.queries.map((q) => q.note), ["not run: search limit reached", "Spotify didn't answer"]);
   for (const w of words(log)) assert.doesNotMatch(w, BAD);
 });
@@ -152,7 +152,7 @@ test("live: the row in progress is present tense and grows to now", () => {
   ]);
   const l = runSteps(live, 900);
   const last = l.steps.at(-1)!;
-  assert.strictEqual(last.sentence, "Searching Spotify for 2 things…");
+  assert.strictEqual(last.sentence, "Turning your prompt into 2 Spotify searches…");
   assert.ok(last.running);
   assert.strictEqual(last.ms, 900 - 210);
   assert.strictEqual(last.queries[1]!.pending, true);
@@ -181,7 +181,7 @@ test("a halted run ends with when and why, in the spine's words; a cut-off call 
   const l = runSteps(stopped);
   assert.deepStrictEqual(l.steps.map((s) => s.sentence), [
     "Read your prompt and chose what to look up",
-    "Searched Spotify for 1 thing",
+    "Turned your prompt into 1 Spotify search",
     "Was reading the results",
     "Stopped by you at 11.0s",
   ]);
@@ -225,7 +225,7 @@ test("a refine and a replace use the same grammar, in their own words", () => {
   const l = runSteps(refine);
   assert.deepStrictEqual(l.steps.map((s) => s.sentence), [
     "Read your note “more instrumental” and chose what to look up",
-    "Searched Spotify for 1 thing",
+    "Ran 1 Spotify search",
     "Swapped 2 songs",
     "Checked 2 new songs on Spotify — 1 confirmed, 06 not",
   ]);
@@ -395,8 +395,8 @@ test("the visitor's list drops the rows that only read and chose what to look up
   ]);
   const shown = visitorSteps(runSteps(done));
   assert.deepStrictEqual(shown.map((s) => s.sentence), [
-    "Searched Spotify for 3 things",
-    "Searched Spotify for 1 more",
+    "Turned your prompt into 3 Spotify searches",
+    "Ran 1 more Spotify search",
     "Chose the 2 songs and wrote the notes",
     "Checked every song on Spotify",
   ]);
@@ -429,7 +429,7 @@ test("the visitor's list drops the rows that only read and chose what to look up
     11000
   );
   assert.deepStrictEqual(visitorSteps(runSteps(stopped)).map((s) => [s.n, s.sentence]), [
-    [1, "Searched Spotify for 1 thing"],
+    [1, "Turned your prompt into 1 Spotify search"],
     [null, "Stopped by you at 11.0s"],
   ]);
   // a refine keeps the row that swapped, and its "without a new search" note

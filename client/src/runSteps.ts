@@ -7,7 +7,7 @@
 //
 //   a model call         a thinking row, its words from what it DID: chose
 //                        what to look up, chose the songs, or thought it over
-//   searches between     one row, "Searched Spotify for N things", with every
+//   searches between     one row, "Turned your prompt into N Spotify searches", with every
 //   two calls            query nested under it and what each one led to
 //   the check            the last row: "Checked every song on Spotify", or
 //                        "Checked 8 songs on Spotify — 7 confirmed, 08 not"
@@ -241,11 +241,14 @@ export function runSteps(
     const pendingAny = live && list.some((s) => s.doneAt === null && !s.outcome);
     const start = Math.min(...list.map((s) => s.at));
     const last = Math.max(start, ...list.map((s) => s.doneAt ?? (pendingAny ? end : s.at)));
-    const things = searchedYet ? plural(ran.length, "more", "more") : plural(ran.length, "thing", "things");
+    // "for 6 things" was vague (owner, 2026-11-30): say what they are —
+    // searches the agent wrote from the prompt; the rows under it are them
+    const n = plural(ran.length, searchedYet ? "more Spotify search" : "Spotify search", searchedYet ? "more Spotify searches" : "Spotify searches");
+    const fromPrompt = !searchedYet && safe.kind === "make";
     let sentence: string;
     if (!ran.length) sentence = "Couldn't search Spotify: search limit reached";
-    else if (pendingAny) sentence = `Searching Spotify for ${things}…`;
-    else sentence = `Searched Spotify for ${things}`;
+    else if (pendingAny) sentence = fromPrompt ? `Turning your prompt into ${n}…` : `Running ${n}…`;
+    else sentence = fromPrompt ? `Turned your prompt into ${n}` : `Ran ${n}`;
     if (ran.length) searchedYet = true;
     step({
       key: `batch-${b < 0 ? 0 : calls[b]!.n}`,

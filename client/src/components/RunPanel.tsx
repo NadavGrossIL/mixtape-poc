@@ -327,7 +327,8 @@ export default function RunPanel(props: RunPanelProps) {
             {hoverLine}
           </span>
         </p>
-      ) : outcomeSlot ? (
+      ) : outcomeSlot && (!l || currentTake === undefined || l.take === currentTake) ? (
+        // only on the tab of the take on the card: another take's tab says its own line
         <div className="run-made-line run-made-line--outcome">{outcomeSlot}</div>
       ) : (
         <p className="run-made-line" aria-live="off">

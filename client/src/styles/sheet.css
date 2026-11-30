@@ -207,8 +207,6 @@
     text-decoration: none;
     cursor: pointer;
   }
-  /* folded: the strip is the sheet's foot (the closed wait included: its
-     plain lookups sit above the strip, never under it as if opened) */
   /* the open sheet's 20px foot lives inside the region (its last child), so
      it eases in and out with the region's height instead of jumping */
   .sheet:has(> .hood) {
@@ -217,9 +215,21 @@
   .sheet > .hood > .hood-inner > .run-desk {
     padding-bottom: 20px;
   }
-  .sheet:has(> .hood[hidden]) > .sheet-strip {
-    border-bottom: 0;
+  /* folded: the strip is the sheet's foot, with no rule under it. The rule
+     keeps its 1px open or folded and only its colour changes, keyed to
+     is-open (set by the click itself, not when the region settles), so it
+     fades with the motion instead of popping at either end of it */
+  .sheet:not(:has(> .hood.is-open)) > .sheet-strip {
+    border-bottom-color: transparent;
     border-radius: 0 0 2px 2px;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .sheet > .sheet-strip {
+      transition: border-bottom-color var(--hood-dur-close) var(--hood-ease);
+    }
+    .sheet:has(> .hood.is-open) > .sheet-strip {
+      transition-duration: var(--hood-dur);
+    }
   }
   .sheet .sheet-strip:hover {
     background: color-mix(in srgb, var(--sheet-ink) 10%, var(--sheet));
@@ -242,33 +252,6 @@
     height: 9px;
     border-right-width: 2px;
     border-bottom-width: 2px;
-  }
-
-  /* ── the wait's lookups, folded ── */
-  .sheet .run-lookups {
-    margin-top: 16px;
-    padding-top: 0;
-    border-top: 0;
-  }
-  .sheet .run-lookups-label {
-    margin: 0 0 4px;
-    font-size: 15px;
-    font-weight: 500;
-    line-height: 22px;
-    color: var(--sheet-dim);
-  }
-  .sheet .run-lookups-box {
-    max-height: calc(9 * 32px);
-  }
-  .sheet .run-lookups-list li {
-    font-size: 15px;
-    line-height: 31px;
-    color: var(--sheet-ink);
-    border-top: 1px solid var(--sheet-rule);
-  }
-  .sheet .run-lookups-none {
-    color: var(--sheet-dim);
-    font-size: 15px;
   }
 
   /* ── the steps on paper ── */
@@ -487,12 +470,9 @@
   }
 }
 
-/* the closed wait (panel round 4): no title — the lookups, or before the
-   first search the band alone, start at the sheet's top */
+/* the closed wait (panel round 4): no title — the band starts at the
+   sheet's top */
 @media (min-width: 1120px) {
-  .sheet--live > .run-lookups:first-child {
-    margin-top: 0;
-  }
   /* the halted sheet has no title either (2026-11-30): the control is its top */
   .sheet--live > .sheet-strip:first-child,
   .sheet--halted > .sheet-strip:first-child {

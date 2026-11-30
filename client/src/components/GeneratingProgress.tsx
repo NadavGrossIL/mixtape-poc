@@ -17,7 +17,7 @@ import {
 } from "../generationRun";
 import { type Highlight, type RunLog, yieldsOf } from "../runLog";
 import { displayTitle } from "../displayTitle";
-import { liveLine, lookedUp } from "../plainRun";
+import { liveLine } from "../plainRun";
 
 // The run, while it goes and when it halts (2026-11-29, design spec §A, §C,
 // §D, §H).
@@ -321,9 +321,8 @@ export default function GeneratingProgress({
     counts: waitCounts(progress),
     chatter: pool,
   };
-  // level 1's words (plainRun.ts): the line under the headline, the queries
+  // level 1's words (plainRun.ts): the line under the headline
   const plainLine = liveLine(progress);
-  const queries = lookedUp(run);
 
   const panel = run && (
     <RunPanel
@@ -346,7 +345,6 @@ export default function GeneratingProgress({
       hoodOpen={hoodOpen}
       onHoodOpen={onHoodOpen}
       liveLine={plainLine}
-      lookedUp={queries}
       isOwner={isOwner}
     />
   );

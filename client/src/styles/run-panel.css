@@ -253,50 +253,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  /* "Searched Spotify for": the queries as plain text, newest last */
-  .run-lookups {
-    margin-top: 20px;
-    padding-top: 20px;
-    border-top: 1px solid var(--trace-grid);
-  }
-  .run-lookups-label {
-    margin: 0 0 8px;
-    font-size: var(--fs-base);
-    font-weight: 500;
-    color: var(--ink-dim);
-    line-height: 20px;
-  }
-  /* column-reverse: the box starts scrolled to its end, so the newest stays
-     in view as the list outgrows it */
-  .run-lookups-box {
-    display: flex;
-    flex-direction: column-reverse;
-    max-height: calc(9 * 24px);
-    overflow-y: auto;
-    scrollbar-width: thin;
-  }
-  .run-lookups-box.is-long {
-    mask-image: linear-gradient(to bottom, transparent 0, #000 32px);
-  }
-  .run-lookups-list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-  }
-  .run-lookups-list li {
-    font-size: var(--fs-md);
-    line-height: 24px;
-    color: var(--ink);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .run-lookups-none {
-    margin: 0;
-    font-size: var(--fs-md);
-    line-height: 24px;
-    color: var(--ink-faint);
-  }
   /* beside the card: the take's one line, two lines tall and bottom-aligned
      so a hovered song's origin (up to two lines) takes its place without
      moving the control under it */

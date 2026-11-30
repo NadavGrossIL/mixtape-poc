@@ -8,7 +8,6 @@
 //
 //   liveLine     the wait's one line under the headline: what is happening
 //                now ("Looking up “Nick Drake Northern Sky”")
-//   lookedUp     the wait's "Searched Spotify for": the queries, nothing else
 //   madeLine     the card's one summary line ("Made in 23s from 8 Spotify
 //                searches.") — never "all 8 found", which the card prints
 //   songOrigin   a song's source line under its row, section open
@@ -77,24 +76,6 @@ export function liveLine(p: WaitProgress): string {
     case "checked":
       return found === written ? `All ${written} found on Spotify` : `${found} of ${written} found on Spotify`;
   }
-}
-
-// The queries the curator has sent to Spotify, oldest first: the words
-// only, each once (a repeat was its own call — level 2 lists it twice). A
-// refused search never reached Spotify, and an empty one says nothing.
-export function lookedUp(run: RunLog | null | undefined): string[] {
-  const out: string[] = [];
-  const seen = new Set<string>();
-  for (const s of searchesOf(run)) {
-    if (refused(s)) continue;
-    const q = text(s.query);
-    if (!q) continue;
-    const k = q.toLowerCase();
-    if (seen.has(k)) continue;
-    seen.add(k);
-    out.push(q);
-  }
-  return out;
 }
 
 // "top", "2nd", "3rd", "4th", "11th", "22nd": a result's place, in words

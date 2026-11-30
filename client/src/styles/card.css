@@ -642,12 +642,20 @@ p.track-unsure-keep {
 /* the row a replace is working on: its song is on the way out, so it
    fades, and its button stays lit to say which row is changing. The fade
    is on the button's siblings, not on .track-main, whose opacity the
-   button could not undo (it read as a 45% button, 2026-11-30). */
-.track-row.replacing .track-main > :not(.swap-btn),
+   button could not undo (it read as a 45% button, 2026-11-30). An unsure
+   row's button sits inside its "wasn't sure" block, so the block is not
+   faded whole either: its words breathe with the row, its dashed edge dims
+   once, and its button stays lit with the spinning icon. */
+.track-row.replacing .track-main > :not(.swap-btn, .track-unsure),
+.track-row.replacing .track-unsure > :not(.track-unsure-choice),
+.track-row.replacing .track-unsure-keep,
 .track-row.replacing .track-num,
 .track-row.replacing .album-art,
 .track-row.replacing .album-art-placeholder {
   opacity: 0.5;
+}
+.track-row.replacing .track-unsure {
+  border-color: var(--paper-dim);
 }
 /* a typed refine in flight (TrackList): every row is a candidate, so the
    whole list eases back while it runs; the rows a refine names as incoming
@@ -657,7 +665,9 @@ p.track-unsure-keep {
 }
 @media (prefers-reduced-motion: no-preference) {
   /* a slow breath, not a blink: still the card, being worked on */
-  .track-row.replacing .track-main > :not(.swap-btn),
+  .track-row.replacing .track-main > :not(.swap-btn, .track-unsure),
+  .track-row.replacing .track-unsure > :not(.track-unsure-choice),
+  .track-row.replacing .track-unsure-keep,
   .track-row.replacing .track-num,
   .track-row.replacing .album-art,
   .track-row.replacing .album-art-placeholder,

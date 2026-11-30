@@ -7,7 +7,7 @@
 import test from "node:test";
 import assert from "node:assert";
 import { type RunLog, type RunLogEvent, newRunLog, runLogReducer } from "../../client/src/runLog.ts";
-import { liveLine, lookedUp, madeLine, ordinal, plainDuration, songOrigin, takeSummary } from "../../client/src/plainRun.ts";
+import { liveLine, madeLine, ordinal, plainDuration, songOrigin, takeSummary } from "../../client/src/plainRun.ts";
 import { waitHeadline } from "../../client/src/generationRun.ts";
 
 const A = (at: number) => ({ at, arrival: at + 100 });
@@ -67,20 +67,6 @@ test("the live line names what is happening now, and never says the headline aga
     assert.notStrictEqual(liveLine(q).toLowerCase(), waitHeadline(q).toLowerCase());
     assert.doesNotMatch(liveLine(q), /model|call \d|ms\b/);
   }
-});
-
-test("Looked up so far: the queries only, each once, oldest first; refused and empty ones left out", () => {
-  const run = live([
-    { type: "search", id: 1, query: "  Nick Drake   Northern Sky ", ...A(10) },
-    { type: "search", id: 2, query: "", ...A(20) },
-    { type: "search", id: 3, query: "nick drake northern sky", ...A(30) },
-    { type: "search", id: 4, query: "pink moon era folk", ...A(40) },
-    { type: "search", id: 5, query: "one too many", ...A(50) },
-    { type: "searched", id: 5, outcome: "budget", cached: false, ...A(60) },
-  ]);
-  assert.deepStrictEqual(lookedUp(run), ["Nick Drake Northern Sky", "pink moon era folk"]);
-  assert.deepStrictEqual(lookedUp(null), []);
-  assert.deepStrictEqual(lookedUp({ searches: "nope" } as unknown as RunLog), []);
 });
 
 test("the summary line: how long and how many Spotify searches, never the found count", () => {

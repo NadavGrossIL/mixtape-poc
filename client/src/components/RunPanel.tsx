@@ -13,7 +13,7 @@ import { takeSummary } from "../plainRun";
 // disappears, it changes mode.
 //
 //   live    the wait screen: status (headline · Stop, the line of what is
-//           happening now, the flavour aside) and "Searched Spotify for"
+//           happening now, the flavour aside) over the "How it was made" band
 //   halted  a stopped or failed run that did work: its Notice, the composer
 //           (the one instance, moved here by App), start over / copy
 //   record  beside the card: one line of how its take was made — or, while
@@ -73,7 +73,6 @@ export interface RunPanelProps {
   hoodOpen?: boolean;
   onHoodOpen?: (open: boolean) => void;
   liveLine?: string; // live: what is happening now
-  lookedUp?: string[]; // live: the queries so far
   made?: string | null; // record: the card's take, in one line
   hoverLine?: string | null; // record: a hovered card row's origin, in that line's place
   isOwner?: boolean; // the foot's "All runs →" (level 3)
@@ -90,9 +89,6 @@ export interface RunPanelProps {
   onUseTake?: (take: number) => void;
   useTakeAside?: string;
 }
-
-// "Searched Spotify for" shows about this many lines, then scrolls (newest in view)
-const LOOKUPS_SHOWN = 9;
 
 // which write index of `log` a highlight's key is
 function indexOfKey(log: RunLog, key: string): number {
@@ -129,7 +125,6 @@ export default function RunPanel(props: RunPanelProps) {
     hoodOpen = false,
     onHoodOpen,
     liveLine,
-    lookedUp = [],
     made = null,
     hoverLine = null,
     isOwner = false,
@@ -212,8 +207,8 @@ export default function RunPanel(props: RunPanelProps) {
   const stepCount = log ? visitorSteps(runSteps(log)).filter((x) => x.n !== null).length : 0;
 
   // level 2's one control: on a laptop the sheet's full-width strip (the
-  // foot of a folded sheet, under the head of an open one; the closed wait's
-  // strip moves down as lookups arrive); a phone's record keeps today's toggle
+  // foot of a folded sheet, under the head of an open one); a phone's record
+  // keeps today's toggle
   const toggle = (place: "wait" | "halted" | "record") =>
     onHoodOpen &&
     setOpen && (
@@ -271,25 +266,10 @@ export default function RunPanel(props: RunPanelProps) {
           {/* no title and no clock, open or closed (owner, 2026-11-30: a
               running clock told the visitor nothing the steps and their
               times do not; after the run the summary line gives the total) */}
-          {/* level 1: what it has looked up, the queries only, newest last,
-              like someone flipping through records. Open, the step list
-              below says it with its figures. Closed, it sits ABOVE the
-              strip, which is then the sheet's foot (as on the folded card
-              sheet) — under the strip it read as the strip's opened content */}
-          {/* before the first search the closed sheet is just the band */}
-          {!hoodOpen && lookedUp.length > 0 && (
-            <section className="run-plain run-lookups">
-              <h4 className="run-lookups-label">Searched Spotify for</h4>
-              {/* column-reverse keeps the newest in view as the list grows */}
-              <div className={"run-lookups-box" + (lookedUp.length > LOOKUPS_SHOWN ? " is-long" : "")}>
-                <ol className="run-lookups-list">
-                  {lookedUp.map((q, i) => (
-                    <li key={i}>{q}</li>
-                  ))}
-                </ol>
-              </div>
-            </section>
-          )}
+          {/* closed, the sheet is the band alone (2026-11-30: the closed
+              wait's "Searched Spotify for" list is gone — it sat above the
+              band, so opening the section moved the band up; the live line
+              names the search in flight, the open list has them all) */}
           {toggle("wait")}
           {region(steps())}
         </div>

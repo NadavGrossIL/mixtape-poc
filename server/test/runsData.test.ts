@@ -135,3 +135,37 @@ test("a partial card is told apart from a full one (panel round 4)", async () =>
   assert.equal(isPartial({ status: "done", verified: 8, checked: 8 }), false);
   assert.equal(isPartial({ status: "failed", verified: 5, checked: 8 }), false);
 });
+
+test("the result column leads with words, never a raw code alone (edit pass)", async () => {
+  const { resultWordsOf } = await import("../../client/src/runsData.ts");
+  const busy = resultWordsOf(run({ status: "failed", code: "curator-busy" }));
+  assert.equal(busy.text, "Anthropic rate-limiting");
+  assert.match(busy.title, /rate-limiting \(curator-busy\)$/);
+  // codes glossOf doesn't know still get words, and nothing reads "undefined"
+  for (const code of ["seed-unreadable", "spotify-auth", "something-new", undefined]) {
+    const w = resultWordsOf(run({ status: "failed", code }));
+    assert.doesNotMatch(w.text + w.title, /undefined|NaN|Infinity/);
+    assert.ok(!/^[a-z-]+$/.test(w.text) || w.text === "failed", w.text);
+  }
+  assert.equal(resultWordsOf(run({ status: "failed", code: "something-new" })).text, "Failed");
+  assert.equal(resultWordsOf(run({ status: "interrupted" })).text, "Server restarted");
+  // non-failures read as they did
+  assert.equal(resultWordsOf(run({ verified: 8, checked: 8 })).text, "8/8 ✓");
+  assert.equal(resultWordsOf(run({ status: "stopped" })).text, "visitor left");
+});
+
+test("the headline success rate counts full cards from the kept runs alone (edit pass)", async () => {
+  const { fullCardRate } = await import("../../client/src/runsData.ts");
+  const runs = [
+    run({ verified: 8, checked: 8 }), // full
+    run({ verified: 5, checked: 8 }), // partial: a card, not a full one
+    run({ status: "failed", code: "quota" }),
+    run({ status: "stopped" }), // not counted
+    run({ status: "running" }), // not counted
+    run({ verified: 8, checked: 8, kind: "refine" }),
+    run({ verified: 8, checked: 8, startedAt: T - 10 * 86_400_000 }), // before the window
+  ];
+  assert.deepEqual(fullCardRate(runs, T - 3_600_000, "all"), { rate: 2 / 4, n: 4 });
+  assert.deepEqual(fullCardRate(runs, T - 3_600_000, "refine"), { rate: 1, n: 1 });
+  assert.deepEqual(fullCardRate([], 0, "all"), { rate: null, n: 0 });
+});

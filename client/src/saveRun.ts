@@ -17,6 +17,11 @@ export interface SaveState {
   stage: string | null; // "CREATING PLAYLIST…" | "ADDING N SONGS…"
   playlistUrl: string | null;
   savedToLibrary: boolean;
+  // the take whose card was pressed (panel round 6): the record's tabs mark
+  // that one "saved", by number, so the mark is the save's own fact and not
+  // "whichever take is on the card now". null: none, or a save that didn't
+  // say (an older restored card: App seeds it from the takes instead)
+  savedTake: number | null;
   error: SaveError | null;
   // bumps on every failure so the notice is scrolled into view even when
   // the same line lands twice in a row (a capped visitor pressing again,
@@ -27,7 +32,7 @@ export interface SaveState {
 export type SaveAction =
   | { type: "started" }
   | { type: "stage"; stage: string }
-  | { type: "succeeded"; playlistUrl: string; savedToLibrary: boolean }
+  | { type: "succeeded"; playlistUrl: string; savedToLibrary: boolean; take?: number | null }
   | { type: "failed"; error: SaveError }
   | { type: "finished" }
   | { type: "reset" };
@@ -37,6 +42,7 @@ export const saveIdle: SaveState = {
   stage: null,
   playlistUrl: null,
   savedToLibrary: false,
+  savedTake: null,
   error: null,
   errorTick: 0,
 };
@@ -49,7 +55,12 @@ export function saveRun(state: SaveState, action: SaveAction): SaveState {
       // the same label twice is no change, as a useState setter would see it
       return state.stage === action.stage ? state : { ...state, stage: action.stage };
     case "succeeded":
-      return { ...state, playlistUrl: action.playlistUrl, savedToLibrary: action.savedToLibrary };
+      return {
+        ...state,
+        playlistUrl: action.playlistUrl,
+        savedToLibrary: action.savedToLibrary,
+        savedTake: typeof action.take === "number" && Number.isInteger(action.take) && action.take >= 1 ? action.take : null,
+      };
     // also the refusal before any request (nothing found on Spotify),
     // which is why it doesn't touch `saving`
     case "failed":
@@ -62,6 +73,6 @@ export function saveRun(state: SaveState, action: SaveAction): SaveState {
     // notice's focusKey. Only ever dispatched
     // while no save is in flight, so `saving` and `stage` are idle already.
     case "reset":
-      return { ...state, playlistUrl: null, savedToLibrary: false, error: null };
+      return { ...state, playlistUrl: null, savedToLibrary: false, savedTake: null, error: null };
   }
 }

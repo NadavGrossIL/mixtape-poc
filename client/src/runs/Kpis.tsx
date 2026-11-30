@@ -1,10 +1,13 @@
 import type { BookSummary, RunsKindFilter, RunsSnapshot } from "../types.ts";
-import { isPartial, AXIS_MS, bucketLabel, clock, fmtPct, fmtSec, fmtTokens, fmtUsd, plural, xOf } from "../runsData.ts";
+import { isPartial, AXIS_MS, bucketLabel, clock, fmtPct, fmtSec, fmtTokens, fmtUsd, fullCardRate, plural, xOf } from "../runsData.ts";
 
-// The header row: five numbers for the chosen window, each with its unit,
-// the n it rests on, and a small picture where the shape adds meaning.
-// A sample under SMALL_N says so; a p95 under P95_N is shown as the max,
-// because the 95th percentile of twelve runs is just the slowest one.
+// The header row: four numbers for the chosen window. Each tile is a label,
+// one big number and ONE short line (the n it rests on and a few words);
+// the explanation lives in the tile's title (edit pass, 2026-11-30: every
+// tile carried a paragraph of fine print, and the "Thinking vs Spotify"
+// tile repeated "Where the time goes"). A sample under SMALL_N says so; a
+// p95 under P95_N is shown as the max, because the 95th percentile of twelve
+// runs is just the slowest one.
 
 const SMALL_N = 10;
 const P95_N = 20;
@@ -18,13 +21,14 @@ function N({ n, of }: { n: number; of: string }) {
   );
 }
 
-function Tile({ label, children, id }: { label: string; children: React.ReactNode; id: string }) {
+function Tile({ label, children, id, title }: { label: string; children: React.ReactNode; id: string; title: string }) {
   return (
-    <section className="rd-kpi rd-sheet" aria-labelledby={id}>
+    <section className="rd-kpi rd-sheet" aria-labelledby={id} title={title}>
       <h2 className="rd-kpi-label" id={id}>
         {label}
       </h2>
       {children}
+      <p className="vh">{title}</p>
     </section>
   );
 }
@@ -50,9 +54,6 @@ function Buckets({ s }: { s: BookSummary }) {
           <span>{first ? clock(first.at) : ""}</span>
           <span>now</span>
         </span>
-        <span className="rd-spark-key">
-          Runs per {bucketLabel(s.bucketMs)} · <span className="rd-key-fail" /> failed
-        </span>
       </figcaption>
     </figure>
   );
@@ -71,61 +72,72 @@ export default function Kpis({ s, snap, kind }: { s: BookSummary; snap: RunsSnap
   const partial = snap.recent.filter(
     (r) => r.startedAt >= s.from && (kind === "all" || r.kind === kind) && isPartial(r)
   ).length;
-  const modelP50 = s.model.p50;
-  const spotP50 = s.spotify.p50;
+  // the headline: full cards, from the kept runs (numerator and denominator)
+  const full = fullCardRate(snap.recent, s.from, kind);
   const price = snap.price;
+
+  const runsTitle =
+    `${s.started} runs started in this window: ${s.running} running now, ${s.done} cards` +
+    `${partial ? ` (${partial} partial)` : ""}, ${s.failed} failed, ${s.stopped} stopped by the visitor. ` +
+    `Bars: runs per ${bucketLabel(s.bucketMs)}, failed runs in terracotta at the base.`;
+  const successTitle =
+    `Full cards: runs where Spotify found every song, out of ${plural(full.n, "finished run")} kept in full. ` +
+    `Returned a card: ${s.done} of ${finished} finished runs returned a card${partial ? `, ${partial} of them partial` : ""}. ` +
+    `${s.stopped ? `${plural(s.stopped, "run")} the visitor stopped are not counted.` : "None stopped early."}`;
+  const ttcTitle =
+    `Median time from start to card, over ${plural(ttc.n, "card")}. ${usesMax ? "Slowest" : "p95"} ${fmtSec(upper)}` +
+    `${!usesMax && ttc.max !== null ? `, slowest ${fmtSec(ttc.max)}` : ""}. A dot per card on a 0–60 s strip; the tick is the median.`;
+  const costTitle =
+    (s.cost.total !== null
+      ? `${fmtUsd(s.cost.total)} in all; a run is ${fmtTokens(s.cost.tokensInP50)} tokens in, ${fmtTokens(s.cost.tokensOutP50)} out at the median. `
+      : "No token counts in this window. ") +
+    (price
+      ? `${snap.model} list price, $${price.inputPerMTok} in / $${price.outputPerMTok} out per million tokens; cached input priced in full, so an upper bound.`
+      : `No list price on file for ${snap.model}, so no estimate.`);
 
   return (
     <div className="rd-kpis">
-      <Tile label="Runs" id="rd-k-runs">
+      <Tile label="Runs" id="rd-k-runs" title={runsTitle}>
         <p className="rd-kpi-value">
           {s.started}
           <span className="rd-kpi-unit">started</span>
-        </p>
-        <p className="rd-kpi-sub">
-          {s.running ? `${s.running} running now · ` : ""}
-          {s.done} cards{partial ? ` (${partial} partial)` : ""}, {s.failed} failed, {s.stopped} stopped
         </p>
         {s.started ? <Buckets s={s} /> : null}
         <p className="vh">
           Runs per {bucketLabel(s.bucketMs)}:{" "}
           {s.buckets.map((b) => `${clock(b.at)} ${b.done + b.failed + b.stopped + b.running} (${b.failed} failed)`).join("; ")}
         </p>
+        <p className="rd-kpi-n">
+          {s.done} cards · {s.failed} failed · {s.stopped} stopped
+        </p>
       </Tile>
 
-      <Tile label="Success rate" id="rd-k-success">
+      {/* the honest number leads (edit pass): a partial card is a card, not
+          a full one, so "returned a card" is the secondary line */}
+      <Tile label="Success rate" id="rd-k-success" title={successTitle}>
         <p className="rd-kpi-value">
-          {s.successRate === null ? "—" : fmtPct(s.successRate)}
-          <span className="rd-kpi-unit">returned a card</span>
+          {fmtPct(full.rate)}
+          <span className="rd-kpi-unit">full cards</span>
         </p>
-        {/* the second rate, from the same rows (panel round 5): a partial
-            card is a card, not a full one */}
         <p className="rd-kpi-second">
-          <strong>{finished ? fmtPct((s.done - partial) / finished) : "—"}</strong> full cards (every song found)
+          <strong>{fmtPct(s.successRate)}</strong> returned a card
         </p>
         {finished ? (
           <div className="rd-meter" aria-hidden="true">
-            <span className="rd-meter-ok" style={{ width: `${(s.done / finished) * 100}%` }} />
+            <span className="rd-meter-ok" style={{ width: `${(Math.max(0, s.done - partial) / finished) * 100}%` }} />
+            {partial ? (
+              <span className="rd-meter-part" style={{ width: `${(Math.min(partial, s.done) / finished) * 100}%` }} />
+            ) : null}
             <span className="rd-meter-fail" style={{ width: `${(s.failed / finished) * 100}%` }} />
           </div>
         ) : null}
-        <p className="rd-kpi-sub">
-          {s.done} of {finished} finished runs{partial ? `, ${partial} of them partial (◐)` : ""}.{" "}
-          {s.stopped ? `${plural(s.stopped, "run")} the visitor stopped not counted.` : "None stopped early."}
-        </p>
-        {/* one count named one way (panel round 5): "finished" here leaves
-            out the visitor's stops; the Searches panel counts them in */}
-        <N n={finished} of={s.stopped ? `finished, not counting ${s.stopped} stopped` : "finished"} />
+        <N n={full.n} of="finished" />
       </Tile>
 
-      <Tile label="Time to card" id="rd-k-ttc">
+      <Tile label="Time to card" id="rd-k-ttc" title={ttcTitle}>
         <p className="rd-kpi-value">
           {fmtSec(ttc.p50)}
           <span className="rd-kpi-unit">median</span>
-        </p>
-        <p className="rd-kpi-sub">
-          {usesMax ? "slowest" : "p95"} <strong>{fmtSec(upper)}</strong>
-          {!usesMax && ttc.max !== null ? <> · slowest {fmtSec(ttc.max)}</> : null}
         </p>
         {doneTimes.length ? (
           <figure className="rd-strip" aria-hidden="true">
@@ -142,54 +154,15 @@ export default function Kpis({ s, snap, kind }: { s: BookSummary; snap: RunsSnap
             </figcaption>
           </figure>
         ) : null}
-        <N n={ttc.n} of="cards · a dot each" />
+        <N n={ttc.n} of={`cards · ${usesMax ? "max" : "p95"} ${fmtSec(upper)}`} />
       </Tile>
 
-      <Tile label="Thinking vs Spotify" id="rd-k-split">
-        <div className="rd-kpi-pair">
-          <p className="rd-kpi-value">
-            {fmtSec(modelP50)}
-            <span className="rd-kpi-unit">thinking</span>
-          </p>
-          <p className="rd-kpi-value rd-kpi-value-2">
-            {fmtSec(spotP50)}
-            <span className="rd-kpi-unit">Spotify</span>
-          </p>
-        </div>
-        {modelP50 !== null && spotP50 !== null ? (
-          <div className="rd-meter rd-meter-split" aria-hidden="true">
-            <span className="rd-meter-ok" style={{ width: `${(modelP50 / (modelP50 + spotP50)) * 100}%` }} />
-            <span className="rd-meter-spot" style={{ width: `${(spotP50 / (modelP50 + spotP50)) * 100}%` }} />
-          </div>
-        ) : null}
-        <p className="rd-kpi-sub">
-          Median per card. Thinking is {fmtPct(s.modelShare)} of a run’s wall clock; Spotify is searches plus the
-          final check.
-        </p>
-        <N n={s.model.n} of="cards" />
-      </Tile>
-
-      <Tile label="Cost per run" id="rd-k-cost">
+      <Tile label="Cost per run" id="rd-k-cost" title={costTitle}>
         <p className="rd-kpi-value">
           {fmtUsd(s.cost.p50)}
           <span className="rd-kpi-unit">est., median</span>
         </p>
-        <p className="rd-kpi-sub">
-          {s.cost.total !== null ? (
-            <>
-              {fmtUsd(s.cost.total)} in all · {fmtTokens(s.cost.tokensInP50)} in, {fmtTokens(s.cost.tokensOutP50)} out
-              tokens a run
-            </>
-          ) : (
-            "No token counts in this window."
-          )}
-        </p>
-        <p className="rd-kpi-note">
-          {price
-            ? `${snap.model} list price, $${price.inputPerMTok} in / $${price.outputPerMTok} out per million tokens; cached input priced in full, so an upper bound.`
-            : `No list price on file for ${snap.model}, so no estimate.`}
-        </p>
-        <N n={s.cost.n} of="with tokens" />
+        <N n={s.cost.n} of={s.cost.total !== null ? `runs · ${fmtUsd(s.cost.total)} in all` : "runs"} />
       </Tile>
     </div>
   );

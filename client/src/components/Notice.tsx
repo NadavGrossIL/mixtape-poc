@@ -62,7 +62,9 @@ export default function Notice({ tone, title, body, detail, actions, aside, focu
         {MARK[tone]}
       </span>
       <div className="notice-text">
-        <p className="notice-title">{title}</p>
+        {/* an empty title is no title: an undo's outcome is its link
+            alone (RefinePanel, panel round 6) */}
+        {title && <p className="notice-title">{title}</p>}
         {body && <p className="notice-body">{body}</p>}
         {detail && <p className="notice-detail">server said: {detail}</p>}
         {actions && <div className="notice-actions">{actions}</div>}

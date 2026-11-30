@@ -89,7 +89,7 @@ function refineStatusOf({ stage, log, swapping, run, startedAt }: Refine): { hea
 
 // How the last refine ended (tone "done"; useRefine announced it once), as
 // the Notice's content and its one control: "↶ Back to take 1" with its
-// note, or "↷ Back to take 2". A laptop shows it in the sheet's head
+// tail ("· doesn't use a refine"), or "↷ Back to take 2" alone. A laptop shows it in the sheet's head
 // (RefineOutcome, in the take line's slot); a phone under the refine box.
 function useOutcomeNotice(
   refine: Refine,
@@ -107,7 +107,16 @@ function useOutcomeNotice(
     if (adjusting || !outcome) return null;
     if (outcome.kind === "undone") {
       return {
-        content: takeNotice({ kind: "undone", backTo: outcome.parentTake }),
+        // the link alone (panel round 6): "Back to take 1." over "↷ Back to
+        // take 2" said the way back twice, and the tabs already show it
+        // (the dot on take 1, "Take 2 undone"). The undo itself was
+        // announced once (useRefine); `bare` drops the title and its ✓
+        // (only when the link is there: with nothing to offer, the title
+        // stays, so the slot is never an empty box)
+        content: refine.redoable
+          ? { ...takeNotice({ kind: "undone", backTo: outcome.parentTake }), title: "" }
+          : takeNotice({ kind: "undone", backTo: outcome.parentTake }),
+        bare: refine.redoable,
         actions: refine.redoable ? (
           <button
             type="button"
@@ -149,14 +158,18 @@ function useOutcomeNotice(
           >
             <span aria-hidden>↶</span> Back to take {outcome.parentTake}
           </button>
+          {/* its tail on the same line: "↶ Back to take 1 · doesn't use a
+              refine" (panel round 6) */}
           {note && (
             <span className="notice-aside refine-undo-note" id={noteId}>
+              <span aria-hidden>· </span>
               {note}
             </span>
           )}
         </>
       ) : null,
       moved: Boolean(outcome.redone),
+      bare: false,
     };
   })();
 }
@@ -179,7 +192,7 @@ export function RefineOutcome({
   return (
     <Notice
       {...n.content}
-      className="refine-outcome refine-outcome--sheet"
+      className={"refine-outcome refine-outcome--sheet" + (n.bare ? " refine-outcome--bare" : "")}
       actions={n.actions}
       focusKey={n.moved ? refine.outcomeTick : undefined}
     />
@@ -311,7 +324,7 @@ export default function RefinePanel({
         ) : outcomeNotice && !desk ? (
           <Notice
             {...outcomeNotice.content}
-            className="refine-outcome"
+            className={"refine-outcome" + (outcomeNotice.bare ? " refine-outcome--bare" : "")}
             actions={outcomeNotice.actions}
             // Undo and Redo replace each other under the pointer: focus moves
             // to the notice that says what happened, not to <body> and not to

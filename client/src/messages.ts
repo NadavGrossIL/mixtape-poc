@@ -382,7 +382,7 @@ export function takeNotice(
   }
 }
 
-// The note beside "↶ Back to take 1", said once (2026-11-29, panel round 3
+// The note on "↶ Back to take 1"'s line, said once (2026-11-29, panel round 3
 // R5): it ended "it still counts toward today's." — today's what? It names
 // the allowance, and sits beside the control it is about, so it needs no
 // "Undo doesn't give the refine back" to say which.
@@ -395,9 +395,11 @@ export function takeNotice(
 export function undoAside(ctx: { limited: boolean; connected: boolean; refineLimit?: number | null }): string | undefined {
   if (!ctx.limited) return undefined;
   // said as what going back costs (nothing), 2026-11-29: "Still one of
-  // today's refines" was meant as "undo is free" and nobody read it so
-  if (ctx.connected) return "Going back doesn't count toward today's total.";
-  return "Going back doesn't use a refine.";
+  // today's refines" was meant as "undo is free" and nobody read it so.
+  // Panel round 6: a tail on the link's own line ("↶ Back to take 1 ·
+  // doesn't use a refine"), so the link's words aren't said again
+  if (ctx.connected) return "doesn't count toward today's total";
+  return "doesn't use a refine";
 }
 
 // ── unverified songs ──

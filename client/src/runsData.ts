@@ -171,6 +171,53 @@ export function isPartial(r: Pick<BookRun, "status" | "verified" | "checked">): 
   return r.status === "done" && typeof r.checked === "number" && typeof r.verified === "number" && r.verified < r.checked;
 }
 
+// The headline success rate (edit pass, 2026-11-30): cards where Spotify
+// found every song, out of the finished runs (failed and cut off included,
+// the visitor's stops not). Counted from the kept runs alone, numerator and
+// denominator both, so the rate is honest even when the window holds more
+// runs than the snapshot sends in full; `n` says how many it rests on.
+function fullCardRate(
+  runs: Pick<BookRun, "status" | "verified" | "checked" | "startedAt" | "kind">[],
+  from: number,
+  kind: RunsKindFilter
+): { rate: number | null; n: number } {
+  let n = 0;
+  let full = 0;
+  for (const r of runs) {
+    if (r.startedAt < from || (kind !== "all" && r.kind !== kind)) continue;
+    if (r.status === "running" || r.status === "stopped") continue;
+    n++;
+    if (r.status === "done" && !isPartial(r)) full++;
+  }
+  return { rate: n ? full / n : null, n };
+}
+
+// Plain words for the result column (edit pass, 2026-11-30): never a raw
+// code alone. A failure leads with a few words that fit the column; the
+// code and the full gloss go in `title`. Done, stopped and running rows
+// already read as words, so they pass through resultOf unchanged.
+const RESULT_WORDS: Record<string, string> = {
+  "curator-busy": "Anthropic rate-limiting",
+  "curator-offline": "Model unreachable",
+  "no-card": "No card passed check",
+  quota: "Spotify quota ran out",
+  deadline: "Over 6-minute limit",
+  "seed-unreadable": "Seed playlist unreadable",
+  "spotify-auth": "Spotify not connected",
+  interrupted: "Server restarted",
+};
+
+function resultWordsOf(r: BookRun): { text: string; title: string } {
+  const raw = resultOf(r);
+  if (r.status !== "failed" && r.status !== "interrupted") {
+    return { text: raw, title: glossOf(raw) ?? raw };
+  }
+  const code = r.code ?? (r.status === "interrupted" ? "interrupted" : "failed");
+  const text = RESULT_WORDS[code] ?? "Failed";
+  const gloss = glossOf(code) ?? causeOf(code).replace(/\.$/, "");
+  return { text, title: `${gloss} (${code})` };
+}
+
 // The right-hand result column: what came of it, in a few characters.
 function resultOf(r: BookRun): string {
   if (r.status === "running") return liveStep(r);
@@ -330,6 +377,8 @@ export {
   STATUS_LABEL,
   STATUS_GLYPH,
   resultOf,
+  resultWordsOf,
+  fullCardRate,
   partsOf,
   runCost,
   rowSummary,

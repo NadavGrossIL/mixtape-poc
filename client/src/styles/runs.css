@@ -262,7 +262,7 @@
   /* ── KPI tiles ── */
   .rd-kpis {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 16px;
   }
   .rd-kpi {
@@ -284,7 +284,7 @@
   .rd-kpi-value {
     margin: 0;
     font-family: "Space Grotesk", sans-serif;
-    font-size: 34px;
+    font-size: 42px;
     font-weight: 700;
     line-height: 1;
     letter-spacing: -0.02em;
@@ -297,28 +297,10 @@
     letter-spacing: 0;
     color: var(--rd-dim);
   }
-  .rd-kpi-pair {
-    display: flex;
-    gap: 18px;
-    align-items: baseline;
-    flex-wrap: wrap;
-  }
-  .rd-kpi-value-2 {
-    color: var(--rd-spot);
-  }
-  .rd-kpi-value-2 .rd-kpi-unit {
-    color: var(--rd-dim);
-  }
   .rd-kpi-sub {
     margin: 0;
     font-size: var(--fs-base);
     line-height: 1.4;
-  }
-  .rd-kpi-note {
-    margin: 0;
-    font-size: var(--fs-sm);
-    line-height: 1.4;
-    color: var(--rd-dim);
   }
   .rd-kpi-n {
     margin: auto 0 0;
@@ -364,12 +346,6 @@
     bottom: 0;
     background: var(--rd-spot);
   }
-  .rd-spark-key {
-    display: block;
-    margin-top: 2px;
-    font-size: var(--fs-sm);
-    color: var(--rd-dim);
-  }
   .rd-spark-axis {
     display: flex;
     justify-content: space-between;
@@ -378,14 +354,6 @@
     font-family: "Space Mono", monospace;
     font-size: var(--fs-xs);
     color: var(--rd-dim);
-  }
-  .rd-key-fail {
-    display: inline-block;
-    width: 9px;
-    height: 9px;
-    border-radius: 2px;
-    background: var(--rd-spot);
-    vertical-align: -1px;
   }
 
   /* one whole, split */
@@ -410,8 +378,9 @@
     background: var(--rd-hatch);
     box-shadow: inset 0 0 0 1px var(--rd-spot);
   }
-  .rd-meter-spot {
-    background: var(--rd-spot);
+  /* a partial card: returned, not full (lighter ink) */
+  .rd-meter-part {
+    background: color-mix(in srgb, var(--rd-ink) 38%, transparent);
   }
 
   /* each card on 0–60 s */
@@ -540,8 +509,8 @@
     align-items: center;
     gap: 6px;
   }
-  .rw-legend li:nth-last-child(2) .rw-glyph:not(:first-child) {
-    margin-left: 8px;
+  .rw-legend-more {
+    margin: 8px 0 4px;
   }
   .rw-key {
     display: inline-block;
@@ -618,7 +587,7 @@
 
   .rw-grid {
     display: grid;
-    grid-template-columns: 86px 48px minmax(0, 190px) minmax(0, 1fr) 62px 112px;
+    grid-template-columns: 86px 48px minmax(0, 190px) minmax(0, 1fr) 62px 164px;
     column-gap: 12px;
     align-items: center;
   }
@@ -679,6 +648,12 @@
   .rw-row[aria-pressed="true"] {
     background: #efdfc4;
     box-shadow: inset 3px 0 0 var(--rd-ink);
+  }
+  /* dim text on the selected row's darker paper falls under AA (about
+     4.2:1), so it takes the ink there (edit pass, 2026-11-30) */
+  .rw-row[aria-pressed="true"] .rw-start,
+  .rw-row[aria-pressed="true"] .rw-result[data-status="stopped"] {
+    color: var(--rd-ink);
   }
   .rw .rw-row:focus-visible {
     outline: 2px solid var(--rd-ink);
@@ -773,7 +748,7 @@
   }
   .rw-end-stop {
     color: var(--rd-dim);
-    font-size: 10px;
+    font-size: 12px;
   }
   .rw-over {
     position: absolute;
@@ -821,8 +796,10 @@
   .rw-result[data-status="done"] {
     color: var(--rd-ink);
   }
+  /* a failure in words, not its code (edit pass): proportional type fits them */
   .rw-result[data-status="failed"],
   .rw-result[data-status="interrupted"] {
+    font-family: "Space Grotesk", sans-serif;
     color: var(--rd-alert);
     font-weight: 700;
   }
@@ -1001,7 +978,7 @@
   }
   .rx-call-n {
     font-family: "Space Mono", monospace;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 700;
     color: var(--paper);
   }
@@ -1186,74 +1163,6 @@
     color: var(--rd-dim);
   }
 
-  .rt-slow {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .rt-slow-row {
-    display: grid;
-    grid-template-columns: 112px minmax(0, 1fr) 60px;
-    column-gap: 12px;
-    align-items: center;
-    width: 100%;
-    height: 30px;
-    padding: 0;
-    border: 0;
-    border-radius: 4px;
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
-  }
-  .rt-slow-row:hover:not(:disabled) {
-    background: var(--paper-hover);
-  }
-  .rt-slow-row:disabled {
-    cursor: default;
-  }
-  .rt-slow-when {
-    font-size: var(--fs-base);
-    font-variant-numeric: tabular-nums;
-  }
-  .rt-slow-bar {
-    display: flex;
-    gap: 2px;
-    height: 12px;
-  }
-  .rt-seg {
-    min-width: 0;
-    border-radius: 1px;
-  }
-  .rt-seg[data-part="modelMs"],
-  .rt-key[data-part="modelMs"] {
-    background: var(--rd-ink);
-  }
-  .rt-seg[data-part="searchMs"],
-  .rt-key[data-part="searchMs"] {
-    background: var(--rd-spot);
-  }
-  .rt-seg[data-part="checkMs"],
-  .rt-key[data-part="checkMs"] {
-    background: var(--rd-hatch);
-    box-shadow: inset 0 0 0 1px var(--rd-spot);
-  }
-  .rt-seg[data-part="otherMs"],
-  .rt-key[data-part="otherMs"] {
-    background: color-mix(in srgb, var(--rd-dim) 55%, transparent);
-  }
-  .rt-key {
-    display: inline-block;
-    width: 10px;
-    height: 10px;
-    margin-left: 4px;
-    border-radius: 2px;
-    vertical-align: -1px;
-  }
-  .rt-key:first-child {
-    margin-left: 0;
-  }
   .rf-list {
     margin: 0;
     padding: 0;
@@ -1425,7 +1334,7 @@
   /* ── narrower screens ── */
   @media (max-width: 1280px) {
     .rd-kpis {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
     .rd-fleet {
       grid-template-columns: minmax(0, 1fr);
@@ -1479,9 +1388,6 @@
     .rw-prompt {
       display: none;
     }
-    .rw-legend li:last-child {
-      margin-left: 0;
-    }
     .rw-readout {
       left: 8px;
       right: 8px;
@@ -1517,19 +1423,6 @@
   text-align: left;
 }
 
-/* the key split by what it describes: bar styles, row glyphs, results */
-.rw-legend-head {
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 1px;
-  font-size: var(--fs-2xs);
-}
-.rw-legend-break {
-  flex-basis: 100%;
-  height: 0;
-  margin: 0 !important;
-  padding: 0 !important;
-}
 .rw-gloss {
   margin: 4px 0 10px;
   font-size: var(--fs-sm);
@@ -1544,4 +1437,7 @@
 }
 .rd-kpi-second strong {
   font-size: 20px;
+}
+.rw-row[aria-pressed="true"] .rw-prompt-col {
+  color: var(--rd-ink, var(--paper-ink));
 }

@@ -1305,20 +1305,39 @@
 .card .eyebrow {
   letter-spacing: 1px;
 }
+/* panel round 6: eight outlined buttons competed with the songs. At rest
+   "replace" is quiet — no outline, the paper's muted ink (--paper-dim,
+   4.92:1 on --paper; a hovered or traced row re-inks it to --sample-dim,
+   above) — still a real 13px button. The outline comes back on the row's
+   hover and the button's own (a laptop with a pointer only: a phone's tap
+   would leave it stuck) and on keyboard focus at every width. The border
+   stays, transparent, so nothing shifts when it shows. */
 .card .swap-btn {
   padding: 0 10px;
-  border: 1px solid color-mix(in srgb, var(--sample-dim) 55%, transparent);
+  border: 1px solid transparent;
   border-radius: 2px;
-  color: var(--sample-dim);
+  color: var(--paper-dim);
   font-size: var(--fs-sm);
 }
 .card .swap-btn .swap-label {
   font-size: var(--fs-sm);
   letter-spacing: 0.3px;
 }
-.card .swap-btn:hover {
+.card .swap-btn:hover .swap-label {
+  text-decoration: none;
+}
+.card .swap-btn:focus-visible {
   color: var(--paper-ink);
   border-color: var(--paper-ink);
+}
+@media (min-width: 1120px) and (hover: hover) {
+  .card .track-row:hover .swap-btn:not(:disabled) {
+    border-color: color-mix(in srgb, var(--sample-dim) 55%, transparent);
+  }
+  .card .track-row .swap-btn:not(:disabled):hover {
+    color: var(--paper-ink);
+    border-color: var(--paper-ink);
+  }
 }
 @media (min-width: 521px) {
   .card .swap-btn {

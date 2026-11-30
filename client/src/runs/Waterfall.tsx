@@ -10,8 +10,7 @@ import {
   fmtUsd,
   partsOf,
   plural,
-  resultOf,
-  glossOf,
+  resultWordsOf,
   runCost,
   rowSummary,
   tickLabel,
@@ -231,43 +230,52 @@ export default function Waterfall({
         </div>
       </div>
 
+      {/* one line, the marks most rows carry (edit pass, 2026-11-30: the key
+          had eleven items); the rest live in the disclosure below */}
       <ul className="rw-legend" aria-label="Key">
-        <li>
+        <li title="A model call: the agent thinking">
           <span className="rw-key rw-key-call" /> Thinking
-        </li>
-        <li title="A thinking call still in flight, or one cut off by a stop">
-          <span className="rw-key rw-key-open" /> In flight
-        </li>
-        <li title="A thinking call that failed">
-          <span className="rw-key rw-key-failed" /> Failed call
         </li>
         <li title="A Spotify search, live">
           <span className="rw-key rw-key-search" /> Search
         </li>
         <li title="A search answered from the cache, Spotify not asked again">
-          <span className="rw-key rw-key-cached" /> Cached
+          <span className="rw-key rw-key-cached" /> Cached search
         </li>
         <li title="The final check that every song is on Spotify">
           <span className="rw-key rw-key-check" /> Check
         </li>
-        <li>
-          <span className="rw-glyph" data-status="running" /> running
-          <span className="rw-glyph" data-status="done" /> card
-          <span className="rw-glyph" data-status="failed" /> failed
-          <span className="rw-glyph" data-status="stopped" /> stopped
+        <li title="Where a failed run ended">
+          <span className="rw-glyph" data-status="failed" /> Failed
         </li>
-        <li title="A card where Spotify found every song, or only some">✓ all found · ◐ partial</li>
+        <li title="Where the visitor stopped the run">
+          <span className="rw-glyph" data-status="stopped" /> Stopped
+        </li>
       </ul>
-      {/* the operator's words, glossed behind one closed disclosure (panel
-          round 5: three legend rows and a paragraph sat above the data) */}
+      {/* everything else, behind one closed disclosure (panel round 5) */}
       <details className="rw-gloss-box">
         <summary>What do these mean?</summary>
-      <p className="rw-gloss">
-        <strong>round 2</strong> the agent's 2nd thinking round, still running · <strong>curator-busy</strong> Anthropic
-        was overloaded or rate-limiting · <strong>no-card</strong> it ended without a card the check accepted ·{" "}
-        <strong>quota</strong> Spotify's daily search limit ran out · <strong>deadline</strong> past the 6-minute limit · <strong>◐ 5/8</strong> a card where Spotify
-        found only some of the songs
-      </p>
+        <ul className="rw-legend rw-legend-more">
+          <li>
+            <span className="rw-key rw-key-open" /> a thinking call in flight, or cut off by a stop
+          </li>
+          <li>
+            <span className="rw-key rw-key-failed" /> a thinking call that failed
+          </li>
+          <li>
+            <span className="rw-glyph" data-status="running" /> running
+          </li>
+          <li>
+            <span className="rw-glyph" data-status="done" /> returned a card
+          </li>
+          <li>▸ ran past 60 s, true time in Took</li>
+        </ul>
+        <p className="rw-gloss">
+          <strong>8/8 ✓</strong> Spotify found every song · <strong>5/8 ◐</strong> found only some ·{" "}
+          <strong>1/1 new</strong> a refine’s new songs · <strong>round 2</strong> the agent’s 2nd thinking round, still
+          running · <strong>visitor left</strong> stopped before a card. A failure says its cause in words; hover it for the
+          code.
+        </p>
       </details>
 
       <div className="rw-grid rw-axis" aria-hidden="true">
@@ -319,9 +327,14 @@ export default function Waterfall({
                 <span className="rw-took rw-num" data-over={elapsedOf(r, now) > AXIS_MS || undefined}>
                   {fmtSec(elapsedOf(r, now))}
                 </span>
-                <span className="rw-result" data-status={r.status} title={glossOf(resultOf(r))}>
-                  {resultOf(r)}
-                </span>
+                {(() => {
+                  const w = resultWordsOf(r);
+                  return (
+                    <span className="rw-result" data-status={r.status} title={w.title}>
+                      {w.text}
+                    </span>
+                  );
+                })()}
               </button>
             </li>
           ))}

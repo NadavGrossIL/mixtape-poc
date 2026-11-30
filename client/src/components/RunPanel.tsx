@@ -38,7 +38,7 @@ import { takeSummary } from "../plainRun";
 //
 // No elapsed clock on the closed wait (2026-11-29, the owner): the live line
 // already shows it is working. The open sheet's head carries it, a counter
-// window beside "Being made"; after the run, the summary line and the totals.
+// window alone (no title); after the run, the summary line and the totals.
 //
 // Below 1120px (a phone): live and halted show none of it (GeneratingProgress
 // keeps the phone's log lines); the record has the same control and the same
@@ -63,7 +63,9 @@ export interface RunPanelProps {
   actions?: ReactNode; // halted: start over / copy songs
   restored?: boolean; // record with no runs: the restored-card line
   // additions to the published props (2026-11-29):
-  saved?: boolean; // record: the card was saved — its take reads "Saved"
+  // record: the take whose card was pressed to Spotify (App, from the save
+  // itself); its tab alone says "saved" (panel round 6). null → none
+  savedTake?: number | null;
   headingRef?: RefObject<HTMLHeadingElement>; // live: the status headline, focused on run start
   disc?: boolean; // live: the spinning disc beside the headline (off for jam)
   // the three levels (2026-11-29): level 2's open/closed (App's one
@@ -116,7 +118,7 @@ export default function RunPanel(props: RunPanelProps) {
     composer,
     actions,
     restored: _restored = false,
-    saved = false,
+    savedTake = null,
     headingRef,
     disc = true,
     hoodOpen = false,
@@ -246,12 +248,14 @@ export default function RunPanel(props: RunPanelProps) {
         )}
         {/* the session sheet: a second paper on the wall, the run's log */}
         <div className="sheet sheet--live">
-          {/* closed, no title (panel round 4: the status was said three
-              times); open, the title and its counter */}
-          {hoodOpen && <div className="sheet-head">
-            <h3 className="sheet-title">Being made</h3>
-            {/* the clock, open only (the design brief: nowhere in the
-                closed view), in a tape counter's window */}
+          {/* no title, open or closed (panel round 4: the status was said
+              three times; round 6: "Being made" over the headline still
+              said it again). Open, the clock alone, right-aligned (the
+              design brief: nowhere in the closed view), in a tape
+              counter's window. The plain line under the headline is
+              hidden while it is open (sheet.css): the running step row
+              says the same thing */}
+          {hoodOpen && <div className="sheet-head sheet-head--clock">
             {log && <Counter log={log} startedAt={startedAt ?? null} />}
           </div>}
           {/* level 1: what it has looked up, the queries only, newest last,
@@ -357,6 +361,10 @@ export default function RunPanel(props: RunPanelProps) {
             const runningTake = runs.find((x) => x.status === "running")?.take;
             const onCard = runningTake !== undefined ? r.take === runningTake : r.take === currentTake;
             const line = takeLine(r, { undone: undoneTakes.includes(r.take) });
+            // the take that was pressed to Spotify, by its number from the
+            // save, not "whichever take is on the card"
+            const isSaved = savedTake !== null && r.take === savedTake;
+            const where = onCard ? (runningTake !== undefined ? ", being made" : ", on the card") : "";
             return (
               <button
                 key={r.take}
@@ -365,12 +373,13 @@ export default function RunPanel(props: RunPanelProps) {
                 aria-selected={selected}
                 tabIndex={selected ? 0 : -1}
                 className={"run-take" + (undoneTakes.includes(r.take) ? " run-take--undone" : "")}
-                aria-label={`Show how it was made: ${line}${onCard ? (runningTake !== undefined ? ", being made" : saved ? ", saved" : ", on the card") : ""}`}
+                aria-label={`Show how it was made: ${line}${where}${isSaved ? ", saved to Spotify" : ""}`}
                 onClick={() => onShowTake?.(r.take)}
               >
                 <span className={"run-dot" + (onCard ? "" : " run-dot--off")} aria-hidden />
                 <span className="run-take-line">Take {r.take}</span>
                 {undoneTakes.includes(r.take) && <span className="run-take-undone"> undone</span>}
+                {isSaved && <span className="run-take-saved"> saved</span>}
               </button>
             );
           })}

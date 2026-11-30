@@ -181,22 +181,24 @@ test("outcomes", () => {
 test("the undo note says going back is free (2026-11-29: \"Still one of today's refines\" was misread)", () => {
   assert.strictEqual(
     undoAside({ limited: true, connected: false, refineLimit: 2 }),
-    "Going back doesn't use a refine."
+    "doesn't use a refine"
   );
   // the client doesn't know the number: never guessed
   assert.strictEqual(
     undoAside({ limited: true, connected: false }),
-    "Going back doesn't use a refine."
+    "doesn't use a refine"
   );
   // a connected account has one total, not refines
   assert.strictEqual(
     undoAside({ limited: true, connected: true, refineLimit: 2 }),
-    "Going back doesn't count toward today's total."
+    "doesn't count toward today's total"
   );
   // the owner: no allowance, nothing said
   assert.strictEqual(undoAside({ limited: false, connected: true }), undefined);
   for (const ctx of [{ limited: true, connected: false }, { limited: true, connected: true }]) {
-    assert.ok(!/today's\.$/.test(undoAside(ctx)!), "never ends on a bare \"today's.\"");
+    assert.ok(!/today's\.?$/.test(undoAside(ctx)!), "never ends on a bare \"today's\"");
+    // a tail on the link's line (panel round 6): never the link's words again
+    assert.doesNotMatch(undoAside(ctx)!, /back/i);
   }
 });
 

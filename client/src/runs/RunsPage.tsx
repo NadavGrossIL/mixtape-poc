@@ -295,11 +295,6 @@ export default function RunsPage() {
             kind={kind}
             now={now}
             s={summary}
-            openable={new Set(snap.recent.map((r) => r.id))}
-            onSelect={(id) => {
-              setSelected(id);
-              document.querySelector(".rx")?.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
-            }}
           />
           <Failures s={summary} now={now} />
           <Searches s={summary} />

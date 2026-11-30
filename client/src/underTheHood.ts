@@ -29,12 +29,13 @@ export function writeHoodOpen(getStorage: () => StorageLike, open: boolean): voi
   }
 }
 
-// The control's words: what it opens, where it is. Every control says what
-// it does (the owner's rule), so the open state says it hides.
+// The control's words: what it opens, where it is.
 export type HoodPlace = "wait" | "halted" | "record";
-// One control, one name, in every place (the design brief, 2026-11-29): the
-// wait's "Show the steps" and the halt's "See what it got through" were the
-// same control under three names. `place` stays for the callers' styling.
-export function hoodLabel(_place: HoodPlace, open: boolean): string {
-  return open ? "Hide how it was made" : "How it was made";
+// One control, one name, in every place and every state (the design brief,
+// 2026-11-29; panel round 6, 2026-11-30): the wait's "Show the steps" and the
+// halt's "See what it got through" were the same control under three names,
+// and "Hide how it was made" a fourth. The chevron that flips with
+// aria-expanded says open or closed. `place` and `open` stay for the callers.
+export function hoodLabel(_place: HoodPlace, _open: boolean): string {
+  return "How it was made";
 }

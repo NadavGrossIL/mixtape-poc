@@ -14,23 +14,30 @@ import { track } from "../analytics";
 // `reset`.
 export default function useSave({
   card,
+  take = null,
   announce,
   onSaved,
   initialPlaylistUrl = null,
   initialSavedToLibrary = false,
+  initialSavedTake = null,
 }: {
   card: MixCard | null;
+  // the take that card is (App's takes.current): read with the card when
+  // the save starts, recorded when it lands, so the record can mark it
+  take?: number | null;
   announce: (line: string) => void;
   onSaved: (pressed: { title: string; url: string }) => void;
   // a card restored after Back or a reload that was already pressed
   // (currentCard.ts): its playlist, so it isn't offered for saving again
   initialPlaylistUrl?: string | null;
   initialSavedToLibrary?: boolean;
+  initialSavedTake?: number | null;
 }) {
   const [state, dispatch] = useReducer(saveRun, {
     ...saveIdle,
     playlistUrl: initialPlaylistUrl,
     savedToLibrary: initialSavedToLibrary,
+    savedTake: initialPlaylistUrl ? initialSavedTake : null,
   });
 
   // the one way a failure reaches the screen: worded by messages.ts, and
@@ -43,6 +50,7 @@ export default function useSave({
 
   const save = async () => {
     if (!card || state.saving) return;
+    const pressedTake = take;
     const uris = card.tracks.filter((t) => t.resolved).map((t) => t.spotifyUri);
     if (!uris.length) {
       fail({ kind: "no-verified" });
@@ -133,7 +141,7 @@ export default function useSave({
           : "Your playlist is ready. Open it in Spotify and tap plus to add it to your library."
       );
       track("playlist_saved", { tracks: uris.length, saved_to_library: saved });
-      dispatch({ type: "succeeded", playlistUrl: url, savedToLibrary: saved });
+      dispatch({ type: "succeeded", playlistUrl: url, savedToLibrary: saved, take: pressedTake });
       // remembered here so a guest who didn't tap + can find it again
       onSaved({ title: card.title, url });
     } catch (e) {
@@ -153,6 +161,7 @@ export default function useSave({
     stage: state.stage,
     playlistUrl: state.playlistUrl,
     savedToLibrary: state.savedToLibrary,
+    savedTake: state.savedTake,
     error: state.error,
     errorTick: state.errorTick,
     save,

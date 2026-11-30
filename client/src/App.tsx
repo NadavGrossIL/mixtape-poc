@@ -131,6 +131,8 @@ export default function App() {
   // ("your mixtapes") and the shelf is re-read
   const save = useSave({
     card,
+    // the take on the card when Save is pressed: the record marks it "saved"
+    take: takes.current,
     announce: setAnnounce,
     onSaved: ({ title, url }) => {
       recent.record({ title, url, pressedAt: Date.now() });
@@ -138,6 +140,9 @@ export default function App() {
     },
     initialPlaylistUrl: restored?.playlistUrl ?? null,
     initialSavedToLibrary: restored?.savedToLibrary ?? false,
+    // a pressed card can't change after its save, so a restored one's
+    // current take is the one that was pressed
+    initialSavedTake: restored?.playlistUrl ? (restored.takes?.current ?? null) : null,
   });
 
   // keep this tab's copy of the card current: every change, the save that
@@ -675,7 +680,7 @@ export default function App() {
                   onHighlight={setHighlight}
                   trackLabel={(key) => cardTrackLabel(card, key)}
                   restored={recordRuns.length === 0 && Boolean(restored)}
-                  saved={Boolean(save.playlistUrl)}
+                  savedTake={save.playlistUrl ? save.savedTake : null}
                   // a running refine's clock: the trace's now-line moves on
                   // its own between events (R1, 2026-11-29)
                   startedAt={refine.startedAt ?? undefined}

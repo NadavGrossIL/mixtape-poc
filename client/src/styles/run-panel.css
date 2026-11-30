@@ -677,6 +677,16 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+/* the pressed take's one word (panel round 6), in the tab's own ink; the
+   undone word gets the same gap (a phone read "Take 2undone") */
+.run-take-undone {
+  margin-left: 4px;
+}
+.run-take-saved {
+  margin-left: 4px;
+  font-style: italic;
+  font-weight: 400;
+}
 .run-dot {
   flex-shrink: 0;
   width: 8px;
@@ -823,4 +833,21 @@
 }
 .step-q {
   column-gap: 8px;
+}
+
+/* an undo's outcome is its redo link alone (panel round 6): no title, so
+   no ✓ and no icon column; the link sits where the title would */
+.refine-outcome--bare {
+  grid-template-columns: minmax(0, 1fr);
+}
+.refine-outcome--bare .notice-mark {
+  display: none;
+}
+.refine-outcome--bare .notice-actions {
+  margin-top: 0;
+}
+@media (min-width: 1120px) {
+  .sheet .run-made-line--outcome:has(.refine-outcome--bare) {
+    align-items: center;
+  }
 }

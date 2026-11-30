@@ -37,6 +37,19 @@ test("succeeded sets the url and whether it is in the library", () => {
   assert.strictEqual(s.saving, true); // until `finished`
 });
 
+test("succeeded records which take was pressed; a missing or bad take is none", () => {
+  const s = saveRun(saving(), { type: "succeeded", playlistUrl: "u", savedToLibrary: false, take: 2 });
+  assert.strictEqual(s.savedTake, 2);
+  // it stays through the save's end
+  assert.strictEqual(saveRun(s, { type: "finished" }).savedTake, 2);
+  assert.strictEqual(saveRun(saving(), { type: "succeeded", playlistUrl: "u", savedToLibrary: false }).savedTake, null);
+  for (const take of [0, -1, 1.5, Number.NaN, null]) {
+    assert.strictEqual(saveRun(saving(), { type: "succeeded", playlistUrl: "u", savedToLibrary: false, take }).savedTake, null);
+  }
+  // a new run forgets it
+  assert.strictEqual(saveRun(s, { type: "reset" }).savedTake, null);
+});
+
 test("failed sets the error and bumps the tick, even for the same line twice", () => {
   const error = { tone: "error" as const, title: "None found", action: null };
   const once = saveRun(saveIdle, { type: "failed", error });
@@ -68,6 +81,7 @@ test("finished clears saving and the stage but keeps the error and the playlist"
     stage: null,
     playlistUrl: "u",
     savedToLibrary: true,
+    savedTake: null,
     error,
     errorTick: 1,
   });
@@ -78,6 +92,7 @@ test("reset forgets the playlist and the error, and keeps the tick", () => {
     ...saveIdle,
     playlistUrl: "u",
     savedToLibrary: true,
+    savedTake: 3,
     error: { tone: "limit", title: "x", action: null },
     errorTick: 3,
   };

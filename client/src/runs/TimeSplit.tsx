@@ -1,5 +1,5 @@
 import type { BookSummary, RunsKindFilter, RunsSnapshot, RunsWindow } from "../types.ts";
-import { clock, fmtSec, niceTicks, percentile, tickLabel, windowStartOf } from "../runsData.ts";
+import { fmtSec, niceTicks, percentile, tickLabel, windowStartOf } from "../runsData.ts";
 
 // Where the time goes: every card in the window as one dot per part — model,
 // Spotify search, the check, the rest — on one shared seconds axis. The
@@ -29,16 +29,12 @@ export default function TimeSplit({
   kind,
   now,
   s,
-  openable,
-  onSelect,
 }: {
   points: RunsSnapshot["points"];
   window: RunsWindow;
   kind: RunsKindFilter;
   now: number;
   s: BookSummary;
-  openable: Set<string>;
-  onSelect: (id: string) => void;
 }) {
   const since = windowStartOf(win, now);
   const runs = points.filter(
@@ -108,44 +104,9 @@ export default function TimeSplit({
               <span className="rt-val rt-unit">s</span>
             </div>
           </div>
-          <h3 className="rd-sub-title">Slowest cards</h3>
-          <ol className="rt-slow">
-            {[...runs]
-              .sort((a, b) => (b.durationMs ?? 0) - (a.durationMs ?? 0))
-              .slice(0, 5)
-              .map((p) => {
-                const sp = p.split!;
-                const tot = p.durationMs ?? 1;
-                const longest = runs.reduce((m, q) => Math.max(m, q.durationMs ?? 0), 1);
-                const seg = (ms: number) => `${(ms / longest) * 100}%`;
-                const label = `${p.kind === "new" ? "New" : "Refine"} at ${clock(p.startedAt)}: ${fmtSec(tot)}, thinking ${fmtSec(sp.modelMs)}, search ${fmtSec(sp.searchMs)}, check ${fmtSec(sp.checkMs)}, other ${fmtSec(sp.otherMs)}`;
-                return (
-                  <li key={p.id}>
-                    <button
-                      type="button"
-                      className="rt-slow-row"
-                      onClick={() => onSelect(p.id)}
-                      disabled={!openable.has(p.id)}
-                      aria-label={`${label}. Open this run.`}
-                    >
-                      <span className="rt-slow-when">
-                        {p.kind === "new" ? "New" : "Refine"} {clock(p.startedAt)}
-                      </span>
-                      <span className="rt-slow-bar" aria-hidden="true">
-                        <span className="rt-seg" data-part="modelMs" style={{ width: seg(sp.modelMs) }} />
-                        <span className="rt-seg" data-part="searchMs" style={{ width: seg(sp.searchMs) }} />
-                        <span className="rt-seg" data-part="checkMs" style={{ width: seg(sp.checkMs) }} />
-                        <span className="rt-seg" data-part="otherMs" style={{ width: seg(sp.otherMs) }} />
-                      </span>
-                      <span className="rt-val">{fmtSec(tot)}</span>
-                    </button>
-                  </li>
-                );
-              })}
-          </ol>
+          {/* the "Slowest cards" list left (edit pass, 2026-11-30): it
+              repeated the fleet's "Slowest first" order */}
           <p className="rd-panel-foot">
-            <span className="rt-key" data-part="modelMs" /> thinking <span className="rt-key" data-part="searchMs" /> search{" "}
-            <span className="rt-key" data-part="checkMs" /> check <span className="rt-key" data-part="otherMs" /> other ·
             n = {runs.length} cards. Thinking is {s.modelShare === null ? "—" : `${Math.round(s.modelShare * 100)}%`} of
             a run’s time at the median.
           </p>

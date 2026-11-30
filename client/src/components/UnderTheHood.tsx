@@ -3,8 +3,8 @@ import { type HoodPlace, hoodLabel } from "../underTheHood";
 
 // "Under the hood" (2026-11-29): the run panel's detail behind one labelled
 // control. The toggle is a real button (aria-expanded, aria-controls) whose
-// words say what it does — "How it was made" / "Hide how it was made" — with
-// a chevron that turns. The region opens below it, so nothing above the
+// words are the same open or closed — "How it was made" — with a chevron
+// that turns (aria-expanded says which). The region opens below it, so nothing above the
 // region moves; it eases its height and opacity over ~200ms (none under
 // reduced motion, run-panel.css) and is unmounted when closed: the chart,
 // its hidden table and the search list leave the tab order and the

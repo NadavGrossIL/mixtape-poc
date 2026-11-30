@@ -4,7 +4,9 @@ import { ago, causeOf, fmtPct, plural } from "../runsData.ts";
 // What broke: failed runs by cause, each with its one-line reason; then the
 // runs that ended early for reasons that are not a failure of the service
 // (the visitor stopped it), and the requests the daily caps refused before
-// a run began — those cost nothing, and are demand, not breakage.
+// a run began — those cost nothing, and are demand, not breakage. Each
+// cause is its one sentence, never its code (Stage 3, item 16); the short
+// column words would only say it twice.
 
 export default function Failures({ s, now }: { s: BookSummary; now: number }) {
   const finished = s.done + s.failed;
@@ -31,15 +33,13 @@ export default function Failures({ s, now }: { s: BookSummary; now: number }) {
           {s.failures.map((f) => (
             <li key={f.code} className="rf-item">
               <div className="rf-line">
-                <code className="rf-code">{f.code}</code>
+                <span className="rf-code">{causeOf(f.code)}</span>
                 <span className="rf-bar" aria-hidden="true">
                   <span style={{ width: `${(f.n / maxN) * 100}%` }} />
                 </span>
                 <span className="rf-n">{f.n}</span>
               </div>
-              <p className="rf-cause">
-                {causeOf(f.code)} <span className="rd-dim">Last {ago(now - f.lastAt)}.</span>
-              </p>
+              <p className="rf-cause rd-dim">Last {ago(now - f.lastAt)}.</p>
             </li>
           ))}
         </ul>
@@ -57,7 +57,7 @@ export default function Failures({ s, now }: { s: BookSummary; now: number }) {
         <ul className="rf-refused">
           {s.refusals.map((r) => (
             <li key={r.code}>
-              <code className="rf-code">{r.code}</code> <span className="rf-n">{r.n}</span>
+              <span className="rf-n">{r.n}</span>
               <span className="rf-cause">{causeOf(r.code)}</span>
             </li>
           ))}

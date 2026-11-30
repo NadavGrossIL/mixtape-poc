@@ -21,7 +21,9 @@
     --rd-spot: var(--shell); /* 5.07:1 on paper */
     --rd-alert: var(--shell-raised); /* text that must stand out on paper */
     --rd-grid: color-mix(in srgb, var(--paper-line) 85%, var(--paper-dim));
-    --rd-hatch: repeating-linear-gradient(135deg, var(--rd-spot) 0 1.5px, transparent 1.5px 4px);
+    /* the check's texture, and the only texture on the page (Stage 3, item
+       14: hatching used to mean the check, a timeout and an errored round) */
+    --rd-dots: radial-gradient(circle, var(--rd-spot) 1.1px, transparent 1.4px) 0 0 / 4px 4px;
     min-height: 100vh;
     background:
       linear-gradient(to bottom, var(--shell-top), transparent 22px),
@@ -182,7 +184,7 @@
   }
   .rd-seg-n {
     font-family: "Space Mono", monospace;
-    font-size: var(--fs-xs);
+    font-size: var(--fs-sm);
     opacity: 0.85;
   }
   .rd-scope {
@@ -252,7 +254,7 @@
   .rd-sub-title {
     margin: 18px 0 8px;
     font-family: "Space Mono", monospace;
-    font-size: var(--fs-xs);
+    font-size: var(--fs-sm);
     font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
@@ -275,7 +277,7 @@
   .rd-kpi-label {
     margin: 0;
     font-family: "Space Mono", monospace;
-    font-size: var(--fs-xs);
+    font-size: var(--fs-sm);
     font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
@@ -352,7 +354,7 @@
     gap: 6px;
     margin-top: 4px;
     font-family: "Space Mono", monospace;
-    font-size: var(--fs-xs);
+    font-size: var(--fs-sm);
     color: var(--rd-dim);
   }
 
@@ -374,9 +376,9 @@
   .rd-meter-ok {
     background: var(--rd-ink);
   }
+  /* failed runs, solid terracotta as at the base of the Runs tile's bars */
   .rd-meter-fail {
-    background: var(--rd-hatch);
-    box-shadow: inset 0 0 0 1px var(--rd-spot);
+    background: var(--rd-spot);
   }
   /* a partial card: returned, not full (lighter ink) */
   .rd-meter-part {
@@ -418,7 +420,7 @@
     justify-content: space-between;
     margin-top: 4px;
     font-family: "Space Mono", monospace;
-    font-size: var(--fs-xs);
+    font-size: var(--fs-sm);
     color: var(--rd-dim);
   }
 
@@ -474,7 +476,7 @@
   }
   .rd-chip-n {
     font-family: "Space Mono", monospace;
-    font-size: var(--fs-xs);
+    font-size: var(--fs-sm);
     margin-left: 2px;
   }
   .rd-sort {
@@ -507,41 +509,79 @@
   .rw-legend li {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 4px;
+    white-space: nowrap;
   }
-  .rw-legend-more {
-    margin: 8px 0 4px;
+  /* a lane's marks sit close together; a gap opens before the next lane */
+  .rw-legend {
+    column-gap: 8px;
   }
+  .rw-legend li[data-group-start]:not(:first-child) {
+    margin-left: 8px;
+  }
+
+  /* one swatch per mark, drawn like the mark itself (data-key = legendOf) */
   .rw-key {
+    position: relative;
     display: inline-block;
-    width: 18px;
+    flex: none;
+    width: 15px;
+    height: 10px;
     border-radius: 2px;
+    box-sizing: border-box;
   }
-  .rw-key-call {
-    height: 9px;
+  .rw-key[data-key="call-done"] {
     background: var(--rd-ink);
   }
-  .rw-key-open {
-    height: 9px;
+  .rw-key[data-key="call-live"] {
     background: color-mix(in srgb, var(--rd-ink) 38%, transparent);
+    box-shadow: inset -2px 0 0 var(--rd-ink);
   }
-  .rw-key-failed {
-    height: 9px;
-    background: repeating-linear-gradient(135deg, var(--rd-ink) 0 1.5px, transparent 1.5px 4px);
-    box-shadow: inset 0 0 0 1px var(--rd-ink);
+  .rw-key[data-key="call-cut"] {
+    background: color-mix(in srgb, var(--rd-ink) 38%, transparent);
+    border-radius: 2px 0 0 2px;
   }
-  .rw-key-search {
+  .rw-key[data-key="call-error"] {
+    border: 2px solid var(--rd-ink);
+  }
+  .rw-key[data-key="call-noanswer"] {
+    border: 1.5px dashed var(--rd-ink);
+  }
+  .rw-key[data-key="search"] {
     height: 5px;
     background: var(--rd-spot);
   }
-  .rw-key-cached {
+  .rw-key[data-key="cached"] {
     height: 6px;
     border: 1.5px solid var(--rd-spot);
   }
-  .rw-key-check {
-    height: 9px;
-    background: var(--rd-hatch);
+  .rw-key[data-key="refused"] {
+    width: 3px;
+    height: 11px;
+    margin: 0 6px;
+    border-radius: 0;
+    background: var(--rd-dim);
+  }
+  .rw-key[data-key="check"] {
+    background: var(--rd-dots);
     box-shadow: inset 0 0 0 1px var(--rd-spot);
+  }
+  /* the axis break: two slanted strokes, the same in the key and the row */
+  .rw-key[data-key="over"],
+  .rw-break {
+    background: linear-gradient(
+      110deg,
+      transparent 0 26%,
+      var(--rd-ink) 26% 40%,
+      transparent 40% 60%,
+      var(--rd-ink) 60% 74%,
+      transparent 74%
+    );
+  }
+  .rw-key[data-key="over"] {
+    width: 12px;
+    height: 16px;
+    border-radius: 0;
   }
   /* status shapes, drawn so they share one size: ring, disc, cross, square */
   .rw-glyph {
@@ -596,7 +636,7 @@
     padding: 0 8px;
     border-bottom: 1px solid var(--rd-grid);
     font-family: "Space Mono", monospace;
-    font-size: var(--fs-xs);
+    font-size: var(--fs-sm);
     color: var(--rd-dim);
   }
   .rw-col-head {
@@ -614,15 +654,20 @@
     transform: translate(-50%, -50%);
     white-space: nowrap;
     font-family: "Space Mono", monospace;
-    font-size: var(--fs-xs);
+    font-size: var(--fs-sm);
     color: var(--rd-dim);
     font-variant-numeric: tabular-nums;
   }
   .rw-tick:first-child {
     transform: translate(0, -50%);
   }
+  /* the last tick ("60 s") centres on the edge: the strip reserved past
+     60 s for the axis break gives its unit room */
   .rw-tick:last-of-type {
     transform: translate(-100%, -50%);
+  }
+  .rw-ticks .rw-tick:last-of-type {
+    transform: translate(-50%, -50%);
   }
 
   .rw-rows {
@@ -673,6 +718,10 @@
     color: var(--rd-dim);
     font-variant-numeric: tabular-nums;
   }
+  .rw-plot,
+  .rw-ticks {
+    margin-right: 14px;
+  }
   .rw-plot {
     position: relative;
     height: 100%;
@@ -688,18 +737,27 @@
     background: var(--rd-ink);
     border-radius: 2px;
   }
-  .rw-call[data-open] {
+  /* one shape per state (runsData callMarkOf); the key draws the same */
+  .rw-call[data-mark="live"] {
     background: color-mix(in srgb, var(--rd-ink) 38%, transparent);
     border-radius: 2px 0 0 2px;
     box-shadow: inset -2px 0 0 var(--rd-ink);
   }
-  .rw-call[data-cut] {
+  .rw-call[data-mark="cut"] {
     background: color-mix(in srgb, var(--rd-ink) 38%, transparent);
     border-radius: 2px 0 0 2px;
   }
-  .rw-call[data-failed] {
-    background: repeating-linear-gradient(135deg, var(--rd-ink) 0 1.5px, transparent 1.5px 4px);
-    box-shadow: inset 0 0 0 1px var(--rd-ink);
+  .rw-call[data-mark="error"] {
+    box-sizing: border-box;
+    min-width: 6px;
+    background: transparent;
+    border: 2px solid var(--rd-ink);
+  }
+  .rw-call[data-mark="noanswer"] {
+    box-sizing: border-box;
+    min-width: 6px;
+    background: transparent;
+    border: 1.5px dashed var(--rd-ink);
   }
   .rw-search {
     position: absolute;
@@ -709,21 +767,28 @@
     background: var(--rd-spot);
     border-radius: 1px;
   }
-  .rw-search[data-cached] {
+  .rw-search[data-mark="cached"] {
     min-width: 5px;
     background: var(--paper);
     border: 1.5px solid var(--rd-spot);
   }
-  .rw-search[data-refused] {
+  /* a search turned down: a grey upright tick, not a bar (it took no time,
+     and in greyscale a bar would read as a live search) */
+  .rw-search[data-mark="refused"] {
+    top: 16px;
+    height: 11px;
+    width: 3px !important;
+    min-width: 3px;
+    margin-left: -1px;
+    border-radius: 0;
     background: var(--rd-dim);
-    opacity: 0.7;
   }
   .rw-check {
     position: absolute;
     top: 6px;
     height: 10px;
     min-width: 3px;
-    background: var(--rd-hatch);
+    background: var(--rd-dots);
     box-shadow: inset 0 0 0 1px var(--rd-spot);
     border-radius: 2px;
   }
@@ -739,7 +804,7 @@
     position: absolute;
     top: 11px;
     transform: translate(3px, -50%);
-    font-size: 12px;
+    font-size: 13px;
     line-height: 1;
     font-weight: 700;
   }
@@ -748,16 +813,17 @@
   }
   .rw-end-stop {
     color: var(--rd-dim);
-    font-size: 12px;
-  }
-  .rw-over {
-    position: absolute;
-    right: -3px;
-    top: 11px;
-    transform: translateY(-50%);
     font-size: 13px;
-    line-height: 1;
-    color: var(--rd-ink);
+  }
+  /* a run past the axis: the break sits in a strip reserved past 60 s, so
+     it never covers a mark inside the axis (Stage 3, item 15) */
+  .rw-break {
+    position: absolute;
+    left: 100%;
+    top: 3px;
+    bottom: 3px;
+    width: 12px;
+    margin-left: 1px;
   }
   .rw-prompt {
     position: absolute;
@@ -773,9 +839,8 @@
   .rw-num {
     text-align: right;
   }
-  .rx-call[data-failed] .rx-call-n {
-    padding: 0 3px;
-    background: var(--paper);
+  /* a hollow round: the number in ink on the paper inside it */
+  .rx-call:is([data-mark="error"], [data-mark="noanswer"]) .rx-call-n {
     color: var(--rd-ink);
   }
   .rw-took {
@@ -854,7 +919,7 @@
   }
   .rw-ro-hint {
     margin: 8px 0 0;
-    font-size: var(--fs-xs);
+    font-size: var(--fs-sm);
     color: var(--line);
   }
 
@@ -879,7 +944,7 @@
   .rx-eyebrow {
     margin: 0 0 4px;
     font-family: "Space Mono", monospace;
-    font-size: var(--fs-xs);
+    font-size: var(--fs-sm);
     font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
@@ -933,8 +998,10 @@
   .rx-cause p {
     margin: 0;
   }
+  .rx-cause-code .rx-cause-glyph {
+    margin-right: 6px;
+  }
   .rx-cause-code {
-    font-family: "Space Mono", monospace;
     font-weight: 700;
     color: var(--rd-alert);
     margin-bottom: 2px !important;
@@ -978,11 +1045,11 @@
   }
   .rx-call-n {
     font-family: "Space Mono", monospace;
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 700;
     color: var(--paper);
   }
-  .rx-call[data-open] .rx-call-n {
+  .rx-call:is([data-mark="live"], [data-mark="cut"]) .rx-call-n {
     color: var(--rd-ink);
   }
   .rx-search {
@@ -1014,7 +1081,7 @@
   }
   .rx-facts dt {
     font-family: "Space Mono", monospace;
-    font-size: var(--fs-xs);
+    font-size: var(--fs-sm);
     font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -1042,7 +1109,7 @@
     padding: 14px 0 6px;
     text-align: left;
     font-family: "Space Mono", monospace;
-    font-size: var(--fs-xs);
+    font-size: var(--fs-sm);
     font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
@@ -1052,7 +1119,7 @@
     padding: 4px 6px 4px 0;
     text-align: left;
     font-family: "Space Mono", monospace;
-    font-size: var(--fs-xs);
+    font-size: var(--fs-sm);
     font-weight: 400;
     color: var(--rd-dim);
     border-bottom: 1px solid var(--rd-grid);
@@ -1159,7 +1226,7 @@
     border-bottom: 0;
   }
   .rt-unit {
-    font-size: var(--fs-xs);
+    font-size: var(--fs-sm);
     color: var(--rd-dim);
   }
 
@@ -1173,14 +1240,14 @@
   }
   .rf-line {
     display: grid;
-    grid-template-columns: 118px minmax(0, 1fr) 28px;
+    grid-template-columns: minmax(0, 1fr) 96px 28px;
     gap: 10px;
     align-items: center;
   }
   .rf-code {
-    font-family: "Space Mono", monospace;
-    font-size: var(--fs-sm);
-    font-weight: 700;
+    font-size: var(--fs-base);
+    font-weight: 600;
+    line-height: 1.35;
     color: var(--rd-ink);
   }
   .rf-bar {
@@ -1222,13 +1289,15 @@
   }
   .rf-refused li {
     display: grid;
-    grid-template-columns: 118px 28px minmax(0, 1fr);
+    grid-template-columns: 28px minmax(0, 1fr);
     gap: 10px;
     align-items: baseline;
   }
   .rf-refused .rf-cause {
     margin: 0;
-    color: var(--rd-dim);
+  }
+  .rf-refused .rf-n {
+    text-align: left;
   }
 
   .rs-hero {
@@ -1246,7 +1315,7 @@
   }
   .rs-facts dt {
     font-family: "Space Mono", monospace;
-    font-size: var(--fs-xs);
+    font-size: var(--fs-sm);
     font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -1440,4 +1509,20 @@
 }
 .rw-row[aria-pressed="true"] .rw-prompt-col {
   color: var(--rd-ink, var(--paper-ink));
+}
+
+/* the status glyph on its filter chip keys the rows' glyphs (Stage 3, item 14) */
+.rd-chip .rw-glyph {
+  margin-right: 5px;
+}
+.rd-chip[aria-checked="true"] .rw-glyph[data-status="done"]::before,
+.rd-chip[aria-checked="true"] .rw-glyph[data-status="stopped"]::before {
+  background: var(--paper);
+}
+.rd-chip[aria-checked="true"] .rw-glyph[data-status="running"]::before {
+  border-color: var(--paper);
+}
+.rd-chip[aria-checked="true"] .rw-glyph:is([data-status="failed"])::before,
+.rd-chip[aria-checked="true"] .rw-glyph:is([data-status="failed"])::after {
+  background: var(--paper);
 }

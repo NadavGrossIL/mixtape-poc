@@ -1,20 +1,23 @@
 import { useRef, useState } from "react";
-import type { BookRun } from "../types.ts";
+import type { BookRun, BookRunStatus } from "../types.ts";
 import {
   AXIS_MS,
   AXIS_TICKS,
+  LEGEND,
   STATUS_LABEL,
   clock,
   elapsedOf,
   fmtSec,
   fmtUsd,
+  legendOf,
   partsOf,
   plural,
   resultWordsOf,
+  rowMarks,
   runCost,
   rowSummary,
   tickLabel,
-  xOf,
+  wordsOfCode,
   RECENT_FULL,
   type SortKey,
   type StatusFilter,
@@ -22,82 +25,47 @@ import {
 
 // The centrepiece: the newest runs as rows on ONE clock — seconds since each
 // run started, fixed 0–60 s — each row a miniature of the run's trace.
-//   upper band   the model calls, ink; the open one (running) is lighter and
-//                reaches to now
-//   lower band   each Spotify search, terracotta; a cached one is an outline
-//                (answered from the server's cache, no quota)
-//   upper band, after the last call   the check on Spotify, hatched
-// Status is never colour alone: a glyph and a word in the row, a ✕ or ■ where
-// the run ended. A run past 60 s is clipped at the edge with a ▸ and its true
-// duration in the duration column.
+//   upper band   the model calls, ink; each state its own shape (runsData
+//                callMarkOf): solid answered, light still going or stopped,
+//                hollow errored, dashed never answered
+//   lower band   each Spotify search, terracotta; a cached one is an outline,
+//                one the server turned down is grey
+//   upper band, after the last call   the check on Spotify, dotted terracotta
+// One meaning per mark (Stage 3, item 14): no texture is reused, and the key
+// lists exactly the marks the rows on screen carry (legendOf). Status is
+// never colour alone: a glyph and a word in the row and on its filter chip,
+// a ✕ or ■ where the run ended. A run past 60 s ends in an axis-break mark,
+// its true duration in Took right beside it (item 15).
 
-const FILTERS: { id: StatusFilter; label: string }[] = [
-  { id: "all", label: "All" },
-  { id: "running", label: "Running" },
-  { id: "done", label: "Card" },
-  { id: "failed", label: "Failed" },
-  { id: "stopped", label: "Stopped" },
+const FILTERS: { id: StatusFilter; label: string; glyph: BookRunStatus | null }[] = [
+  { id: "all", label: "All", glyph: null },
+  { id: "running", label: "Running", glyph: "running" },
+  { id: "done", label: "Card", glyph: "done" },
+  { id: "failed", label: "Failed", glyph: "failed" },
+  { id: "stopped", label: "Stopped", glyph: "stopped" },
 ];
 
-const pct = (x: number) => `${(x * 100).toFixed(3)}%`;
+const pct = (x: number) => `${(Math.max(0, Math.min(1, x)) * 100).toFixed(3)}%`;
+const at = (sp: { x0: number; x1: number }) => ({ left: pct(sp.x0), width: pct(sp.x1 - sp.x0) });
 
 function Marks({ r, now }: { r: BookRun; now: number }) {
-  const total = elapsedOf(r, now);
-  const live = r.status === "running";
-  const sinceStart = now - r.startedAt;
-  const end = xOf(total);
+  const m = rowMarks(r, now);
   return (
     <>
-      {r.calls.map((c) => {
-        const open = c.ms === undefined;
-        const ms = open ? (live ? Math.max(0, sinceStart - c.at) : Math.max(0, total - c.at)) : c.ms!;
-        return (
-          <span
-            key={`c${c.n}`}
-            className="rw-call"
-            data-open={(open && live) || undefined}
-            // cut off when the visitor left
-            data-cut={(open && r.status === "stopped") || undefined}
-            // threw, or never answered before the run failed
-            data-failed={c.failed || (open && !live && r.status !== "stopped") || undefined}
-            style={{ left: pct(xOf(c.at)), width: pct(Math.max(0, xOf(c.at + ms) - xOf(c.at))) }}
-          />
-        );
-      })}
-      {r.searches.map((s) => (
-        <span
-          key={`s${s.id}`}
-          className="rw-search"
-          data-cached={s.cached || undefined}
-          data-refused={s.outcome && s.outcome !== "results" ? true : undefined}
-          style={{ left: pct(xOf(s.at)), width: pct(Math.max(0, xOf(s.at + (s.ms ?? (live ? sinceStart - s.at : 0))) - xOf(s.at))) }}
-        />
+      {m.calls.map((c) => (
+        <span key={`c${c.n}`} className="rw-call" data-mark={c.mark} style={at(c)} />
       ))}
-      {r.checkAt !== undefined ? (
-        <span
-          className="rw-check"
-          style={{
-            left: pct(xOf(r.checkAt)),
-            width: pct(Math.max(0, xOf(r.checkAt + (r.checkMs ?? Math.max(0, sinceStart - r.checkAt))) - xOf(r.checkAt))),
-          }}
-        />
-      ) : null}
-      {live ? <span className="rw-now" style={{ left: pct(end) }} /> : null}
-      {(r.status === "failed" || r.status === "interrupted") && total <= AXIS_MS ? (
-        <span className="rw-end rw-end-fail" style={{ left: pct(end) }} aria-hidden="true">
-          ✕
+      {m.searches.map((s) => (
+        <span key={`s${s.id}`} className="rw-search" data-mark={s.mark} style={at(s)} />
+      ))}
+      {m.check ? <span className="rw-check" style={at(m.check)} /> : null}
+      {m.now !== null ? <span className="rw-now" style={{ left: pct(m.now) }} /> : null}
+      {m.end ? (
+        <span className={`rw-end rw-end-${m.end.glyph === "failed" ? "fail" : "stop"}`} style={{ left: pct(m.end.x) }} aria-hidden="true">
+          {m.end.glyph === "failed" ? "✕" : "■"}
         </span>
       ) : null}
-      {r.status === "stopped" && total <= AXIS_MS ? (
-        <span className="rw-end rw-end-stop" style={{ left: pct(end) }} aria-hidden="true">
-          ■
-        </span>
-      ) : null}
-      {total > AXIS_MS ? (
-        <span className="rw-over" aria-hidden="true">
-          ▸
-        </span>
-      ) : null}
+      {m.over ? <span className="rw-break" aria-hidden="true" /> : null}
     </>
   );
 }
@@ -113,7 +81,7 @@ function Readout({ r, now, top, price }: { r: BookRun; now: number; top: number;
       <p className="rw-ro-head">
         <span className="rw-ro-kind">{r.kind === "new" ? "New mixtape" : "Refine"}</span> · {clock(r.startedAt)} ·{" "}
         {STATUS_LABEL[r.status]}
-        {r.code ? ` (${r.code})` : ""} · {fmtSec(elapsedOf(r, now))}
+        {r.code ? `: ${wordsOfCode(r.code)}` : ""} · {fmtSec(elapsedOf(r, now))}
         {r.status === "running" ? " so far" : ""}
       </p>
       <p className="rw-ro-prompt">“{r.prompt}”</p>
@@ -168,6 +136,7 @@ export default function Waterfall({
   const [hover, setHover] = useState<{ id: string; top: number } | null>(null);
   const listRef = useRef<HTMLOListElement>(null);
   const hovered = hover ? rows.find((r) => r.id === hover.id) : null;
+  const legend = legendOf(rows, now);
 
   function show(el: HTMLElement, id: string) {
     const list = listRef.current;
@@ -216,6 +185,7 @@ export default function Waterfall({
                 onClick={() => onStatus(f.id)}
                 disabled={f.id !== "all" && counts[f.id] === 0}
               >
+                {f.glyph ? <span className="rw-glyph" data-status={f.glyph} aria-hidden="true" /> : null}
                 {f.label} <span className="rd-chip-n">{counts[f.id]}</span>
               </button>
             ))}
@@ -230,51 +200,30 @@ export default function Waterfall({
         </div>
       </div>
 
-      {/* one line, the marks most rows carry (edit pass, 2026-11-30: the key
-          had eleven items); the rest live in the disclosure below */}
-      <ul className="rw-legend" aria-label="Key">
-        <li title="A model call: the agent thinking">
-          <span className="rw-key rw-key-call" /> Thinking
-        </li>
-        <li title="A Spotify search, live">
-          <span className="rw-key rw-key-search" /> Search
-        </li>
-        <li title="A search answered from the cache, Spotify not asked again">
-          <span className="rw-key rw-key-cached" /> Cached search
-        </li>
-        <li title="The final check that every song is on Spotify">
-          <span className="rw-key rw-key-check" /> Check
-        </li>
-        <li title="Where a failed run ended">
-          <span className="rw-glyph" data-status="failed" /> Failed
-        </li>
-        <li title="Where the visitor stopped the run">
-          <span className="rw-glyph" data-status="stopped" /> Stopped
-        </li>
-      </ul>
-      {/* everything else, behind one closed disclosure (panel round 5) */}
-      <details className="rw-gloss-box">
-        <summary>What do these mean?</summary>
-        <ul className="rw-legend rw-legend-more">
-          <li>
-            <span className="rw-key rw-key-open" /> a thinking call in flight, or cut off by a stop
-          </li>
-          <li>
-            <span className="rw-key rw-key-failed" /> a thinking call that failed
-          </li>
-          <li>
-            <span className="rw-glyph" data-status="running" /> running
-          </li>
-          <li>
-            <span className="rw-glyph" data-status="done" /> returned a card
-          </li>
-          <li>▸ ran past 60 s, true time in Took</li>
+      {/* exactly the marks the rows below carry, one inline row (Stage 3,
+          item 14); the status glyphs are keyed on the filter chips above */}
+      {legend.length ? (
+        <ul className="rw-legend" aria-label="Key to the marks">
+          {legend.map((k, i) => {
+            const g = LEGEND[k].group;
+            // the first mark of a lane, or a mark that is its own entry
+            const first = g === null || i === 0 || LEGEND[legend[i - 1]!].group !== g;
+            return (
+              <li key={k} title={LEGEND[k].title} data-group-start={first || undefined}>
+                <span className="rw-key" data-key={k} aria-hidden="true" />
+                <span>{g && LEGEND[k].label !== g ? <span className="vh">{g}, </span> : null}{LEGEND[k].label}</span>
+              </li>
+            );
+          })}
         </ul>
+      ) : null}
+      <details className="rw-gloss-box">
+        <summary>How to read the Result column</summary>
         <p className="rw-gloss">
           <strong>8/8 ✓</strong> Spotify found every song · <strong>5/8 ◐</strong> found only some ·{" "}
           <strong>1/1 new</strong> a refine’s new songs · <strong>round 2</strong> the agent’s 2nd thinking round, still
-          running · <strong>visitor left</strong> stopped before a card. A failure says its cause in words; hover it for the
-          code.
+          running · <strong>visitor left</strong> stopped before a card. A failure says its cause in words; hover it for
+          the full sentence.
         </p>
       </details>
 
@@ -286,7 +235,7 @@ export default function Waterfall({
           {AXIS_TICKS.map((t) => (
             <span key={t} className="rw-tick" style={{ left: pct(t / AXIS_MS) }}>
               {tickLabel(t)}
-              {t === 0 ? " s" : ""}
+              {t === AXIS_MS ? " s" : ""}
             </span>
           ))}
         </span>

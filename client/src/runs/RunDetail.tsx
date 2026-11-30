@@ -1,7 +1,7 @@
 import type { BookRun, RunsSnapshot } from "../types.ts";
 import {
-  OUTCOME_LABEL,
   STATUS_LABEL,
+  callMarkOf,
   causeOf,
   clock,
   elapsedOf,
@@ -10,9 +10,12 @@ import {
   fmtTokens,
   fmtUsd,
   niceTicks,
+  outcomeWordsOf,
   partsOf,
+  phaseWordsOf,
   plural,
   runCost,
+  searchMarkOf,
   searchSlots,
   tickLabel,
 } from "../runsData.ts";
@@ -42,9 +45,7 @@ function Trace({ r, now }: { r: BookRun; now: number }) {
               <span
                 key={c.n}
                 className="rw-call rx-call"
-                data-open={(c.ms === undefined && live) || undefined}
-                data-cut={(c.ms === undefined && r.status === "stopped") || undefined}
-                data-failed={c.failed || (c.ms === undefined && !live && r.status !== "stopped") || undefined}
+                data-mark={callMarkOf(c, r.status)}
                 style={{ left: pct(x(c.at)), width: pct(x(ms)) }}
               >
                 {x(ms) * 360 > 18 ? <span className="rx-call-n">{c.n}</span> : null}
@@ -60,8 +61,7 @@ function Trace({ r, now }: { r: BookRun; now: number }) {
             <span
               key={s.id}
               className="rw-search rx-search"
-              data-cached={s.cached || undefined}
-              data-refused={s.outcome && s.outcome !== "results" ? true : undefined}
+              data-mark={searchMarkOf(s)}
               style={{
                 left: pct(x(s.at)),
                 width: pct(x(s.ms ?? (live ? since - s.at : 0))),
@@ -149,16 +149,15 @@ export default function RunDetail({
 
       {failed ? (
         <div className="rx-cause" role="note">
-          <p className="rx-cause-code">
-            ✕ {r.code ?? "failed"}
-            {r.phase ? <span> · during the {r.phase === "curate" ? "curator's rounds" : r.phase}</span> : null}
-          </p>
-          <p>{causeOf(r.code ?? "failed")}</p>
+          {/* the cause in a sentence, never its code (Stage 3, item 16); the
+              short column words would only repeat it */}
+          <p className="rx-cause-code"><span className="rx-cause-glyph" aria-hidden="true">✕</span>{causeOf(r.code ?? (r.status === "interrupted" ? "interrupted" : "failed"))}</p>
+          {phaseWordsOf(r.phase) ? <p>During {phaseWordsOf(r.phase)}.</p> : null}
         </div>
       ) : null}
       {r.status === "stopped" ? (
         <div className="rx-cause" role="note">
-          <p className="rx-cause-code">■ stopped</p>
+          <p className="rx-cause-code"><span className="rx-cause-glyph" aria-hidden="true">■</span>Stopped</p>
           <p>The visitor left or pressed stop; the paid work was cut off with them.</p>
         </div>
       ) : null}
@@ -274,7 +273,7 @@ export default function RunDetail({
                       ? "waiting"
                       : s.outcome === "results"
                         ? `${s.count ?? 0} rows`
-                        : (OUTCOME_LABEL[s.outcome] ?? s.outcome)}
+                        : outcomeWordsOf(s.outcome)}
                   </td>
                 </tr>
               ))}

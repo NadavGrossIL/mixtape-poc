@@ -4,7 +4,17 @@
 // The numbers themselves are computed once, on the server (runsBook.ts);
 // nothing here aggregates.
 
-import type { BookRun, BookRunStatus, BookSearch, RunsKindFilter, RunsWindow } from "./types.ts";
+import type {
+  BookCall,
+  BookRun,
+  BookRunStatus,
+  BookSearch,
+  RefusalCode,
+  RunFailureCode,
+  RunPhase,
+  RunsKindFilter,
+  RunsWindow,
+} from "./types.ts";
 
 // ── formatting ───────────────────────────────────────────────
 
@@ -71,9 +81,10 @@ function percentile(xs: number[], p: number): number | null {
 
 // The waterfall's one clock: seconds since each run started, a FIXED
 // 0–60 s, so a row's length means the same thing on every visit. Runs
-// typically take 20–40 s; a longer one (the curator's limit is 6 minutes) is
-// clipped at the edge with its true duration beside it, instead of
-// squashing every other row to make room for it.
+// typically take 20–40 s; a longer one (the curator's limit is 6 minutes)
+// stops at the edge, where an axis-break mark says it went on, with its true
+// duration in Took beside it, instead of squashing every other row to make
+// room for it (Stage 3, item 15).
 const AXIS_MS = 60_000;
 const AXIS_TICKS = [0, 10_000, 20_000, 30_000, 40_000, 50_000, 60_000];
 
@@ -150,20 +161,14 @@ const STATUS_GLYPH: Record<BookRunStatus, string> = {
   interrupted: "✕",
 };
 
-// the operator's words in plain English, for the fleet's result column's
-// title (panel round 5: the glossary moved behind a disclosure)
+// the result column's title for a run that is not a failure (a failure's
+// title is its cause sentence, causeOf)
 export function glossOf(result: string): string | undefined {
   const round = /^round (\d+)$/.exec(result);
   if (round) return `The agent's thinking round ${round[1]}, still running`;
   if (result.includes("◐")) return "A card where Spotify found only some of the songs";
-  const G: Record<string, string> = {
-    "curator-busy": "Anthropic was overloaded or rate-limiting",
-    "curator-offline": "The model could not be reached (our side)",
-    "no-card": "It ended without a card the check accepted",
-    quota: "Spotify's daily search limit ran out",
-    deadline: "Past the 6-minute limit",
-  };
-  return G[result];
+  if (result.includes("✓")) return "A card where Spotify found every song";
+  return undefined;
 }
 
 // a finished card where the check found fewer songs than it checked
@@ -192,11 +197,13 @@ function fullCardRate(
   return { rate: n ? full / n : null, n };
 }
 
-// Plain words for the result column (edit pass, 2026-11-30): never a raw
-// code alone. A failure leads with a few words that fit the column; the
-// code and the full gloss go in `title`. Done, stopped and running rows
-// already read as words, so they pass through resultOf unchanged.
-const RESULT_WORDS: Record<string, string> = {
+// Plain words for every code the page can be handed (Stage 3, item 16: no
+// raw code anywhere on the page, the hover titles and the screen reader's
+// row line included). Typed over both unions, so a new code in types.ts
+// fails the typecheck here until it has words. A code the map still doesn't
+// know (an older or newer server) reads as words, never as itself.
+type KnownCode = RunFailureCode | RefusalCode | "interrupted";
+const RESULT_WORDS: Record<KnownCode, string> = {
   "curator-busy": "Anthropic rate-limiting",
   "curator-offline": "Model unreachable",
   "no-card": "No card passed check",
@@ -205,17 +212,47 @@ const RESULT_WORDS: Record<string, string> = {
   "seed-unreadable": "Seed playlist unreadable",
   "spotify-auth": "Spotify not connected",
   interrupted: "Server restarted",
+  failed: "Other error",
+  // refused before a run started
+  invalid: "Request not valid",
+  locked: "Site locked",
+  "cross-site": "Cross-site request",
+  "cap-mixtape": "Guest's new-mixtape cap",
+  "cap-refine": "Guest's refine cap",
+  "cap-replace": "Guest's replace cap",
+  "cap-account": "Account's daily cap",
+  "cap-network": "Network's daily cap",
+  "cap-everyone": "All-guests daily cap",
+  "cap-save": "Daily save cap",
 };
+const UNKNOWN_WORDS = "Unlisted cause";
 
+function wordsOfCode(code: string | null | undefined): string {
+  if (!code) return RESULT_WORDS.failed;
+  return Object.hasOwn(RESULT_WORDS, code) ? RESULT_WORDS[code as KnownCode] : UNKNOWN_WORDS;
+}
+
+// A failure leads with a few words that fit the column; its title is the
+// cause sentence. Done, stopped and running rows already read as words, so
+// they pass through resultOf unchanged.
 function resultWordsOf(r: BookRun): { text: string; title: string } {
   const raw = resultOf(r);
   if (r.status !== "failed" && r.status !== "interrupted") {
     return { text: raw, title: glossOf(raw) ?? raw };
   }
   const code = r.code ?? (r.status === "interrupted" ? "interrupted" : "failed");
-  const text = RESULT_WORDS[code] ?? "Failed";
-  const gloss = glossOf(code) ?? causeOf(code).replace(/\.$/, "");
-  return { text, title: `${gloss} (${code})` };
+  return { text: wordsOfCode(code), title: causeOf(code) };
+}
+
+// where in the run it broke, in words (RunDetail's cause line)
+const PHASE_WORDS: Record<RunPhase, string> = {
+  seed: "reading the seed playlist",
+  curate: "the curator's rounds",
+  check: "the check on Spotify",
+};
+function phaseWordsOf(phase: string | null | undefined): string | null {
+  if (!phase) return null;
+  return Object.hasOwn(PHASE_WORDS, phase) ? PHASE_WORDS[phase as RunPhase] : null;
 }
 
 // The right-hand result column: what came of it, in a few characters.
@@ -248,7 +285,7 @@ function partsOf(r: BookRun, now: number) {
 }
 
 // The estimate for one run at the snapshot's list price (runsBook.ts PRICES).
-function runCost(r: BookRun, price: { inputPerMTok: number; outputPerMTok: number } | null): number | null {
+function runCost(r: Pick<BookRun, "tokensIn" | "tokensOut">, price: { inputPerMTok: number; outputPerMTok: number } | null): number | null {
   if (!price || r.tokensIn === undefined) return null;
   return (r.tokensIn * price.inputPerMTok + (r.tokensOut ?? 0) * price.outputPerMTok) / 1e6;
 }
@@ -258,7 +295,7 @@ function rowSummary(r: BookRun, now: number): string {
   const p = partsOf(r, now);
   const bits = [
     `${r.kind === "new" ? "New mixtape" : "Refine"}, started ${clock(r.startedAt)}`,
-    `${STATUS_LABEL[r.status].toLowerCase()}${r.code ? ` (${r.code})` : ""}`,
+    `${STATUS_LABEL[r.status].toLowerCase()}${r.code ? `: ${wordsOfCode(r.code)}` : ""}`,
     `${fmtSec(elapsedOf(r, now))}${r.status === "running" ? " so far" : ""}`,
     `model ${fmtSec(p.modelMs)}`,
     `Spotify ${fmtSec(p.searchMs + p.checkMs)}`,
@@ -311,7 +348,7 @@ function waterfallRows(
 // ── words ────────────────────────────────────────────────────
 
 // One line per cause (server/failureCode.ts), in the owner's terms.
-const CAUSES: Record<string, string> = {
+const CAUSES: Record<KnownCode, string> = {
   quota: "Spotify's daily search quota for the app ran out.",
   "curator-offline": "Anthropic refused the key, or the account is out of credit.",
   "curator-busy": "Anthropic was rate-limiting or overloaded.",
@@ -328,10 +365,15 @@ const CAUSES: Record<string, string> = {
   "cap-account": "A connected account's daily total was reached.",
   "cap-network": "One network's daily total was reached.",
   "cap-everyone": "The all-guests daily total was reached.",
+  "cap-save": "The daily cap on saving playlists was reached.",
+  invalid: "The request was malformed and turned away.",
+  locked: "The site was locked and the visitor had not passed the gate.",
+  "cross-site": "A request from another site was turned away.",
 };
 
-function causeOf(code: string): string {
-  return CAUSES[code] ?? CAUSES.failed!;
+function causeOf(code: string | null | undefined): string {
+  if (code && Object.hasOwn(CAUSES, code)) return CAUSES[code as KnownCode];
+  return CAUSES.failed;
 }
 
 const OUTCOME_LABEL: Record<string, string> = {
@@ -341,6 +383,161 @@ const OUTCOME_LABEL: Record<string, string> = {
   failed: "Spotify error",
   quota: "Quota gone",
 };
+// a search outcome in words, never the raw outcome
+function outcomeWordsOf(outcome: string): string {
+  return Object.hasOwn(OUTCOME_LABEL, outcome) ? OUTCOME_LABEL[outcome]! : "Other answer";
+}
+
+// ── the waterfall's marks (Stage 3, item 14: one meaning per mark) ──
+
+// A thinking round, read once for both drawings (the fleet row and the
+// detail trace), so they can never disagree:
+//   done      answered                       solid ink
+//   live      still going (run running)      light ink, dark leading edge
+//   cut       the visitor stopped mid-round  light ink, square end
+//   error     the call threw                 ink outline, hollow
+//   noanswer  the run failed before it answered (timed out, server restart)
+//                                            dashed ink outline, hollow
+type CallMark = "done" | "live" | "cut" | "error" | "noanswer";
+function callMarkOf(c: Pick<BookCall, "ms" | "failed">, status: BookRunStatus): CallMark {
+  if (c.failed) return "error";
+  if (c.ms !== undefined) return "done";
+  if (status === "running") return "live";
+  if (status === "stopped") return "cut";
+  return "noanswer";
+}
+
+type SearchMark = "search" | "cached" | "refused";
+function searchMarkOf(s: Pick<BookSearch, "cached" | "outcome">): SearchMark {
+  if (s.outcome && s.outcome !== "results") return "refused";
+  return s.cached ? "cached" : "search";
+}
+
+type Span = { x0: number; x1: number };
+type RowMarks = {
+  calls: (Span & { n: number; mark: CallMark })[];
+  searches: (Span & { id: number; mark: SearchMark })[];
+  check: Span | null;
+  // where the run ended, for a ✕ or ■ drawn there (inside the axis only)
+  end: { x: number; glyph: "failed" | "stopped" } | null;
+  now: number | null;
+  // ran past the axis: the row ends in a break mark, not a clipped bar
+  over: boolean;
+};
+
+// Every mark of one fleet row, in axis fractions (0..1). A mark that starts
+// past the axis is left out (it used to pile up as a sliver at the edge);
+// one that runs past it stops at the edge, where the break mark sits.
+function rowMarks(r: BookRun, now: number, domain = AXIS_MS): RowMarks {
+  const total = elapsedOf(r, now);
+  const live = r.status === "running";
+  const since = now - r.startedAt;
+  const upTo = live ? since : total;
+  const span = (at: number, ms: number): Span | null => {
+    if (!Number.isFinite(at) || at >= domain) return null;
+    const x0 = xOf(at, domain);
+    return { x0, x1: Math.max(x0, xOf(at + (Number.isFinite(ms) ? Math.max(0, ms) : 0), domain)) };
+  };
+  const calls: RowMarks["calls"] = [];
+  for (const c of r.calls) {
+    const sp = span(c.at, c.ms ?? upTo - c.at);
+    if (sp) calls.push({ ...sp, n: c.n, mark: callMarkOf(c, r.status) });
+  }
+  const searches: RowMarks["searches"] = [];
+  for (const s of r.searches) {
+    const sp = span(s.at, s.ms ?? (live ? since - s.at : 0));
+    if (sp) searches.push({ ...sp, id: s.id, mark: searchMarkOf(s) });
+  }
+  const check = r.checkAt !== undefined ? span(r.checkAt, r.checkMs ?? since - r.checkAt) : null;
+  const over = total > domain;
+  const ended = r.status === "failed" || r.status === "interrupted" ? "failed" : r.status === "stopped" ? "stopped" : null;
+  return {
+    calls,
+    searches,
+    check,
+    end: ended && !over ? { x: xOf(total, domain), glyph: ended } : null,
+    now: live && !over ? xOf(total, domain) : null,
+    over,
+  };
+}
+
+// The fleet's key: exactly the marks the rows on screen carry, in one
+// fixed order. The status glyphs (● ○ ✕ ■) are keyed by the filter chips,
+// which carry the same glyph beside the same word.
+type LegendKey = `call-${CallMark}` | SearchMark | "check" | "over";
+const LEGEND_ORDER: LegendKey[] = [
+  "call-done",
+  "call-live",
+  "call-cut",
+  "call-error",
+  "call-noanswer",
+  "search",
+  "cached",
+  "refused",
+  "check",
+  "over",
+];
+// `group` is the lane the mark lives in: the lane's plain mark is named for
+// the lane ("Thinking", "Search") and its variants follow it in a word or
+// two, so the key stays one row.
+type LegendGroup = "Thinking" | "Search" | null;
+const LEGEND: Record<LegendKey, { group: LegendGroup; label: string; title: string }> = {
+  "call-done": { group: "Thinking", label: "Thinking", title: "A model call that answered: the agent thinking" },
+  "call-live": {
+    group: "Thinking",
+    label: "in flight",
+    title: "A model call still waiting for its answer; the dark edge is now",
+  },
+  "call-cut": { group: "Thinking", label: "stopped", title: "A model call cut off when the visitor stopped the run" },
+  "call-error": { group: "Thinking", label: "errored", title: "A model call that threw an error" },
+  "call-noanswer": {
+    group: "Thinking",
+    label: "no answer",
+    title: "A model call that never answered before the run failed: it timed out or the server restarted",
+  },
+  search: { group: "Search", label: "Search", title: "A Spotify search, asked live" },
+  cached: { group: "Search", label: "cached", title: "A search answered from the server's cache; Spotify not asked again" },
+  refused: {
+    group: "Search",
+    label: "no result",
+    title: "A search that brought back nothing to use: turned down (repeat limit, search allowance) or refused by Spotify (error, quota)",
+  },
+  check: { group: null, label: "Check", title: "The final check that every song is on Spotify" },
+  over: { group: null, label: "Past 60 s", title: "The run took longer than the axis; its true time is in Took" },
+};
+
+function legendOf(rows: BookRun[], now: number): LegendKey[] {
+  const seen = new Set<LegendKey>();
+  for (const r of rows) {
+    const m = rowMarks(r, now);
+    for (const c of m.calls) seen.add(`call-${c.mark}`);
+    for (const s of m.searches) seen.add(s.mark);
+    if (m.check) seen.add("check");
+    if (m.over) seen.add("over");
+  }
+  return LEGEND_ORDER.filter((k) => seen.has(k));
+}
+
+// ── the cost tile's picture ──────────────────────────────────
+
+// Each kept run's estimated cost in the window, oldest first, for a dot
+// strip on $0..max. Only runs with a token count and a list price on file;
+// `max` is never 0, so a position is never NaN.
+function costPoints(
+  runs: Pick<BookRun, "startedAt" | "kind" | "tokensIn" | "tokensOut">[],
+  from: number,
+  kind: RunsKindFilter,
+  price: { inputPerMTok: number; outputPerMTok: number } | null
+): { costs: number[]; max: number; median: number | null } {
+  const costs: number[] = [];
+  for (const r of [...runs].sort((a, b) => a.startedAt - b.startedAt)) {
+    if (r.startedAt < from || (kind !== "all" && r.kind !== kind)) continue;
+    const c = runCost(r, price);
+    if (c !== null && Number.isFinite(c) && c >= 0) costs.push(c);
+  }
+  const top = costs.length ? Math.max(...costs) : 0;
+  return { costs, max: top > 0 ? top : 0.01, median: percentile(costs, 0.5) };
+}
 
 const WINDOW_LABEL: Record<RunsWindow, string> = {
   hour: "Last hour",
@@ -355,7 +552,7 @@ function bucketLabel(ms: number): string {
   return `${Number.isInteger(h) ? h : h.toFixed(1)} h`;
 }
 
-export type { StatusFilter, SortKey };
+export type { StatusFilter, SortKey, CallMark, SearchMark, RowMarks, LegendKey };
 export {
   fmtSec,
   fmtMs,
@@ -378,6 +575,15 @@ export {
   STATUS_GLYPH,
   resultOf,
   resultWordsOf,
+  wordsOfCode,
+  phaseWordsOf,
+  outcomeWordsOf,
+  callMarkOf,
+  searchMarkOf,
+  rowMarks,
+  legendOf,
+  LEGEND,
+  costPoints,
   fullCardRate,
   partsOf,
   runCost,

@@ -1,5 +1,5 @@
 import type { BookSummary, RunsKindFilter, RunsSnapshot } from "../types.ts";
-import { isPartial, AXIS_MS, bucketLabel, clock, fmtPct, fmtSec, fmtTokens, fmtUsd, fullCardRate, plural, xOf } from "../runsData.ts";
+import { isPartial, AXIS_MS, bucketLabel, clock, costPoints, fmtPct, fmtSec, fmtTokens, fmtUsd, fullCardRate, plural, xOf } from "../runsData.ts";
 
 // The header row: four numbers for the chosen window. Each tile is a label,
 // one big number and ONE short line (the n it rests on and a few words);
@@ -75,6 +75,9 @@ export default function Kpis({ s, snap, kind }: { s: BookSummary; snap: RunsSnap
   // the headline: full cards, from the kept runs (numerator and denominator)
   const full = fullCardRate(snap.recent, s.from, kind);
   const price = snap.price;
+  // one dot per kept run's estimate (Stage 3, item 16: the tile's empty half
+  // gets a true picture from data already loaded, not a new number)
+  const cost = costPoints(snap.recent, s.from, kind, price);
 
   const runsTitle =
     `${s.started} runs started in this window: ${s.running} running now, ${s.done} cards` +
@@ -93,7 +96,10 @@ export default function Kpis({ s, snap, kind }: { s: BookSummary; snap: RunsSnap
       : "No token counts in this window. ") +
     (price
       ? `${snap.model} list price, $${price.inputPerMTok} in / $${price.outputPerMTok} out per million tokens; cached input priced in full, so an upper bound.`
-      : `No list price on file for ${snap.model}, so no estimate.`);
+      : `No list price on file for ${snap.model}, so no estimate.`) +
+    (cost.costs.length
+      ? ` Dots: each of the ${plural(cost.costs.length, "kept run")} with a token count, on $0 to ${fmtUsd(cost.max)}; the tick is their median.`
+      : "");
 
   return (
     <div className="rd-kpis">
@@ -162,6 +168,21 @@ export default function Kpis({ s, snap, kind }: { s: BookSummary; snap: RunsSnap
           {fmtUsd(s.cost.p50)}
           <span className="rd-kpi-unit">est., median</span>
         </p>
+        {cost.costs.length ? (
+          <figure className="rd-strip" aria-hidden="true">
+            <div className="rd-strip-track">
+              {cost.costs.map((c, i) => (
+                <span key={i} className="rd-strip-dot" style={{ left: `${(c / cost.max) * 100}%` }} />
+              ))}
+              {cost.median !== null ? <span className="rd-strip-med" style={{ left: `${(cost.median / cost.max) * 100}%` }} /> : null}
+            </div>
+            <figcaption className="rd-strip-axis">
+              <span>$0</span>
+              <span>{cost.costs.length === s.cost.n ? "" : `${plural(cost.costs.length, "dot")}, kept runs`}</span>
+              <span>{fmtUsd(cost.max)}</span>
+            </figcaption>
+          </figure>
+        ) : null}
         <N n={s.cost.n} of={s.cost.total !== null ? `runs · ${fmtUsd(s.cost.total)} in all` : "runs"} />
       </Tile>
     </div>

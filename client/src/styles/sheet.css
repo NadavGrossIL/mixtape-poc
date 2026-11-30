@@ -209,8 +209,13 @@
   }
   /* folded: the strip is the sheet's foot (the closed wait included: its
      plain lookups sit above the strip, never under it as if opened) */
-  .sheet:has(> .hood[hidden]) {
+  /* the open sheet's 20px foot lives inside the region (its last child), so
+     it eases in and out with the region's height instead of jumping */
+  .sheet:has(> .hood) {
     padding-bottom: 0;
+  }
+  .sheet > .hood > .hood-inner > .run-desk {
+    padding-bottom: 20px;
   }
   .sheet:has(> .hood[hidden]) > .sheet-strip {
     border-bottom: 0;

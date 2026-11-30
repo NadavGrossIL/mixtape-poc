@@ -111,17 +111,25 @@
 
 /* ── the three levels (2026-11-29) ──
    Level 1 is words a listener reads; level 2, the detail below, opens
-   under one control at its full height and fades in (2026-11-30: a height
-   ease lagged behind the card's rows, which grow in the same click — see
-   HoodRegion), so nothing above it moves. Closed, the column is only what
-   a listener needs. */
-.hood.is-fading-in {
-  animation: hood-in 0.16s ease-out;
+   under one control, so nothing above it moves. Closed, the column is only
+   what a listener needs.
+   The open/close motion (2026-11-30, see HoodRegion): the region's height
+   and the card's eight source lines (card.css .track-fold) ease together,
+   same frame, same tokens. One curve that starts fast and settles (no
+   bounce); the text fades in a beat after the height starts so it is never
+   seen squashed; closing is a little quicker, text first. */
+:root {
+  --hood-dur: 280ms;
+  --hood-dur-close: 200ms;
+  --hood-ease: cubic-bezier(0.2, 0, 0, 1);
+  --hood-fade: 200ms;
+  --hood-fade-delay: 60ms;
+  --hood-fade-close: 120ms;
+  --hood-stagger: 0ms; /* per card row; 0 = the card unfolds as one */
 }
-@keyframes hood-in {
-  from {
-    opacity: 0;
-  }
+.hood.is-open,
+.hood.is-closing {
+  grid-template-rows: 1fr;
 }
 .hood-inner {
   min-height: 0;
@@ -130,6 +138,38 @@
 /* settled open: nothing clipped (the chart's focus ring, the readout) */
 .hood.is-settled .hood-inner {
   overflow: visible;
+}
+@media (min-width: 1120px) and (prefers-reduced-motion: no-preference) {
+  .hood.is-moving {
+    transition: grid-template-rows var(--hood-dur) var(--hood-ease);
+  }
+  .hood.is-moving .hood-inner {
+    transition:
+      opacity var(--hood-fade) ease-out var(--hood-fade-delay),
+      transform var(--hood-dur) var(--hood-ease);
+  }
+  /* the first open frame: the region was display: none, so it starts from
+     these values in the same frame the card's lines start from 0px */
+  @starting-style {
+    .hood.is-moving.is-open {
+      grid-template-rows: 0fr;
+    }
+    .hood.is-moving.is-open .hood-inner {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+  }
+  .hood.is-closing {
+    grid-template-rows: 0fr;
+    transition-duration: var(--hood-dur-close);
+  }
+  .hood.is-closing .hood-inner {
+    opacity: 0;
+    transform: translateY(-4px);
+    transition:
+      opacity var(--hood-fade-close) linear,
+      transform var(--hood-dur-close) var(--hood-ease);
+  }
 }
 .hood-toggle {
   display: inline-flex;
@@ -165,7 +205,11 @@
   border-right: 1.5px solid currentColor;
   border-bottom: 1.5px solid currentColor;
   transform: translateY(-2px) rotate(45deg);
-  transition: transform 0.2s ease;
+  /* turns with the region below it: same length, same curve */
+  transition: transform var(--hood-dur-close) var(--hood-ease);
+}
+.hood-toggle[aria-expanded="true"] .hood-chevron {
+  transition-duration: var(--hood-dur);
 }
 .hood-toggle[aria-expanded="true"] .hood-chevron {
   transform: translateY(1px) rotate(-135deg);
@@ -297,18 +341,33 @@
       radial-gradient(circle, var(--accent) 0 5px, #0a100e 5px 6px, transparent 6px),
       repeating-radial-gradient(circle, #0a100e 0 1px, #22312c 1px 2px);
   }
-  /* a refine's or replace's status line: the same disc, at the line's size */
+  /* a refine's or replace's status line: the same record, filling the
+     line's 22px box (vertical-align: top keeps the line box at 22px, so the
+     sheet head's slot never grows). A round disc only reads as turning if
+     something on it is off-centre: the big disc's highlight dot, plus a
+     light sheen wedge across the grooves (2026-11-30, owner: "when
+     refining nothing spins") */
   .run-disc--small {
     display: inline-block;
-    width: 18px;
-    height: 18px;
-    margin-right: 8px;
-    vertical-align: -3px;
+    width: 22px;
+    height: 22px;
+    margin-right: 10px;
+    vertical-align: top;
   }
   .run-disc--small.spinner-disc {
-    border-width: 1px;
+    box-sizing: border-box;
+    border-width: 1.5px;
     background:
-      radial-gradient(circle, var(--accent) 0 3px, #0a100e 3px 4px, transparent 4px),
+      radial-gradient(circle at 50% 18%, rgba(233, 232, 222, 0.85) 0 1.5px, transparent 2px),
+      radial-gradient(circle, var(--accent) 0 3.5px, #0a100e 3.5px 4.5px, transparent 4.5px),
+      conic-gradient(
+        from 20deg,
+        transparent 0 10deg,
+        rgba(233, 232, 222, 0.32) 30deg,
+        transparent 55deg 190deg,
+        rgba(233, 232, 222, 0.14) 210deg,
+        transparent 230deg
+      ),
       repeating-radial-gradient(circle, #0a100e 0 1px, #22312c 1px 2px);
   }
   /* the run ended: the disc is gone, its place kept so nothing shifts */
@@ -388,9 +447,6 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .hood.is-fading-in {
-    animation: none;
-  }
   .hood-chevron,
   .step-q,
   .step-text {

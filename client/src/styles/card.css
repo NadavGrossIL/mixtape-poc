@@ -189,6 +189,17 @@
     transform 0.15s ease;
   position: relative; /* holds the title link's overlay */
 }
+/* the lit row's 4px ink bar (.is-traced / :hover, below) is drawn at the
+   row's left edge. The row bleeds 12px into the card body's padding and
+   pads it back, so the bar lands in that bleed and the grip keeps 8px of
+   paper from it in every state, while the grip, art, number and title stay
+   exactly where they were (2026-11-30, owner: the grip's dots sat on the
+   bar). Always on, never only on hover, so a hover moves nothing. A jam
+   row lays out on its own grid (jam.css) and is left alone. */
+.card:not(.card--jam) .track-row {
+  margin-left: -12px;
+  padding-left: 12px;
+}
 
 
 .track-row:hover .album-art {
@@ -629,11 +640,38 @@ p.track-unsure-keep {
 }
 
 /* the row a replace is working on: its song is on the way out, so it
-   fades, and its button stays lit to say which row is changing */
-.track-row.replacing .track-main,
+   fades, and its button stays lit to say which row is changing. The fade
+   is on the button's siblings, not on .track-main, whose opacity the
+   button could not undo (it read as a 45% button, 2026-11-30). */
+.track-row.replacing .track-main > :not(.swap-btn),
+.track-row.replacing .track-num,
 .track-row.replacing .album-art,
 .track-row.replacing .album-art-placeholder {
-  opacity: 0.45;
+  opacity: 0.5;
+}
+/* a typed refine in flight (TrackList): every row is a candidate, so the
+   whole list eases back while it runs; the rows a refine names as incoming
+   keep their own treatment below */
+.track-list.is-refining > .track-row:not(.incoming) {
+  opacity: 0.55;
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* a slow breath, not a blink: still the card, being worked on */
+  .track-row.replacing .track-main > :not(.swap-btn),
+  .track-row.replacing .track-num,
+  .track-row.replacing .album-art,
+  .track-row.replacing .album-art-placeholder,
+  .track-list.is-refining > .track-row:not(.incoming) {
+    animation: row-working 1.2s ease-in-out infinite alternate;
+  }
+}
+@keyframes row-working {
+  from {
+    opacity: 0.7;
+  }
+  to {
+    opacity: 0.35;
+  }
 }
 
 .track-row.replacing .swap-btn:disabled {
@@ -691,15 +729,56 @@ p.track-unsure-keep {
    since it is the record's voice, not the curator's. It wraps rather than
    cut the query short. Clicks fall through to the song link, as the note's do. */
 .track-source {
-  margin-top: 3px;
   font-size: var(--fs-sm);
   line-height: 18px;
   color: var(--sample-dim);
   overflow-wrap: anywhere;
   pointer-events: none;
 }
+/* inside the fold's clip, so a folded line is 0px, its gap included */
+.track-source-text {
+  margin-top: 3px;
+}
 .track-source-part {
   white-space: nowrap;
+}
+
+/* the fold (2026-11-30): a source line, and an unsure row's source, stay in
+   the DOM while "How it was made" is closed, folded to 0px and hidden from
+   everyone (aria-hidden, visibility), so they unfold with the sheet's region
+   in the same frame, on the same tokens (--hood-dur, --hood-ease,
+   run-panel.css). The text fades in a beat after the height starts, so it is
+   never seen squashed. Motion only on a laptop with motion allowed. */
+.track-fold {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+}
+.track-fold.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  visibility: visible;
+}
+.track-fold-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+@media (min-width: 1120px) and (prefers-reduced-motion: no-preference) {
+  /* closing: the text goes first, the height follows; hidden at the end */
+  .track-fold {
+    transition:
+      grid-template-rows var(--hood-dur-close) var(--hood-ease),
+      opacity var(--hood-fade-close) linear,
+      visibility 0s linear var(--hood-dur-close);
+  }
+  .track-fold.is-open {
+    --hood-at: calc(var(--row, 0) * var(--hood-stagger));
+    transition:
+      grid-template-rows var(--hood-dur) var(--hood-ease) var(--hood-at),
+      opacity var(--hood-fade) ease-out calc(var(--hood-at) + var(--hood-fade-delay)),
+      visibility 0s linear 0s;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {

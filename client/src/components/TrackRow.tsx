@@ -1,4 +1,5 @@
-import { Fragment, type MouseEvent, type MutableRefObject, useId } from "react";
+import { type CSSProperties, Fragment, type MouseEvent, type MutableRefObject, useContext, useId } from "react";
+import { HoodOpenContext } from "./UnderTheHood";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { followSpotifyLink, noteOutboundLink } from "../spotifyLink";
@@ -78,6 +79,17 @@ export default function TrackRow({ id, t, index, accentInk, editable, adjusting,
   const unsureId = useId();
   // a mixtape row only: a jam row's chips already fill the space under its note
   const sourceLine = !jam && source ? source : null;
+  // "How it was made" open: the line is shown. Closed, it stays in the DOM
+  // folded to 0px, aria-hidden and visibility: hidden, so it can unfold in
+  // the same frame and on the same curve as the sheet's region (card.css)
+  const sourceOpen = useContext(HoodOpenContext);
+  const sourceShown = sourceOpen ? sourceLine : null;
+  const fold = (base: string) => ({
+    className: base + " track-fold" + (sourceOpen ? " is-open" : ""),
+    "aria-hidden": sourceOpen ? undefined : true,
+    // the row's place, for an optional top-to-bottom stagger (--hood-stagger)
+    style: { "--row": index } as CSSProperties,
+  });
   // Spotify couldn't confirm this song, on a mixtape (2026-11-30, inspector
   // plan item 8): the row's one "wasn't sure" block — what was checked, then
   // the choice. It replaces the "not on Spotify" stamp, the hidden help and
@@ -275,8 +287,8 @@ export default function TrackRow({ id, t, index, accentInk, editable, adjusting,
                 // the hidden one then only adds what "unverified" means
                 [
                   editable ? attributes["aria-describedby"] : null,
-                  sourceLine && !unsure ? sourceId : null,
-                  provenance && !sourceLine && !unsure ? descId : null,
+                  sourceShown && !unsure ? sourceId : null,
+                  provenance && !sourceShown && !unsure ? descId : null,
                   unsure ? unsureId : null,
                 ]
                   .filter(Boolean)
@@ -332,16 +344,20 @@ export default function TrackRow({ id, t, index, accentInk, editable, adjusting,
             open: no hover needed (NN/g; Kambhamettu et al. CHI '26). Not
             while a refine is replacing the row: that line is about the old song */}
         {sourceLine && !incoming && !unsure && (
-          <div id={sourceId} className="track-source">
-            {/* the short fixed parts ("Spotify's top result") kept whole, so
-                a wrap falls between parts ("Spotify's top / result" read as
-                broken); a quoted query may wrap, or a phone's row overflows */}
-            {sourceLine.split(" · ").map((part, i) => (
-              <Fragment key={i}>
-                {i > 0 && " · "}
-                <span className={part.includes("“") || part.length > 32 ? undefined : "track-source-part"}>{part}</span>
-              </Fragment>
-            ))}
+          <div {...fold("track-source")}>
+            <div className="track-fold-inner">
+              <div id={sourceId} className="track-source-text">
+                {/* the short fixed parts ("Spotify's top result") kept whole, so
+                    a wrap falls between parts ("Spotify's top / result" read as
+                    broken); a quoted query may wrap, or a phone's row overflows */}
+                {sourceLine.split(" · ").map((part, i) => (
+                  <Fragment key={i}>
+                    {i > 0 && " · "}
+                    <span className={part.includes("“") || part.length > 32 ? undefined : "track-source-part"}>{part}</span>
+                  </Fragment>
+                ))}
+              </div>
+            </div>
           </div>
         )}
         {/* before → after on the row itself (2026-11-29): a "new" tag said
@@ -371,7 +387,13 @@ export default function TrackRow({ id, t, index, accentInk, editable, adjusting,
               <span className="track-unsure-mark" aria-hidden>?</span>
               {UNSURE_CHECKED}
             </p>
-            {sourceLine && <p className="track-unsure-source">{sourceLine}.</p>}
+            {sourceLine && (
+              <div {...fold("track-unsure-fold")}>
+                <div className="track-fold-inner">
+                  <p className="track-unsure-source">{sourceLine}.</p>
+                </div>
+              </div>
+            )}
             {editable ? (
               <div className="track-unsure-choice">
                 {swapButton}
@@ -386,7 +408,7 @@ export default function TrackRow({ id, t, index, accentInk, editable, adjusting,
             the title it squeezed a phone's song name onto three lines */}
         {!jam && (incomingLine || (!unsure && swapButton))}
         {/* an unsure row's block says where it stands; this would say it twice */}
-        {!jam && provenance && !sourceLine && !unsure && (
+        {!jam && provenance && !sourceShown && !unsure && (
           <span id={descId} className="vh">
             {`Where it came from: ${provenance}.`}
           </span>

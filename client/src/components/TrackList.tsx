@@ -177,7 +177,13 @@ export default function TrackList({
         items={tracks.map(sortableId)}
         strategy={verticalListSortingStrategy}
       >
-        <ul className="track-list" ref={trackListRef}>
+        {/* a typed refine in flight: every row is a candidate, so the list
+            itself shows it is being worked on (card.css .is-refining). A
+            replace marks only its own row (TrackRow's `replacing`). */}
+        <ul
+          className={"track-list" + (adjusting && swapping === null ? " is-refining" : "")}
+          ref={trackListRef}
+        >
           {tracks.map((t, i) => (
             <TrackRow
               key={sortableId(t, i)}

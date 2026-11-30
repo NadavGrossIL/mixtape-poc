@@ -43,6 +43,7 @@ import PressedPanel from "./components/PressedPanel";
 import ShareButton from "./components/ShareButton";
 import LogConsole from "./components/LogConsole";
 import RunPanel from "./components/RunPanel";
+import { HoodOpenContext } from "./components/UnderTheHood";
 
 // The one screen, as a composition root: it owns what several concerns
 // share (the prompt and its hint, the card, the live region, the prompt's
@@ -390,10 +391,12 @@ export default function App() {
     takes.runs.find((r) => r.take === takes.current),
     { numbered: false }
   );
-  // each card row's source line, only while "How it was made" is open
-  // (inspector plan item 1); closed, the card stays as quiet as it was
+  // each card row's source line, shown only while "How it was made" is open
+  // (inspector plan item 1); closed, the card stays as quiet as it was. Built
+  // either way: the row keeps the line folded (HoodOpenContext) so it can
+  // unfold in step with the sheet's region instead of popping in
   const rowSource =
-    card && hoodOpen
+    card
       ? (key: string) =>
           songOrigin(takes.runs, key, card.tracks.find((t) => trackId(t) === key) ?? null, {
             numbered,
@@ -409,6 +412,7 @@ export default function App() {
   return (
     // data-screen: which of the four screens is up (spec §0.1). data-busy
     // stays on the wait screen so the existing selectors keep working.
+    <HoodOpenContext.Provider value={hoodOpen}>
     <div className="app" data-screen={screen} data-busy={screen === "wait" ? "" : undefined}>
       {/* screen-reader milestones: one line per stage, never per token */}
       <div className="vh" role="status" aria-live="polite">
@@ -734,5 +738,6 @@ export default function App() {
       {/* the thread (Stage C), unmounted 2026-11-30 (inspector plan item 3): to bring the lines back, restore
           `import Thread from "./components/Thread"` and <Thread log={card ? (recordRuns.find((r) => r.take === shownTake) ?? recordRuns[recordRuns.length - 1] ?? null) : (gen.run ?? null)} highlight={highlight} hoodOpen={hoodOpen} /> here */}
     </div>
+    </HoodOpenContext.Provider>
   );
 }

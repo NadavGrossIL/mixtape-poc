@@ -456,7 +456,9 @@
   .sheet--live > .run-lookups:first-child {
     margin-top: 0;
   }
-  .sheet--live > .sheet-strip:first-child {
+  /* the halted sheet has no title either (2026-11-30): the control is its top */
+  .sheet--live > .sheet-strip:first-child,
+  .sheet--halted > .sheet-strip:first-child {
     margin-top: -20px;
   }
 }

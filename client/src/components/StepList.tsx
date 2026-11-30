@@ -53,7 +53,7 @@ export default function StepList({
   // no clock ticks here any more (no times shown): the list changes when the
   // log does, and `now` only places a running row on the run's timeline
   const now = running && startedAt !== null ? liveNow(log, performance.now() - startedAt) : liveNow(log, 0);
-  const shown = useMemo(() => visitorSteps(runSteps(log, now, { paced }), running ? nowLine : null), [log, now, paced, running, nowLine]);
+  const shown = useMemo(() => visitorSteps(runSteps(log, now, { paced, position }), running ? nowLine : null), [log, now, paced, running, nowLine, position]);
   const [opened, setOpened] = useState<Set<string>>(() => new Set());
 
   // rows on screen at mount (or when the take changed) don't slide in; rows

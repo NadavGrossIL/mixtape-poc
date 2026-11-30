@@ -9,8 +9,10 @@
 //                        what to look up, chose the songs, or thought it over
 //   searches between     one row, "Searched Spotify for N things", with every
 //   two calls            query nested under it and what each one led to
-//   the check            the last row: "Checked every song on Spotify · …"
-//   a halt               "Stopped by you at 11.0s" / "Timed out at 11.0s"
+//   the check            the last row: "Checked every song on Spotify", or
+//                        "Checked 8 songs on Spotify — 7 confirmed, 08 not"
+//   a halt               "Stopped by you at 11.0s" / "Timed out at 11.0s" /
+//                        "Failed at 11.0s" (the cause is the Notice's)
 //
 // Rows come from real events only; every search is in exactly one row. Pure:
 // no React, no DOM, no clock (the caller passes `now`, the run's one clock).
@@ -24,7 +26,6 @@
 // shows no times — the owner's /runs page keeps those. runSteps itself stays
 // the full record: the refine head (RefinePanel) reads its running row.
 
-import { failureTitle } from "./messages.ts";
 import {
   type LoggedCall,
   type LoggedSearch,
@@ -87,6 +88,8 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 const nonNeg = (v: unknown, or = 0) => Math.max(0, fin(v) ?? or);
 const refused = (s: LoggedSearch) => s.outcome === "budget" || s.outcome === "repeat-cap";
 const arr = <T>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
+// "08", "06 and 08", "03, 06 and 08"
+export const andList = (xs: string[]) => (xs.length < 2 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
 
 // A step's duration, in one unit: tenths of a second ("0.5s", "12.1s",
 // "1:04.2"). Mono, right-aligned: a column of them lines up. Never "0 ms" or
@@ -104,13 +107,15 @@ export function stepDuration(ms: unknown): string {
   return `${m}:${rest < 10 ? "0" : ""}${rest.toFixed(1)}`;
 }
 
-// the halt row, in the sleeve's spine and the Notice's words
+// the halt row: what happened and when; the cause is the Notice's
 export function haltSentence(log: Pick<RunLog, "status" | "cause"> & { kind?: RunLog["kind"] }, at: number): string | null {
   const when = stepDuration(at);
   const at_ = when ? ` at ${when}` : "";
   if (log.status === "stopped") return `Stopped by you${at_}`;
   if (log.status === "failed")
-    return log.cause === "deadline" ? `Timed out${at_}` : `Failed${at_} — ${failureTitle(log.cause, log.kind !== undefined && log.kind !== "make")}`;
+    // no cause here (2026-11-30, blind panel): the Notice above the list
+    // already says it, and the same words twice read as two failures
+    return log.cause === "deadline" ? `Timed out${at_}` : `Failed${at_}`;
   return null;
 }
 
@@ -170,7 +175,13 @@ function queryOf(log: RunLog, s: LoggedSearch, running: boolean): StepQuery {
 // `paced`: the run has ended but the wait's sleeve still puts its check marks
 // down one at a time, so the check row says what it did without a count the
 // sleeve hasn't shown yet.
-export function runSteps(log: RunLog | null | undefined, now?: number, opts: { paced?: boolean } = {}): StepList {
+// `position`: the card number a write index sits at now (StepList's), so an
+// unconfirmed song is named where the visitor sees it; songNumber by default.
+export function runSteps(
+  log: RunLog | null | undefined,
+  now?: number,
+  opts: { paced?: boolean; position?: (index: number) => string } = {}
+): StepList {
   const empty: StepList = { steps: [], totalMs: 0, live: false };
   if (!log || typeof log !== "object") return empty;
   const live = log.status === "running";
@@ -295,10 +306,23 @@ export function runSteps(log: RunLog | null | undefined, now?: number, opts: { p
     const all = kind === "make" && n > 0 && n >= writes.length;
     // no "8 of 8 found" (2026-11-29 deletion pass): the card's legend says
     // how many Spotify found, and the sleeve counts them while it paces
+    // the per-song results the card's rows show (a check's `resolved`): a
+    // song Spotify couldn't confirm is named here too, by its card number, so
+    // the row never says "every song" over a row that says "not on Spotify"
+    // (2026-11-30, blind panel). One row per index: the latest check wins.
+    const latest = new Map<number, boolean>();
+    for (const c of checks) if (Number.isInteger(c.index)) latest.set(c.index, c.resolved === true);
+    const at = opts.position ?? songNumber;
+    const missed = [...latest].filter(([, ok]) => !ok).map(([ix]) => at(ix)).sort();
+    const songWord = kind === "make" ? ["song", "songs"] : ["new song", "new songs"];
     let sentence: string;
     if (running || !n || opts.paced) sentence = running ? "Checking the songs on Spotify…" : "Checked the songs on Spotify";
+    else if (missed.length)
+      sentence = `Checked ${plural(latest.size, songWord[0]!, songWord[1]!)} on Spotify — ${latest.size - missed.length} confirmed, ${andList(missed)} not`;
     else if (all) sentence = "Checked every song on Spotify";
-    else sentence = `Checked ${plural(n, kind === "make" ? "song" : "new song", kind === "make" ? "songs" : "new songs")} on Spotify`;
+    // a refine's: "Found", so it never sits as "checked" above the notes
+    // line saying the new notes are not checked
+    else sentence = `${kind === "make" ? "Checked" : "Found"} ${plural(n, songWord[0]!, songWord[1]!)} on Spotify`;
     step({ key: "check", tone: "spotify", sentence, start: startAt, endAt: running ? end : lastAt, running, queries: [], writes: [] });
   }
 
@@ -352,7 +376,7 @@ export function visitorSteps(list: StepList, nowLine?: string | null): Step[] {
 export function notesLine(log: Pick<RunLog, "kind" | "status"> | null | undefined): string | null {
   if (!log || log.status !== "done") return null;
   if (log.kind === "make") return "Notes are written by the AI. Years, lengths and album positions in them are checked against the Spotify result it cited for that song.";
-  if (log.kind === "refine" || log.kind === "replace") return "Notes are written by the AI. This take's new notes are not checked against Spotify.";
+  if (log.kind === "refine" || log.kind === "replace") return "Notes are written by the AI. On a refine, the facts in the new notes are not checked.";
   return null;
 }
 

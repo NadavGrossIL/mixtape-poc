@@ -443,7 +443,7 @@ export function foundLegend(found: number, total: number): string {
 // The keep half names what the Save button already does ("SAVE 7 OF 8"),
 // with no number: the row doesn't know the count.
 export const UNSURE_CHECKED = "We looked for this artist and title on Spotify and couldn't confirm it.";
-export const UNSURE_KEEP = "or keep it — saving leaves it off the playlist.";
+export const UNSURE_KEEP = "or leave it — Save will skip this song.";
 export const UNSURE_KEPT = "It stays off the playlist.";
 
 export const UNVERIFIED_HELP =

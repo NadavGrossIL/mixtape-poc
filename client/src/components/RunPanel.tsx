@@ -299,11 +299,9 @@ export default function RunPanel(props: RunPanelProps) {
         {/* the kept work's detail, open from the start (item 11): the
             Notice says what happened, this shows what it got through */}
         <div className="sheet sheet--halted">
-          {/* no time beside the title (2026-11-30): the halt row inside says
-              when it stopped */}
-          <div className="sheet-head">
-            <h3 className="sheet-title">What it got through</h3>
-          </div>
+          {/* no heading here (2026-11-30, blind panel): "What it got
+              through" sat directly over the "How it was made" control, two
+              headers for one thing; the control names the section */}
           {toggle("halted")}
           {region(steps())}
         </div>

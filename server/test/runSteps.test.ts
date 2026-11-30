@@ -5,8 +5,8 @@
 
 import test from "node:test";
 import assert from "node:assert";
-import { type RunLog, type RunLogEvent, newRunLog, runLogReducer } from "../../client/src/runLog.ts";
-import { haltSentence, notesLine, runSteps, songCredits, stepDuration, takeLine, visitorSteps } from "../../client/src/runSteps.ts";
+import { type RunLog, type RunLogEvent, newRunLog, runLogReducer, songNumber } from "../../client/src/runLog.ts";
+import { andList, haltSentence, notesLine, runSteps, songCredits, stepDuration, takeLine, visitorSteps } from "../../client/src/runSteps.ts";
 
 const A = (at: number) => ({ at, arrival: at + 100 });
 const play = (events: RunLogEvent[], kind: RunLog["kind"] = "make", ask = "rainy sunday folk") =>
@@ -189,8 +189,11 @@ test("a halted run ends with when and why, in the spine's words; a cut-off call 
   assert.strictEqual(l.steps.at(-1)!.tone, null);
   assert.strictEqual(runSteps(finish(cut, [], "failed", 11000, "deadline")).steps.at(-1)!.sentence, "Timed out at 11.0s");
   // FAILED is not STOPPED, in the Notice's words (panel round 4)
-  assert.strictEqual(haltSentence({ status: "failed", cause: null }, 3000), "Failed at 3.0s — Something broke on our side");
-  assert.strictEqual(haltSentence({ status: "failed", cause: "curator-busy" }, 3000), "Failed at 3.0s — The AI service we use is rate-limiting us — our side, not yours");
+  // the cause is the Notice's alone (2026-11-30, blind panel): the row says when
+  assert.strictEqual(haltSentence({ status: "failed", cause: null }, 3000), "Failed at 3.0s");
+  assert.strictEqual(haltSentence({ status: "failed", cause: "curator-busy" }, 3000), "Failed at 3.0s");
+  assert.strictEqual(haltSentence({ status: "failed", cause: "deadline" }, 3000), "Timed out at 3.0s");
+  assert.strictEqual(haltSentence({ status: "stopped", cause: null }, 3000), "Stopped by you at 3.0s");
   // a query Spotify never answered before the halt
   const pending = finish(play([{ type: "search", id: 1, query: "x", ...A(10) }]), [], "stopped", 900);
   assert.strictEqual(runSteps(pending).steps[0]!.queries[0]!.note, "Spotify didn't answer");
@@ -224,8 +227,15 @@ test("a refine and a replace use the same grammar, in their own words", () => {
     "Read your note “more instrumental” and chose what to look up",
     "Searched Spotify for 1 thing",
     "Swapped 2 songs",
-    "Checked 2 new songs on Spotify",
+    "Checked 2 new songs on Spotify — 1 confirmed, 06 not",
   ]);
+  // named where the song sits on the card now
+  assert.strictEqual(runSteps(refine, undefined, { position: () => "03" }).steps.at(-1)!.sentence, "Checked 2 new songs on Spotify — 1 confirmed, 03 not");
+  // all found: "Found", never "Checked" above the notes line's "not checked"
+  const allFound = { ...refine, checks: refine.checks.map((c) => ({ ...c, resolved: true })) };
+  assert.strictEqual(runSteps(allFound).steps.at(-1)!.sentence, "Found 2 new songs on Spotify");
+  const one = { ...allFound, writes: allFound.writes.slice(0, 1), checks: allFound.checks.slice(0, 1) };
+  assert.strictEqual(runSteps(one).steps.at(-1)!.sentence, "Found 1 new song on Spotify");
   assert.strictEqual(takeLine({ ...refine, take: 2 }), "Take 2 · “more instrumental” · swapped 2 songs · 2s");
   const direct = finish(
     play(
@@ -282,6 +292,36 @@ test("paced: the run ended but the sleeve still puts its marks down, so the chec
   const done = finish(typical());
   assert.strictEqual(runSteps(done, undefined, { paced: true }).steps.at(-1)!.sentence, "Checked the songs on Spotify");
   assert.strictEqual(runSteps(done).steps.at(-1)!.sentence, "Checked every song on Spotify");
+});
+
+// 2026-11-30, blind panel: "Checked every song" sat over a row "not on Spotify"
+test("the check row names the songs Spotify couldn't confirm, from the same per-song results the card shows", () => {
+  const base = finish(typical());
+  const at = base.checks[0]!.at;
+  const n = 8;
+  const done = {
+    ...base,
+    writes: Array.from({ length: n }, (_, i) => ({ ...base.writes[0]!, index: i })),
+    checks: Array.from({ length: n }, (_, i) => ({ index: i, resolved: true, at: at + i })),
+  };
+  assert.strictEqual(runSteps(done).steps.at(-1)!.sentence, "Checked every song on Spotify");
+  const miss = (ixs: number[]) => ({ ...done, checks: done.checks.map((c) => ({ ...c, resolved: !ixs.includes(c.index) })) });
+  const last = (ixs: number[]) => runSteps(miss(ixs)).steps.at(-1)!.sentence;
+  const idx = done.checks.map((c) => c.index);
+  assert.strictEqual(last([7]), "Checked 8 songs on Spotify — 7 confirmed, 08 not");
+  assert.strictEqual(last([7, 5]), "Checked 8 songs on Spotify — 6 confirmed, 06 and 08 not");
+  assert.strictEqual(last([idx[n - 1]!]), `Checked ${n} songs on Spotify — ${n - 1} confirmed, ${songNumber(idx[n - 1]!)} not`);
+  assert.strictEqual(
+    last([idx[n - 1]!, idx[0]!]),
+    `Checked ${n} songs on Spotify — ${n - 2} confirmed, ${songNumber(idx[0]!)} and ${songNumber(idx[n - 1]!)} not`
+  );
+  // the card's current numbers, not the write index
+  assert.match(runSteps(miss([idx[0]!]), undefined, { position: () => "07" }).steps.at(-1)!.sentence, /, 07 not$/);
+  // paced: still no result ahead of the sleeve
+  assert.strictEqual(runSteps(miss([idx[0]!]), undefined, { paced: true }).steps.at(-1)!.sentence, "Checked the songs on Spotify");
+  assert.strictEqual(andList([]), "");
+  assert.strictEqual(andList(["08"]), "08");
+  assert.strictEqual(andList(["03", "06", "08"]), "03, 06 and 08");
 });
 
 // 2026-11-29, a live run: "Checked every song on Spotify · 0 ms"
@@ -460,7 +500,7 @@ test("the notes line says how far the notes are checked, by the kind of take", (
     notesLine(done("make")),
     "Notes are written by the AI. Years, lengths and album positions in them are checked against the Spotify result it cited for that song."
   );
-  assert.strictEqual(notesLine(done("refine")), "Notes are written by the AI. This take's new notes are not checked against Spotify.");
+  assert.strictEqual(notesLine(done("refine")), "Notes are written by the AI. On a refine, the facts in the new notes are not checked.");
   assert.strictEqual(notesLine(done("replace")), notesLine(done("refine")));
   assert.strictEqual(notesLine({ kind: "make", status: "running" }), null);
   assert.strictEqual(notesLine({ kind: "make", status: "stopped" }), null);

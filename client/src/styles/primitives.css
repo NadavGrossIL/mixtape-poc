@@ -288,6 +288,12 @@
   .app[data-screen="halted"] .home-extras {
     display: none;
   }
+  /* ...so the composer's "start from a playlist" goes with them: its panel
+     lives in the extras, and a button that opens nothing is a dead control
+     (2026-11-30). Hidden, not removed: the bar keeps its layout. */
+  .app[data-screen="halted"] .seed-entry {
+    visibility: hidden;
+  }
 }
 
 /* a ghost control in sentence case: the notice's actions, Start over, Undo,

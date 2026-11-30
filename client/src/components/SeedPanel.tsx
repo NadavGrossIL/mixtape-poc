@@ -1,19 +1,54 @@
+import { useEffect } from "react";
 import { type SeedPicker } from "../hooks/useSeedPicker";
+import { usePresence } from "../hooks/usePresence";
+
+// how long the drawer takes to fold shut; matches .seed-drawer in composer.css
+const EXIT_MS = 280;
 
 // The seed picker panel, opened from the composer-bar trigger: the paste
 // form for a visitor without a connected Spotify, otherwise their playlist
 // list (with a filter past six), the reconnect link, the retry row, or the
 // loading line. It is the only UI for useSeedPicker's panel state, so it
 // takes the whole picker as one prop rather than a dozen.
+//
+// It opens and closes as a drawer (usePresence keeps it mounted while it
+// folds shut), so the chips under it slide rather than jump. Closing hands
+// focus back to the composer's trigger: focus left on a vanished panel fell
+// to <body> and the composer's focus ring blinked off, so the prompt box's
+// frame changed on every open and close. Escape closes it too.
 export default function SeedPanel({
+  open,
   picker,
   loggedIn,
+  onClosed,
 }: {
+  open: boolean;
   picker: SeedPicker;
   loggedIn: boolean | null;
+  // return focus to whatever opened the panel
+  onClosed: () => void;
 }) {
+  const mounted = usePresence(open, EXIT_MS);
   const { playlists } = picker;
+
+  const close = () => {
+    picker.close();
+    onClosed();
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") close();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  if (!mounted) return null;
   return (
+    <div className="seed-drawer" data-shown={open || undefined}>
+    <div className="seed-drawer-clip">
     <div className="seed-panel">
       <div className="seed-panel-head">
         <span>{loggedIn ? "pick a playlist to base it on" : "paste a playlist to base it on"}</span>
@@ -21,7 +56,7 @@ export default function SeedPanel({
           type="button"
           className="seed-panel-close"
           aria-label="Close the playlist picker"
-          onClick={picker.close}
+          onClick={close}
         >
           ✕
         </button>
@@ -115,6 +150,8 @@ export default function SeedPanel({
       ) : (
         <span className="seed-note">loading your playlists…</span>
       )}
+    </div>
+    </div>
     </div>
   );
 }

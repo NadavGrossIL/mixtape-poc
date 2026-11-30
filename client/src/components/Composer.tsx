@@ -50,6 +50,8 @@ interface ComposerProps {
   seedOpen: boolean;
   onToggleSeed: () => void;
   inputRef: RefObject<HTMLTextAreaElement>;
+  // the seed trigger, so the picker can hand focus back when it closes
+  seedEntryRef: RefObject<HTMLButtonElement>;
   // the Mixtape · Jam toggle, shown only when the server offers jam mode
   jamOffered: boolean;
   jam: boolean;
@@ -78,6 +80,7 @@ export default function Composer({
   seedOpen,
   onToggleSeed,
   inputRef,
+  seedEntryRef,
   jamOffered,
   jam,
   onJamChange,
@@ -131,12 +134,18 @@ export default function Composer({
       <div className="composer-bar">
         {showSeedEntry ? (
           <button
+            ref={seedEntryRef}
             type="button"
             className="seed-entry"
             aria-expanded={seedOpen}
             onClick={onToggleSeed}
           >
-            + start from a playlist
+            {/* the + turns into a × while the picker is open: the same
+                button closes it, and now it says so */}
+            <span className="seed-entry-mark" aria-hidden>
+              +
+            </span>{" "}
+            start from a playlist
           </button>
         ) : (
           <span aria-hidden />

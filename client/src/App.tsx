@@ -119,6 +119,7 @@ export default function App() {
   // empty generate and "make another one"
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const focusPrompt = () => inputRef.current?.focus();
+  const seedEntryRef = useRef<HTMLButtonElement | null>(null);
 
   const seed = useSeedPicker({
     loggedIn,
@@ -346,6 +347,7 @@ export default function App() {
       seedOpen={seed.open}
       onToggleSeed={seed.toggle}
       inputRef={inputRef}
+      seedEntryRef={seedEntryRef}
       // not on the halted screen (R4): TRY AGAIN retries the run in its own
       // mode; another mode is "Start over"
       jamOffered={jamMode && screen !== "halted"}
@@ -484,7 +486,12 @@ export default function App() {
             {/* the seed picker, opened from the composer-bar trigger; a
                 chosen playlist collapses into the token docked on the
                 composer */}
-            {seed.open && !seed.armed && <SeedPanel picker={seed} loggedIn={loggedIn} />}
+            <SeedPanel
+              open={seed.open && !seed.armed}
+              picker={seed}
+              loggedIn={loggedIn}
+              onClosed={() => seedEntryRef.current?.focus()}
+            />
 
             {/* the prompt-optional contract while a seed is armed */}
             {seed.armed && (

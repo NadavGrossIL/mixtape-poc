@@ -42,7 +42,6 @@ import SaveDock from "./components/SaveDock";
 import PressedPanel from "./components/PressedPanel";
 import ShareButton from "./components/ShareButton";
 import LogConsole from "./components/LogConsole";
-import Thread from "./components/Thread";
 import RunPanel from "./components/RunPanel";
 
 // The one screen, as a composition root: it owns what several concerns
@@ -363,24 +362,27 @@ export default function App() {
     const line = provenanceOf(takes.runs, key, artist)?.line ?? null;
     return line?.endsWith(UNVERIFIED_CLAUSE) ? line.slice(0, -UNVERIFIED_CLAUSE.length) : line;
   };
-  // level 1 beside the card (plainRun.ts): the take on the card in one line,
-  // and — while a card row is hovered or focused — where that song came
-  // from, in the same place, open or closed (the open step list lights the
-  // query and the step; this line says the rank in words).
+  // level 1 beside the card (plainRun.ts): the take on the card in one line.
+  // A hover no longer swaps it for the song's origin (2026-11-30, inspector
+  // plan item 2): that line sits under each row while "How it was made" is
+  // open, and the hover only lights the row's search and chip.
   const numbered = takes.runs.length > 1;
-  // never "Take 2 made in…": the card's stamp and the refine's outcome
-  // already say which take it is (2026-11-29 deletion pass)
+  // never "Take 2 made in…": the take tab and the refine's outcome already
+  // say which take it is (2026-11-29 deletion pass)
   const made = madeLine(
     takes.runs.find((r) => r.take === takes.current),
     { numbered: false }
   );
-  const hovered = card && highlight?.kind === "track" ? highlight.key : null;
-  const hoverLine = hovered
-    ? songOrigin(takes.runs, hovered, card?.tracks.find((t) => trackId(t) === hovered) ?? null, {
-        numbered,
-        currentTake: takes.current,
-      })
-    : null;
+  // each card row's source line, only while "How it was made" is open
+  // (inspector plan item 1); closed, the card stays as quiet as it was
+  const rowSource =
+    card && hoodOpen
+      ? (key: string) =>
+          songOrigin(takes.runs, key, card.tracks.find((t) => trackId(t) === key) ?? null, {
+            numbered,
+            currentTake: takes.current,
+          })
+      : undefined;
   // a card row's hover or focus lights its search; leaving clears it
   // flushSync (2026-11-29): a pointer enter is a "continuous" event, so React
   // rendered the highlight a frame late (~12ms, measured); the linked hover
@@ -521,11 +523,11 @@ export default function App() {
               // the restored card itself mounts quietly; a new one doesn't
               arrived={card !== restored?.card}
               announce={setAnnounce}
-              take={takes.current}
               refined={refined}
               traced={traced}
               onTrace={onRowTrace}
               provenanceOf={rowProvenance}
+              sourceOf={rowSource}
             />
 
             {/* everything that acts on the card. On a laptop this is the
@@ -690,7 +692,6 @@ export default function App() {
                   // sheet head's line (a laptop): never under the old take's
                   // line, and nothing under the box moves the sheet
                   made={made}
-                  hoverLine={hoverLine}
                   isOwner={isOwner}
                   liveSlot={!save.playlistUrl && refine.adjusting ? <RefineLiveStatus refine={refine} /> : null}
                   outcomeSlot={
@@ -710,8 +711,8 @@ export default function App() {
           visitor, so it only renders in dev or behind ?debug. */}
       {SHOW_LOGS && <LogConsole />}
 
-      {/* the thread (Stage C): a laptop's line from a card row to its search; one line to remove */}
-      <Thread log={card ? (recordRuns.find((r) => r.take === shownTake) ?? recordRuns[recordRuns.length - 1] ?? null) : (gen.run ?? null)} highlight={highlight} hoodOpen={hoodOpen} />
+      {/* the thread (Stage C), unmounted 2026-11-30 (inspector plan item 3): to bring the lines back, restore
+          `import Thread from "./components/Thread"` and <Thread log={card ? (recordRuns.find((r) => r.take === shownTake) ?? recordRuns[recordRuns.length - 1] ?? null) : (gen.run ?? null)} highlight={highlight} hoodOpen={hoodOpen} /> here */}
     </div>
   );
 }

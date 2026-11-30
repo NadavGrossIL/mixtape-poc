@@ -378,8 +378,7 @@
   .hood,
   .hood-chevron,
   .step-q,
-  .step-text,
-  .step.is-running .step-bar {
+  .step-text {
     transition: none;
   }
 }
@@ -397,31 +396,17 @@
 }
 
 /* ── the step list (StepList.tsx, 2026-11-29): the run as liner notes ──
-   One row per thing the curator did: the step number in the card's mono
-   numerals, the sentence (14px sans, the label — no legend), the duration
-   right-aligned in tabular mono, and under them a bar on one shared axis.
-   Two tones only, named once in the footer: thinking is the cream accent,
-   Spotify the sunlit wall. Hairline rules like the card's. Phone and laptop
-   share it; a phone drops the bars (no room for an axis), keeps the times. */
+   One row per thing the curator did that a checker reads: the step number in
+   the card's mono numerals, the sentence (the label — no legend), and a
+   search's queries under it with the songs they led to. No times, bars or
+   totals since 2026-11-30 (the owner's /runs page keeps them). Hairline rules
+   like the card's. Phone and laptop share it. */
 .steps {
   margin-top: 12px;
   padding-top: 16px;
   border-top: 1px solid var(--trace-grid);
   font-size: var(--fs-base);
   color: var(--ink-dim);
-}
-.steps-head {
-  margin: 0 0 8px;
-  font-size: var(--fs-base);
-  font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ink-dim);
-}
-.steps-num {
-  font-family: "Space Mono", monospace;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0;
 }
 .steps-none {
   margin: 0;
@@ -433,16 +418,19 @@
   margin: 0;
   padding: 0;
 }
-/* each row's rule is its bar lane's hairline (no second rule above it) */
 .step {
-  padding: 10px 0 8px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--trace-grid);
 }
 .step:first-child {
   padding-top: 0;
 }
+.step:last-child {
+  border-bottom: 0;
+}
 .step-line {
   display: grid;
-  grid-template-columns: 26px minmax(0, 1fr) auto;
+  grid-template-columns: 26px minmax(0, 1fr);
   column-gap: 8px;
   align-items: baseline;
 }
@@ -458,35 +446,6 @@
   color: var(--ink);
   text-wrap: pretty;
   transition: color 0.12s ease;
-}
-.step-ms {
-  font-family: "Space Mono", monospace;
-  font-variant-numeric: tabular-nums;
-  font-size: var(--fs-base);
-  color: var(--ink-dim);
-  white-space: nowrap;
-  text-align: right;
-}
-/* the bar lane: a hairline, the bar sitting on it */
-.step-track {
-  position: relative;
-  height: 6px;
-  margin: 6px 0 0 34px;
-  border-bottom: 1px solid var(--trace-grid);
-}
-.step-bar {
-  position: absolute;
-  bottom: 0;
-  height: 5px;
-  border-radius: 1px 1px 0 0;
-  background: var(--accent);
-  transform-origin: left center;
-}
-.step--spotify .step-bar {
-  background: var(--shell-top);
-}
-.step.is-running .step-bar {
-  transition: width 0.25s linear;
 }
 /* a card row hovered: the step that wrote it */
 .step.is-lit .step-n {
@@ -603,38 +562,15 @@
   font-weight: 500;
   color: var(--ink);
 }
-/* the totals, with the two tones named once: a two-row table, figures
-   right-aligned on the durations' column */
-.steps-foot {
-  margin: 10px 0 0;
-  padding-top: 10px;
-  border-top: 1px solid var(--trace-grid);
-  line-height: 22px;
+/* the one sentence on the notes (notesLine): quiet, under the list */
+.steps-notes {
+  margin: 12px 0 0 34px;
+  font-family: Georgia, serif;
+  font-style: italic;
+  font-size: var(--fs-base);
+  line-height: 20px;
   color: var(--ink-dim);
-}
-.steps-tot {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-}
-.steps-tot dt,
-.steps-tot dd {
-  margin: 0;
-}
-.steps-tot dd {
-  color: var(--ink-dim);
-}
-.steps-swatch {
-  display: inline-block;
-  width: 16px;
-  height: 10px;
-  margin-right: 8px;
-  vertical-align: -1px;
-  border-radius: 1px;
-  background: var(--accent);
-}
-.steps-swatch--spotify {
-  background: var(--shell-top);
+  text-wrap: pretty;
 }
 /* takes: one row per take, in words; the row is the tab */
 .run-takes {
@@ -695,17 +631,20 @@
 .run-dot--off {
   visibility: hidden;
 }
-@media (max-width: 1119.98px) {
-  .step-track {
-    display: none;
-  }
-}
 @media (prefers-reduced-motion: no-preference) {
-  /* live: a new row slides in once. The running bar growing is the one
-     moving thing while the list is open: no shimmer, no stagger, no pop
-     (the design brief, 2026-11-29: one loop per state) */
+  /* live: a new row slides in once, and the one running row's number
+     breathes — the one moving thing in the list (no bars since 2026-11-30;
+     the design brief, 2026-11-29: one loop per state, no shimmer, no pop) */
   .step.is-new {
     animation: step-in 0.18s var(--ease-out, ease) both;
+  }
+  .step.is-running .step-n {
+    animation: step-breathe 1.6s ease-in-out infinite;
+  }
+}
+@keyframes step-breathe {
+  50% {
+    opacity: 0.3;
   }
 }
 @keyframes step-in {
@@ -793,43 +732,6 @@
   .run-takes.is-single {
     display: none;
   }
-}
-
-/* "reused" (panel round 5): one small word chip at the right of a query
-   (before its song chips) or of the check step, never an italic line */
-.step-q {
-  grid-template-columns: minmax(0, 1fr) auto auto;
-}
-.step-reused {
-  align-self: start;
-  margin-top: 1px;
-  padding: 0 5px;
-  border: 1px dashed currentColor;
-  border-radius: 2px;
-  font-family: "Space Grotesk", sans-serif;
-  font-size: 12px;
-  line-height: 16px;
-  font-style: normal;
-  color: inherit;
-  opacity: 0.85;
-  white-space: nowrap;
-}
-.step-text .step-reused {
-  display: inline-block;
-  margin-left: 8px;
-  vertical-align: 1px;
-}
-.step-q > .step-q-main {
-  grid-column: 1;
-}
-.step-q > .step-reused {
-  grid-column: 2;
-}
-.step-q > .step-q-songs {
-  grid-column: 3;
-}
-.step-q {
-  column-gap: 8px;
 }
 
 /* an undo's outcome is its redo link alone (panel round 6): no title, so

@@ -76,6 +76,7 @@ export default function TrackList({
   traced = NO_KEYS,
   onTrace,
   provenanceOf,
+  sourceOf,
 }: {
   tracks: Track[];
   accentInk: string;
@@ -105,6 +106,8 @@ export default function TrackList({
   traced?: readonly string[];
   onTrace?: (key: string | null) => void;
   provenanceOf?: (key: string, artist: string) => string | null;
+  // each song's visible source line, while "How it was made" is open (App)
+  sourceOf?: (key: string) => string | null;
 }) {
   // drag-to-reorder: with a mouse the whole row is the drag surface, active
   // after 8px (a click still opens Spotify); on touch only the grip drags
@@ -201,6 +204,7 @@ export default function TrackList({
               traceKey={trackId(t)}
               onTrace={onTrace ? (on) => onTrace(on ? trackId(t) : null) : undefined}
               provenance={provenanceOf?.(trackId(t), t.artist) ?? null}
+              source={sourceOf?.(trackId(t)) ?? null}
             />
           ))}
         </ul>

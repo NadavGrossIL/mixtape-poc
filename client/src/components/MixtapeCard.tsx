@@ -31,11 +31,11 @@ export default function MixtapeCard({
   onSwap,
   arrived = true,
   announce = () => {},
-  take = 1,
   refined = null,
   traced,
   onTrace,
   provenanceOf,
+  sourceOf,
   chatter = null,
 }: {
   // a running refine's joke line, as a margin note at the card's foot (a
@@ -60,16 +60,19 @@ export default function MixtapeCard({
   arrived?: boolean;
   // App's polite live region: a jam card says which song the room is on
   announce?: (line: string) => void;
-  // the take on the card and the refine notes behind it (App's takes,
-  // refineRun.ts; 2026-11-29 spec §F): the eyebrow stamps "TAKE 2", the
-  // prompt line adds "refined: …". Display only — nothing is added to the
-  // card object, which a refine sends back to the model.
-  take?: number;
+  // the refine notes behind the take on the card (App's takes, refineRun.ts;
+  // 2026-11-29 spec §F): the prompt line adds "refined: …". Display only —
+  // nothing is added to the card object, which a refine sends back to the
+  // model. No "TAKE 2" stamp (2026-11-30, inspector plan item 7): the take
+  // tab and the refine's outcome line already say it.
   refined?: string | null;
   // the run panel's linked hover and each row's provenance (TrackList)
   traced?: readonly string[];
   onTrace?: (key: string | null) => void;
   provenanceOf?: (key: string, artist: string) => string | null;
+  // each row's visible source line, only while "How it was made" is open
+  // (App, plainRun.ts songOrigin); absent, the rows show none
+  sourceOf?: (key: string) => string | null;
 }) {
   const accentInk = accentInkFor(card);
   const titleRef = useRef<HTMLHeadingElement | null>(null);
@@ -148,22 +151,19 @@ export default function MixtapeCard({
               keep screen on
             </button>
           )}
-          {/* the right-hand stamp: the cut date, or the take once there is
-              more than one (2026-11-29: "CUT 29 NOV 26 · TAKE 2" wrapped the
-              eyebrow onto a second line at the desk card's width; both are
-              today, and the take is the one that tells versions apart) */}
+          {/* the right-hand stamp: the cut date, on every take (2026-11-30:
+              a "TAKE 2" here said the take a third time, after its tab and
+              the refine's outcome line) */}
           {!jam && (
             <span>
-              {take > 1
-                ? `TAKE ${take}`
-                : "CUT " +
-                  new Date()
-                    .toLocaleDateString("en-GB", {
-                      day: "2-digit",
-                      month: "short",
-                      year: "2-digit",
-                    })
-                    .toUpperCase()}
+              {"CUT " +
+                new Date()
+                  .toLocaleDateString("en-GB", {
+                    day: "2-digit",
+                    month: "short",
+                    year: "2-digit",
+                  })
+                  .toUpperCase()}
             </span>
           )}
         </div>
@@ -250,6 +250,7 @@ export default function MixtapeCard({
           traced={traced}
           onTrace={onTrace}
           provenanceOf={provenanceOf}
+          sourceOf={sourceOf}
         />
 
         {chatter && <StudioChatter pool={chatter} variant="margin" />}

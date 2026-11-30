@@ -1,9 +1,9 @@
 // The run as a list of steps (2026-11-29, the owner on the open "How it was
 // made": "really not clear"). The three-lane chart, its legend and the
 // separate search table are replaced by one list: one row per thing the
-// curator did, in order, each a plain sentence with its real duration and a
-// bar on one shared time axis. The sentence is the label, so nothing needs a
-// legend; two bar tones only (thinking, Spotify), named once in the footer.
+// curator did, in order, each a plain sentence. The sentence is the label,
+// so nothing needs a legend. (Its durations and the bars on one time axis
+// left the visitor's view on 2026-11-30; `ms` stays for the halt's time.)
 //
 //   a model call         a thinking row, its words from what it DID: chose
 //                        what to look up, chose the songs, or thought it over
@@ -17,6 +17,12 @@
 // No hostile input prints "NaN", "undefined", "null" or "Infinity", and no
 // row says "call N", "round", "queued", "summed" or "asked":
 // server/test/runSteps.test.ts feeds it some.
+//
+// The visitor sees fewer rows than this makes (2026-11-30, inspector plan
+// item 4): visitorSteps() drops the "quiet" thinking rows that carry no
+// outcome ("Read your prompt and chose what to look up"), and the list
+// shows no times — the owner's /runs page keeps those. runSteps itself stays
+// the full record: the refine head (RefinePanel) reads its running row.
 
 import { failureTitle } from "./messages.ts";
 import {
@@ -24,7 +30,6 @@ import {
   type LoggedSearch,
   type RunLog,
   callsOf,
-  domainFor,
   endOf,
   fin,
   mentions,
@@ -49,9 +54,6 @@ export interface StepQuery {
   strangers: { index: number; artist: string; rank: number | null; of: number | null }[];
   pending: boolean; // still waiting on Spotify
   answered: boolean; // Spotify answered (live: before the songs are known)
-  // answered from the server's cache: a small "reused" chip on the row, not
-  // an italic line (panel round 5: the line repeated on five rows)
-  reused?: boolean;
 }
 
 export interface Step {
@@ -67,14 +69,14 @@ export interface Step {
   // what came of it, on its own italic line under the sentence (2026-11-30,
   // panel round 4: never ", already looked up" in the sentence itself)
   note?: string | null;
-  reused?: boolean; // the check answered from the cache: the "reused" chip
+  // a thinking row with no outcome of its own ("Read the results and chose
+  // what else to look up", "Thought it over"): the visitor's list leaves it
+  // out unless it is what is happening now (visitorSteps)
+  quiet?: boolean;
 }
 
 export interface StepList {
   steps: Step[];
-  domain: number; // the shared axis, ms
-  thinkingMs: number;
-  spotifyMs: number;
   totalMs: number;
   live: boolean;
 }
@@ -160,8 +162,7 @@ function queryOf(log: RunLog, s: LoggedSearch, running: boolean): StepQuery {
     const of = fin(hit?.of);
     return [{ index, artist, rank: rank !== null && rank >= 1 ? rank : null, of: of !== null && of >= 1 ? of : null }];
   });
-  const reused = answered && s.cached === true;
-  return { id: s.id, query: q, note, songs, strangers, pending: running && s.doneAt === null && !s.outcome, answered, reused };
+  return { id: s.id, query: q, note, songs, strangers, pending: running && s.doneAt === null && !s.outcome, answered };
 }
 
 // The steps of one run, on its own timeline. `now`: the run's clock
@@ -170,7 +171,7 @@ function queryOf(log: RunLog, s: LoggedSearch, running: boolean): StepQuery {
 // down one at a time, so the check row says what it did without a count the
 // sleeve hasn't shown yet.
 export function runSteps(log: RunLog | null | undefined, now?: number, opts: { paced?: boolean } = {}): StepList {
-  const empty: StepList = { steps: [], domain: 1000, thinkingMs: 0, spotifyMs: 0, totalMs: 0, live: false };
+  const empty: StepList = { steps: [], totalMs: 0, live: false };
   if (!log || typeof log !== "object") return empty;
   const live = log.status === "running";
   const searches = arr<LoggedSearch>(log.searches)
@@ -272,7 +273,10 @@ export function runSteps(log: RunLog | null | undefined, now?: number, opts: { p
       }).length;
       if (bare) note = `Picked ${plural(bare, "song", "songs")} without a new search`;
     }
-    step({ key: `think-${c.n}`, tone: "think", sentence, start: c.at, endAt: cEnd, running, queries: [], writes: isWriter ? wrote : [], note });
+    // no outcome of its own: it only read and chose what to look up, or
+    // thought it over (a failed call's retry and any call that wrote stay)
+    const quiet = !isWriter && !mine.length && c.failed !== true && !note;
+    step({ key: `think-${c.n}`, tone: "think", sentence, start: c.at, endAt: cEnd, running, queries: [], writes: isWriter ? wrote : [], note, quiet });
     pushBatch(i);
   });
 
@@ -295,11 +299,7 @@ export function runSteps(log: RunLog | null | undefined, now?: number, opts: { p
     if (running || !n || opts.paced) sentence = running ? "Checking the songs on Spotify…" : "Checked the songs on Spotify";
     else if (all) sentence = "Checked every song on Spotify";
     else sentence = `Checked ${plural(n, kind === "make" ? "song" : "new song", kind === "make" ? "songs" : "new songs")} on Spotify`;
-    // answered at once from what was already looked up: no duration to show
-    // (stepDuration prints none), so the sentence says why
-    // (one check with no start mark has no span to judge, so it says nothing)
-    const reused = !running && n > 0 && (checkAt !== null || n > 1) && lastAt - startAt < 1;
-    step({ key: "check", tone: "spotify", sentence, start: startAt, endAt: running ? end : lastAt, running, queries: [], writes: [], reused });
+    step({ key: "check", tone: "spotify", sentence, start: startAt, endAt: running ? end : lastAt, running, queries: [], writes: [] });
   }
 
   // in the order things began; numbered after
@@ -310,15 +310,50 @@ export function runSteps(log: RunLog | null | undefined, now?: number, opts: { p
   const halt = haltSentence(safe, end);
   if (halt) steps.push({ key: "end", n: null, tone: null, sentence: halt, start: end, ms: 0, running: false, queries: [], writes: [] });
 
-  const sum = (tone: StepTone) => steps.filter((s) => s.tone === tone).reduce((t, s) => t + s.ms, 0);
-  return {
-    steps,
-    domain: domainFor(end, !live),
-    thinkingMs: sum("think"),
-    spotifyMs: sum("spotify"),
-    totalMs: end,
-    live,
-  };
+  return { steps, totalMs: end, live };
+}
+
+// The visitor's list (2026-11-30, inspector plan item 4): what a checker
+// reads, and nothing else. The quiet thinking rows go; the searches (with
+// their songs and "not used"), the rows that wrote songs, the check and the
+// halt stay, renumbered with no gaps. While the run goes, exactly one row is
+// running, so the open list never sits silent: the latest running row, kept
+// even when it is a quiet one ("Reading the results…"), or — in the gap
+// between one step ending and the next starting — a row saying what is
+// happening now (`nowLine`, the wait's own line).
+export function visitorSteps(list: StepList, nowLine?: string | null): Step[] {
+  const all = Array.isArray(list?.steps) ? list.steps : [];
+  const rows = all.filter((s) => s.n !== null);
+  const halt = all.filter((s) => s.n === null);
+  let current: Step | undefined;
+  if (list?.live) current = [...rows].reverse().find((s) => s.running);
+  const shown = rows
+    .filter((s) => !s.quiet || s === current)
+    .map((s) => ({ ...s, running: list?.live === true && s === current }));
+  if (list?.live && !current) {
+    const words = text(nowLine);
+    const sentence = words ? (/[….!?]$/.test(words) ? words : `${words}…`) : "Working on it…";
+    const at = Math.max(0, fin(list.totalMs) ?? 0);
+    shown.push({ key: "now", n: null, tone: "think", sentence, start: at, ms: 0, running: true, queries: [], writes: [] });
+  }
+  shown.forEach((s, i) => (s.n = i + 1));
+  return [...shown, ...halt];
+}
+
+// The one sentence about the liner notes, true as far as the card check in
+// server/curator.ts goes (noteGroundingReason, wired into a NEW mixtape's
+// run only — curator-lc.ts generateCard). That check compares the years,
+// lengths and album positions (opens / closes the album) a note states with
+// the Spotify search result the AI cited for that song (and "title track"),
+// and sends the card back on a mismatch, at most twice: a third mismatch
+// ships, which is why the words say "checked", never "correct". A refine or
+// a replace gets no such check, so its take says so. null while the take
+// runs or when it didn't finish.
+export function notesLine(log: Pick<RunLog, "kind" | "status"> | null | undefined): string | null {
+  if (!log || log.status !== "done") return null;
+  if (log.kind === "make") return "Notes are written by the AI. Years, lengths and album positions in them are checked against the Spotify result it cited for that song.";
+  if (log.kind === "refine" || log.kind === "replace") return "Notes are written by the AI. This take's new notes are not checked against Spotify.";
+  return null;
 }
 
 // a tie on start: the seed, then a call, then what it asked for, then the check
@@ -429,13 +464,4 @@ export function songCredits(
     return `${one ? "" : `${position(x.index)}: `}${x.artist}${place}`;
   });
   return { word: one ? "song" : "songs", nums, aside: asides.length ? asides.join("; ") : null, asides };
-}
-
-// the footer: "Thinking 6.6s · Waiting on Spotify 1.2s · 8.4s in all"
-export function stepTotals(list: StepList): { thinking: string; spotify: string; total: string } {
-  return {
-    thinking: stepDuration(list.thinkingMs),
-    spotify: stepDuration(list.spotifyMs),
-    total: stepDuration(list.totalMs),
-  };
 }

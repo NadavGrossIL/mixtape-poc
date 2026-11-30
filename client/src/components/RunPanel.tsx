@@ -4,7 +4,7 @@ import { HoodRegion, HoodToggle } from "./UnderTheHood";
 import StepList from "./StepList";
 import { type ChatterPool } from "./StudioChatter";
 import { type Highlight, type RunLog, songName, songNumber } from "../runLog";
-import { runSteps, stepDuration, takeLine } from "../runSteps";
+import { runSteps, takeLine, visitorSteps } from "../runSteps";
 import { takeSummary } from "../plainRun";
 
 // The run panel (2026-11-29, design spec §A): the right column is the run,
@@ -31,14 +31,14 @@ import { takeSummary } from "../plainRun";
 // doesn't really care about all of the stats — put them in an 'under the
 // hood' feature that opens if needed." Level 2, behind one labelled control
 // whose open/closed choice the browser remembers (underTheHood.ts, held in
-// App), is the step list (StepList.tsx, runSteps.ts): what the curator did,
-// step by step, with each step's time on one shared axis — and, with two or
-// more takes, one row per take in words, the tab that picks whose steps
-// show. Level 3 is the owner's /runs page, linked at the region's foot.
+// App), is the step list (StepList.tsx, runSteps.ts): what the curator did
+// that a checker would read, step by step, without times (2026-11-30) — and,
+// with two or more takes, the tab that picks whose steps show. Level 3 is
+// the owner's /runs page (the times, the cost), linked at the region's foot.
 //
-// No elapsed clock on the closed wait (2026-11-29, the owner): the live line
-// already shows it is working. The open sheet's head carries it, a counter
-// window alone (no title); after the run, the summary line and the totals.
+// No elapsed clock on the wait, open or closed (2026-11-29, the owner): the
+// live line already shows it is working; after the run, the summary line is
+// the one total.
 //
 // Below 1120px (a phone): live and halted show none of it (GeneratingProgress
 // keeps the phone's log lines); the record has the same control and the same
@@ -187,10 +187,12 @@ export default function RunPanel(props: RunPanelProps) {
         onHighlight={onHighlight}
         position={position}
         linked={linked}
+        nowLine={mode === "live" ? liveLine : null}
       />
     );
-  // "6 steps", plain text beside the control (the design brief allows it)
-  const stepCount = log ? runSteps(log).steps.filter((x) => x.n !== null).length : 0;
+  // "6 steps", plain text beside the control (the design brief allows it):
+  // the rows the open list shows, so the count and the list agree
+  const stepCount = log ? visitorSteps(runSteps(log)).filter((x) => x.n !== null).length : 0;
 
   // level 2's one control: on a laptop the sheet's full-width strip (the
   // foot of a folded sheet, under the head of an open one; the closed wait's
@@ -288,9 +290,10 @@ export default function RunPanel(props: RunPanelProps) {
         {/* the kept work's detail, never opened for the visitor: the Notice
             says what happened, this offers what it got through */}
         <div className="sheet sheet--halted">
+          {/* no time beside the title (2026-11-30): the halt row inside says
+              when it stopped */}
           <div className="sheet-head">
             <h3 className="sheet-title">What it got through</h3>
-            {log && <span className="sheet-total">{stepDuration(log.totalMs ?? 0)}</span>}
           </div>
           {toggle("halted")}
           {region(steps())}

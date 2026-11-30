@@ -61,8 +61,8 @@ test("a song with no hits reads “Picked without a search”, and every reader 
     log.writes
   );
   assert.deepStrictEqual(log.sources![0], { index: 0, source: "search", from: [2], hits: [{ id: 2, rank: 1, of: 10 }] });
-  assert.strictEqual(songOrigin([log], "b", { resolved: true }), "Picked without a search.");
-  assert.strictEqual(songOrigin([log], "a", { resolved: true }), "Spotify's top result for “The xx”.");
+  assert.strictEqual(songOrigin([log], "b", { resolved: true }), "Picked without a search");
+  assert.strictEqual(songOrigin([log], "a", { resolved: true }), "From “The xx” · Spotify's top result");
   // the step list: "Tycho" credits nothing ("not used"), "The xx" credits song 0 with no note
   const qs = runSteps(log).steps.flatMap((s) => s.queries);
   const tycho = qs.find((q) => q.id === 1)!;

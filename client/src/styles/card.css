@@ -621,6 +621,24 @@
   pointer-events: none;
 }
 
+/* where the song came from (TrackRow, 2026-11-30 inspector plan item 1):
+   under the note while "How it was made" is open, no hover needed. 13px and
+   --sample-dim (5.79:1 on --paper, ≥5:1 on a traced row's wash) so it reads
+   on a shared laptop screen; the card's sans, not the note's italic serif,
+   since it is the record's voice, not the curator's. It wraps rather than
+   cut the query short. Clicks fall through to the song link, as the note's do. */
+.track-source {
+  margin-top: 3px;
+  font-size: var(--fs-sm);
+  line-height: 18px;
+  color: var(--sample-dim);
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+.track-source-part {
+  white-space: nowrap;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .track-incoming {
     animation: lnfade 0.45s ease;

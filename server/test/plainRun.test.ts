@@ -133,29 +133,39 @@ const madeWith = (sources: unknown, checks: RunLogEvent[] = []) => {
   return runLogReducer(run, { type: "keys", keys: ["k0", "k1"] });
 };
 
-test("a hovered song says where it came from in one plain line", () => {
+test("an open card row says where its song came from in one short line", () => {
   const run = madeWith([
     { index: 0, source: "search", from: [1], hits: [{ id: 1, rank: 6, of: 10 }] },
     { index: 1, source: "no-ref", from: [] },
   ]);
-  assert.strictEqual(songOrigin([run], "k0", { resolved: true }), "Spotify's 6th result for “pink moon era folk”.");
-  assert.strictEqual(songOrigin([run], "k1", { resolved: true }), "Picked without a search.");
-  // an unverified song says so, and is "picked", never "found"
-  assert.strictEqual(
-    songOrigin([run], "k0", { resolved: false }),
-    "Couldn't confirm this exact song on Spotify. The agent picked it after searching “pink moon era folk”." // no rank on an unconfirmed song
-  );
-  // no record at all: only what the card itself knows
-  assert.strictEqual(songOrigin([], "k0", { resolved: false }), "Couldn't confirm this exact song on Spotify.");
+  assert.strictEqual(songOrigin([run], "k0", { resolved: true }), "From “pink moon era folk” · Spotify's 6th result");
+  assert.strictEqual(songOrigin([run], "k1", { resolved: true }), "Picked without a search");
+  // an unverified song is "picked", never "found", and has no rank; the
+  // row's own "not on Spotify" tag says the rest, so the line doesn't
+  assert.strictEqual(songOrigin([run], "k0", { resolved: false }), "Picked after searching “pink moon era folk”");
+  // no record at all: nothing to add to the row
+  assert.strictEqual(songOrigin([], "k0", { resolved: false }), null);
+  // the result it cited didn't match: said plainly, with or without Spotify's own find
+  const odd = madeWith([{ index: 0, source: "unmatched", from: [1] }, { index: 1, source: "earlier", from: [] }]);
+  assert.strictEqual(songOrigin([odd], "k0", { resolved: true }), "Spotify found it; the search result it cited didn't match");
+  assert.strictEqual(songOrigin([odd], "k0", { resolved: false }), "The search result it cited didn't match");
+  assert.strictEqual(songOrigin([odd], "k1", { resolved: true }), "From results it had already looked up");
+  assert.strictEqual(songOrigin([odd], "k1", { resolved: false }), "Picked from results it had already looked up");
   assert.strictEqual(songOrigin([], "k0", { resolved: true }), null);
-  // an older take's song, with several takes, says which take
+  // an older take's song keeps its credit, with no "Kept from take 1": the
+  // NEW tags and the take's change line say which songs are not kept
   assert.strictEqual(
     songOrigin([run], "k0", { resolved: true }, { numbered: true, currentTake: 2 }),
-    "Kept from take 1 · Spotify's 6th result for “pink moon era folk”."
+    "From “pink moon era folk” · Spotify's 6th result"
+  );
+  // a take newer than the card's (after an undo) still says which
+  assert.strictEqual(
+    songOrigin([{ ...run, take: 3 }], "k0", { resolved: true }, { numbered: true, currentTake: 2 }),
+    "Take 3 · From “pink moon era folk” · Spotify's 6th result"
   );
 });
 
-test("a hovered song's line survives hostile sources and logs", () => {
+test("a row's source line survives hostile sources and logs", () => {
   const bad = [
     madeWith([{ index: 0, source: "search", from: [1], hits: [{ id: 1, rank: NaN, of: 10 }] }]),
     madeWith([{ index: 0, source: "search", from: "1" }]),
@@ -178,12 +188,9 @@ test("a result's place in words: top, then 2nd, 3rd, 4th, and the teens", () => 
   const cases: [number, string][] = [[1, "top"], [2, "2nd"], [3, "3rd"], [4, "4th"], [11, "11th"], [12, "12th"], [13, "13th"], [21, "21st"], [22, "22nd"], [23, "23rd"], [111, "111th"]];
   for (const [n, w] of cases) assert.strictEqual(ordinal(n), w);
   const run = madeWith([{ index: 0, source: "search", from: [1], hits: [{ id: 1, rank: 1, of: 10 }] }, { index: 1, source: "no-ref", from: [] }]);
-  assert.strictEqual(songOrigin([run], "k0", { resolved: true }), "Spotify's top result for “pink moon era folk”.");
+  assert.strictEqual(songOrigin([run], "k0", { resolved: true }), "From “pink moon era folk” · Spotify's top result");
   // an unverified song from that result is "picked", never "found" or a bare claim
-  assert.strictEqual(
-    songOrigin([run], "k0", { resolved: false }),
-    "Couldn't confirm this exact song on Spotify. The agent picked it after searching “pink moon era folk”."
-  );
+  assert.strictEqual(songOrigin([run], "k0", { resolved: false }), "Picked after searching “pink moon era folk”");
 });
 
 test("the sheet's summary for a take says what that take did", () => {
@@ -204,6 +211,8 @@ test("a refine accounts for every song: kept ones keep their credit, new unsearc
     trackKeys: ["a", "b"], sources: [{ index: 0, source: "search" as const, from: [1], hits: [{ id: 1, rank: 2, of: 10 }] }, { index: 1, source: "search" as const, from: [1] }] };
   const refine = { ...newRunLog("refine", 2, "slower"), status: "done" as const, changed: [1],
     writes: [{ index: 1, artist: "Grouper", title: "Heavy Water", at: 10 }], trackKeys: ["a", "c"], sources: [{ index: 1, source: "earlier" as const, from: [] }] };
-  assert.strictEqual(songOrigin([make, refine], "a", { resolved: true }, { numbered: true, currentTake: 2 }), "Kept from take 1 · Spotify's 2nd result for “Nick Drake”.");
-  assert.strictEqual(songOrigin([make, refine], "c", { resolved: true }, { numbered: true, currentTake: 2 }), "Picked without a new search.");
+  assert.strictEqual(songOrigin([make, refine], "a", { resolved: true }, { numbered: true, currentTake: 2 }), "From “Nick Drake” · Spotify's 2nd result");
+  assert.strictEqual(songOrigin([make, refine], "c", { resolved: true }, { numbered: true, currentTake: 2 }), "Picked without a new search");
+  // the take on the card itself names no take
+  assert.strictEqual(songOrigin([make], "a", { resolved: true }, { numbered: true, currentTake: 1 }), "From “Nick Drake” · Spotify's 2nd result");
 });

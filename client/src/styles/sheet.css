@@ -64,12 +64,6 @@
     line-height: 26px;
     color: var(--sheet-ink);
   }
-  .sheet-total {
-    font-family: "Space Mono", monospace;
-    font-variant-numeric: tabular-nums;
-    font-size: var(--fs-base);
-    color: var(--sheet-ink);
-  }
   /* the record's head is the take's line: two lines tall, bottom-aligned,
      so an origin, a running refine or its outcome takes its place and
      nothing moves */
@@ -252,13 +246,15 @@
     color: var(--sheet-dim);
   }
   /* no DOM move: the row becomes the grid and its line dissolves into it,
-     so each duration sits at the end of its own bar's lane */
+     the number in its own column, the sentence and the queries in the
+     other. No time column since 2026-11-30: the sentence takes the width */
   .sheet .step {
     display: grid;
-    grid-template-columns: 24px minmax(0, 1fr) 48px;
+    grid-template-columns: 24px minmax(0, 1fr);
     column-gap: 8px;
-    padding: 9px 0; /* item 10: tighter, so a typical run's steps fit at 1440x900 */
+    padding: 12px 0;
     border-top: 1px solid var(--sheet-rule);
+    border-bottom: 0;
   }
   .sheet .step:first-child {
     border-top: 0;
@@ -275,42 +271,15 @@
     color: var(--sheet-dim);
   }
   .sheet .step-text {
-    grid-area: 1 / 2 / 2 / 4;
+    grid-area: 1 / 2;
     font-size: 14px;
     font-weight: 500;
     line-height: 20px;
     color: var(--sheet-ink);
   }
-  .sheet .step-track {
-    grid-area: 2 / 2;
-    height: 10px;
-    margin: 6px 0 0;
-    border-bottom: 1px dotted var(--sheet-dim);
-  }
-  .sheet .step-ms {
-    grid-area: 2 / 3;
-    align-self: end;
-    font-size: 14px;
-    line-height: 16px;
-    color: var(--sheet-ink);
-  }
-  .sheet .step-bar {
-    height: 10px;
-    border-radius: 2px 2px 0 0;
-    background: var(--bar-think);
-  }
-  /* Spotify: a hatch, so the two tones differ by more than colour */
-  .sheet .step--spotify .step-bar {
-    background: repeating-linear-gradient(
-      135deg,
-      var(--bar-spotify) 0 2.5px,
-      color-mix(in srgb, var(--bar-spotify) 25%, var(--sheet)) 2.5px 5px
-    );
-    box-shadow: inset 0 0 0 1px var(--bar-spotify);
-  }
   .sheet .step-qs {
-    grid-area: 3 / 2 / 4 / 4;
-    margin: 8px 0 0;
+    grid-area: 2 / 2;
+    margin: 6px 0 0;
   }
   .sheet .step-end {
     padding: 12px 0 0 32px;
@@ -386,33 +355,14 @@
     color: var(--sheet-ink);
   }
 
-  /* the totals table: figures on the durations' 48px column */
-  .sheet .steps-foot {
-    margin: 0 0 4px;
-    padding: 4px 0 10px;
-    border-bottom: 1px solid var(--sheet-rule);
-    color: var(--sheet-ink);
-    font-size: 15px;
-  }
-  .sheet .steps-tot dd {
-    width: 48px;
-    text-align: right;
-    font-size: 14px;
-    color: var(--sheet-ink);
-  }
-  .sheet .steps-swatch {
-    background: var(--bar-think);
-  }
-  .sheet .steps-swatch--spotify {
-    background: repeating-linear-gradient(
-      135deg,
-      var(--bar-spotify) 0 2.5px,
-      color-mix(in srgb, var(--bar-spotify) 25%, var(--sheet)) 2.5px 5px
-    );
-    box-shadow: inset 0 0 0 1px var(--bar-spotify);
+  .sheet .steps-notes {
+    margin: 4px 0 0 32px;
+    padding-top: 12px;
+    border-top: 1px solid var(--sheet-rule);
+    color: var(--sheet-dim);
   }
 
-  /* level 3, the owner's: a plain link under the totals */
+  /* level 3, the owner's: a plain link under the list */
   .sheet .run-all {
     margin: 12px 0 0;
     text-align: left;
@@ -511,14 +461,6 @@
   }
 }
 
-/* the totals as the step list's key, at its top (item 10): a phone too */
-.steps-key {
-  margin: 0 0 8px;
-  padding: 0 0 10px;
-  border-top: 0;
-  border-bottom: 1px solid var(--trace-grid);
-}
-
 /* item 15 (panel round 4): a phone's opened steps sit on the same kraft
    paper as the laptop's sheet, in its inks — not cream on clay */
 @media (max-width: 1119.98px) {
@@ -536,9 +478,6 @@
   .sheet--record > .hood .step-text,
   .sheet--record > .hood .step-q,
   .sheet--record > .hood .step-n,
-  .sheet--record > .hood .step-ms,
-  .sheet--record > .hood .steps-tot,
-  .sheet--record > .hood .steps-tot dd,
   .sheet--record > .hood .run-all a {
     color: var(--sheet-ink);
   }
@@ -552,16 +491,15 @@
     border-top: 0;
   }
   .sheet--record > .hood .hood-inner .step-q-note,
+  .sheet--record > .hood .hood-inner .steps-notes,
   .sheet--record > .hood .hood-inner .steps-none {
     color: var(--sheet-dim);
   }
   .sheet--record > .hood .hood-inner .has-lit .step-q:not(.is-lit) :is(.step-q-text, .step-q-songs, .step-q-note) {
     color: var(--sheet-dim);
   }
-  .sheet--record > .hood .step {
-    border-color: var(--sheet-rule);
-  }
-  .sheet--record > .hood .steps-key {
+  .sheet--record > .hood .step,
+  .sheet--record > .hood .steps-notes {
     border-color: var(--sheet-rule);
   }
   .sheet--record > .hood .step-chip {
@@ -576,11 +514,5 @@
     background: var(--card-ink, var(--sheet-ink));
     border-color: var(--card-ink, var(--sheet-ink));
     color: var(--paper);
-  }
-  .sheet--record > .hood .steps-swatch--think {
-    background: var(--bar-think);
-  }
-  .sheet--record > .hood .steps-swatch--spotify {
-    background: repeating-linear-gradient(135deg, var(--bar-spotify) 0 2.5px, color-mix(in srgb, var(--bar-spotify) 25%, var(--sheet)) 2.5px 5px);
   }
 }

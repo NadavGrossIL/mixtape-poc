@@ -11,7 +11,8 @@
 //   lookedUp     the wait's "Searched Spotify for": the queries, nothing else
 //   madeLine     the card's one summary line ("Made in 23s from 8 Spotify
 //                searches.") — never "all 8 found", which the card prints
-//   songOrigin   a hovered song's one line ("Spotify's 6th result for …")
+//   songOrigin   a song's source line under its row, section open
+//                ("From “pink moon era folk” · Spotify's 6th result")
 //
 // Pure: no React, no DOM, no clock. Hostile input (a stored log, an older
 // server) can never print "NaN", "undefined", "null" or "Infinity":
@@ -130,13 +131,8 @@ export function madeLine(log: RunLog | null | undefined, opts: { numbered: boole
   const head = opts.numbered && take !== null && Number.isInteger(take) && take >= 1 ? `Take ${take} made` : "Made";
   const time = plainDuration(log.totalMs);
   const n = spotifySearches(log);
-  // the reused ones counted, when any (panel round 5): the step list marks
-  // each with its chip, and the line agrees with them
-  const reused = Array.isArray(log.searches) ? log.searches.filter((s) => s && s.cached === true && s.doneAt !== null).length : 0;
-  const from =
-    n === 0
-      ? " with no Spotify searches"
-      : ` from ${plural(n, "Spotify search", "Spotify searches")}${reused > 0 && reused <= n ? ` (${reused} reused)` : ""}`;
+  // no "(2 reused)" here (2026-11-30): a cache detail, kept on the Runs page
+  const from = n === 0 ? " with no Spotify searches" : ` from ${plural(n, "Spotify search", "Spotify searches")}`;
   return `${head}${time ? ` in ${time}` : ""}${from}.`;
 }
 
@@ -159,10 +155,15 @@ export function takeSummary(log: RunLog | null | undefined, opts: { undone?: boo
   return line;
 }
 
-// Where the song keyed `key` came from, in one plain line for the card's
-// hover (it shows in the summary line's place, so it is short). `track` is
-// the card's own row: its `resolved` is the truth about Spotify. `numbered`:
-// several takes, so a song from an older take says which.
+// Where the song keyed `key` came from, in one short line under its row on
+// the card while "How it was made" is open (2026-11-30, the inspector plan
+// item 1: the answer on the item itself, no hover). Query first, then the
+// rank: `From “Calexico” · Spotify's 2nd result`. Never "confirmed on
+// Spotify": the card's "All 8 on Spotify" says it once, and an unconfirmed
+// row carries its own "not on Spotify" tag, so the line only says what was
+// searched ("picked", never "found", and no rank). `track` is the card's own
+// row: its `resolved` is the truth about Spotify. `numbered`: several takes,
+// so a song from another take says which. null: nothing worth a line.
 export function songOrigin(
   logs: RunLog[] | null | undefined,
   key: string,
@@ -170,47 +171,41 @@ export function songOrigin(
   opts: { numbered: boolean; currentTake?: number } = { numbered: false }
 ): string | null {
   if (!track) return null;
-  // "not on Spotify": the card's tag says the same words
-  // panel round 4: "Not on Spotify" beside "Spotify's 3rd result" read as a
-  // contradiction — say what failed, and no rank on an unconfirmed song
-  const unverified = track.resolved === false ? "Couldn't confirm this exact song on Spotify." : null;
+  const unverified = track.resolved === false;
   const w = Array.isArray(logs) ? writerOf(logs, key) : null;
   const src = w && Array.isArray(w.log.sources) ? (w.log.sources.find((s) => s?.index === w.index) ?? null) : null;
+  if (!w || !src) return null;
   let origin: string | null = null;
-  if (w && src) {
-    if (src.source === "search") {
-      const ids = (Array.isArray(src.from) ? [...src.from] : []).sort((a, b) => a - b);
-      const first = searchesOf(w.log).find((s) => s.id === ids[0]);
-      const q = text(first?.query);
-      const hit = first && Array.isArray(src.hits) ? src.hits.find((h) => h?.id === first.id) : undefined;
-      const rank = fin(hit?.rank);
-      // a song Spotify then couldn't confirm was picked from those results,
-      // never found (2026-11-29: the old wording implied a link)
-      const lead = unverified ? "Picked from " : "";
-      if (q && unverified) origin = `The agent picked it after searching ${quote(q)}`;
-      else if (q && rank !== null && rank >= 1 && Number.isInteger(rank)) origin = `${lead}Spotify's ${ordinal(rank)} result for ${quote(q)}`;
-      else if (q) origin = `${unverified ? "Picked from" : "Found in"} the results for ${quote(q)}`;
-    } else if (w.log.kind !== "make" && (src.source === "earlier" || src.source === "no-ref")) {
-      // a refine's new song with no search of its own (panel round 4): the
-      // same words as its step's note
-      origin = "Picked without a new search";
-    } else if (src.source === "earlier") {
-      const where = w.log.kind === "make" ? "results it had already looked up" : "results from an earlier take";
-      origin = `${unverified ? "Picked from" : "Found in"} ${where}`;
-    } else if (src.source === "no-ref") {
-      origin = "Picked without a search";
-    } else if (src.source === "unmatched") {
-      origin =
-        track.resolved === false
-          ? "The search result it quoted didn't match"
-          : "The search result it quoted didn't match — Spotify found the song on its own";
-    }
-    const take = fin(w.log.take);
-    // a song an earlier take put there and this one kept (panel round 4)
-    if (origin && opts.numbered && take !== null && opts.currentTake !== undefined && take < opts.currentTake)
-      origin = `Kept from take ${take} · ${origin}`;
-    else if (origin && opts.numbered && take !== null && take !== opts.currentTake) origin = `Take ${take} · ${origin}`;
+  if (src.source === "search") {
+    const ids = (Array.isArray(src.from) ? [...src.from] : []).sort((a, b) => a - b);
+    const first = searchesOf(w.log).find((s) => s.id === ids[0]);
+    const q = text(first?.query);
+    const hit = first && Array.isArray(src.hits) ? src.hits.find((h) => h?.id === first.id) : undefined;
+    const rank = fin(hit?.rank);
+    // a song Spotify then couldn't confirm was picked from those results,
+    // never found (2026-11-29: the old wording implied a link)
+    if (q && unverified) origin = `Picked after searching ${quote(q)}`;
+    else if (q && rank !== null && rank >= 1 && Number.isInteger(rank)) origin = `From ${quote(q)} · Spotify's ${ordinal(rank)} result`;
+    else if (q) origin = `From the results for ${quote(q)}`;
+  } else if (w.log.kind !== "make" && (src.source === "earlier" || src.source === "no-ref")) {
+    // a refine's new song with no search of its own (panel round 4): the
+    // same words as its step's note
+    origin = "Picked without a new search";
+  } else if (src.source === "earlier") {
+    const where = w.log.kind === "make" ? "results it had already looked up" : "results from an earlier take";
+    origin = `${unverified ? "Picked from" : "From"} ${where}`;
+  } else if (src.source === "no-ref") {
+    origin = "Picked without a search";
+  } else if (src.source === "unmatched") {
+    origin = unverified ? "The search result it cited didn't match" : "Spotify found it; the search result it cited didn't match";
   }
-  if (unverified) return origin ? `${unverified} ${origin}.` : unverified;
-  return origin ? `${origin}.` : null;
+  if (!origin) return null;
+  const take = fin(w.log.take);
+  // a song an earlier take put there and this one kept keeps its credit
+  // with no "Kept from take 1" (2026-11-30): the NEW tags and "Take 2 —
+  // changed 02, 04 and 06" already say which songs are not kept, and the
+  // prefix wrapped five rows onto a second line. A take newer than the
+  // card's (a stored log after an undo) still says which.
+  if (opts.numbered && take !== null && opts.currentTake !== undefined && take > opts.currentTake) return `Take ${take} · ${origin}`;
+  return origin;
 }

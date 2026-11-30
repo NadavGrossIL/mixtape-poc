@@ -6,7 +6,7 @@
 import test from "node:test";
 import assert from "node:assert";
 import { type RunLog, type RunLogEvent, newRunLog, runLogReducer } from "../../client/src/runLog.ts";
-import { haltSentence, runSteps, songCredits, stepDuration, stepTotals, takeLine } from "../../client/src/runSteps.ts";
+import { haltSentence, notesLine, runSteps, songCredits, stepDuration, takeLine, visitorSteps } from "../../client/src/runSteps.ts";
 
 const A = (at: number) => ({ at, arrival: at + 100 });
 const play = (events: RunLogEvent[], kind: RunLog["kind"] = "make", ask = "rainy sunday folk") =>
@@ -14,12 +14,9 @@ const play = (events: RunLogEvent[], kind: RunLog["kind"] = "make", ask = "rainy
 const BAD = /NaN|undefined|null|Infinity|call \d|round|queued|summed|asked/;
 const words = (log: RunLog, now?: number) => {
   const l = runSteps(log, now);
-  const t = stepTotals(l);
   return [
-    ...l.steps.flatMap((s) => [s.sentence, stepDuration(s.ms), ...s.queries.flatMap((q) => [q.query, q.note ?? ""])]),
-    t.thinking,
-    t.spotify,
-    t.total,
+    ...[...l.steps, ...visitorSteps(l)].flatMap((s) => [s.sentence, stepDuration(s.ms), ...s.queries.flatMap((q) => [q.query, q.note ?? ""])]),
+    notesLine(log) ?? "",
   ];
 };
 const searched = (id: number, at: number, over: Record<string, unknown> = {}) =>
@@ -81,14 +78,10 @@ test("a typical run: thinking rows by what each call did, searches batched betwe
   const q = l.steps[1]!.queries;
   assert.deepStrictEqual(q.map((x) => x.songs), [[0], [1], []]);
   assert.deepStrictEqual(q.map((x) => x.note), [null, null, "not used"]);
-  // a reused answer is a chip, not a line (panel round 5)
-  assert.deepStrictEqual(q.map((x) => x.reused), [false, true, false]);
+  // "reused" left the visitor's view (2026-11-30): no field says it
+  assert.ok(q.every((x) => !("reused" in x)));
   // the writing step owns the songs, for a card-row hover
   assert.deepStrictEqual(l.steps[4]!.writes, [0, 1]);
-  // totals reconcile with the rows shown
-  const sum = (tone: string) => l.steps.filter((s) => s.tone === tone).reduce((t, s) => t + s.ms, 0);
-  assert.strictEqual(l.thinkingMs, sum("think"));
-  assert.strictEqual(l.spotifyMs, sum("spotify"));
   assert.strictEqual(l.totalMs, done.totalMs);
   // one unit everywhere: 38 ms is "0.1s", never "38 ms"
   assert.strictEqual(stepDuration(l.steps[5]!.ms), "0.1s");
@@ -106,7 +99,7 @@ test("zero searches: one call that writes says so, and no search row is made up"
   );
   const l = runSteps(log);
   assert.deepStrictEqual(l.steps.map((s) => s.sentence), ["Read your prompt, chose the 1 song and wrote the notes"]);
-  assert.strictEqual(l.spotifyMs, 0);
+  assert.ok(l.steps.every((s) => s.tone !== "spotify"));
 });
 
 test("a call that asked for nothing and wrote nothing thought it over", () => {
@@ -163,7 +156,7 @@ test("live: the row in progress is present tense and grows to now", () => {
   assert.ok(last.running);
   assert.strictEqual(last.ms, 900 - 210);
   assert.strictEqual(last.queries[1]!.pending, true);
-  assert.ok(l.live && l.domain >= 20000);
+  assert.ok(l.live);
   const first = runSteps(play([{ type: "round", n: 1, ...A(10) }]), 2000);
   assert.deepStrictEqual(first.steps.map((s) => s.sentence), ["Reading your prompt…"]);
   const writing = runSteps(
@@ -265,7 +258,6 @@ test("an older log with no model calls: searches and the check only, no thinking
   );
   const l = runSteps(log);
   assert.deepStrictEqual(l.steps.map((s) => s.tone), ["spotify", "spotify"]);
-  assert.strictEqual(l.thinkingMs, 0);
 });
 
 test("hostile logs never print NaN, undefined, null or Infinity", () => {
@@ -318,7 +310,7 @@ test("a check answered at once from what was already looked up says so, with no 
   const check = runSteps(finish(log, [], "done", 820)).steps.find((s) => s.key === "check")!;
   // panel round 4: the sentence stays plain; what happened is its own line
   assert.strictEqual(check.sentence, "Checked every song on Spotify");
-  assert.strictEqual(check.reused, true);
+  assert.ok(!("reused" in check));
   assert.strictEqual(stepDuration(check.ms), "");
   // a check that took time says nothing extra
   const typ = runSteps(finish(typical())).steps.find((s) => s.key === "check")!;
@@ -352,4 +344,127 @@ test("a song whose artist the query doesn't name says who it is and where it sat
   // the artist named in the query: no aside
   const named = { ...q, songs: [1], strangers: q.strangers.filter((x) => x.index === 1) };
   assert.strictEqual(songCredits(named, pos).aside, null);
+});
+
+// 2026-11-30, inspector plan item 4: the visitor's list is what a checker
+// reads — no pure-thinking rows, renumbered with no gaps
+test("the visitor's list drops the rows that only read and chose what to look up", () => {
+  const done = finish(typical(), [
+    { index: 0, source: "search", from: [1] },
+    { index: 1, source: "search", from: [2] },
+  ]);
+  const shown = visitorSteps(runSteps(done));
+  assert.deepStrictEqual(shown.map((s) => s.sentence), [
+    "Searched Spotify for 3 things",
+    "Searched Spotify for 1 more",
+    "Chose the 2 songs and wrote the notes",
+    "Checked every song on Spotify",
+  ]);
+  assert.deepStrictEqual(shown.map((s) => s.n), [1, 2, 3, 4]);
+  assert.ok(shown.every((s) => !s.running));
+  // "not used" stays on a search that led to no song
+  assert.deepStrictEqual(shown[0]!.queries.map((q) => q.note), [null, null, "not used"]);
+  // "Thought it over" goes too; the row that wrote stays
+  const thought = finish(
+    play([
+      { type: "round", n: 1, ...A(10) },
+      { type: "rounded", n: 1, ...A(500) },
+      { type: "round", n: 2, ...A(510) },
+      { type: "write", index: 0, artist: "a", title: "b", ...A(900) },
+      { type: "rounded", n: 2, committed: true, ...A(1500) },
+    ])
+  );
+  assert.deepStrictEqual(visitorSteps(runSteps(thought)).map((s) => s.sentence), ["Chose the 1 song and wrote the notes"]);
+  // a halted run: the cut-off thinking row goes, the halt row stays last
+  const stopped = finish(
+    play([
+      { type: "round", n: 1, ...A(10) },
+      { type: "rounded", n: 1, searches: 1, ...A(200) },
+      { type: "search", id: 1, query: "a", ...A(210) },
+      searched(1, 500),
+      { type: "round", n: 2, ...A(520) },
+    ]),
+    [],
+    "stopped",
+    11000
+  );
+  assert.deepStrictEqual(visitorSteps(runSteps(stopped)).map((s) => [s.n, s.sentence]), [
+    [1, "Searched Spotify for 1 thing"],
+    [null, "Stopped by you at 11.0s"],
+  ]);
+  // a refine keeps the row that swapped, and its "without a new search" note
+  const refine = finish(
+    play(
+      [
+        { type: "round", n: 1, ...A(10) },
+        { type: "write", index: 2, artist: "Bonobo", title: "Kiara", ...A(900) },
+        { type: "rounded", n: 1, committed: true, ...A(1500) },
+      ],
+      "refine",
+      "more instrumental"
+    ),
+    [{ index: 2, source: "earlier" }],
+    "done",
+    1600
+  );
+  const r = visitorSteps(runSteps(refine));
+  assert.deepStrictEqual(r.map((s) => s.sentence), ["Read your note “more instrumental” and swapped 1 song"]);
+});
+
+test("live: every moment of a run shows exactly one running row, and none once it ends", () => {
+  const events: RunLogEvent[] = [
+    { type: "curating", ...A(0) },
+    { type: "round", n: 1, ...A(10) },
+    { type: "rounded", n: 1, searches: 2, ...A(210) },
+    { type: "search", id: 1, query: "Nick Drake", ...A(220) },
+    { type: "search", id: 2, query: "pink moon era folk", ...A(225) },
+    searched(1, 600),
+    searched(2, 700, { cached: true }),
+    { type: "round", n: 2, ...A(720) },
+    { type: "write", index: 0, artist: "Nick Drake", title: "Pink Moon", ...A(3000) },
+    { type: "rounded", n: 2, committed: true, ...A(4800) },
+    { type: "checking", ...A(4810) },
+    { type: "check", index: 0, resolved: true, ...A(4830) },
+  ];
+  for (let k = 0; k <= events.length; k++) {
+    const log = play(events.slice(0, k));
+    const at = (events[k - 1] as { at?: number } | undefined)?.at ?? 0;
+    for (const now of [at, at + 5, at + 5000]) {
+      const shown = visitorSteps(runSteps(log, now), "Going through what Spotify sent back");
+      assert.strictEqual(shown.filter((s) => s.running).length, 1, `prefix ${k}, now ${now}`);
+      assert.deepStrictEqual(shown.filter((s) => s.n !== null).map((s) => s.n), shown.filter((s) => s.n !== null).map((_, i) => i + 1));
+      for (const s of shown) assert.doesNotMatch(s.sentence, /NaN|undefined|null|Infinity/);
+    }
+  }
+  // the quiet row is kept while it is what is happening now
+  const thinking = visitorSteps(runSteps(play(events.slice(0, 2)), 500));
+  assert.deepStrictEqual(thinking.map((s) => s.sentence), ["Reading your prompt…"]);
+  // in a gap, the wait's own line runs, with its ellipsis; nothing given, a plain one
+  const gap = play(events.slice(0, 3));
+  assert.strictEqual(visitorSteps(runSteps(gap, 215), "Going through what Spotify sent back").at(-1)!.sentence, "Going through what Spotify sent back…");
+  assert.strictEqual(visitorSteps(runSteps(gap, 215)).at(-1)!.sentence, "Working on it…");
+  assert.strictEqual(visitorSteps(runSteps(gap, 215), "  ").at(-1)!.sentence, "Working on it…");
+  // ended: none running, no made-up row
+  const ended = finish(play(events), [{ index: 0, source: "search", from: [1] }], "done", 4900);
+  const done = visitorSteps(runSteps(ended), "Going through what Spotify sent back");
+  assert.strictEqual(done.filter((s) => s.running).length, 0);
+  assert.ok(done.every((s) => s.key !== "now"));
+  assert.deepStrictEqual(visitorSteps(runSteps(null)), []);
+});
+
+// 2026-11-30, inspector plan item 6: true only as far as the card check in
+// server/curator.ts goes (a new mixtape's notes; a refine's are not checked)
+test("the notes line says how far the notes are checked, by the kind of take", () => {
+  const done = (kind: RunLog["kind"]) => ({ kind, status: "done" as const });
+  assert.strictEqual(
+    notesLine(done("make")),
+    "Notes are written by the AI. Years, lengths and album positions in them are checked against the Spotify result it cited for that song."
+  );
+  assert.strictEqual(notesLine(done("refine")), "Notes are written by the AI. This take's new notes are not checked against Spotify.");
+  assert.strictEqual(notesLine(done("replace")), notesLine(done("refine")));
+  assert.strictEqual(notesLine({ kind: "make", status: "running" }), null);
+  assert.strictEqual(notesLine({ kind: "make", status: "stopped" }), null);
+  assert.strictEqual(notesLine({ kind: "make", status: "failed" }), null);
+  assert.strictEqual(notesLine(null), null);
+  assert.strictEqual(notesLine({ kind: "jam" as never, status: "done" }), null);
 });

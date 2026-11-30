@@ -1,4 +1,4 @@
-import { type MouseEvent, type MutableRefObject, useId } from "react";
+import { Fragment, type MouseEvent, type MutableRefObject, useId } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { followSpotifyLink, noteOutboundLink } from "../spotifyLink";
@@ -67,10 +67,17 @@ interface TrackRowProps {
   // where the song came from, for a screen reader (runLog.ts provenanceOf);
   // the card itself shows nothing new per row
   provenance?: string | null;
+  // where the song came from, shown under the note while "How it was made"
+  // is open (2026-11-30, inspector plan item 1; plainRun.ts songOrigin):
+  // "From “Calexico” · Spotify's 2nd result". null: no line
+  source?: string | null;
 }
 
-export default function TrackRow({ id, t, index, accentInk, editable, adjusting, replacing, fresh, incoming, was, href, justDragged, onSwap, jam, now, onOpenLink, onClearNow, traced = false, onTrace, traceKey, provenance = null }: TrackRowProps) {
+export default function TrackRow({ id, t, index, accentInk, editable, adjusting, replacing, fresh, incoming, was, href, justDragged, onSwap, jam, now, onOpenLink, onClearNow, traced = false, onTrace, traceKey, provenance = null, source = null }: TrackRowProps) {
   const descId = useId();
+  const sourceId = useId();
+  // a mixtape row only: a jam row's chips already fill the space under its note
+  const sourceLine = !jam && source ? source : null;
   // Display titles (displayTitle.ts): release furniture like "- Remastered
   // 2013" goes, Spotify's own title stays in the tooltip, the href and
   // everything sent anywhere. A jam row keeps jamLinks' cleanTitle.
@@ -259,7 +266,13 @@ export default function TrackRow({ id, t, index, accentInk, editable, adjusting,
               // dnd-kit's pickup instructions first, then where the song came
               // from and what "unverified" means — appended, never replacing
               aria-describedby={
-                [editable ? attributes["aria-describedby"] : null, provenance || !t.resolved ? descId : null]
+                // the visible source line, when shown, says where it came from;
+                // the hidden one then only adds what "unverified" means
+                [
+                  editable ? attributes["aria-describedby"] : null,
+                  sourceLine ? sourceId : null,
+                  (provenance && !sourceLine) || !t.resolved ? descId : null,
+                ]
                   .filter(Boolean)
                   .join(" ") || undefined
               }
@@ -312,6 +325,22 @@ export default function TrackRow({ id, t, index, accentInk, editable, adjusting,
           </div>
         )}
         <div className="track-note">{t.note}</div>
+        {/* the song's source, on the row itself while "How it was made" is
+            open: no hover needed (NN/g; Kambhamettu et al. CHI '26). Not
+            while a refine is replacing the row: that line is about the old song */}
+        {sourceLine && !incoming && (
+          <div id={sourceId} className="track-source">
+            {/* the short fixed parts ("Spotify's top result") kept whole, so
+                a wrap falls between parts ("Spotify's top / result" read as
+                broken); a quoted query may wrap, or a phone's row overflows */}
+            {sourceLine.split(" · ").map((part, i) => (
+              <Fragment key={i}>
+                {i > 0 && " · "}
+                <span className={part.includes("“") || part.length > 32 ? undefined : "track-source-part"}>{part}</span>
+              </Fragment>
+            ))}
+          </div>
+        )}
         {/* before → after on the row itself (2026-11-29): a "new" tag said
             something changed but not from what, and the song it replaced
             was gone from the screen. One quiet line under the note, cut
@@ -327,9 +356,9 @@ export default function TrackRow({ id, t, index, accentInk, editable, adjusting,
         {/* under the note, as podcast apps put an episode's actions: beside
             the title it squeezed a phone's song name onto three lines */}
         {!jam && (incomingLine || swapButton)}
-        {!jam && (provenance || !t.resolved) && (
+        {!jam && ((provenance && !sourceLine) || !t.resolved) && (
           <span id={descId} className="vh">
-            {[provenance ? `Where it came from: ${provenance}.` : null, t.resolved ? null : UNVERIFIED_HELP]
+            {[provenance && !sourceLine ? `Where it came from: ${provenance}.` : null, t.resolved ? null : UNVERIFIED_HELP]
               .filter(Boolean)
               .join(" ")}
           </span>

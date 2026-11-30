@@ -23,6 +23,7 @@
 // In-memory, like caps.ts: it resets on redeploy, which at this scale is fine.
 
 import { isAnon } from "./session.ts";
+import type { RunFailureCode } from "./failureCode.ts";
 
 export type RunKind = "mixtape" | "refine" | "replace";
 
@@ -112,16 +113,62 @@ function makeRunCaps(limits: RunLimits) {
     refusal(user: string, ip: string, day: string, kind: RunKind): string | null {
       return verdict(user, ip, day, kind)?.line ?? null;
     },
-    count(user: string, ip: string, day: string, kind: RunKind) {
+    // Spends the run. Returns its refund: a once-only call that gives the
+    // allowance back (see `uncount`) for the day the run was counted on.
+    count(user: string, ip: string, day: string, kind: RunKind): Refund {
       if (!isAnon(user)) {
         bump(user, day);
-        return;
+      } else {
+        bump(`${user}:${kind}`, day);
+        bump(`ip:${ip}`, day);
+        bump(ALL_GUESTS, day);
       }
-      bump(`${user}:${kind}`, day);
-      bump(`ip:${ip}`, day);
-      bump(ALL_GUESTS, day);
+      let spent = false;
+      return () => {
+        if (spent) return false;
+        spent = true;
+        return uncount(user, day, kind);
+      };
     },
+    uncount,
   };
+
+  // A run that failed on OUR side (refundsRun below) gives back the visitor's
+  // own allowance: the guest's count for that kind, or a connected account's
+  // daily total. The per-IP and all-guests totals are NOT given back: they
+  // are spend guards, and a failed run still cost the model and Spotify.
+  // `day` is the day the run was COUNTED on: a run that started before
+  // midnight and failed after it finds a newer entry under that key and
+  // leaves it alone. Never below zero. True only when something was given back.
+  function uncount(user: string, day: string, kind: RunKind): boolean {
+    const key = isAnon(user) ? `${user}:${kind}` : user;
+    const entry = counts.get(key);
+    if (!entry || entry.day !== day || entry.count <= 0) return false;
+    counts.set(key, { day, count: entry.count - 1 });
+    return true;
+  }
+}
+
+// Gives a counted run's allowance back, at most once; true when it did.
+type Refund = () => boolean;
+
+// The failures that are ours, so the run does not cost the visitor a daily
+// mixtape (inspector plan item 12): the model's provider refused or was busy,
+// the curator ended without a card or ran out of time, Spotify's quota ran
+// out or its sign-in failed. NOT refunded: `seed-unreadable` (the playlist
+// they pointed at), `failed` (unclassified), a visitor's stop (no error frame
+// at all) and any cap refusal (nothing was counted).
+const REFUNDED: ReadonlySet<RunFailureCode> = new Set<RunFailureCode>([
+  "curator-busy",
+  "curator-offline",
+  "no-card",
+  "deadline",
+  "quota",
+  "spotify-auth",
+]);
+
+function refundsRun(code: RunFailureCode): boolean {
+  return REFUNDED.has(code);
 }
 
 // The most runs one guest can make in a day, every kind added up. The press
@@ -130,4 +177,5 @@ function guestTotal(limits: RunLimits): number {
   return RUN_KINDS.reduce((sum, kind) => sum + limits.guest[kind], 0);
 }
 
-export { makeRunCaps, guestTotal };
+export type { Refund };
+export { makeRunCaps, guestTotal, refundsRun };

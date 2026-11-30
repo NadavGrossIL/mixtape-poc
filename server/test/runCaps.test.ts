@@ -4,7 +4,8 @@
 
 import test from "node:test";
 import assert from "node:assert";
-import { guestTotal, makeRunCaps, type RunKind, type RunLimits } from "../runCaps.ts";
+import { guestTotal, makeRunCaps, refundsRun, type RunKind, type RunLimits } from "../runCaps.ts";
+import type { RunFailureCode } from "../failureCode.ts";
 
 const DAY = "2026-11-23";
 const limits: RunLimits = {
@@ -140,4 +141,95 @@ test("a connected account's refusal is cap-account", () => {
   const caps = makeRunCaps({ ...limits, perAccount: 1 });
   spend(caps, "spotifyuser", "mixtape");
   assert.equal(caps.verdict("spotifyuser", "1.1.1.1", DAY, "refine")?.code, "cap-account");
+});
+
+// Inspector plan item 12: a failure on our side does not cost the visitor a
+// daily run, but the spend guards (per IP, all guests) stay spent.
+
+test("refund: a guest gets that kind back, and only that kind", () => {
+  const caps = makeRunCaps(limits);
+  for (const kind of ["mixtape", "refine", "replace"] as const) {
+    let refund = () => false;
+    for (let i = 0; i < limits.guest[kind]; i++) refund = caps.count("anon:a", "1.1.1.1", DAY, kind);
+    assert.ok(caps.refusal("anon:a", "1.1.1.1", DAY, kind), `${kind} used up`);
+    assert.strictEqual(refund(), true);
+    assert.strictEqual(caps.refusal("anon:a", "1.1.1.1", DAY, kind), null, `${kind} given back`);
+  }
+});
+
+test("refund: a connected account gets its daily total back", () => {
+  const caps = makeRunCaps({ ...limits, perAccount: 1 });
+  const refund = caps.count("spotify-friend", "1.1.1.1", DAY, "refine");
+  assert.strictEqual(caps.verdict("spotify-friend", "1.1.1.1", DAY, "mixtape")?.code, "cap-account");
+  assert.strictEqual(refund(), true);
+  assert.strictEqual(caps.verdict("spotify-friend", "1.1.1.1", DAY, "mixtape"), null);
+});
+
+test("refund: the per-IP total stays spent", () => {
+  const caps = makeRunCaps({ ...limits, perIp: 1 });
+  const refund = caps.count("anon:a", "9.9.9.9", DAY, "mixtape");
+  assert.strictEqual(refund(), true);
+  // anon:a has its mixtape back, but the network's one run is still spent
+  assert.strictEqual(caps.verdict("anon:a", "9.9.9.9", DAY, "mixtape")?.code, "cap-network");
+  assert.strictEqual(caps.verdict("anon:b", "9.9.9.9", DAY, "refine")?.code, "cap-network");
+});
+
+test("refund: the all-guests total stays spent", () => {
+  const caps = makeRunCaps({ ...limits, allGuests: 1 });
+  const refund = caps.count("anon:a", "1.1.1.1", DAY, "mixtape");
+  assert.strictEqual(refund(), true);
+  assert.strictEqual(caps.verdict("anon:b", "2.2.2.2", DAY, "mixtape")?.code, "cap-everyone");
+});
+
+test("refund: once per run, never below zero", () => {
+  const caps = makeRunCaps(limits);
+  caps.count("anon:a", "1.1.1.1", DAY, "mixtape");
+  const refund = caps.count("anon:a", "1.1.1.1", DAY, "mixtape");
+  assert.strictEqual(refund(), true);
+  assert.strictEqual(refund(), false, "a second call gives nothing back");
+  // one run still counted: the allowance is 2, so one more fits and then no more
+  assert.strictEqual(spend(caps, "anon:a", "mixtape"), null);
+  assert.ok(spend(caps, "anon:a", "mixtape"));
+  // uncount on its own never goes below zero
+  const fresh = makeRunCaps(limits);
+  assert.strictEqual(fresh.uncount("anon:z", DAY, "mixtape"), false);
+  assert.strictEqual(fresh.uncount("spotify-z", DAY, "mixtape"), false);
+  fresh.count("anon:z", "1.1.1.1", DAY, "replace");
+  assert.strictEqual(fresh.uncount("anon:z", DAY, "replace"), true);
+  assert.strictEqual(fresh.uncount("anon:z", DAY, "replace"), false);
+  for (let i = 0; i < 2; i++) assert.strictEqual(spend(fresh, "anon:z", "mixtape"), null);
+});
+
+test("refund: a run counted yesterday and failing today leaves today alone", () => {
+  const caps = makeRunCaps(limits);
+  const NEXT = "2026-11-24";
+  const lateRun = caps.count("anon:a", "1.1.1.1", DAY, "mixtape");
+  // after midnight the visitor starts the new day's runs
+  caps.count("anon:a", "1.1.1.1", NEXT, "mixtape");
+  caps.count("anon:a", "1.1.1.1", NEXT, "mixtape");
+  assert.ok(caps.refusal("anon:a", "1.1.1.1", NEXT, "mixtape"), "the new day is used up");
+  assert.strictEqual(lateRun(), false, "nothing given back");
+  assert.ok(caps.refusal("anon:a", "1.1.1.1", NEXT, "mixtape"), "the new day is untouched");
+  // and a stale uncount for the account path too
+  const acct = makeRunCaps({ ...limits, perAccount: 1 });
+  const old = acct.count("spotify-friend", "1.1.1.1", DAY, "mixtape");
+  acct.count("spotify-friend", "1.1.1.1", NEXT, "mixtape");
+  assert.strictEqual(old(), false);
+  assert.strictEqual(acct.verdict("spotify-friend", "1.1.1.1", NEXT, "mixtape")?.code, "cap-account");
+});
+
+test("which failures are refunded: ours only", () => {
+  const table: Record<RunFailureCode, boolean> = {
+    "curator-busy": true,
+    "curator-offline": true,
+    "no-card": true,
+    deadline: true,
+    quota: true,
+    "spotify-auth": true,
+    "seed-unreadable": false,
+    failed: false,
+  };
+  for (const [code, want] of Object.entries(table)) {
+    assert.strictEqual(refundsRun(code as RunFailureCode), want, code);
+  }
 });

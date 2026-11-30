@@ -19,6 +19,8 @@ import {
   type Recorded,
 } from "../mockRuns.ts";
 import { BUSY_COPY } from "../outage.ts";
+import { WireCardSchema } from "../wire.ts";
+import { makeRunTrace } from "../runTrace.ts";
 
 const recs = loadRecordings(path.join(import.meta.dirname, "..", "mock"));
 const doneOf = (events: Recorded[]) => events.find((e) => e.event === "done")?.data as any;
@@ -58,6 +60,7 @@ test("scenario by prompt keyword", () => {
   assert.equal(generateScenario("rainy sunday"), "typical");
   assert.equal(generateScenario("make it FAIL please"), "fail");
   assert.equal(generateScenario("slow jazz"), "slow");
+  assert.equal(generateScenario("I'm UNSURE about this one"), "unsure");
 });
 
 test("generate echoes the prompt and marks a jam card", () => {
@@ -70,13 +73,19 @@ test("generate echoes the prompt and marks a jam card", () => {
   assert.notEqual(doneOf(recs.generate.events).card.prompt, "my own words");
 });
 
-test("fail: real frames up to the fifth song, then the route's overloaded error", () => {
+test("fail: real frames up to the fifth song, then the route's overloaded error, marked refunded", () => {
   const events = planGenerate(recs.generate, "fail");
   assert.equal(events.filter((e) => e.event === "track").length, 5);
   assert.ok(!events.some((e) => e.event === "done"));
   const last = events.at(-1)!;
   assert.equal(last.event, "error");
-  assert.deepEqual(last.data, { message: BUSY_COPY, code: "curator-busy", phase: "curate", outage: true });
+  assert.deepEqual(last.data, {
+    message: BUSY_COPY,
+    code: "curator-busy",
+    phase: "curate",
+    outage: true,
+    refunded: true,
+  });
 });
 
 test("slow: same frames, 2.5x the time, payload clocks scaled with it, card untouched", () => {
@@ -190,4 +199,45 @@ test("replay: recorded order and gaps, divided by speed; abort stops it", async 
   });
   assert.equal(end2, "aborted");
   assert.deepEqual(got, ["a"]);
+});
+
+test("unsure: the real make with its last song unconfirmed, in the real unresolved shape", () => {
+  const typical = planGenerate(recs.generate, "x");
+  const events = planGenerate(recs.generate, "unsure");
+  assert.deepEqual(events.map((e) => e.event), typical.map((e) => e.event), "same frames, same order");
+  assert.deepEqual(events.map((e) => e.t), typical.map((e) => e.t), "same timing");
+  const resolved = events.filter((e) => e.event === "resolved").map((e) => e.data as any);
+  assert.deepEqual(resolved.find((d) => d.index === 7), {
+    index: 7,
+    artist: "Com Truise",
+    title: "Closed",
+    resolved: false,
+    matched: null,
+  });
+  assert.equal(resolved.filter((d) => d.resolved === true).length, 7);
+  const done = doneOf(events);
+  assert.equal(done.verified, 7);
+  const card = WireCardSchema.parse(done.card);
+  // what spotify.ts resolveTrack returns for an unresolved song: the
+  // curator's fields and resolved:false, none of Spotify's
+  const was = typicalCard().tracks[7];
+  assert.deepEqual(Object.keys(done.card.tracks[7]).sort(), ["artist", "note", "ref", "resolved", "title"]);
+  assert.deepEqual(card.tracks[7], { ref: was.ref, artist: was.artist, title: was.title, note: was.note, resolved: false });
+  for (let i = 0; i < 7; i++) assert.deepEqual(done.card.tracks[i], typicalCard().tracks[i]);
+  // the trace row is what runTrace.ts gives an unresolved song
+  const real = makeRunTrace().sources([{ index: 7, ...done.card.tracks[7] }]);
+  assert.deepEqual(done.trace.tracks.find((t: any) => t.index === 7), real[0]);
+  assert.deepEqual(real[0], { index: 7, source: "unmatched", from: [] });
+  // the recording itself is untouched
+  assert.equal(doneOf(recs.generate.events).card.tracks[7].resolved, true);
+});
+
+test("unsure: replacing the unconfirmed song brings in a confirmed one, no repeats", () => {
+  const card = doneOf(planGenerate(recs.generate, "unsure")).card;
+  const events = planAdjust(recs, card, swapLine(7), "replace");
+  const after = doneOf(events).card.tracks;
+  assert.equal(after[7].resolved, true);
+  assert.equal(doneOf(events).verified, 8);
+  const names = after.map((t: any) => `${t.artist} — ${t.title}`.toLowerCase());
+  assert.equal(new Set(names).size, 8, "eight distinct songs by name");
 });

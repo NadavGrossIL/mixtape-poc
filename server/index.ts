@@ -16,7 +16,7 @@ import { makeMetrics } from "./metrics.ts";
 import { healthBody, publicHealthBody } from "./health.ts";
 import { signUser, verifyUser, newAnonId, isAnon, SESSION_MAX_AGE_MS } from "./session.ts";
 import { today } from "./caps.ts";
-import { guestTotal, makeRunCaps, type RunKind } from "./runCaps.ts";
+import { guestTotal, makeRunCaps, refundsRun, type Refund, type RunKind } from "./runCaps.ts";
 import { makePressCaps } from "./pressCaps.ts";
 import { makeSearchBudget } from "./searchBudget.ts";
 import { originAllowed, allowedOriginsFromUrls, isRemoteUrl } from "./httpOrigin.ts";
@@ -762,8 +762,11 @@ function capExceeded(user: string, req: Request, kind: RunKind) {
   return runCaps.verdict(user, String(req.ip), today(), kind);
 }
 
-function countGeneration(user: string, req: Request, kind: RunKind) {
-  runCaps.count(user, String(req.ip), today(), kind);
+// Returns the run's once-only refund (runCaps.ts): a run that then fails on
+// our side (refundsRun) gives the visitor's allowance back, for the day it
+// was counted on, and its error frame says `refunded: true`.
+function countGeneration(user: string, req: Request, kind: RunKind): Refund {
+  return runCaps.count(user, String(req.ip), today(), kind);
 }
 
 function pressExceeded(user: string, req: Request): string | null {
@@ -1173,7 +1176,7 @@ app.post("/api/generate/stream", sameOriginOnly, async (req, res) => {
     runsBook.refused("new", refusal.code);
     return res.status(429).json({ error: refusal.line, code: refusal.code });
   }
-  countGeneration(user, req, "mixtape");
+  const refund = countGeneration(user, req, "mixtape");
   usage.record(user, isAnon(user) ? "guest" : spotify.getDisplayName(user), "generation");
   metrics.count("prompts");
   sseInit(res);
@@ -1298,6 +1301,10 @@ app.post("/api/generate/stream", sameOriginOnly, async (req, res) => {
     // remembered for /healthz and told to the visitor as "our side, not yours";
     // a rate limit or overload as "busy". Neither is "try the same prompt".
     const upstream = outages.note(err, fromAnthropic(err));
+    const code = runFailureCode(err, upstream, phase);
+    // A failure on our side gives the visitor's own allowance back
+    // (runCaps.ts refundsRun); `refunded` is sent only when it really was.
+    const refunded = refundsRun(code) && refund();
     // `detail` is the raw upstream message — things like
     // "Spotify API 502 on /v1/search: …". The OWNER still gets it on screen,
     // because the logbook it would otherwise send them to is one tap away in
@@ -1317,9 +1324,11 @@ app.post("/api/generate/stream", sameOriginOnly, async (req, res) => {
         : (upstream.message ?? "Generation failed."),
       // the one cause, machine-readable (failureCode.ts), and where the run
       // was when it failed
-      code: runFailureCode(err, upstream, phase),
+      code,
       phase,
       ...(isQuotaError(err) ? { quota: true } : {}),
+      // this run did not spend the visitor's daily allowance (runCaps.ts)
+      ...(refunded ? { refunded: true } : {}),
       // `outage`: the message IS the whole story — the client shows it as the
       // headline instead of the generic "dropped the needle" line.
       ...(upstream.message ? { outage: true } : {}),
@@ -1391,7 +1400,7 @@ app.post("/api/adjust/stream", sameOriginOnly, async (req, res) => {
     runsBook.refused("refine", refusal.code);
     return res.status(429).json({ error: refusal.line, code: refusal.code });
   }
-  countGeneration(user, req, kind);
+  const refund = countGeneration(user, req, kind);
   usage.record(user, isAnon(user) ? "guest" : spotify.getDisplayName(user), "adjust");
   metrics.count("adjusts");
   sseInit(res);
@@ -1503,13 +1512,17 @@ app.post("/api/adjust/stream", sameOriginOnly, async (req, res) => {
     // detail is owner-only, `quota` is the breaker verdict as a boolean and
     // `outage` is the Anthropic verdict — same reasoning as /api/generate/stream
     const upstream = outages.note(err, fromAnthropic(err));
+    const code = runFailureCode(err, upstream, phase);
+    // same refund rule as /api/generate/stream, for this run's kind
+    const refunded = refundsRun(code) && refund();
     sseSend(res, "error", {
       message: isQuotaError(err)
         ? "Spotify's daily limit for this app is used up."
         : (upstream.message ?? "Adjustment failed."),
-      code: runFailureCode(err, upstream, phase),
+      code,
       phase,
       ...(isQuotaError(err) ? { quota: true } : {}),
+      ...(refunded ? { refunded: true } : {}),
       ...(upstream.message ? { outage: true } : {}),
       ...((await isOwner(req)) ? { detail: messageOf(err) } : {}),
     });

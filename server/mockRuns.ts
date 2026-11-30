@@ -15,6 +15,12 @@
 //     error frame the route sends for an overloaded model (outage.ts +
 //     failureCode.ts compute it, so the wording cannot drift)
 //   - "slow": the same real make, 2.5× slower, payload clocks included
+//   - "unsure": the same real make, but Spotify could not confirm its last
+//     song: that row comes back the way spotify.ts resolveTrack returns an
+//     unresolved track (the curator's fields + resolved:false, no Spotify
+//     fields), its `resolved` frame says so, `verified` is 7, and its trace
+//     row is what runTrace.ts sources() gives an unresolved song ("unmatched")
+//     — so the card offers "Save 7 of 8"
 //   - a refine is the recorded refine merged onto the card the browser sent
 //     (so undo, redo and a second refine stay coherent); a replace is ONE
 //     change, on the row whose button was pressed (planAdjust says how the
@@ -31,6 +37,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { classifyUpstream } from "./outage.ts";
 import { runFailureCode } from "./failureCode.ts";
+import { refundsRun } from "./runCaps.ts";
 
 type Recorded = { t: number; event: string; data?: unknown };
 type Recording = { events: Recorded[] };
@@ -66,7 +73,8 @@ function mockSwitch(env: Record<string, string | undefined>, deployed: boolean):
 function banner(speed: number): string {
   return (
     `[mock] ######## MOCK RUNS ON — make, refine, replace and save replay recorded runs ` +
-    `(speed ×${speed}); no model, no Spotify, no caps, nothing is saved ########`
+    `(speed ×${speed}); no model, no Spotify, no caps, nothing is saved; ` +
+    `a prompt with "fail", "slow" or "unsure" plays that derived run ########`
   );
 }
 
@@ -100,20 +108,53 @@ function retime(events: Recorded[], factor: number): Recorded[] {
   return events.map((e) => ({ t: Math.round(e.t * factor), event: e.event, data: scaleClocks(e.data, factor) }));
 }
 
-type GenerateScenario = "typical" | "fail" | "slow";
+type GenerateScenario = "typical" | "fail" | "slow" | "unsure";
 
 function generateScenario(prompt: string): GenerateScenario {
   if (/fail/i.test(prompt)) return "fail";
   if (/slow/i.test(prompt)) return "slow";
+  if (/unsure/i.test(prompt)) return "unsure";
   return "typical";
 }
+
+const UNSURE_ROW = 7; // "unsure": the song Spotify could not confirm (the last)
+// what only a resolved track carries (spotify.ts resolveTrack)
+const SPOTIFY_FIELDS = ["spotifyUrl", "spotifyUri", "albumArt", "matchedName", "durationMs", "year"];
 
 // The error frame /api/generate/stream sends when the model is overloaded
 // (a 529), built by the same two functions the route uses.
 function busyError(phase: "curate") {
   const err = { status: 529 };
   const upstream = classifyUpstream(err, true);
-  return { message: upstream.message, code: runFailureCode(err, upstream, phase), phase, outage: true };
+  const code = runFailureCode(err, upstream, phase);
+  // `refunded` as the route would send it (runCaps.ts refundsRun). Display
+  // only: a mock run is never counted, so nothing is actually given back.
+  return { message: upstream.message, code, phase, outage: true, ...(refundsRun(code) ? { refunded: true } : {}) };
+}
+
+// "unsure": one row turned into an unconfirmed song, frames and card alike.
+function unconfirm(events: Recorded[], index: number) {
+  for (const e of events) {
+    const d = isObj(e.data) ? e.data : null;
+    if (!d) continue;
+    if (e.event === "resolved" && d.index === index) {
+      d.resolved = false;
+      d.matched = null;
+    }
+    if (e.event === "done" && isObj(d.card) && Array.isArray(d.card.tracks)) {
+      const row = d.card.tracks[index];
+      if (isObj(row)) {
+        for (const k of SPOTIFY_FIELDS) delete row[k];
+        row.resolved = false;
+      }
+      d.verified = d.card.tracks.filter((t) => isObj(t) && t.resolved === true).length;
+      if (isObj(d.trace) && Array.isArray(d.trace.tracks)) {
+        d.trace.tracks = d.trace.tracks.map((t) =>
+          isObj(t) && t.index === index ? { index, source: "unmatched", from: [] } : t
+        );
+      }
+    }
+  }
 }
 
 function planGenerate(rec: Recording, prompt: string, opts: { mode?: string } = {}): Recorded[] {
@@ -134,6 +175,7 @@ function planGenerate(rec: Recording, prompt: string, opts: { mode?: string } = 
     events = [...kept, { t, event: "error", data: busyError("curate") }];
   }
   if (scenario === "slow") events = retime(events, SLOW_FACTOR);
+  if (scenario === "unsure") unconfirm(events, UNSURE_ROW);
   return events;
 }
 

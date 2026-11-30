@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useLayoutEffect } from "react";
+import { type RefObject, useEffect, useId, useLayoutEffect } from "react";
 import SeedToken from "./SeedToken";
 import { type Playlist } from "../types";
 
@@ -29,8 +29,11 @@ const AUTOFOCUS_PROMPT =
 // mid-line with nothing saying there was more. Measured from scrollHeight
 // after collapsing to "auto", so it shrinks again when text is deleted; a
 // chip's prompt arrives through `prompt`, so it sizes the box too.
+//
+// Not while the box is hidden (a laptop's run hides the composer,
+// composer.css): there scrollHeight is 0, and the box would come back 0px tall.
 function fitToContent(el: HTMLTextAreaElement | null) {
-  if (!el) return;
+  if (!el || !el.getClientRects().length) return;
   el.style.height = "auto";
   el.style.height = `${el.scrollHeight}px`;
 }
@@ -53,6 +56,16 @@ interface ComposerProps {
   jamOffered: boolean;
   jam: boolean;
   onJamChange: (jam: boolean) => void;
+  // the primary button's words when not running (2026-11-29): the halted
+  // screen's "TRY AGAIN" while the text is what was sent
+  submitLabel?: string;
+  // focus the box on mount; default: on a pointer device (above). The halted
+  // panel passes false, so its remount doesn't pull focus off the Notice.
+  autoFocus?: boolean;
+  // `done` arrived and the card is being put down: the run is over, so STOP
+  // is gone, not left there doing nothing (2026-11-29, S2: on a phone and in
+  // a jam run this was the one STOP, and it was live while doing nothing)
+  finishing?: boolean;
 }
 
 export default function Composer({
@@ -71,8 +84,13 @@ export default function Composer({
   jamOffered,
   jam,
   onJamChange,
+  submitLabel = "MAKE THE MIXTAPE",
+  autoFocus = AUTOFOCUS_PROMPT,
+  finishing = false,
 }: ComposerProps) {
-  useLayoutEffect(() => fitToContent(inputRef.current), [prompt, seed, inputRef]);
+  const hintId = useId();
+  // `loading` too: the box shows again when a laptop's run ends
+  useLayoutEffect(() => fitToContent(inputRef.current), [prompt, seed, loading, inputRef]);
   // a rotated phone or resized window rewraps the text
   useEffect(() => {
     const refit = () => fitToContent(inputRef.current);
@@ -89,7 +107,7 @@ export default function Composer({
       <div className="prompt-wrap">
         <textarea
           ref={inputRef}
-          autoFocus={AUTOFOCUS_PROMPT}
+          autoFocus={autoFocus}
           value={prompt}
           onChange={(e) => onPromptChange(e.target.value)}
           onKeyDown={(e) => {
@@ -107,6 +125,10 @@ export default function Composer({
           aria-label="Playlist prompt"
         />
       </div>
+      {/* While a laptop's run goes the whole composer is hidden (not
+          unmounted, composer.css): STOP is in the run panel's status row and
+          the prompt is printed on the sleeve. The header-band line that
+          repeated the prompt there is gone (2026-11-29). */}
       {/* the card's control row: attached-context trigger on the
           left, the one primary action on the right */}
       <div className="composer-bar">
@@ -128,17 +150,32 @@ export default function Composer({
         ) : (
           <span aria-hidden />
         )}
-        <button
-          onClick={loading ? onStop : () => onSubmit()}
-          className="btn-press"
-        >
-          {loading ? "STOP" : "MAKE THE MIXTAPE"}
-        </button>
+        {loading && finishing ? (
+          <span className="composer-done" role="status">
+            done — checking on Spotify
+          </span>
+        ) : (
+          <button
+            onClick={loading ? onStop : () => onSubmit()}
+            className="btn-press"
+          >
+            {loading ? "STOP" : submitLabel}
+          </button>
+        )}
       </div>
       {/* Mixtape · Jam: two buttons, one pressed. A jam set is songs to
           play together, each row linking to chords, tabs and lyrics. */}
+      {/* labelled in words (R4: on the halted screen it sat under TRY AGAIN
+          with nothing saying what it switched) */}
+      {/* 2026-11-29: "make a Mixtape Jam" didn't say what Jam makes. The
+          second option names the thing ("Jam set") and one quiet line beside
+          the pair says what the pressed one is for — on a phone it wraps to
+          one line under them, never more */}
       {jamOffered && (
-        <div className="mode-toggle" role="group" aria-label="What to make">
+        <div className="mode-toggle" role="group" aria-label="What to make" aria-describedby={hintId}>
+          <span className="mode-toggle-label" aria-hidden>
+            Make a
+          </span>
           <button
             type="button"
             aria-pressed={!jam}
@@ -153,8 +190,11 @@ export default function Composer({
             disabled={loading}
             onClick={() => onJamChange(true)}
           >
-            Jam
+            Jam set
           </button>
+          <span className="mode-toggle-hint" id={hintId}>
+            {jam ? "— songs to play together, with chords" : "— songs to listen to"}
+          </span>
         </div>
       )}
     </div>

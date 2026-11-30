@@ -45,7 +45,7 @@
    live (the +) instead of floating as a sibling of the example chips */
 .seed-entry {
   font-family: "Space Mono", monospace;
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm); /* 13px, 2026-11-30 item 13 (was 12px) */
   background: transparent;
   color: var(--ink-dim);
   border: none;
@@ -92,8 +92,9 @@
 }
 
 .prompt-input::placeholder {
-  /* the most-read text in the box — one full step above the caption floor */
-  color: var(--ink-dim);
+  /* warmer and dimmer than typed text (2026-11-29): at --ink-dim an empty
+     box read as one already typed into. 4.1:1 on --shell-raised. */
+  color: var(--ink-placeholder, var(--ink-dim));
 }
 
 .prompt-wrap {
@@ -274,11 +275,13 @@
 
 /* em-dash-flanked heading over each alternate way in — track-listing style.
    One tier above the faint captions: headings must outrank what they organize */
+/* 13px at full --ink (5.46:1 on the wall) since 2026-11-30 (inspector plan
+   item 13): at 11px --ink-dim it vanished on a shared screen */
 .section-note {
   font-family: "Space Mono", monospace;
-  font-size: var(--fs-2xs);
-  letter-spacing: 2px;
-  color: var(--ink-dim);
+  font-size: var(--fs-sm);
+  letter-spacing: 1.5px;
+  color: var(--ink);
   text-align: center;
 }
 
@@ -410,7 +413,9 @@
   font-family: "Space Mono", monospace;
   font-size: var(--fs-sm); /* control tier: chips must out-size the labels around them */
   background: transparent;
-  color: var(--ink-dim);
+  /* full --ink (5.46:1), 2026-11-30 item 13: thin 13px mono at --ink-dim
+     read faint on a shared screen */
+  color: var(--ink);
   border: 1px dashed var(--line);
   border-radius: 999px;
   padding: 7px 14px;
@@ -515,4 +520,42 @@
     flex: 1 1 100%;
     order: -1;
   }
+}
+
+/* ── a laptop's run: the composer steps out (2026-11-29) ──
+   While the sleeve's wait shows, STOP is in the run panel's status row and
+   the prompt is printed on the sleeve, so the composer is hidden — not
+   unmounted: App keeps one instance, which comes back on home or moves
+   into the halted panel. (Before, it was tucked into the header's band as
+   a line of the prompt and a STOP alone at the top-left of the page, far
+   from the status it controlled.) A jam run has no sleeve: its composer
+   stays, with its own STOP. */
+@media (min-width: 1120px) {
+  .app:has(.loading--sleeve:not(.loading--halted)) .composer,
+  .app:has(.loading--sleeve:not(.loading--halted)) .input-hint {
+    display: none;
+  }
+}
+
+/* the run is over (`done` arrived) while the card is put down: STOP is gone
+   and the bar says so in words (2026-11-29, S2) */
+.composer-done {
+  font-family: "Space Grotesk", sans-serif;
+  font-size: var(--fs-base, 14px);
+  color: var(--ink-dim);
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 10px;
+}
+
+/* the Mixtape · Jam toggle says what it switches (R4) */
+.mode-toggle {
+  align-items: center;
+}
+.mode-toggle-label {
+  font-family: "Space Grotesk", sans-serif;
+  font-size: var(--fs-base, 14px);
+  color: var(--ink-faint);
+  margin-right: 4px;
 }

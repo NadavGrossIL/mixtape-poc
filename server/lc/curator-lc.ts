@@ -55,6 +55,7 @@ import type { SearchBudget } from "../searchBudget.ts";
 import { makeCardStream } from "./cardStream.ts";
 import { adjustMessage, diffCards, isEmptyDiff, sameTrack } from "./cardDiff.ts";
 import { makeSearchStep } from "./searchStep.ts";
+import type { SearchObservation, SearchTiming } from "./searchStep.ts";
 import { deliverNudge, deliveryAlone, lastRoundRequest, modelFailure } from "./modelCall.ts";
 import { makeThreadBook } from "./threads.ts";
 import { runSummary, tokensOf } from "./runLog.ts";
@@ -163,7 +164,19 @@ type Run = {
   // Told each query as the model asks for it, before the search runs, so the
   // waiting screen can show what the agent is doing (index.ts sends it on as
   // a "search" event). Nothing the model is sent changes.
-  onSearch?: (query: string) => void;
+  // `id` numbers this run's searches 1, 2, 3 … in the order the model asked
+  // for them. onSearched is told what became of search `id` (searchStep.ts),
+  // and onRound each model call as it finishes — both for the browser's trace
+  // of the run, both observation only.
+  onSearch?: (query: string, id: number) => void;
+  onSearched?: (id: number, o: SearchObservation, timing: SearchTiming) => void;
+  onRound?: (round: number) => void;
+  // Each model call (round n) as it leaves and as it comes back, for the
+  // browser's lane of the model's own time — observation only, like the
+  // three above. See wrapModelCall below for exactly what is between them.
+  onModelCall?: (n: number) => void;
+  onModelAnswer?: (n: number, a: ModelAnswer) => void;
+  searchesAsked: number;
   rounds: number; // model calls so far in THIS run (the thread may hold older ones)
   // For the run's log line (runLog.ts).
   tokensIn: number;
@@ -176,6 +189,25 @@ type Run = {
   fatal?: unknown;
   stop: AbortController;
 };
+
+// What one model call came back with, as far as it is known there:
+//   searches   search_spotify calls in the answer that will run (after a
+//              delivery mixed with searches is trimmed to the delivery alone)
+//   committed  the answer calls create_mixtape — the check may still send
+//              the card back, which costs another round
+//   failed     the call threw (Anthropic error, abort); an error follows
+// searches/committed are absent when the answer is not a message (a Command).
+type ModelAnswer = { searches?: number; committed?: boolean; failed?: true };
+
+// A watcher (the route's SSE writer) must never be the reason a run changes:
+// LangChain hands what a tool throws back to the model as a message.
+function observe(fn: () => void) {
+  try {
+    fn();
+  } catch (err) {
+    console.warn(`[curator-lc] an observer threw: ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
 
 // Tool 1: the Spotify search. Results go back to the model fenced exactly as
 // the hand-written loop fences them (catalog rows are untrusted). The rules —
@@ -195,8 +227,12 @@ function searchTool(run: Run) {
   });
   return tool(
     ({ query }) => {
-      run.onSearch?.(query);
-      return step(query);
+      // Numbered here, synchronously, at ask time: two searches run at once
+      // and finish out of order, so the order they were asked in is the one
+      // that holds.
+      const id = ++run.searchesAsked;
+      observe(() => run.onSearch?.(query, id));
+      return step(query, (o, timing) => run.onSearched?.(id, o, timing));
     },
     {
     name: SEARCH_TOOL.name,
@@ -279,7 +315,15 @@ const makeAgent = (run: Run) =>
         name: "CuratorRounds",
         wrapModelCall: async (request, handler) => {
           // The call about to be made is round number run.rounds + 1.
-          const last = run.rounds + 1 >= ROUND_LIMIT;
+          const n = run.rounds + 1;
+          const last = n >= ROUND_LIMIT;
+          // Watched for the browser's trace: from just before the request
+          // leaves to the whole answer being back — the model's thinking AND
+          // its writing (the card streams inside the delivering round), plus
+          // any retries ChatAnthropic makes (maxRetries). The round limit
+          // stops a run before this hook (modelCallLimitMiddleware's
+          // beforeModel), so every start here is a real model call.
+          observe(() => run.onModelCall?.(n));
           let response;
           try {
             // Last round: only the delivery tool is left, and the model is
@@ -289,12 +333,23 @@ const makeAgent = (run: Run) =>
             // An Anthropic failure (dead key, no credit, overloaded) is marked
             // here so index.ts can tell the visitor "our side, not yours".
             run.fatal ??= modelFailure(err) ?? undefined;
+            observe(() => run.onModelAnswer?.(n, { failed: true }));
             throw err;
           }
           // A delivery written next to other tool calls is handled alone —
           // otherwise the run crashes (modelCall.ts, part 3).
-          if (!AIMessage.isInstance(response)) return response;
+          if (!AIMessage.isInstance(response)) {
+            observe(() => run.onModelAnswer?.(n, {}));
+            return response;
+          }
           const alone = deliveryAlone(response, DELIVER);
+          const kept = (alone?.tool_calls ?? response.tool_calls ?? []) as { name: string }[];
+          observe(() =>
+            run.onModelAnswer?.(n, {
+              searches: kept.filter((c) => c.name === SEARCH_TOOL.name).length,
+              committed: kept.some((c) => c.name === DELIVER),
+            })
+          );
           if (!alone) return response;
           console.warn(
             `[curator-lc] ${DELIVER} came with ${alone.dropped.join(",")} — handling the delivery alone`
@@ -313,6 +368,7 @@ const makeAgent = (run: Run) =>
           canJumpTo: ["model"],
           hook: (state) => {
             run.rounds++;
+            observe(() => run.onRound?.(run.rounds));
             const used = tokensOf(state.messages.at(-1));
             run.tokensIn += used.in;
             run.tokensOut += used.out;
@@ -348,7 +404,11 @@ type Seams = {
 
 type RunOpts = {
   onCommit?: (attempt: number, gap: string | null) => void;
-  onSearch?: (query: string) => void;
+  onSearch?: (query: string, id: number) => void;
+  onSearched?: (id: number, o: SearchObservation, timing: SearchTiming) => void;
+  onRound?: (round: number) => void;
+  onModelCall?: (n: number) => void;
+  onModelAnswer?: (n: number, a: ModelAnswer) => void;
   signal?: AbortSignal;
   budget?: SearchBudget;
   // jam mode (specs/0006). generateCard takes it from here; adjustCard
@@ -372,7 +432,7 @@ async function runOnThread(
   content: string,
   check: Check,
   onItem: ((index: number, track: any) => void) | undefined,
-  { onCommit, onSearch, signal, budget, model, search, mode = "mix" }: RunOpts,
+  { onCommit, onSearch, onSearched, onRound, onModelCall, onModelAnswer, signal, budget, model, search, mode = "mix" }: RunOpts,
   // What kind of run this is, for its log line.
   about: { kind: "generate" | "adjust"; remembered?: boolean }
 ): Promise<MixtapeCard> {
@@ -385,6 +445,11 @@ async function runOnThread(
     budget: budget ?? makeSearchBudget(SEARCH_LIMIT),
     onCommit,
     onSearch,
+    onSearched,
+    onRound,
+    onModelCall,
+    onModelAnswer,
+    searchesAsked: 0,
     rounds: 0,
     tokensIn: 0,
     tokensOut: 0,
@@ -438,7 +503,11 @@ async function runOnThread(
     // A visitor who left wins over the deadline: index.ts recognises its own
     // signal and stops quietly. A deadline alone becomes a named error.
     if (deadline.aborted && !signal?.aborted) {
-      throw new Error(`Curator run exceeded its ${RUN_DEADLINE_MS / 60000}-minute deadline`);
+      // `code`: which way the run ended, for the route's failure code
+      // (../failureCode.ts) — so it never has to match on these words.
+      throw Object.assign(new Error(`Curator run exceeded its ${RUN_DEADLINE_MS / 60000}-minute deadline`), {
+        code: "deadline",
+      });
     }
     throw err;
   }
@@ -453,10 +522,13 @@ async function runOnThread(
   const card = run.card;
   logRun(card ? "card" : "no card");
   if (!card) {
-    throw new Error(
-      run.rounds >= ROUND_LIMIT
-        ? `The curator used all ${ROUND_LIMIT} rounds without finishing a card.`
-        : "The curator stopped without delivering a card."
+    throw Object.assign(
+      new Error(
+        run.rounds >= ROUND_LIMIT
+          ? `The curator used all ${ROUND_LIMIT} rounds without finishing a card.`
+          : "The curator stopped without delivering a card."
+      ),
+      { code: "no-card" }
     );
   }
   const tracks = toTrackList(card.tracks);
@@ -569,6 +641,7 @@ async function adjustCard(
 }
 
 export { generateCard, adjustCard };
+export type { ModelAnswer };
 // For ../test/lcCurator.test.ts only: the notebook, to check what a run left
 // in it, and the adjust limit.
 export { memory as _memory, MAX_ADJUSTS_PER_THREAD };

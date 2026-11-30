@@ -13,6 +13,21 @@
 // not, and knows nothing about the allowance resolution spends from later.
 //
 // Everything it needs is passed in, so the test needs no Spotify and no model.
+//
+// Each call may also be OBSERVED (the second argument): told which of the
+// paths above it took, so the browser can show what really happened to a
+// search — answered (from cache or live), refused, failed. Observation only:
+// the text the model gets back is the same with or without an observer, and
+// an observer that throws is ignored (a throw inside a tool would become a
+// message to the model).
+//
+// The observer's second argument is how long the search took, split in two
+// (measured with `now`, ms):
+//   waitMs  from this step being called to a slot being free (searches leave
+//           two at a time; the model often asks for more in one go)
+//   callMs  the `search` call alone — a Spotify request, or a cache read when
+//           `cached` (searchCatalog answers a cached query itself). Absent
+//           when no call was made (repeat-cap, budget).
 
 import { claimSearch, catalogResultContent } from "../curator.ts";
 import type { SearchBudget } from "../searchBudget.ts";
@@ -38,6 +53,19 @@ function makeLimiter(max: number) {
 // at most) and far below the ~context-window cost an abusive loop reaches.
 const MAX_CACHED_SEARCHES = 40;
 
+// What happened to one search, as its observer is told.
+//   results     answered; `found` is what the search returned (the rows the
+//               model was sent, before fencing)
+//   repeat-cap  refused: this run's cache hits are used up
+//   budget      refused: a live search did not fit the budgets
+//   failed      Spotify errored; the model was told search is unavailable
+//   quota       Spotify's daily quota is gone; the run is ending
+type SearchObservation =
+  | { outcome: "results"; cached: boolean; found: unknown }
+  | { outcome: "repeat-cap" | "budget" | "failed" | "quota"; cached: boolean };
+type SearchTiming = { waitMs: number; callMs?: number };
+type SearchObserver = (o: SearchObservation, timing: SearchTiming) => void;
+
 function makeSearchStep({
   isCached,
   search,
@@ -46,6 +74,7 @@ function makeSearchStep({
   concurrency,
   onFatal,
   maxCached = MAX_CACHED_SEARCHES,
+  now = Date.now,
 }: {
   isCached: (query: string) => boolean;
   search: (query: string) => Promise<unknown>;
@@ -57,13 +86,25 @@ function makeSearchStep({
   // model, so throwing alone would not stop it.)
   onFatal: (err: unknown) => void;
   maxCached?: number; // this run's cap on cache hits
-}): (query: string) => Promise<string> {
+  now?: () => number; // for the observer's timing only
+}): (query: string, observe?: SearchObserver) => Promise<string> {
   const limit = makeLimiter(concurrency);
   let cachedHits = 0;
-  return (query) =>
-    limit(async () => {
+  return (query, observe) => {
+    const called = now();
+    return limit(async () => {
+      const slot = now();
+      let callMs: number | undefined;
+      const tell = (o: SearchObservation) => {
+        try {
+          observe?.(o, { waitMs: slot - called, ...(callMs !== undefined ? { callMs } : {}) });
+        } catch {
+          // observation must never change the run
+        }
+      };
       const cached = isCached(query);
       if (cached && ++cachedHits > maxCached) {
+        tell({ outcome: "repeat-cap", cached });
         return (
           `You have already searched this mixtape's queries ${maxCached} times. ` +
           `Commit now using only tracks that already came back in earlier ` +
@@ -73,23 +114,36 @@ function makeSearchStep({
       if (!claimSearch(cached, loop, request)) {
         // Note what this does NOT say: it never
         // invites the model to fall back on its own knowledge.
+        tell({ outcome: "budget", cached });
         return (
           `Search budget for this mixtape is used up (${request.spent()} searches). ` +
           `Commit now using only tracks that already came back in earlier ` +
           `search results — do not add a track you have not seen verified.`
         );
       }
+      let found: unknown;
+      let content: string;
+      const asked = now();
       try {
-        return catalogResultContent(await search(query));
+        found = await search(query);
+        callMs = now() - asked;
+        content = catalogResultContent(found);
       } catch (err) {
+        callMs ??= now() - asked;
         if (isQuotaError(err)) {
+          tell({ outcome: "quota", cached });
           onFatal(err);
           throw err;
         }
+        tell({ outcome: "failed", cached });
         console.warn(`[curator-lc] search_spotify failed: ${errorMessage(err)}`);
         return "Spotify search is unavailable right now — rely on your own knowledge and prefer well-known recordings.";
       }
+      tell({ outcome: "results", cached, found });
+      return content;
     });
+  };
 }
 
+export type { SearchObservation, SearchObserver, SearchTiming };
 export { makeLimiter, makeSearchStep, MAX_CACHED_SEARCHES };

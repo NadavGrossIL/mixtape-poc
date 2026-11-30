@@ -16,8 +16,9 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import TrackRow from "./TrackRow";
-import { sortableId, spotifySearchUrl, trackId } from "../card";
-import { type Track } from "../types";
+import { sortableId, spotifySearchUrl, trackId, type ReplacedSong } from "../card";
+import { incomingSongs } from "../refineRun";
+import { type AdjustLogLine, type Track } from "../types";
 
 // On a touch screen only the row's grip (⋮⋮) drags, and at once, after 4px
 // of movement so a tap stays a tap. The rest of the row is a link and a
@@ -44,6 +45,9 @@ class GripTouchSensor extends TouchSensor {
   ];
 }
 
+// no rows traced (the share page, and no highlight)
+const NO_KEYS: readonly string[] = [];
+
 // The card's sortable track list: the drag sensors, the drop handler, the
 // click-after-drop guard, and putting focus back on a row a keyboard drop
 // moved. The reorder itself is App's (`onReorder`, with sortableIds); this
@@ -60,6 +64,8 @@ export default function TrackList({
   adjusting,
   swapping,
   fresh,
+  incoming,
+  replaced = [],
   onReorder,
   onSwap,
   jam,
@@ -67,6 +73,10 @@ export default function TrackList({
   nextAt = -1,
   onOpenLink,
   onClearNow,
+  traced = NO_KEYS,
+  onTrace,
+  provenanceOf,
+  sourceOf,
 }: {
   tracks: Track[];
   accentInk: string;
@@ -75,6 +85,11 @@ export default function TrackList({
   swapping: number | null;
   // identities (card.ts trackId) of the songs the last refine put here
   fresh: string[];
+  // a typed refine's change lines so far (useRefine's log): each row whose
+  // place one names shows what is replacing it
+  incoming: AdjustLogLine[];
+  // the song each of those replaced (card.ts replacedSongs), by identity
+  replaced?: ReplacedSong[];
   onReorder: (activeId: string, overId: string) => void;
   onSwap: (i: number, t: Track) => void;
   // a jam card: every row gets its play-this-song links
@@ -85,6 +100,14 @@ export default function TrackList({
   nextAt?: number;
   onOpenLink?: (i: number, t: Track) => void;
   onClearNow?: () => void;
+  // the run panel's linked hover (App's highlight, 2026-11-29): the rows to
+  // mark, a row's own hover (its key, or null on leave), and each song's
+  // provenance line for a screen reader. Inert on the share page.
+  traced?: readonly string[];
+  onTrace?: (key: string | null) => void;
+  provenanceOf?: (key: string, artist: string) => string | null;
+  // each song's visible source line, while "How it was made" is open (App)
+  sourceOf?: (key: string) => string | null;
 }) {
   // drag-to-reorder: with a mouse the whole row is the drag surface, active
   // after 8px (a click still opens Spotify); on touch only the grip drags
@@ -140,6 +163,10 @@ export default function TrackList({
     }
   };
 
+  // computed here, not in each row, so a row gets the song or null and
+  // nothing else about the run
+  const replacements = incomingSongs(incoming, tracks);
+
   return (
     <DndContext
       sensors={sensors}
@@ -150,7 +177,13 @@ export default function TrackList({
         items={tracks.map(sortableId)}
         strategy={verticalListSortingStrategy}
       >
-        <ul className="track-list" ref={trackListRef}>
+        {/* a typed refine in flight: every row is a candidate, so the list
+            itself shows it is being worked on (card.css .is-refining). A
+            replace marks only its own row (TrackRow's `replacing`). */}
+        <ul
+          className={"track-list" + (adjusting && swapping === null ? " is-refining" : "")}
+          ref={trackListRef}
+        >
           {tracks.map((t, i) => (
             <TrackRow
               key={sortableId(t, i)}
@@ -162,6 +195,8 @@ export default function TrackList({
               adjusting={adjusting}
               replacing={swapping === i}
               fresh={fresh.includes(trackId(t))}
+              was={replaced.find((r) => r.id === trackId(t))?.was ?? null}
+              incoming={replacements[i] ?? null}
               href={
                 t.resolved && t.spotifyUrl ? t.spotifyUrl : spotifySearchUrl(t)
               }
@@ -171,6 +206,11 @@ export default function TrackList({
               now={i === nowAt ? "now" : i === nextAt ? "next" : null}
               onOpenLink={() => onOpenLink?.(i, t)}
               onClearNow={onClearNow}
+              traced={traced.includes(trackId(t))}
+              traceKey={trackId(t)}
+              onTrace={onTrace ? (on) => onTrace(on ? trackId(t) : null) : undefined}
+              provenance={provenanceOf?.(trackId(t), t.artist) ?? null}
+              source={sourceOf?.(trackId(t)) ?? null}
             />
           ))}
         </ul>

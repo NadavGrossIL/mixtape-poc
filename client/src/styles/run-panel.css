@@ -1,0 +1,779 @@
+/* The run panel (RunPanel.tsx, 2026-11-29, design spec §A): the right
+   column on a laptop — the run's status, its timeline and every search —
+   live while the curator works, halted when it stopped with work to keep,
+   and the record of every take beside the card. Nothing a person reads
+   here is under 14px (a design panel read the old 11–12px mono over the
+   clay wall as unreadable on a shared screen), and Space Mono is used for
+   data only (times, counts, song numbers), never for sentences.
+   Layer: components. */
+
+.run-panel {
+  width: 100%;
+  max-width: var(--panel-w, 420px);
+  font-family: "Space Grotesk", sans-serif;
+  color: var(--ink-dim);
+  text-align: left;
+}
+
+/* ── the phone: no status block, no chart (no room above the fold). The
+   halted parts (Notice, composer, actions) and the record's <details> are
+   all a phone gets from this component. ── */
+.run-panel .run-status--panel,
+.run-panel .run-desk,
+.run-panel .run-plain,
+.run-panel .hood,
+.run-panel .hood-toggle--desk {
+  display: none;
+}
+
+.run-halt {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+}
+.run-halt .composer {
+  max-width: none;
+}
+
+/* in the panel the composer's small controls follow the panel's floor: no
+   text under 14px in the right column (2026-11-29 panel, V2) */
+.run-halt .composer .seed-entry,
+.run-halt .composer .mode-toggle button {
+  font-size: var(--fs-base);
+}
+
+.run-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.run-action {
+  font-family: "Space Grotesk", sans-serif;
+  font-size: var(--fs-base, 14px);
+  min-height: 40px;
+  padding: 8px 16px;
+}
+
+/* the record on a phone: the same control and step list as a laptop's,
+   without the bars; the take's one line and the hover line stay laptop-only
+   (no hover on a phone) */
+@media (max-width: 1119.98px) {
+  .run-panel--record .run-made.run-plain,
+  .run-panel--record .run-desk {
+    display: block;
+  }
+  .run-panel--record .run-made-line {
+    display: none;
+  }
+  .run-panel--record .hood {
+    display: grid;
+  }
+  .run-panel--record .hood[hidden] {
+    display: none;
+  }
+  .run-panel--record {
+    margin-top: 16px;
+  }
+}
+
+/* the flavour aside: the one serif-italic line on the wall, so it cannot be
+   read as an event (StudioChatter variant="aside") */
+.run-aside {
+  margin: 2px 0 0;
+  font-family: Georgia, serif;
+  font-style: italic;
+  font-size: var(--fs-md);
+  line-height: 22px;
+  color: var(--ink-faint);
+  min-height: 22px; /* a line swap never shifts what is under it */
+}
+
+/* ── the compact status (the refine area's, RefinePanel) ── */
+.run-status--compact {
+  width: 100%;
+}
+.run-status-line {
+  margin: 0;
+  font-size: var(--fs-md);
+  line-height: 22px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.run-status-counts {
+  color: var(--ink-dim);
+}
+.run-status--compact .run-clock {
+  font-family: "Space Mono", monospace;
+  font-size: var(--fs-base, 14px);
+  color: var(--ink-dim);
+}
+
+/* ── the three levels (2026-11-29) ──
+   Level 1 is words a listener reads; level 2, the detail below, opens
+   under one control, so nothing above it moves. Closed, the column is only
+   what a listener needs.
+   The open/close motion (2026-11-30, see HoodRegion): the region's height
+   and the card's eight source lines (card.css .track-fold) ease together,
+   same frame, same tokens. One curve that starts fast and settles (no
+   bounce); the text fades in a beat after the height starts so it is never
+   seen squashed; closing is a little quicker, text first. */
+:root {
+  --hood-dur: 280ms;
+  --hood-dur-close: 200ms;
+  --hood-ease: cubic-bezier(0.2, 0, 0, 1);
+  --hood-fade: 200ms;
+  --hood-fade-delay: 60ms;
+  --hood-fade-close: 120ms;
+  --hood-stagger: 0ms; /* per card row; 0 = the card unfolds as one */
+}
+.hood.is-open,
+.hood.is-closing {
+  grid-template-rows: 1fr;
+}
+.hood-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+/* settled open: nothing clipped (the chart's focus ring, the readout) */
+.hood.is-settled .hood-inner {
+  overflow: visible;
+}
+@media (min-width: 1120px) and (prefers-reduced-motion: no-preference) {
+  .hood.is-moving {
+    transition: grid-template-rows var(--hood-dur) var(--hood-ease);
+  }
+  .hood.is-moving .hood-inner {
+    transition:
+      opacity var(--hood-fade) ease-out var(--hood-fade-delay),
+      transform var(--hood-dur) var(--hood-ease);
+  }
+  /* the first open frame: the region was display: none, so it starts from
+     these values in the same frame the card's lines start from 0px */
+  @starting-style {
+    .hood.is-moving.is-open {
+      grid-template-rows: 0fr;
+    }
+    .hood.is-moving.is-open .hood-inner {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+  }
+  .hood.is-closing {
+    grid-template-rows: 0fr;
+    transition-duration: var(--hood-dur-close);
+  }
+  .hood.is-closing .hood-inner {
+    opacity: 0;
+    transform: translateY(-4px);
+    transition:
+      opacity var(--hood-fade-close) linear,
+      transform var(--hood-dur-close) var(--hood-ease);
+  }
+}
+.hood-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  margin: 12px 0 0;
+  padding: 6px 12px 6px 0;
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  font-family: "Space Grotesk", sans-serif;
+  font-size: var(--fs-base);
+  font-weight: 500;
+  color: var(--ink-dim);
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 4px;
+}
+.hood-toggle:hover {
+  color: var(--ink);
+  text-decoration-color: currentColor;
+}
+.hood-toggle:focus-visible {
+  outline: 2px solid var(--accent-soft);
+  outline-offset: 2px;
+}
+/* a chevron that points where the detail goes: down to open, up to close */
+.hood-chevron {
+  width: 7px;
+  height: 7px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+  /* turns with the region below it: same length, same curve */
+  transition: transform var(--hood-dur-close) var(--hood-ease);
+}
+.hood-toggle[aria-expanded="true"] .hood-chevron {
+  transition-duration: var(--hood-dur);
+}
+.hood-toggle[aria-expanded="true"] .hood-chevron {
+  transform: translateY(1px) rotate(-135deg);
+}
+
+@media (min-width: 1120px) {
+  .run-panel .run-status--panel,
+  .run-panel .run-desk,
+  .run-panel .run-plain {
+    display: block;
+  }
+  .run-panel .hood-toggle--desk,
+  .run-panel .hood-toggle--record {
+    display: inline-flex;
+  }
+  .run-panel .hood {
+    display: grid;
+  }
+  .run-panel .hood[hidden] {
+    display: none;
+  }
+  /* level 3, the owner's: every run, at the detail's foot */
+  .run-all {
+    margin: 16px 0 0;
+    font-size: var(--fs-base);
+    text-align: right;
+  }
+  .run-all a {
+    color: var(--ink-dim);
+    text-underline-offset: 3px;
+  }
+  .run-all a:hover {
+    color: var(--ink);
+  }
+
+  /* the wait's plain line, in the counts' place: one line, cut short, so a
+     long query never moves what is under it */
+  .run-counts--live {
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  /* beside the card: the take's one line, two lines tall and bottom-aligned
+     so a hovered song's origin (up to two lines) takes its place without
+     moving the control under it */
+  .run-made-line {
+    margin: 0;
+    min-height: 44px;
+    max-height: 44px;
+    display: flex;
+    align-items: flex-end;
+    font-size: var(--fs-md);
+    line-height: 22px;
+    color: var(--ink-dim);
+    overflow: hidden;
+  }
+  .run-made-line.is-origin {
+    color: var(--ink);
+  }
+  .run-made-text {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+  }
+
+  /* ── status ── */
+  .run-status-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: 40px;
+  }
+  .run-disc {
+    width: 32px;
+    height: 32px;
+    flex-shrink: 0;
+  }
+  .run-disc.spinner-disc {
+    border-width: 2px;
+    background:
+      radial-gradient(circle at 50% 16%, rgba(233, 232, 222, 0.55) 0 1px, transparent 2px),
+      radial-gradient(circle, var(--accent) 0 5px, #0a100e 5px 6px, transparent 6px),
+      repeating-radial-gradient(circle, #0a100e 0 1px, #22312c 1px 2px);
+  }
+  /* a refine's or replace's status line: the same record, filling the
+     line's 22px box (vertical-align: top keeps the line box at 22px, so the
+     sheet head's slot never grows). A round disc only reads as turning if
+     something on it is off-centre: the big disc's highlight dot, plus a
+     light sheen wedge across the grooves (2026-11-30, owner: "when
+     refining nothing spins") */
+  .run-disc--small {
+    display: inline-block;
+    width: 22px;
+    height: 22px;
+    margin-right: 10px;
+    vertical-align: top;
+  }
+  .run-disc--small.spinner-disc {
+    box-sizing: border-box;
+    border-width: 1.5px;
+    background:
+      radial-gradient(circle at 50% 18%, rgba(233, 232, 222, 0.85) 0 1.5px, transparent 2px),
+      radial-gradient(circle, var(--accent) 0 3.5px, #0a100e 3.5px 4.5px, transparent 4.5px),
+      conic-gradient(
+        from 20deg,
+        transparent 0 10deg,
+        rgba(233, 232, 222, 0.32) 30deg,
+        transparent 55deg 190deg,
+        rgba(233, 232, 222, 0.14) 210deg,
+        transparent 230deg
+      ),
+      repeating-radial-gradient(circle, #0a100e 0 1px, #22312c 1px 2px);
+  }
+  /* the run ended: the disc is gone, its place kept so nothing shifts */
+  .run-disc--done {
+    visibility: hidden;
+  }
+  /* the wait sounds like the product, not a tool: the landing tagline's
+     Fraunces (design-visual §3.9) */
+  .run-headline {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    font-family: "Fraunces", Georgia, serif;
+    font-size: 28px;
+    font-weight: 500;
+    line-height: 34px;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .run-headline:focus {
+    outline: none;
+  }
+  /* focused on mount so a screen reader starts here; it is never tabbed
+     to (tabIndex -1), so a ring would only frame it for no reason */
+  .run-headline:focus-visible {
+    outline: none;
+  }
+  .run-stop.btn-share {
+    min-height: 40px;
+    padding: 8px 16px;
+    gap: 8px;
+    border-width: 1.5px;
+    border-color: var(--accent-soft);
+    letter-spacing: 0.5px;
+  }
+  .run-stop-glyph {
+    width: 9px;
+    height: 9px;
+    border-radius: 1px;
+    background: currentColor;
+  }
+  .run-stop[aria-disabled="true"] {
+    opacity: 0.5;
+    cursor: default;
+    transform: none;
+    filter: none;
+  }
+  .run-counts {
+    margin: 4px 0 0;
+    font-size: 16px;
+    line-height: 24px;
+    color: var(--ink-dim);
+    font-variant-numeric: tabular-nums;
+  }
+  .run-status--disc .run-counts,
+  .run-status--disc .run-aside {
+    margin-left: 44px;
+  }
+}
+
+@media (min-width: 1120px) and (prefers-reduced-motion: no-preference) {
+  .run-disc.spinner-disc {
+    animation: spin 1.4s linear infinite;
+  }
+  /* the disc spins for as long as the mixtape is being made, the section
+     open or closed (owner, 2026-11-30: a still disc read as a stalled run) */
+  /* the joke line never fades below 40%: every frame of it is readable */
+  .run-aside {
+    animation: aside-in 0.2s var(--ease-out, ease-out);
+  }
+}
+@keyframes aside-in {
+  from {
+    opacity: 0.4;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hood-chevron,
+  .step-q,
+  .step-text {
+    transition: none;
+  }
+}
+@media (min-width: 1120px) and (prefers-reduced-motion: reduce) {
+  /* reduced motion: no entry movement, only a short fade on the panel */
+  .run-panel--live {
+    animation: trace-in 0.15s ease;
+  }
+}
+
+@keyframes trace-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ── the step list (StepList.tsx, 2026-11-29): the run as liner notes ──
+   One row per thing the curator did that a checker reads: the step number in
+   the card's mono numerals, the sentence (the label — no legend), and a
+   search's queries under it with the songs they led to. No times, bars or
+   totals since 2026-11-30 (the owner's /runs page keeps them). Hairline rules
+   like the card's. Phone and laptop share it. */
+.steps {
+  margin-top: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--trace-grid);
+  font-size: var(--fs-base);
+  color: var(--ink-dim);
+}
+.steps-none {
+  margin: 0;
+  line-height: 22px;
+  color: var(--ink-faint);
+}
+.steps-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.step {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--trace-grid);
+}
+.step:first-child {
+  padding-top: 0;
+}
+.step:last-child {
+  border-bottom: 0;
+}
+.step-line {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  column-gap: 8px;
+  align-items: baseline;
+}
+.step-n {
+  font-family: "Space Mono", monospace;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: var(--fs-base);
+  color: var(--ink-faint);
+}
+.step-text {
+  line-height: 20px;
+  color: var(--ink);
+  text-wrap: pretty;
+  transition: color 0.12s ease;
+}
+/* a card row hovered: the step that wrote it */
+.step.is-lit .step-n {
+  color: var(--ink);
+}
+.step.is-lit .step-text {
+  text-decoration: underline;
+  text-decoration-color: var(--accent-soft);
+  text-underline-offset: 4px;
+}
+/* the queries a search step ran, nested under it */
+.step-qs {
+  list-style: none;
+  margin: 6px 0 0 34px;
+  padding: 0;
+}
+/* the query on the left (its note in italic on a second line), the songs it
+   led to as numeral chips in a right column (design-visual §3.5, §7) */
+.step-q {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 12px;
+  align-items: start;
+  margin: 0 -6px;
+  padding: 3px 6px;
+  border-radius: 3px;
+  line-height: 20px;
+  color: var(--ink-dim);
+  cursor: default;
+  outline: none;
+  transition:
+    background-color 0.12s ease,
+    color 0.12s ease,
+    opacity 0.12s ease;
+}
+.step-q-text {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.step-q.is-lit {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.step-q:focus-visible {
+  box-shadow:
+    inset 2px 0 0 var(--accent),
+    0 0 0 2px var(--accent-soft);
+}
+/* the others step back by colour, not opacity: dim ink still passes AA,
+   a .55 opacity didn't */
+.has-lit .step-q:not(.is-lit) .step-q-text,
+.has-lit .step-q:not(.is-lit) .step-q-songs,
+.has-lit .step-q:not(.is-lit) .step-q-note {
+  color: var(--ink-dim);
+}
+.step-q.is-pending .step-q-text {
+  color: var(--ink-dim);
+}
+.step-q-main {
+  min-width: 0;
+}
+.step-q-note {
+  display: block;
+  font-family: Georgia, serif;
+  font-style: italic;
+  font-size: var(--fs-base);
+  line-height: 20px;
+  color: var(--ink-faint);
+}
+.step-q-songs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+  max-width: 120px;
+  color: var(--ink);
+}
+/* the card's numeral, a chip: mono 14/700 (data, not a label) */
+.step-chip {
+  font-family: "Space Mono", monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-base);
+  font-weight: 700;
+  line-height: 18px;
+  padding: 0 4px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+}
+.step-more {
+  margin: 2px 0 0;
+  padding: 2px 0;
+  background: none;
+  border: 0;
+  font: inherit;
+  font-weight: 500;
+  color: var(--ink-dim);
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 3px;
+}
+.step-more:hover {
+  color: var(--ink);
+}
+.step-more:focus-visible {
+  outline: 2px solid var(--accent-soft);
+  outline-offset: 2px;
+}
+.step-end {
+  margin: 0;
+  padding: 10px 0 0 34px;
+  border-top: 1px solid var(--trace-grid);
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--ink);
+}
+/* the one sentence on the notes (notesLine): quiet, under the list */
+.steps-notes {
+  margin: 12px 0 0 34px;
+  font-family: Georgia, serif;
+  font-style: italic;
+  font-size: var(--fs-base);
+  line-height: 20px;
+  color: var(--ink-dim);
+  text-wrap: pretty;
+}
+/* takes: one row per take, in words; the row is the tab */
+.run-takes {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 12px;
+}
+.run-take {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ink-dim);
+  font-family: "Space Grotesk", sans-serif;
+  font-size: var(--fs-base);
+  text-align: left;
+  cursor: pointer;
+}
+.run-take:hover {
+  color: var(--ink);
+  border-color: var(--trace-grid);
+}
+.run-take[aria-selected="true"] {
+  color: var(--ink);
+  border-color: var(--accent-soft);
+  background: var(--trace-span);
+}
+.run-take:focus-visible {
+  outline: 2px solid var(--accent-soft);
+  outline-offset: 2px;
+}
+.run-take-line {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* the pressed take's one word (panel round 6), in the tab's own ink; the
+   undone word gets the same gap (a phone read "Take 2undone") */
+.run-take-undone {
+  margin-left: 4px;
+}
+.run-take-saved {
+  margin-left: 4px;
+  font-style: italic;
+  font-weight: 400;
+}
+.run-dot {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--trace-mark);
+  margin-right: 10px;
+}
+.run-dot--off {
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* live: a new row slides in once, and the one running row's number
+     breathes — the one moving thing in the list (no bars since 2026-11-30;
+     the design brief, 2026-11-29: one loop per state, no shimmer, no pop) */
+  .step.is-new {
+    animation: step-in 0.18s var(--ease-out, ease) both;
+  }
+  .step.is-running .step-n {
+    animation: step-breathe 1.6s ease-in-out infinite;
+  }
+}
+@keyframes step-breathe {
+  50% {
+    opacity: 0.3;
+  }
+}
+@keyframes step-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+/* ── home → wait, and wait → card (viewTransition.ts) ──
+   Names are scoped by screen so no two elements ever share one: the
+   composer on home and the sleeve on the wait are the same `mt-sleeve`, so
+   the box the visitor typed into visibly becomes the card being made. Only
+   while a transition of that kind runs (html[data-vt]); a laptop only. */
+@media (min-width: 1120px) {
+  html[data-vt="start"] .app:not(:has(.loading, .card-wrap--desk)) .composer,
+  html[data-vt="start"] .loading--sleeve:not(.loading--halted) .sleeve {
+    view-transition-name: mt-sleeve;
+  }
+  html[data-vt] .header .wordmark {
+    view-transition-name: mt-wordmark;
+  }
+  html[data-vt] .run-panel:not(.run-panel--halted) {
+    view-transition-name: mt-panel;
+  }
+
+  html[data-vt="start"]::view-transition-group(mt-sleeve),
+  html[data-vt="start"]::view-transition-group(mt-wordmark) {
+    animation-duration: 420ms;
+    animation-timing-function: var(--ease-out, cubic-bezier(0.2, 0.8, 0.2, 1));
+  }
+  /* the old/new images keep the default fit (aspect kept, top-aligned):
+     the box fades out as the paper fades in inside the growing frame */
+  html[data-vt="start"]::view-transition-old(mt-sleeve),
+  html[data-vt="start"]::view-transition-new(mt-sleeve) {
+    animation-duration: 420ms;
+  }
+  html[data-vt="start"]::view-transition-old(root) {
+    animation: vt-out 160ms ease both;
+  }
+  html[data-vt="start"]::view-transition-new(root) {
+    animation: vt-in 240ms ease 120ms both;
+  }
+  html[data-vt="start"]::view-transition-new(mt-panel) {
+    animation: vt-rise 240ms ease 160ms both;
+  }
+
+  /* the card lands exactly where the sleeve was: an in-place swap. The old
+     snapshot is hidden rather than blended with the new one (no doubled
+     text); only the panel moves, down under Save and Refine. */
+  html[data-vt="land"]::view-transition-old(root) {
+    animation: none;
+    opacity: 0;
+  }
+  html[data-vt="land"]::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
+  }
+  html[data-vt="land"]::view-transition-group(mt-panel) {
+    animation-duration: 420ms;
+    animation-timing-function: var(--ease-out, cubic-bezier(0.2, 0.8, 0.2, 1));
+  }
+}
+
+@keyframes vt-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes vt-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes vt-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+/* a lone take's tab: a laptop holds the tab row's room with it (sheet.css);
+   a phone has nothing to pick between */
+@media (max-width: 1119.98px) {
+  .run-takes.is-single {
+    display: none;
+  }
+}
+
+/* an undo's outcome is its redo link alone (panel round 6): no title, so
+   no ✓ and no icon column; the link sits where the title would */
+.refine-outcome--bare {
+  grid-template-columns: minmax(0, 1fr);
+}
+.refine-outcome--bare .notice-mark {
+  display: none;
+}
+.refine-outcome--bare .notice-actions {
+  margin-top: 0;
+}
+@media (min-width: 1120px) {
+  .sheet .run-made-line--outcome:has(.refine-outcome--bare) {
+    align-items: center;
+  }
+}

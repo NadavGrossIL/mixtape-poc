@@ -9,7 +9,9 @@
 // client sends is the sender's word. Hosting it at mixtape's own URL, with a
 // preview card in WhatsApp, would be a free defacement/phishing page. So:
 //
-//   - the generate route records the card it just curated (makeTrustedCards),
+//   - the generate route records the card it just curated (makeTrustedCards,
+//     trustedCards.ts — which keeps the last few versions of each card, so
+//     a browser that undoes a refine is still holding a trusted one),
 //   - the adjust route records the result built from the TRUSTED parent's
 //     tracks plus the ones the curator rewrote this turn — never from the
 //     tracks the browser sent back,
@@ -144,7 +146,22 @@ export function adjustedShareCard(
   const { mode: _browsers, ...rest } = next;
   return {
     ...rest,
-    tracks: next.tracks.map((t, i) => (changed.has(i) ? t : parent.tracks[i]!)),
+    // An unchanged row is the parent's track with the same face as the row
+    // on screen, not the parent's track at that position: the trusted parent
+    // may be matched to a reshuffled card (trustedCards.ts matchingVersion),
+    // and copying by position then lost one song and doubled another
+    // (review 2026-11-29). Each parent track is used once; a row with no
+    // match falls back to the parent's track at that position, as before.
+    tracks: (() => {
+      const face = (t: ShareTrack) => JSON.stringify([t.artist, t.title, t.note, t.spotifyUri]);
+      const left = parent.tracks.map((t, i) => ({ t, i, f: face(t) }));
+      return next.tracks.map((t, i) => {
+        if (changed.has(i)) return t;
+        const at = left.findIndex((x) => x.f === face(t));
+        if (at < 0) return parent.tracks[i]!;
+        return left.splice(at, 1)[0]!.t;
+      });
+    })(),
     ...(parent.mode === "jam" ? { mode: "jam" as const } : {}),
   };
 }
@@ -212,22 +229,8 @@ export function cardInOrder(card: ShareCard | undefined, uris: readonly string[]
   return { ...card, tracks };
 }
 
-// The curator's cards by the shelf key (title + vibe as pressed), in memory
-// and bounded like makeVouches in latest.ts: 500 cards of a few KB each.
-export const TRUSTED_MAX = 500;
-
-export function makeTrustedCards(max: number = TRUSTED_MAX) {
-  const cards = new Map<string, ShareCard>();
-  return {
-    add(key: string, card: ShareCard | null): void {
-      if (!card) return;
-      cards.delete(key); // re-adding moves it to the newest end
-      cards.set(key, card);
-      while (cards.size > max) cards.delete(cards.keys().next().value as string);
-    },
-    get: (key: string): ShareCard | undefined => cards.get(key),
-  };
-}
+// The curator's cards by the shelf key, a few versions each so an undone
+// refine is still recognised: trustedCards.ts.
 
 export function makeShares({ dir }: { dir: string }) {
   const folder = path.join(dir, "shares");

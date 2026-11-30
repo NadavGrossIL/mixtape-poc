@@ -4,13 +4,16 @@
 /* ── Mixtape · Jam toggle, under the composer's control row ── */
 .mode-toggle {
   display: flex;
-  gap: 4px;
+  flex-wrap: wrap;
+  gap: 0 4px;
   padding: 0 6px 6px;
 }
 
+/* the body face at the 14px floor (2026-11-29): the names are words a
+   visitor chooses between, not data */
 .mode-toggle button {
-  font-family: "Space Mono", monospace;
-  font-size: var(--fs-xs);
+  font-family: "Space Grotesk", sans-serif;
+  font-size: var(--fs-base);
   background: transparent;
   color: var(--ink-dim);
   border: 1px solid transparent;
@@ -28,6 +31,15 @@
 
 .mode-toggle button:hover:not(:disabled) {
   color: var(--ink);
+}
+
+/* what the pressed one makes, in one quiet line */
+.mode-toggle-hint {
+  align-self: center;
+  margin-left: 8px;
+  font-family: "Space Grotesk", sans-serif;
+  font-size: var(--fs-base);
+  color: var(--ink-faint);
 }
 
 .mode-toggle button:disabled {

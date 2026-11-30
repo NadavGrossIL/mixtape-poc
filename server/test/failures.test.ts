@@ -1,41 +1,33 @@
-// A save that can't work until tomorrow shows the server's words; every other
-// save failure stays generic. A dropped connection is told apart from a bug.
+// A save that can't work until tomorrow says so; every other save failure
+// names what it left on Spotify. A dropped connection is told apart from a bug.
 
 import test from "node:test";
 import assert from "node:assert";
-import { isNetworkFailure, saveRefusal, SAVE_CAP_FALLBACK } from "../../client/src/failures.ts";
+import { isNetworkFailure, SAVE_QUOTA_PREFIX } from "../../client/src/failures.ts";
+import { saveNotice } from "../../client/src/messages.ts";
 import { PRESS_REFUSAL } from "../pressCaps.ts";
 
-// ── client side: saveRefusal ──
-
-// the 429 body /api/playlist sends when today's saves are used up
-test("the daily save cap is shown in the server's words", () => {
-  assert.strictEqual(saveRefusal(429, PRESS_REFUSAL), PRESS_REFUSAL);
-});
-
-test("a 429 with no readable body still reads as a cap, in the same words", () => {
-  assert.strictEqual(saveRefusal(429, undefined), SAVE_CAP_FALLBACK);
-  assert.strictEqual(SAVE_CAP_FALLBACK, PRESS_REFUSAL);
-});
+// ── client side: a save that can't work until tomorrow (2026-11-29) ──
+// Worded by messages.ts from the server's code; the quota wording is still a
+// signal for a server that sends no code.
 
 // the line the route's catch sends as an SSE `error` event (index.ts)
 const QUOTA_LINE = "Spotify's daily limit for this app is used up — try again tomorrow.";
 
-test("Spotify's daily quota mid-stream is shown in the server's words", () => {
-  assert.strictEqual(saveRefusal(null, QUOTA_LINE), QUOTA_LINE);
+test("the quota prefix matches the server's own line", () => {
+  assert.ok(QUOTA_LINE.startsWith(SAVE_QUOTA_PREFIX));
+  assert.strictEqual(saveNotice({ kind: "failed", message: QUOTA_LINE, created: false }, { limited: true }).tone, "limit");
 });
 
-test("the quota line without the stream (a 500 body) is still a cap", () => {
-  assert.strictEqual(saveRefusal(500, QUOTA_LINE), QUOTA_LINE);
+test("the daily save cap is a limit, whatever the body says", () => {
+  assert.ok(PRESS_REFUSAL.length > 0);
+  assert.strictEqual(saveNotice({ kind: "cap" }, { limited: true }).tone, "limit");
 });
 
-test("a fault is not a refusal, so its owner-facing text never reaches the visitor", () => {
-  assert.strictEqual(saveRefusal(null, "Pressing the playlist failed — check the server logs."), null);
-  assert.strictEqual(saveRefusal(500, "Pressing the playlist failed — check the server logs."), null);
-  assert.strictEqual(saveRefusal(null, "The Mixtape account isn't connected on the server."), null);
-  assert.strictEqual(saveRefusal(400, "Missing title or valid track uris"), null);
-  assert.strictEqual(saveRefusal(403, "Cross-site request refused."), null);
-  assert.strictEqual(saveRefusal(500, undefined), null);
+test("a fault's owner-facing text never reaches the visitor", () => {
+  const n = saveNotice({ kind: "failed", message: "Pressing the playlist failed — check the server logs.", created: true }, { limited: true });
+  assert.strictEqual(n.title, "Couldn't save to Spotify.");
+  assert.ok(!JSON.stringify(n).includes("server logs"));
 });
 
 // ── client side: isNetworkFailure ──

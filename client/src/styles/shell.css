@@ -192,3 +192,33 @@
     justify-content: center;
   }
 }
+
+/* ── a laptop's run wears the card screen's header ──
+   (2026-11-29) The card screen's header is the compact one (SiteHeader's
+   `compact`, set once a card is on the table); a run has no card yet, so the
+   header is styled down to the same box here: the wordmark at its compact
+   size, no tagline, nothing else in the band (STOP is in the run panel, the
+   prompt on the sleeve). So the sleeve starts where the card will. Only for
+   the sleeve's wait and its halted screen; the deck's reels keep turning
+   (hero.css). */
+@media (min-width: 1120px) {
+  /* where scrollbars take width (Windows, a Mac with a mouse), the short
+     waiting page has none and the long card page has one, so the centred
+     columns moved half a scrollbar left at the swap (7px, measured): keep
+     the gutter on every screen. The home page scrolls anyway. */
+  html {
+    scrollbar-gutter: stable;
+  }
+  .app:has(.loading--sleeve) .tagline,
+  .app:has(.loading--sleeve) .tagline-sub {
+    display: none;
+  }
+  .app:has(.loading--sleeve) .wordmark-lockup {
+    font-size: 30px;
+    letter-spacing: 2px;
+    line-height: inherit;
+    align-items: center;
+    gap: 12px;
+    padding-bottom: 0;
+  }
+}

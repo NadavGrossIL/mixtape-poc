@@ -15,6 +15,7 @@ server/.usage.json*
 server/.metrics.json*
 server/.latest.json*
 server/.search-cache.json*
+server/.runs.json*
 server/shares/
 
 # Same reasoning for env files: `.env`, `.env.local`, `.env.production` and any

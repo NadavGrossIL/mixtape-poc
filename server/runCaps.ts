@@ -23,6 +23,7 @@
 // In-memory, like caps.ts: it resets on redeploy, which at this scale is fine.
 
 import { isAnon } from "./session.ts";
+import type { RunFailureCode } from "./failureCode.ts";
 
 export type RunKind = "mixtape" | "refine" | "replace";
 
@@ -37,6 +38,11 @@ export interface RunLimits {
 }
 
 const ALL_GUESTS = "guests:all";
+
+// Which cap refused a run: the guest's own allowance for that kind, a
+// connected account's daily total, the per-network total, or everyone's.
+export type CapCode = `cap-${RunKind}` | "cap-account" | "cap-network" | "cap-everyone";
+export type CapVerdict = { code: CapCode; line: string };
 
 // what each kind is called in a refusal, singular and plural
 const NOUN: Record<RunKind, [string, string]> = {
@@ -76,37 +82,111 @@ function makeRunCaps(limits: RunLimits) {
     return `${head} this mixtape is still yours to save.`;
   }
 
+  // The refusal, or null when the run may go ahead: which cap fired
+  // (`code`, sent to the browser beside the line) and the line itself.
+  // Counting is a separate call so a refused request never spends anything.
+  function verdict(user: string, ip: string, day: string, kind: RunKind): CapVerdict | null {
+    if (!isAnon(user)) {
+      return used(user, day) < limits.perAccount
+        ? null
+        : {
+            code: "cap-account",
+            line: `that’s your ${limits.perAccount} mixtapes and changes for today — come back tomorrow.`,
+          };
+    }
+    if (left(user, kind, day) <= 0) return { code: `cap-${kind}`, line: guestLine(user, kind, day) };
+    if (used(`ip:${ip}`, day) >= limits.perIp) {
+      // many guests behind one address (or one visitor minting cookies)
+      return { code: "cap-network", line: "that’s all for today from this network — come back tomorrow." };
+    }
+    if (used(ALL_GUESTS, day) >= limits.allGuests) {
+      // the public ceiling: Spotify's daily search quota is shared by
+      // everyone, so "sold out" is the honest state — say it like one
+      return { code: "cap-everyone", line: "today’s mixtapes are all taken — come back tomorrow." };
+    }
+    return null;
+  }
+
   return {
-    // The refusal line, or null when the run may go ahead. Counting is a
-    // separate call so a refused request never spends anything.
+    verdict,
+    // The refusal line alone, or null when the run may go ahead.
     refusal(user: string, ip: string, day: string, kind: RunKind): string | null {
-      if (!isAnon(user)) {
-        return used(user, day) < limits.perAccount
-          ? null
-          : `that’s your ${limits.perAccount} mixtapes and changes for today — come back tomorrow.`;
-      }
-      if (left(user, kind, day) <= 0) return guestLine(user, kind, day);
-      if (used(`ip:${ip}`, day) >= limits.perIp) {
-        // many guests behind one address (or one visitor minting cookies)
-        return "that’s all for today from this network — come back tomorrow.";
-      }
-      if (used(ALL_GUESTS, day) >= limits.allGuests) {
-        // the public ceiling: Spotify's daily search quota is shared by
-        // everyone, so "sold out" is the honest state — say it like one
-        return "today’s mixtapes are all taken — come back tomorrow.";
-      }
-      return null;
+      return verdict(user, ip, day, kind)?.line ?? null;
     },
-    count(user: string, ip: string, day: string, kind: RunKind) {
+    // Spends the run. Returns its refund: a once-only call that gives the
+    // allowance back (see `uncount`) for the day the run was counted on.
+    count(user: string, ip: string, day: string, kind: RunKind): Refund {
       if (!isAnon(user)) {
         bump(user, day);
-        return;
+      } else {
+        bump(`${user}:${kind}`, day);
+        bump(`ip:${ip}`, day);
+        bump(ALL_GUESTS, day);
       }
-      bump(`${user}:${kind}`, day);
-      bump(`ip:${ip}`, day);
-      bump(ALL_GUESTS, day);
+      let spent = false;
+      return () => {
+        if (spent) return false;
+        spent = true;
+        return uncount(user, day, kind);
+      };
     },
+    uncount,
   };
+
+  // A run that failed on OUR side (refundsRun below) gives back the visitor's
+  // own allowance: the guest's count for that kind, or a connected account's
+  // daily total. The per-IP and all-guests totals are NOT given back: they
+  // are spend guards, and a failed run still cost the model and Spotify.
+  // `day` is the day the run was COUNTED on: a run that started before
+  // midnight and failed after it finds a newer entry under that key and
+  // leaves it alone. Never below zero. True only when something was given back.
+  //
+  // At most REFUNDS_PER_DAY give-backs per visitor per day, every kind added
+  // up (2026-11-30). A refund is only as safe as the claim that the failure
+  // was ours, and some can be steered from outside: a visitor who finds a
+  // failure they can cause at will would otherwise run for free all day. A
+  // guest is still held by the per-IP and all-guests totals, but a connected
+  // account is counted only on its own key, so for it this ceiling is the
+  // only bound. Past it the failure stays counted, and the error frame says
+  // nothing of a refund.
+  function uncount(user: string, day: string, kind: RunKind): boolean {
+    const given = `refunds:${user}`;
+    if (used(given, day) >= REFUNDS_PER_DAY) return false;
+    const key = isAnon(user) ? `${user}:${kind}` : user;
+    const entry = counts.get(key);
+    if (!entry || entry.day !== day || entry.count <= 0) return false;
+    counts.set(key, { day, count: entry.count - 1 });
+    bump(given, day);
+    return true;
+  }
+}
+
+// The most failed runs one visitor (guest cookie or connected account) gets
+// back in a day, every kind together; see `uncount`.
+const REFUNDS_PER_DAY = 2;
+
+// Gives a counted run's allowance back, at most once; true when it did.
+type Refund = () => boolean;
+
+// The failures that are ours, so the run does not cost the visitor a daily
+// mixtape (inspector plan item 12): the model's provider refused or was busy,
+// the curator ran out of time, Spotify's quota ran out or its sign-in failed.
+// NOT refunded: `seed-unreadable` (the playlist they pointed at), `failed`
+// (unclassified), a visitor's stop (no error frame at all), any cap refusal
+// (nothing was counted), and `no-card` (2026-11-30): the curator ending
+// without a card can be caused by the prompt itself (one that talks the model
+// out of calling the card tool), so refunding it handed out paid runs for
+// free. Even the refunded ones stop after REFUNDS_PER_DAY.
+const REFUNDED: ReadonlySet<RunFailureCode> = new Set<RunFailureCode>([
+  "curator-busy",
+  "curator-offline",
+  "deadline",
+  "quota",
+  "spotify-auth",
+]);
+
+function refundsRun(code: RunFailureCode): boolean {
+  return REFUNDED.has(code);
 }
 
 // The most runs one guest can make in a day, every kind added up. The press
@@ -115,4 +195,5 @@ function guestTotal(limits: RunLimits): number {
   return RUN_KINDS.reduce((sum, kind) => sum + limits.guest[kind], 0);
 }
 
-export { makeRunCaps, guestTotal };
+export type { Refund };
+export { makeRunCaps, guestTotal, refundsRun };

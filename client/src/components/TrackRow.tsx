@@ -1,17 +1,18 @@
-import { type MouseEvent, type MutableRefObject } from "react";
+import { type CSSProperties, Fragment, type MouseEvent, type MutableRefObject, useContext, useId } from "react";
+import { HoodOpenContext } from "./UnderTheHood";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { followSpotifyLink, noteOutboundLink } from "../spotifyLink";
 import { cleanTitle, jamLinks } from "../jamLinks";
 import { track } from "../analytics";
 import { type Track } from "../types";
+import { displayTitle, listedAs } from "../displayTitle";
+import { UNSURE_CHECKED, UNSURE_KEEP, UNSURE_KEPT, UNVERIFIED_HELP } from "../messages";
 
-const UNVERIFIED_TITLE =
-  "Spotify couldn't confirm this track exists — the curator may have " +
-  "misremembered it. Tap to search Spotify yourself.";
-const UNVERIFIED_JAM_TITLE =
-  "Spotify couldn't confirm this track exists — the curator may have " +
-  "misremembered it.";
+// what "unverified" means on a jam card's tag (its tooltip). One word for
+// both "no match" and "not checked", which the client can't tell apart. A
+// mixtape row says it in its "wasn't sure" block instead (UNSURE_*).
+const UNVERIFIED_JAM_TITLE = UNVERIFIED_HELP;
 
 // One row on the sleeve. The entire row is the drag surface (dnd-kit sortable);
 // while not editable it degrades to the plain link row it always was.
@@ -40,6 +41,12 @@ interface TrackRowProps {
   replacing: boolean;
   // the last refine or replace put this song here: it carries a "new" tag
   fresh: boolean;
+  // a typed refine's change line names this row's place: the song coming in
+  // (refineRun.ts incomingSongs), or null
+  incoming: { artist: string; title: string } | null;
+  // the song the last refine or replace put this one in place of (card.ts
+  // replacedSongs), or null
+  was: { artist: string; title: string } | null;
   href: string;
   justDragged: MutableRefObject<boolean>;
   onSwap: () => void;
@@ -50,9 +57,49 @@ interface TrackRowProps {
   // any of a jam row's links was opened: it becomes the now-playing row
   onOpenLink: () => void;
   onClearNow?: () => void;
+  // the run panel's linked hover (2026-11-29, spec §B): this row is a song
+  // the highlighted search produced, or the song itself; and the row's own
+  // hover or focus, which lights its search in the panel. Visual only: no
+  // scroll, no focus move.
+  traced?: boolean;
+  onTrace?: (on: boolean) => void;
+  traceKey?: string; // the row's trackId, for the thread (Thread.tsx) to find it
+  // where the song came from, for a screen reader (runLog.ts provenanceOf);
+  // the card itself shows nothing new per row
+  provenance?: string | null;
+  // where the song came from, shown under the note while "How it was made"
+  // is open (2026-11-30, inspector plan item 1; plainRun.ts songOrigin):
+  // "From “Calexico” · Spotify's 2nd result". null: no line
+  source?: string | null;
 }
 
-export default function TrackRow({ id, t, index, accentInk, editable, adjusting, replacing, fresh, href, justDragged, onSwap, jam, now, onOpenLink, onClearNow }: TrackRowProps) {
+export default function TrackRow({ id, t, index, accentInk, editable, adjusting, replacing, fresh, incoming, was, href, justDragged, onSwap, jam, now, onOpenLink, onClearNow, traced = false, onTrace, traceKey, provenance = null, source = null }: TrackRowProps) {
+  const descId = useId();
+  const sourceId = useId();
+  const unsureId = useId();
+  // a mixtape row only: a jam row's chips already fill the space under its note
+  const sourceLine = !jam && source ? source : null;
+  // "How it was made" open: the line is shown. Closed, it stays in the DOM
+  // folded to 0px, aria-hidden and visibility: hidden, so it can unfold in
+  // the same frame and on the same curve as the sheet's region (card.css)
+  const sourceOpen = useContext(HoodOpenContext);
+  const sourceShown = sourceOpen ? sourceLine : null;
+  const fold = (base: string) => ({
+    className: base + " track-fold" + (sourceOpen ? " is-open" : ""),
+    "aria-hidden": sourceOpen ? undefined : true,
+    // the row's place, for an optional top-to-bottom stagger (--hood-stagger)
+    style: { "--row": index } as CSSProperties,
+  });
+  // Spotify couldn't confirm this song, on a mixtape (2026-11-30, inspector
+  // plan item 8): the row's one "wasn't sure" block — what was checked, then
+  // the choice. It replaces the "not on Spotify" stamp, the hidden help and
+  // the bare replace button, so the row says it once.
+  const unsure = !jam && !t.resolved;
+  // Display titles (displayTitle.ts): release furniture like "- Remastered
+  // 2013" goes, Spotify's own title stays in the tooltip, the href and
+  // everything sent anywhere. A jam row keeps jamLinks' cleanTitle.
+  const shown = jam ? cleanTitle(t.title) : displayTitle(t.title, t.artist);
+  const nameOf = (s: { artist: string; title: string }) => (jam ? cleanTitle(s.title) : displayTitle(s.title, s.artist));
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
     useSortable({ id, disabled: !editable || adjusting });
 
@@ -77,7 +124,7 @@ export default function TrackRow({ id, t, index, accentInk, editable, adjusting,
           ? "Swap this song for a different one that fits the set"
           : "Replace this song with a different one that fits the mixtape"
       }
-      aria-label={`Replace track ${index + 1}, ${t.artist} — ${t.title}, with a different song`}
+      aria-label={`Replace track ${index + 1}, ${t.artist} — ${shown}, with a different song`}
       // keep the button out of the row's drag-activation path —
       // each sensor listens on its own start event
       onPointerDown={(e) => e.stopPropagation()}
@@ -91,11 +138,28 @@ export default function TrackRow({ id, t, index, accentInk, editable, adjusting,
       {/* "↻ swap" read as reload or as "swap places"; the verb says
           what happens to this song, and phones keep the word too */}
       <span aria-hidden className="swap-icon">↻</span>
-      <span className="swap-label">{jam ? "swap song" : "replace"}</span>
+      <span className="swap-label">{jam ? "swap song" : unsure ? "replace it" : "replace"}</span>
     </button>
   );
 
-  const title = jam ? cleanTitle(t.title) : t.title;
+  const title = shown;
+
+  // The row a refine is replacing, said on the row: the old song fades as a
+  // replace's does, and one line says it is being replaced, so the card and
+  // the refine log beside it tell the same story while the run is still
+  // going (2026-11-29). On a mixtape it takes the replace button's line —
+  // that button is disabled for the whole run — so a phone's row does not
+  // grow; on a jam card the button sits in the artist line, so this goes
+  // under the note. One line, cut short with an ellipsis. aria-hidden: the
+  // live region narrates the run's milestones, and a line per row would be
+  // chatter on top of it.
+  const incomingLine = incoming && (
+    <div className="track-incoming" aria-hidden>
+      {/* no incoming name (2026-11-29): with the old song still drawn
+          above it the row read as two songs; the new one shows when it lands */}
+      Being replaced…
+    </div>
+  );
 
   return (
     <li
@@ -113,9 +177,18 @@ export default function TrackRow({ id, t, index, accentInk, editable, adjusting,
       className={
         "track-row" +
         (isDragging ? " dragging" : "") +
-        (replacing ? " replacing" : "") +
-        (now === "now" ? " jam-now" : "")
+        // a replace's own row keeps its spinning button until its change
+        // line lands; then it is marked like every other incoming row
+        (replacing && !incoming ? " replacing" : "") +
+        (incoming ? " incoming" : "") +
+        (now === "now" ? " jam-now" : "") +
+        (traced ? " is-traced" : "")
       }
+      data-trace-key={traceKey}
+      onPointerEnter={onTrace ? () => onTrace(true) : undefined}
+      onPointerLeave={onTrace ? () => onTrace(false) : undefined}
+      onFocus={onTrace ? () => onTrace(true) : undefined}
+      onBlur={onTrace ? () => onTrace(false) : undefined}
       aria-current={now === "now" ? "true" : undefined}
       style={{
         transform: CSS.Transform.toString(transform),
@@ -207,13 +280,27 @@ export default function TrackRow({ id, t, index, accentInk, editable, adjusting,
               // up") come along from its `attributes`: its role="button" and
               // aria-roledescription="sortable" would have hidden that this
               // is a link, and a link is focusable on its own.
-              aria-describedby={editable ? attributes["aria-describedby"] : undefined}
-              aria-label={`${t.artist} — ${t.title}${
-                t.resolved ? "" : ", unverified"
+              // dnd-kit's pickup instructions first, then where the song came
+              // from and what "unverified" means — appended, never replacing
+              aria-describedby={
+                // the visible source line, when shown, says where it came from;
+                // the hidden one then only adds what "unverified" means
+                [
+                  editable ? attributes["aria-describedby"] : null,
+                  sourceShown && !unsure ? sourceId : null,
+                  provenance && !sourceShown && !unsure ? descId : null,
+                  unsure ? unsureId : null,
+                ]
+                  .filter(Boolean)
+                  .join(" ") || undefined
+              }
+              aria-label={`${t.artist} — ${shown}${
+                t.resolved ? "" : ", not confirmed on Spotify"
               }${fresh ? ", new" : ""} (opens Spotify)`}
+              title={listedAs(t.title, t.artist)}
               onClick={openSong}
             >
-              {t.artist} — {t.title}
+              {t.artist} — {shown}
             </a>
           )}
           {/* what the last refine changed, said on the row itself. In the
@@ -229,6 +316,22 @@ export default function TrackRow({ id, t, index, accentInk, editable, adjusting,
               new
             </span>
           )}
+          {/* Spotify didn't confirm it: said on the title's line, a stamp
+              beside the title like NEW (2026-11-29, panel round 3 L3). It
+              sat under the note in faint 11px mono, below the fold of its
+              own row, so the row read as a song with a missing cover. Above
+              the link's overlay so its tooltip shows; a click on it still
+              opens the song, as the tooltip promises. On a jam card it is
+              only a label: its sole link would be one nobody was told about.
+              aria-hidden on a mixtape: the link's label and description say
+              it there. */}
+          {/* a mixtape row says it in its "wasn't sure" block below
+              (2026-11-30): a stamp here and the block said it twice */}
+          {jam && !t.resolved && (
+            <span className="unverified" title={UNVERIFIED_JAM_TITLE}>
+              not on Spotify
+            </span>
+          )}
         </div>
         {jam && (
           <div className="jam-artist-line">
@@ -237,23 +340,79 @@ export default function TrackRow({ id, t, index, accentInk, editable, adjusting,
           </div>
         )}
         <div className="track-note">{t.note}</div>
-        {/* under the note, not in the chrome column: as a sibling it
-            squeezed a phone's title column to ~110px. Above the link's
-            overlay so its tooltip shows; a click on it still opens the
-            song, as the tooltip promises. On a jam card it is only a
-            label: its sole link would be one nobody was told about. */}
-        {!t.resolved && (
-          <div
-            className="unverified"
-            title={jam ? UNVERIFIED_JAM_TITLE : UNVERIFIED_TITLE}
-            onClick={jam ? undefined : openSong}
-          >
-            unverified
+        {/* the song's source, on the row itself while "How it was made" is
+            open: no hover needed (NN/g; Kambhamettu et al. CHI '26). Not
+            while a refine is replacing the row: that line is about the old song */}
+        {sourceLine && !incoming && !unsure && (
+          <div {...fold("track-source")}>
+            <div className="track-fold-inner">
+              <div id={sourceId} className="track-source-text">
+                {/* the short fixed parts ("Spotify's top result") kept whole, so
+                    a wrap falls between parts ("Spotify's top / result" read as
+                    broken); a quoted query may wrap, or a phone's row overflows */}
+                {sourceLine.split(" · ").map((part, i) => (
+                  <Fragment key={i}>
+                    {i > 0 && " · "}
+                    <span className={part.includes("“") || part.length > 32 ? undefined : "track-source-part"}>{part}</span>
+                  </Fragment>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+        {/* before → after on the row itself (2026-11-29): a "new" tag said
+            something changed but not from what, and the song it replaced
+            was gone from the screen. One quiet line under the note, cut
+            short with an ellipsis so a phone's row grows by one line at
+            most. Read as it stands: the link's label says "new", this says
+            what it was. Hidden while a refine is replacing the row again. */}
+        {was && !incoming && (
+          <div className="track-was">
+            was: {was.artist} — {nameOf(was)}
+          </div>
+        )}
+        {jam && incomingLine}
+        {/* "It wasn't sure" (2026-11-30, inspector plan item 8): one block,
+            always shown, not only with "How it was made" open. What was
+            checked in one line; with the section open, the source line
+            under it (songOrigin's own words, e.g. "The search result it
+            cited didn't match"); then the choice right there: replace it,
+            or keep it, which is what Save already does (SAVE 7 OF 8 leaves
+            it off). Above the title link's overlay, so a click on it never
+            opens Spotify. Not while a refine is replacing the row: the
+            "Being replaced…" line says what is happening to it. */}
+        {unsure && !incoming && (
+          <div id={unsureId} className="track-unsure">
+            <p className="track-unsure-line">
+              <span className="track-unsure-mark" aria-hidden>?</span>
+              {UNSURE_CHECKED}
+            </p>
+            {sourceLine && (
+              <div {...fold("track-unsure-fold")}>
+                <div className="track-fold-inner">
+                  <p className="track-unsure-source">{sourceLine}.</p>
+                </div>
+              </div>
+            )}
+            {editable ? (
+              <div className="track-unsure-choice">
+                {swapButton}
+                <span className="track-unsure-keep">{UNSURE_KEEP}</span>
+              </div>
+            ) : (
+              <p className="track-unsure-keep">{UNSURE_KEPT}</p>
+            )}
           </div>
         )}
         {/* under the note, as podcast apps put an episode's actions: beside
             the title it squeezed a phone's song name onto three lines */}
-        {!jam && swapButton}
+        {!jam && (incomingLine || (!unsure && swapButton))}
+        {/* an unsure row's block says where it stands; this would say it twice */}
+        {!jam && provenance && !sourceShown && !unsure && (
+          <span id={descId} className="vh">
+            {`Where it came from: ${provenance}.`}
+          </span>
+        )}
       </div>
       {/* a jam card's links, resolved or not: search pages on the sites
           musicians use (jamLinks.ts), built from the curator's own artist

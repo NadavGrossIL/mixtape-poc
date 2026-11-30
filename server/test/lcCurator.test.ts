@@ -466,3 +466,117 @@ test("adjust on a card with no mode runs with SYSTEM, whatever opts say", async 
   await adjustCard(made, "warmer", { model, search: catalog().search, owner: me, mode: "jam" } as any);
   assert.strictEqual(systemSent(model), SYSTEM);
 });
+
+// ── watchers: the facts behind the browser's trace of a run ──
+
+// Everything each model call was sent, as type + text, minus the tool-call
+// ids (the scripted calls are numbered afresh per run).
+const everythingSent = (model: ReturnType<typeof script>["model"]) =>
+  model.calls.map((c) => c.messages.map((m) => `${m.getType()}: ${m.text}`));
+
+test("watchers hear each search numbered in the order asked, what came back, and each round", async () => {
+  const rows = (q: string) => [{ ref: `id-${q}`, artist: "A", title: q, album: "", year: "1970" }];
+  const { model } = script(says(search("first"), search("second")), says(search("third")), says(deliver()));
+  const asked: [number, string][] = [];
+  const answered: [number, string, number][] = [];
+  const rounds: number[] = [];
+  const calls: unknown[] = [];
+  await generateCard("x", {
+    model,
+    owner: owner(),
+    search: async (q: string) => rows(q),
+    onSearch: (q, id) => void asked.push([id, q]),
+    onSearched: (id, o) => void answered.push([id, o.outcome, o.outcome === "results" ? (o.found as unknown[]).length : -1]),
+    onRound: (r) => void rounds.push(r),
+    onModelCall: (n) => void calls.push(["left", n]),
+    onModelAnswer: (n, a) => void calls.push(["back", n, a]),
+  });
+  assert.deepEqual(asked, [[1, "first"], [2, "second"], [3, "third"]]);
+  assert.deepEqual(answered.sort(), [[1, "results", 1], [2, "results", 1], [3, "results", 1]]);
+  assert.deepEqual(rounds, [1, 2, 3]);
+  // each call heard leaving and coming back, in order, with what it asked for
+  assert.deepEqual(calls, [
+    ["left", 1], ["back", 1, { searches: 2, committed: false }],
+    ["left", 2], ["back", 2, { searches: 1, committed: false }],
+    ["left", 3], ["back", 3, { searches: 0, committed: true }],
+  ]);
+});
+
+test("a delivery written beside a search is reported as the delivery alone", async () => {
+  const { model } = script(says(deliver(), search("stray")));
+  const calls: unknown[] = [];
+  await generateCard("x", {
+    model,
+    owner: owner(),
+    search: catalog().search,
+    onModelAnswer: (n, a) => void calls.push([n, a]),
+  });
+  // the stray search never runs, so it is not counted
+  assert.deepEqual(calls, [[1, { searches: 0, committed: true }]]);
+});
+
+test("a model call that throws is heard coming back failed", async () => {
+  const { model } = script(Object.assign(new Error("overloaded"), { status: 529 }));
+  const calls: unknown[] = [];
+  await assert.rejects(
+    generateCard("x", {
+      model,
+      owner: owner(),
+      search: catalog().search,
+      onModelCall: (n) => void calls.push(["left", n]),
+      onModelAnswer: (n, a) => void calls.push(["back", n, a]),
+    })
+  );
+  assert.deepEqual(calls, [["left", 1], ["back", 1, { failed: true }]]);
+});
+
+test("watchers change nothing the model is sent — even ones that throw", async () => {
+  const rows = (q: string) => [{ ref: `id-${q}`, artist: "A", title: q, album: "", year: "1970" }];
+  const run = async (watch: boolean) => {
+    // seven rounds of searching and a delivery on the eighth, the last: so
+    // the last-round request (modelCall.ts) is built in a watched run too
+    const { model, offered } = script(
+      says(search("one"), search("two")),
+      ...Array.from({ length: 6 }, (_, i) => says(search(`more ${i}`))),
+      says(deliver())
+    );
+    const boom = () => {
+      throw new Error("a broken watcher");
+    };
+    await generateCard("x", {
+      model,
+      owner: owner(),
+      search: async (q: string) => rows(q),
+      ...(watch
+        ? { onSearch: boom, onSearched: boom, onRound: boom, onModelCall: boom, onModelAnswer: boom }
+        : {}),
+    });
+    // the messages, the system text and the tools offered on each call
+    return {
+      sent: everythingSent(model),
+      system: model.calls.map((_, i) => systemSent(model, i)),
+      offered,
+    };
+  };
+  const plainRun = await run(false);
+  const watchedRun = await run(true);
+  assert.deepEqual(watchedRun, plainRun);
+  const plain = plainRun.sent;
+  // not vacuous: eight calls, the last offered only the delivery and told
+  // so, and the second carries both first searches' fenced rows
+  assert.equal(plain.length, 8);
+  assert.deepEqual(plainRun.offered.at(-1)!.names, [DELIVER]);
+  assert.match(plainRun.system.at(-1)!, /This is the last round/);
+  const results = plain[1]!.filter((m) => m.startsWith("tool: "));
+  assert.equal(results.length, 2);
+  for (const r of results) assert.match(r, /<catalog_results>/);
+  assert.match(results.join("\n"), /id-one/);
+});
+
+test("a run that never delivers fails with code no-card", async () => {
+  const { model } = script(...Array.from({ length: 8 }, () => says(search())));
+  await assert.rejects(generateCard("x", { model, search: catalog().search, owner: owner() }), (err: any) => {
+    assert.equal(err.code, "no-card");
+    return true;
+  });
+});

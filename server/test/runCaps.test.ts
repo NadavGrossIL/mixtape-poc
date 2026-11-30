@@ -148,12 +148,17 @@ test("a connected account's refusal is cap-account", () => {
 
 test("refund: a guest gets that kind back, and only that kind", () => {
   const caps = makeRunCaps(limits);
+  // one guest per kind: a guest gets only two refunds a day (the ceiling below)
   for (const kind of ["mixtape", "refine", "replace"] as const) {
+    const user = `anon:${kind}`;
     let refund = () => false;
-    for (let i = 0; i < limits.guest[kind]; i++) refund = caps.count("anon:a", "1.1.1.1", DAY, kind);
-    assert.ok(caps.refusal("anon:a", "1.1.1.1", DAY, kind), `${kind} used up`);
+    for (let i = 0; i < limits.guest[kind]; i++) refund = caps.count(user, "1.1.1.1", DAY, kind);
+    assert.ok(caps.refusal(user, "1.1.1.1", DAY, kind), `${kind} used up`);
     assert.strictEqual(refund(), true);
-    assert.strictEqual(caps.refusal("anon:a", "1.1.1.1", DAY, kind), null, `${kind} given back`);
+    assert.strictEqual(caps.refusal(user, "1.1.1.1", DAY, kind), null, `${kind} given back`);
+    for (const other of ["mixtape", "refine", "replace"] as const) {
+      if (other !== kind) assert.strictEqual(caps.refusal(user, "1.1.1.1", DAY, other), null);
+    }
   }
 });
 
@@ -222,7 +227,7 @@ test("which failures are refunded: ours only", () => {
   const table: Record<RunFailureCode, boolean> = {
     "curator-busy": true,
     "curator-offline": true,
-    "no-card": true,
+    "no-card": false, // the prompt can cause it (2026-11-30)
     deadline: true,
     quota: true,
     "spotify-auth": true,
@@ -232,4 +237,53 @@ test("which failures are refunded: ours only", () => {
   for (const [code, want] of Object.entries(table)) {
     assert.strictEqual(refundsRun(code as RunFailureCode), want, code);
   }
+});
+
+// 2026-11-30: a refund only as safe as the claim the failure was ours, so at
+// most two a day per visitor, every kind together.
+
+test("refund ceiling: a guest gets two failures back a day, then they stay counted", () => {
+  const caps = makeRunCaps({ ...limits, guest: { mixtape: 5, refine: 5, replace: 5 } });
+  const a = caps.count("anon:a", "1.1.1.1", DAY, "mixtape");
+  const b = caps.count("anon:a", "1.1.1.1", DAY, "replace");
+  const c = caps.count("anon:a", "1.1.1.1", DAY, "refine");
+  assert.strictEqual(a(), true);
+  assert.strictEqual(b(), true);
+  assert.strictEqual(c(), false, "the third refund of the day, whatever its kind, is refused");
+  // the refine stayed spent; the refunded mixtape and replace are back
+  const left = (kind: RunKind) => {
+    let n = 0;
+    while (spend(caps, "anon:a", kind) === null) n++;
+    return n;
+  };
+  assert.deepStrictEqual([left("mixtape"), left("replace"), left("refine")], [5, 5, 4]);
+  // another guest has its own two
+  const other = caps.count("anon:b", "2.2.2.2", DAY, "mixtape");
+  assert.strictEqual(other(), true);
+});
+
+test("refund ceiling: a connected account gets two back a day, and a new day starts over", () => {
+  const caps = makeRunCaps({ ...limits, perAccount: 100 });
+  const refunds = [1, 2, 3].map(() => caps.count("spotify-friend", "1.1.1.1", DAY, "refine"));
+  assert.deepStrictEqual(refunds.map((r) => r()), [true, true, false]);
+  const NEXT = "2026-11-24";
+  const tomorrow = [1, 2, 3].map(() => caps.count("spotify-friend", "1.1.1.1", NEXT, "mixtape"));
+  assert.deepStrictEqual(tomorrow.map((r) => r()), [true, true, false]);
+});
+
+test("refund ceiling: a refund that gives nothing back does not use one up", () => {
+  const caps = makeRunCaps(limits);
+  // a stale refund (counted yesterday, failing after today's first run)
+  // returns false and spends no give-back
+  const stale = caps.count("anon:a", "1.1.1.1", "2026-11-22", "mixtape");
+  caps.count("anon:a", "1.1.1.1", DAY, "mixtape");
+  assert.strictEqual(stale(), false);
+  const zero = caps.count("anon:z", "1.1.1.1", DAY, "mixtape");
+  assert.strictEqual(zero(), true);
+  assert.strictEqual(zero(), false, "a second call of the same refund is not a give-back");
+  assert.strictEqual(caps.uncount("anon:a", DAY, "refine"), false, "nothing counted, nothing to give");
+  const x = caps.count("anon:a", "1.1.1.1", DAY, "mixtape");
+  const y = caps.count("anon:a", "1.1.1.1", DAY, "replace");
+  assert.strictEqual(x(), true);
+  assert.strictEqual(y(), true);
 });

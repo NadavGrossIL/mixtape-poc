@@ -140,28 +140,46 @@ function makeRunCaps(limits: RunLimits) {
   // `day` is the day the run was COUNTED on: a run that started before
   // midnight and failed after it finds a newer entry under that key and
   // leaves it alone. Never below zero. True only when something was given back.
+  //
+  // At most REFUNDS_PER_DAY give-backs per visitor per day, every kind added
+  // up (2026-11-30). A refund is only as safe as the claim that the failure
+  // was ours, and some can be steered from outside: a visitor who finds a
+  // failure they can cause at will would otherwise run for free all day. A
+  // guest is still held by the per-IP and all-guests totals, but a connected
+  // account is counted only on its own key, so for it this ceiling is the
+  // only bound. Past it the failure stays counted, and the error frame says
+  // nothing of a refund.
   function uncount(user: string, day: string, kind: RunKind): boolean {
+    const given = `refunds:${user}`;
+    if (used(given, day) >= REFUNDS_PER_DAY) return false;
     const key = isAnon(user) ? `${user}:${kind}` : user;
     const entry = counts.get(key);
     if (!entry || entry.day !== day || entry.count <= 0) return false;
     counts.set(key, { day, count: entry.count - 1 });
+    bump(given, day);
     return true;
   }
 }
+
+// The most failed runs one visitor (guest cookie or connected account) gets
+// back in a day, every kind together; see `uncount`.
+const REFUNDS_PER_DAY = 2;
 
 // Gives a counted run's allowance back, at most once; true when it did.
 type Refund = () => boolean;
 
 // The failures that are ours, so the run does not cost the visitor a daily
 // mixtape (inspector plan item 12): the model's provider refused or was busy,
-// the curator ended without a card or ran out of time, Spotify's quota ran
-// out or its sign-in failed. NOT refunded: `seed-unreadable` (the playlist
-// they pointed at), `failed` (unclassified), a visitor's stop (no error frame
-// at all) and any cap refusal (nothing was counted).
+// the curator ran out of time, Spotify's quota ran out or its sign-in failed.
+// NOT refunded: `seed-unreadable` (the playlist they pointed at), `failed`
+// (unclassified), a visitor's stop (no error frame at all), any cap refusal
+// (nothing was counted), and `no-card` (2026-11-30): the curator ending
+// without a card can be caused by the prompt itself (one that talks the model
+// out of calling the card tool), so refunding it handed out paid runs for
+// free. Even the refunded ones stop after REFUNDS_PER_DAY.
 const REFUNDED: ReadonlySet<RunFailureCode> = new Set<RunFailureCode>([
   "curator-busy",
   "curator-offline",
-  "no-card",
   "deadline",
   "quota",
   "spotify-auth",

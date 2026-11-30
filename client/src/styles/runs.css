@@ -1,6 +1,6 @@
 /* The owner's runs page (/runs, runs/RunsPage.tsx). Self-contained: only the
    runs/ components use these classes, all prefixed rd- / rw- (the fleet) /
-   rx- (one run) / rt- rf- rs- (the lower panels).
+   rx- (one run) / ra- (the verdict) / rf- rs- (the lower panels).
 
    The page is the clay wall; every chart sits on cream paper, the card's
    own stock, so it can use dark ink and the wall's terracotta as its two
@@ -182,20 +182,6 @@
     color: var(--accent-label);
     font-weight: 700;
   }
-  .rd-seg-n {
-    font-family: "Space Mono", monospace;
-    font-size: var(--fs-sm);
-    opacity: 0.85;
-  }
-  .rd-scope {
-    margin: 0 0 0 auto;
-    font-size: var(--fs-base);
-    color: var(--ink-faint);
-  }
-  .rd-scope strong {
-    color: var(--ink);
-    font-weight: 700;
-  }
 
   /* ── paper ── */
   .rd-sheet {
@@ -245,12 +231,6 @@
     color: var(--rd-dim);
     line-height: 1.4;
   }
-  .rd-panel-foot {
-    margin: 12px 0 0;
-    font-size: var(--fs-sm);
-    color: var(--rd-dim);
-    line-height: 1.45;
-  }
   .rd-sub-title {
     margin: 18px 0 8px;
     font-family: "Space Mono", monospace;
@@ -264,7 +244,7 @@
   /* ── KPI tiles ── */
   .rd-kpis {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 16px;
   }
   .rd-kpi {
@@ -317,112 +297,6 @@
     font-weight: 700;
   }
 
-  /* runs per bucket */
-  .rd-spark {
-    margin: 2px 0 0;
-  }
-  .rd-spark-bars {
-    display: flex;
-    align-items: flex-end;
-    gap: 2px;
-    height: 36px;
-    border-bottom: 1px solid var(--rd-grid);
-  }
-  .rd-spark-col {
-    flex: 1;
-    height: 100%;
-    display: flex;
-    align-items: flex-end;
-  }
-  .rd-spark-bar {
-    position: relative;
-    width: 100%;
-    background: var(--rd-ink);
-    border-radius: 2px 2px 0 0;
-    overflow: hidden;
-  }
-  .rd-spark-fail {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: var(--rd-spot);
-  }
-  .rd-spark-axis {
-    display: flex;
-    justify-content: space-between;
-    gap: 6px;
-    margin-top: 4px;
-    font-family: "Space Mono", monospace;
-    font-size: var(--fs-sm);
-    color: var(--rd-dim);
-  }
-
-  /* one whole, split */
-  .rd-meter {
-    display: flex;
-    gap: 2px;
-    height: 10px;
-  }
-  .rd-meter > span {
-    min-width: 2px;
-  }
-  .rd-meter > span:first-child {
-    border-radius: 3px 0 0 3px;
-  }
-  .rd-meter > span:last-child {
-    border-radius: 0 3px 3px 0;
-  }
-  .rd-meter-ok {
-    background: var(--rd-ink);
-  }
-  /* failed runs, solid terracotta as at the base of the Runs tile's bars */
-  .rd-meter-fail {
-    background: var(--rd-spot);
-  }
-  /* a partial card: returned, not full (lighter ink) */
-  .rd-meter-part {
-    background: color-mix(in srgb, var(--rd-ink) 38%, transparent);
-  }
-
-  /* each card on 0–60 s */
-  .rd-strip {
-    margin: 2px 0 0;
-  }
-  .rd-strip-track {
-    position: relative;
-    height: 22px;
-    border-bottom: 1px solid var(--rd-grid);
-  }
-  .rd-strip-dot {
-    position: absolute;
-    top: 7px;
-    width: 8px;
-    height: 8px;
-    margin-left: -4px;
-    border-radius: 50%;
-    background: color-mix(in srgb, var(--rd-ink) 32%, transparent);
-  }
-  .rd-strip-dot[data-over] {
-    left: 100% !important;
-    background: var(--rd-ink);
-  }
-  .rd-strip-med {
-    position: absolute;
-    top: 0;
-    bottom: -4px;
-    width: 2px;
-    margin-left: -1px;
-    background: var(--rd-ink);
-  }
-  .rd-strip-axis {
-    display: flex;
-    justify-content: space-between;
-    margin-top: 4px;
-    font-family: "Space Mono", monospace;
-    font-size: var(--fs-sm);
-    color: var(--rd-dim);
-  }
 
   /* ── fleet: waterfall + detail ── */
   .rd-fleet {
@@ -464,7 +338,9 @@
   /* selected wins over hover (panel round 5: a hovered selected chip went
      paper-on-paper — the hover rule out-specified this one) */
   .rd-chip[aria-checked="true"],
-  .rd-chip[aria-checked="true"]:hover:not(:disabled) {
+  .rd-chip[aria-checked="true"]:hover:not(:disabled),
+  .rd-chip[aria-pressed="true"],
+  .rd-chip[aria-pressed="true"]:hover:not(:disabled) {
     background: var(--rd-ink);
     border-color: var(--rd-ink);
     color: var(--paper);
@@ -878,51 +754,6 @@
     color: var(--rd-dim);
   }
 
-  .rw-readout {
-    position: absolute;
-    left: 168px;
-    z-index: 6;
-    width: 380px;
-    max-width: calc(100% - 40px);
-    padding: 12px 14px;
-    border-radius: 6px;
-    background: var(--rd-ink);
-    color: var(--paper);
-    box-shadow: 0 12px 30px -12px rgba(20, 8, 0, 0.6);
-    pointer-events: none;
-    font-size: var(--fs-base);
-    line-height: 1.4;
-  }
-  .rw-ro-head {
-    margin: 0;
-    font-weight: 700;
-  }
-  .rw-ro-prompt {
-    margin: 4px 0 8px;
-    font-family: "Fraunces", Georgia, serif;
-    font-style: italic;
-    color: var(--ink-dim);
-  }
-  .rw-ro-grid {
-    display: grid;
-    grid-template-columns: 76px 1fr;
-    gap: 2px 10px;
-    margin: 0;
-  }
-  .rw-ro-grid dt {
-    color: var(--line);
-  }
-  .rw-ro-grid dd {
-    margin: 0;
-    font-family: "Space Mono", monospace;
-    font-size: var(--fs-sm);
-  }
-  .rw-ro-hint {
-    margin: 8px 0 0;
-    font-size: var(--fs-sm);
-    color: var(--line);
-  }
-
   /* ── one run ── */
   .rx {
     position: sticky;
@@ -1149,85 +980,75 @@
   /* ── lower panels ── */
   .rd-lower {
     display: grid;
-    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 20px;
-    align-items: stretch;
+    align-items: start;
   }
-  .rt,
+
+  /* ── "Should I act?": the first thing on the page ── */
+  .ra {
+    padding: 14px 18px;
+  }
+  .ra-quiet {
+    margin: 0;
+    font-size: var(--fs-base);
+    font-weight: 600;
+    color: var(--rd-ink);
+  }
+  .ra-title {
+    margin: 0 0 8px;
+    font-family: "Archivo Black", sans-serif;
+    font-size: 17px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--rd-ink);
+  }
+  .ra-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+  }
+  .ra-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+    padding: 8px 0;
+    border-top: 1px solid var(--rd-line);
+  }
+  .ra-line {
+    margin: 0;
+    font-size: var(--fs-base);
+    font-weight: 600;
+    color: var(--rd-ink);
+  }
+  .ra-note {
+    font-weight: 400;
+    color: var(--rd-dim);
+  }
+  .ra-show {
+    flex: none;
+  }
+  .rw-focus {
+    color: var(--rd-ink);
+    font-weight: 600;
+  }
+  .rw-focus-clear {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    color: var(--rd-ink);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+  }
   .rf,
   .rs {
     padding: 18px 20px 20px;
     min-width: 0;
-  }
-
-  .rt-plot {
-    margin-top: 4px;
-  }
-  .rt-row {
-    display: grid;
-    grid-template-columns: 112px minmax(0, 1fr) 60px;
-    column-gap: 12px;
-    align-items: center;
-    height: 40px;
-  }
-  .rt-label {
-    font-size: var(--fs-base);
-    font-weight: 500;
-  }
-  .rt-track {
-    position: relative;
-    height: 100%;
-    border-bottom: 1px solid var(--rd-line);
-  }
-  .rt-dot {
-    position: absolute;
-    width: 8px;
-    height: 8px;
-    margin: -4px 0 0 -4px;
-    border-radius: 50%;
-  }
-  .rt-dot[data-part="modelMs"] {
-    background: color-mix(in srgb, var(--rd-ink) 40%, transparent);
-  }
-  .rt-dot[data-part="searchMs"] {
-    background: color-mix(in srgb, var(--rd-spot) 60%, transparent);
-  }
-  .rt-dot[data-part="checkMs"] {
-    border: 1.5px solid var(--rd-spot);
-  }
-  .rt-dot[data-part="otherMs"] {
-    background: color-mix(in srgb, var(--rd-dim) 45%, transparent);
-  }
-  .rt-med {
-    position: absolute;
-    top: 6px;
-    bottom: 6px;
-    width: 3px;
-    margin-left: -1.5px;
-    border-radius: 1px;
-    background: var(--rd-ink);
-  }
-  .rt-val {
-    text-align: right;
-    font-family: "Space Mono", monospace;
-    font-size: var(--fs-base);
-    font-variant-numeric: tabular-nums;
-  }
-  .rt-axis {
-    height: 24px;
-  }
-  .rt-headrow {
-    height: 18px;
-  }
-  .rt-headrow .rt-unit {
-    font-family: "Space Mono", monospace;
-  }
-  .rt-ticks {
-    border-bottom: 0;
-  }
-  .rt-unit {
-    font-size: var(--fs-sm);
-    color: var(--rd-dim);
   }
 
   .rf-list {
@@ -1273,11 +1094,6 @@
     margin: 3px 0 0;
     font-size: var(--fs-base);
     line-height: 1.4;
-  }
-  .rf-plain {
-    margin: 0;
-    font-size: var(--fs-base);
-    line-height: 1.45;
   }
   .rf-refused {
     margin: 0;
@@ -1334,27 +1150,6 @@
     font-size: var(--fs-sm);
     font-weight: 400;
   }
-  .rs-outcomes {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-  .rs-outcomes li {
-    display: grid;
-    grid-template-columns: 136px minmax(0, 1fr) 40px;
-    gap: 10px;
-    align-items: center;
-    font-size: var(--fs-base);
-  }
-  .rs-outcomes li[data-zero] {
-    color: var(--rd-dim);
-  }
-  .rs-outcomes .rf-bar > span[data-kind="results"] {
-    background: var(--rd-spot);
-  }
 
   /* ── notices: not the owner, empty, unavailable ── */
   .rd-notice {
@@ -1402,21 +1197,12 @@
 
   /* ── narrower screens ── */
   @media (max-width: 1280px) {
-    .rd-kpis {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
     .rd-fleet {
       grid-template-columns: minmax(0, 1fr);
     }
     .rx {
       position: static;
       max-height: none;
-    }
-    .rd-lower {
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    }
-    .rt {
-      grid-column: 1 / -1;
     }
   }
 
@@ -1427,10 +1213,10 @@
     .rd-title {
       font-size: 28px;
     }
-    .rd-scope {
-      margin-left: 0;
-    }
     .rd-seg {
+      flex-wrap: wrap;
+    }
+    .ra-item {
       flex-wrap: wrap;
     }
     .rd-kpis,
@@ -1439,7 +1225,6 @@
     }
     .rw,
     .rx,
-    .rt,
     .rf,
     .rs {
       padding: 14px 12px;
@@ -1457,20 +1242,8 @@
     .rw-prompt {
       display: none;
     }
-    .rw-readout {
-      left: 8px;
-      right: 8px;
-      width: auto;
-      max-width: none;
-    }
     .rx-facts {
       grid-template-columns: 1fr 1fr;
-    }
-    .rt-row {
-      grid-template-columns: 84px minmax(0, 1fr) 52px;
-    }
-    .rs-outcomes li {
-      grid-template-columns: 130px minmax(0, 1fr) 36px;
     }
   }
 

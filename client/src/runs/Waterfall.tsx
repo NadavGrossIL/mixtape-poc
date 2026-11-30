@@ -1,23 +1,18 @@
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import type { BookRun, BookRunStatus } from "../types.ts";
 import {
   AXIS_MS,
   AXIS_TICKS,
   LEGEND,
-  STATUS_LABEL,
   clock,
   elapsedOf,
   fmtSec,
-  fmtUsd,
   legendOf,
-  partsOf,
   plural,
   resultWordsOf,
   rowMarks,
-  runCost,
   rowSummary,
   tickLabel,
-  wordsOfCode,
   RECENT_FULL,
   type SortKey,
   type StatusFilter,
@@ -70,44 +65,6 @@ function Marks({ r, now }: { r: BookRun; now: number }) {
   );
 }
 
-type Price = { inputPerMTok: number; outputPerMTok: number } | null;
-
-function Readout({ r, now, top, price }: { r: BookRun; now: number; top: number; price: Price }) {
-  const p = partsOf(r, now);
-  const cached = r.searches.filter((s) => s.cached).length;
-  const cost = runCost(r, price);
-  return (
-    <div className="rw-readout" style={{ top }} role="presentation">
-      <p className="rw-ro-head">
-        <span className="rw-ro-kind">{r.kind === "new" ? "New mixtape" : "Refine"}</span> · {clock(r.startedAt)} ·{" "}
-        {STATUS_LABEL[r.status]}
-        {r.code ? `: ${wordsOfCode(r.code)}` : ""} · {fmtSec(elapsedOf(r, now))}
-        {r.status === "running" ? " so far" : ""}
-      </p>
-      <p className="rw-ro-prompt">“{r.prompt}”</p>
-      <dl className="rw-ro-grid">
-        <dt>Thinking</dt>
-        <dd>
-          {fmtSec(p.modelMs)} · {plural(r.calls.length, "round")}
-        </dd>
-        <dt>Searches</dt>
-        <dd>
-          {fmtSec(p.searchMs)} · {r.searchCount} asked, {cached} cached
-        </dd>
-        <dt>Check</dt>
-        <dd>{r.checked ? `${fmtSec(p.checkMs)} · ${r.verified} of ${r.checked} found` : "not reached"}</dd>
-        {cost !== null ? (
-          <>
-            <dt>Cost</dt>
-            <dd>{fmtUsd(cost)} est.</dd>
-          </>
-        ) : null}
-      </dl>
-      <p className="rw-ro-hint">Enter or click for the whole run</p>
-    </div>
-  );
-}
-
 export default function Waterfall({
   rows,
   matching,
@@ -119,7 +76,8 @@ export default function Waterfall({
   now,
   selected,
   onSelect,
-  price,
+  focus,
+  onClearFocus,
 }: {
   rows: BookRun[];
   matching: number;
@@ -131,20 +89,11 @@ export default function Waterfall({
   now: number;
   selected: string | null;
   onSelect: (id: string) => void;
-  price: Price;
+  focus: { what: string; n: number } | null;
+  onClearFocus: () => void;
 }) {
-  const [hover, setHover] = useState<{ id: string; top: number } | null>(null);
   const listRef = useRef<HTMLOListElement>(null);
-  const hovered = hover ? rows.find((r) => r.id === hover.id) : null;
   const legend = legendOf(rows, now);
-
-  function show(el: HTMLElement, id: string) {
-    const list = listRef.current;
-    if (!list) return;
-    const row = el.getBoundingClientRect();
-    const box = list.getBoundingClientRect();
-    setHover({ id, top: row.bottom - box.top + 6 });
-  }
 
   function onKey(e: React.KeyboardEvent<HTMLButtonElement>, i: number) {
     const go = (j: number) => {
@@ -155,7 +104,6 @@ export default function Waterfall({
     else if (e.key === "ArrowUp") (e.preventDefault(), go(i - 1));
     else if (e.key === "Home") (e.preventDefault(), go(0));
     else if (e.key === "End") (e.preventDefault(), go(rows.length - 1));
-    else if (e.key === "Escape") setHover(null);
   }
 
   return (
@@ -165,13 +113,19 @@ export default function Waterfall({
           <h2 className="rd-panel-title" id="rw-title">
             The fleet
           </h2>
-          <p className="rd-panel-sub">
-            {rows.length < counts[status]
-              ? `The ${sort === "slowest" ? "slowest" : "newest"} ${rows.length} of ${counts[status]} runs`
-              : `${plural(rows.length, "run")}`}
-            , each drawn on the same clock: seconds since it started.
-            {matching < counts[status] ? ` Only the newest ${RECENT_FULL} kept runs are held in full for drawing.` : ""}
-          </p>
+          {focus ? (
+            <p className="rd-panel-sub rw-focus" role="status">
+              Showing {plural(focus.n, "run")}: {focus.what} ·{" "}
+              <button type="button" className="rw-focus-clear" onClick={onClearFocus}>
+                Show all runs
+              </button>
+            </p>
+          ) : rows.length < matching || matching < counts[status] ? (
+            <p className="rd-panel-sub">
+              {rows.length < matching ? `The ${sort === "slowest" ? "slowest" : "newest"} ${rows.length} shown.` : ""}
+              {matching < counts[status] ? ` Only the newest ${RECENT_FULL} kept runs are held in full for drawing.` : ""}
+            </p>
+          ) : null}
         </div>
         <div className="rw-tools">
           <div className="rd-chips" role="radiogroup" aria-label="Show runs that">
@@ -180,7 +134,7 @@ export default function Waterfall({
                 key={f.id}
                 type="button"
                 role="radio"
-                aria-checked={status === f.id}
+                aria-checked={!focus && status === f.id}
                 className="rd-chip"
                 onClick={() => onStatus(f.id)}
                 disabled={f.id !== "all" && counts[f.id] === 0}
@@ -200,30 +154,31 @@ export default function Waterfall({
         </div>
       </div>
 
-      {/* exactly the marks the rows below carry, one inline row (Stage 3,
-          item 14); the status glyphs are keyed on the filter chips above */}
-      {legend.length ? (
-        <ul className="rw-legend" aria-label="Key to the marks">
-          {legend.map((k, i) => {
-            const g = LEGEND[k].group;
-            // the first mark of a lane, or a mark that is its own entry
-            const first = g === null || i === 0 || LEGEND[legend[i - 1]!].group !== g;
-            return (
-              <li key={k} title={LEGEND[k].title} data-group-start={first || undefined}>
-                <span className="rw-key" data-key={k} aria-hidden="true" />
-                <span>{g && LEGEND[k].label !== g ? <span className="vh">{g}, </span> : null}{LEGEND[k].label}</span>
-              </li>
-            );
-          })}
-        </ul>
-      ) : null}
+      {/* the key and the result words, closed by default: exactly the marks
+          the rows below carry (legendOf); the status glyphs are keyed on the
+          filter chips above */}
       <details className="rw-gloss-box">
-        <summary>How to read the Result column</summary>
+        <summary>How to read the marks and the Result column</summary>
+        {legend.length ? (
+          <ul className="rw-legend" aria-label="Key to the marks">
+            {legend.map((k, i) => {
+              const g = LEGEND[k].group;
+              // the first mark of a lane, or a mark that is its own entry
+              const first = g === null || i === 0 || LEGEND[legend[i - 1]!].group !== g;
+              return (
+                <li key={k} title={LEGEND[k].title} data-group-start={first || undefined}>
+                  <span className="rw-key" data-key={k} aria-hidden="true" />
+                  <span>{g && LEGEND[k].label !== g ? <span className="vh">{g}, </span> : null}{LEGEND[k].label}</span>
+                </li>
+              );
+            })}
+          </ul>
+        ) : null}
         <p className="rw-gloss">
-          <strong>8/8 ✓</strong> Spotify found every song · <strong>5/8 ◐</strong> found only some ·{" "}
-          <strong>1/1 new</strong> a refine’s new songs · <strong>round 2</strong> the agent’s 2nd thinking round, still
-          running · <strong>visitor left</strong> stopped before a card. A failure says its cause in words; hover it for
-          the full sentence.
+          Each row is one run on the same clock, seconds since it started. <strong>8/8 ✓</strong> Spotify found every
+          song · <strong>5/8 ◐</strong> found only some · <strong>1/1 new</strong> a refine’s new songs ·{" "}
+          <strong>round 2</strong> the agent’s 2nd thinking round, still running · <strong>visitor left</strong> stopped
+          before a card. A failure says its cause in words; hover it for the full sentence.
         </p>
       </details>
 
@@ -246,7 +201,7 @@ export default function Waterfall({
       {rows.length === 0 ? (
         <p className="rw-none">No runs match. Pick another filter or a wider window.</p>
       ) : (
-        <ol className="rw-rows" ref={listRef} onMouseLeave={() => setHover(null)} aria-label="Runs, newest first">
+        <ol className="rw-rows" ref={listRef} aria-label={sort === "slowest" ? "Runs, slowest first" : "Runs, newest first"}>
           {rows.map((r, i) => (
             <li key={r.id}>
               <button
@@ -256,9 +211,6 @@ export default function Waterfall({
                 aria-pressed={selected === r.id}
                 aria-label={rowSummary(r, now)}
                 onClick={() => onSelect(r.id)}
-                onMouseEnter={(e) => show(e.currentTarget, r.id)}
-                onFocus={(e) => show(e.currentTarget, r.id)}
-                onBlur={() => setHover(null)}
                 onKeyDown={(e) => onKey(e, i)}
               >
                 <span className="rw-kind">
@@ -289,7 +241,6 @@ export default function Waterfall({
           ))}
         </ol>
       )}
-      {hovered && hover ? <Readout r={hovered} now={now} price={price} top={hover.top + (listRef.current?.offsetTop ?? 0)} /> : null}
     </section>
   );
 }

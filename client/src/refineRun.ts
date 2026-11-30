@@ -68,6 +68,7 @@ export type RefineAction =
   | { type: "succeeded"; before: MixCard; after: MixCard; typed: boolean; take: number; parentTake: number }
   | { type: "undone" }
   | { type: "redone" }
+  | { type: "left" }
   | { type: "failed"; error: RefineError }
   | { type: "finished" }
   | { type: "reset" };
@@ -204,6 +205,12 @@ export function refineRun(state: RefineState, action: RefineAction): RefineState
         },
       };
     }
+    // the visitor put another take's card on screen with its tab's "Use take
+    // N" (2026-11-30): the last refine's outcome, its "new" marks and its
+    // undo/redo belong to a card no longer shown, so they go. The take tabs
+    // are the way back from here (canUseTake).
+    case "left":
+      return { ...state, outcome: null, previous: null };
     case "failed":
       return { ...state, error: action.error, errorTick: state.errorTick + 1 };
     // the run's `finally`: the log goes, the error stays on screen
@@ -250,27 +257,119 @@ export function trimTakes(runs: RunLog[], current: number, undone: readonly numb
   return runs.filter((r) => keep.has(r.take));
 }
 
+// ── using an earlier take (2026-11-30) ──
+//
+// Each take's card is kept beside its run (`cards`), so a take's tab can
+// offer "Use take N": that card goes back on screen, the very object, and
+// the dot moves to its tab. No route, nothing counted. It works both ways
+// (take 1 → "Use take 3"), so nothing is lost and no take is marked undone
+// by it; the one-level undo/redo link right after a refine stays as it was,
+// the fast path, and using a take clears it (refineRun "left").
+//
+// The server must still know the card, or Save gets no share page and the
+// next refine builds its trusted copy from the wrong parent. It keeps the
+// last VERSIONS_PER_CARD versions per title + vibe (server/trustedCards.ts):
+// each refine adds its result and moves the version it was made from just
+// behind it. `trust` replays exactly that here, twice, and a take is offered
+// only when both say the server still holds it: `byKey` per title + vibe
+// (the server's key, before its sanitising — a title that differs only in
+// spaces or quotes is the one gap), and `any` as if every take shared one
+// key, which over-counts a refine that changed the title (so it hides more,
+// never less) and covers that gap. Takes are numbers here; the server's
+// "same version" de-duplication is not replayed, which only hides more.
+export const SERVER_VERSIONS = 3; // server/trustedCards.ts VERSIONS_PER_CARD
+
+export interface Trust {
+  byKey: Record<string, number[]>; // oldest first, as the server keeps them
+  any: number[];
+}
+
+export const trustIdle: Trust = { byKey: {}, any: [] };
+
+export function cardKey(c: { title: string; vibe: string }): string {
+  const tidy = (s: string) => s.replace(/\s+/g, " ").trim();
+  return `${tidy(c.title)}\n${tidy(c.vibe)}`;
+}
+
+// trustedCards.ts add(): drop the version, move the parent up behind it, keep the last few
+function pushVersion(list: readonly number[], take: number, parent: number | undefined): number[] {
+  const up = parent !== undefined && parent !== take && list.includes(parent) ? [parent] : [];
+  return [...list.filter((x) => x !== take && !up.includes(x)), ...up, take].slice(-SERVER_VERSIONS);
+}
+
+// What the server keeps after the make run put `card` (take 1) under its key.
+export function trustMade(t: Trust, take: number, card: MixCard): Trust {
+  const key = cardKey(card);
+  return {
+    byKey: { ...t.byKey, [key]: pushVersion(t.byKey[key] ?? [], take, undefined) },
+    any: pushVersion(t.any, take, undefined),
+  };
+}
+
+// What the server keeps after a refine sent `before` (take `parent`) and
+// wrote `after` (take `take`). Its parent is the version matching the card
+// sent, else the newest under that key (trustedCards.ts parentFor); with no
+// version at all it stores nothing for the result.
+export function trustRefined(t: Trust, take: number, parent: number, before: MixCard, after: MixCard): Trust {
+  const from = t.byKey[cardKey(before)] ?? [];
+  const serverParent = from.includes(parent) ? parent : from.at(-1);
+  const key = cardKey(after);
+  const sameKey = key === cardKey(before);
+  return {
+    byKey:
+      serverParent === undefined
+        ? t.byKey
+        : { ...t.byKey, [key]: pushVersion(t.byKey[key] ?? [], take, sameKey ? serverParent : undefined) },
+    any: pushVersion(t.any, take, serverParent),
+  };
+}
+
 export interface Takes {
   runs: RunLog[]; // oldest first
   current: number; // the take on the card now
   undone: number[];
   parents: Record<number, number>; // take → the take it was made from
+  // each kept take's card, as it was last on screen (a drag included)
+  cards: Record<number, MixCard>;
+  trust: Trust;
 }
 
-export const takesIdle: Takes = { runs: [], current: 1, undone: [], parents: {} };
+export const takesIdle: Takes = { runs: [], current: 1, undone: [], parents: {}, cards: {}, trust: trustIdle };
 
 export type TakesAction =
   // the generate run that made take 1, as it is now (it can still gain
-  // its keys after the card arrived)
-  | { type: "make"; run: RunLog }
-  | { type: "refined"; run: RunLog; parent: number }
+  // its keys after the card arrived), and the card it made
+  | { type: "make"; run: RunLog; card?: MixCard }
+  // `before`: the card the refine was sent (the parent take's, as on
+  // screen); `after`: the card it delivered
+  | { type: "refined"; run: RunLog; parent: number; before?: MixCard; after?: MixCard }
   | { type: "undone"; take: number; backTo: number }
   | { type: "redone"; take: number }
+  // "Use take N": `leaving` is the card on screen now, kept as the current
+  // take's so a drag on it is not lost
+  | { type: "used"; take: number; leaving: MixCard }
   | { type: "reset" };
 
 export function nextTake(t: Takes): number {
   return Math.max(t.current, 0, ...t.runs.map((r) => r.take)) + 1;
 }
+
+// Whether a take's tab offers "Use take N": not the take on the card, still
+// kept (trimTakes; a trimmed take has no card), and still held by the server
+// (Trust above). App adds the moment: no run in flight, no save, not saved.
+export function canUseTake(t: Takes, take: number): boolean {
+  const card = t.cards[take];
+  return (
+    take !== t.current &&
+    card !== undefined &&
+    t.runs.some((r) => r.take === take) &&
+    t.trust.any.includes(take) &&
+    (t.trust.byKey[cardKey(card)]?.includes(take) ?? false)
+  );
+}
+
+const cardsOf = (cards: Record<number, MixCard>, runs: RunLog[]) =>
+  Object.fromEntries(runs.filter((r) => cards[r.take]).map((r) => [r.take, cards[r.take]!])) as Record<number, MixCard>;
 
 export function takesRun(t: Takes, a: TakesAction): Takes {
   switch (a.type) {
@@ -278,24 +377,41 @@ export function takesRun(t: Takes, a: TakesAction): Takes {
       const had = t.runs.find((r) => r.kind === "make");
       if (had === a.run) return t;
       if (had) return { ...t, runs: t.runs.map((r) => (r === had ? a.run : r)) };
+      const card = a.card ?? t.cards[a.run.take];
+      const cards = card ? { ...t.cards, [a.run.take]: card } : t.cards;
+      const trust = a.card && !t.trust.any.includes(a.run.take) ? trustMade(t.trust, a.run.take, a.card) : t.trust;
       // a make run arriving after refines (its end landed late): it goes
       // first, and the takes already made stay as they are
-      if (t.runs.length) return { ...t, runs: [a.run, ...t.runs] };
-      return { runs: [a.run], current: a.run.take, undone: [], parents: {} };
+      if (t.runs.length) return { ...t, runs: [a.run, ...t.runs], cards, trust };
+      return { runs: [a.run], current: a.run.take, undone: [], parents: {}, cards, trust };
     }
     case "refined": {
-      const runs = [...t.runs.filter((r) => r.take !== a.run.take), a.run];
+      const all = [...t.runs.filter((r) => r.take !== a.run.take), a.run];
+      const runs = trimTakes(all, a.run.take, t.undone);
+      const cards = { ...t.cards };
+      if (a.before) cards[a.parent] = a.before;
+      if (a.after) cards[a.run.take] = a.after;
       return {
-        runs: trimTakes(runs, a.run.take, t.undone),
+        runs,
         current: a.run.take,
         undone: t.undone,
         parents: { ...t.parents, [a.run.take]: a.parent },
+        cards: cardsOf(cards, runs),
+        trust: a.before && a.after ? trustRefined(t.trust, a.run.take, a.parent, a.before, a.after) : t.trust,
       };
     }
     case "undone":
       return { ...t, current: a.backTo, undone: t.undone.includes(a.take) ? t.undone : [...t.undone, a.take] };
     case "redone":
       return { ...t, current: a.take, undone: t.undone.filter((x) => x !== a.take) };
+    case "used":
+      if (!t.cards[a.take] || a.take === t.current) return t;
+      return {
+        ...t,
+        cards: { ...t.cards, [t.current]: a.leaving },
+        current: a.take,
+        undone: t.undone.filter((x) => x !== a.take),
+      };
     case "reset":
       return takesIdle;
   }

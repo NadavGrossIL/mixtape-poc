@@ -21,7 +21,7 @@ import type { MixCard, SearchOutcome, Track, TrackSource } from "./types.ts";
 import type { StorageLike as ReadWrite } from "./recent.ts";
 import type { LoggedCall, LoggedSearch, RunLog } from "./runLog.ts";
 import { creditSources } from "./runLog.ts";
-import { takesIdle, trimTakes, type Takes } from "./refineRun.ts";
+import { SERVER_VERSIONS, takesIdle, trimTakes, type Takes, type Trust } from "./refineRun.ts";
 
 export type StorageLike = ReadWrite & { removeItem(key: string): void };
 
@@ -206,6 +206,38 @@ function toRunLog(v: unknown): RunLog | null {
   };
 }
 
+// a stored card, field by field; null when any part of it can't be read
+function toCard(v: unknown): MixCard | null {
+  if (!v || typeof v !== "object") return null;
+  const c = v as Record<string, unknown>;
+  if (!str(c.title) || !str(c.vibe) || !str(c.accent) || !Array.isArray(c.tracks)) return null;
+  const tracks = c.tracks.map(toTrack);
+  if (!tracks.length || tracks.length > 8 || tracks.some((t) => !t)) return null;
+  const card: MixCard = { title: c.title, vibe: c.vibe, accent: c.accent, tracks: tracks as Track[] };
+  if (str(c.prompt)) card.prompt = c.prompt;
+  if (c.seed && typeof c.seed === "object" && str((c.seed as { name?: unknown }).name)) {
+    const s = c.seed as { id?: unknown; name: string };
+    card.seed = str(s.id) ? { id: s.id, name: s.name } : { name: s.name };
+  }
+  if (str(c.threadId)) card.threadId = c.threadId;
+  if (c.mode === "jam" || c.mode === "mix") card.mode = c.mode;
+  return card;
+}
+
+// the replay of the server's kept versions (refineRun.ts Trust); unreadable
+// → none, and no take offers "Use take N"
+function toTrust(v: unknown): Trust {
+  if (!v || typeof v !== "object") return { byKey: {}, any: [] };
+  const t = v as Record<string, unknown>;
+  const byKey: Record<string, number[]> = {};
+  if (t.byKey && typeof t.byKey === "object") {
+    for (const [k, list] of Object.entries(t.byKey as Record<string, unknown>).slice(-64)) {
+      byKey[k] = nums(list, SERVER_VERSIONS);
+    }
+  }
+  return { byKey, any: nums(t.any, SERVER_VERSIONS) };
+}
+
 export function parseTakes(v: unknown): Takes {
   if (!v || typeof v !== "object") return takesIdle;
   const t = v as Record<string, unknown>;
@@ -222,7 +254,16 @@ export function parseTakes(v: unknown): Takes {
       if (Number.isInteger(take) && typeof p === "number" && Number.isInteger(p)) parents[take] = p;
     }
   }
-  return { runs, current, undone, parents };
+  // each kept take's card (2026-11-30), so its tab can offer "Use take N"
+  // after a reload too; a take whose card can't be read offers nothing
+  const cards: Record<number, MixCard> = {};
+  if (t.cards && typeof t.cards === "object") {
+    for (const r of runs) {
+      const c = toCard((t.cards as Record<string, unknown>)[String(r.take)]);
+      if (c) cards[r.take] = c;
+    }
+  }
+  return { runs, current, undone, parents, cards, trust: toTrust(t.trust) };
 }
 
 export function parseCurrentCard(raw: string | null): CurrentCard | null {
@@ -240,18 +281,8 @@ export function parseCurrentCard(raw: string | null): CurrentCard | null {
     savedToLibrary?: unknown;
     takes?: unknown;
   };
-  if (!c || typeof c !== "object") return null;
-  if (!str(c.title) || !str(c.vibe) || !str(c.accent) || !Array.isArray(c.tracks)) return null;
-  const tracks = c.tracks.map(toTrack);
-  if (!tracks.length || tracks.length > 8 || tracks.some((t) => !t)) return null;
-  const card: MixCard = { title: c.title, vibe: c.vibe, accent: c.accent, tracks: tracks as Track[] };
-  if (str(c.prompt)) card.prompt = c.prompt;
-  if (c.seed && typeof c.seed === "object" && str((c.seed as { name?: unknown }).name)) {
-    const s = c.seed as { id?: unknown; name: string };
-    card.seed = str(s.id) ? { id: s.id, name: s.name } : { name: s.name };
-  }
-  if (str(c.threadId)) card.threadId = c.threadId;
-  if (c.mode === "jam" || c.mode === "mix") card.mode = c.mode;
+  const card = toCard(c);
+  if (!card) return null;
   const pressed = httpsOn(playlistUrl, "open.spotify.com");
   return {
     card,

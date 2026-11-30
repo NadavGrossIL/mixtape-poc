@@ -687,6 +687,9 @@ async function isOwner(req: Request): Promise<boolean> {
 }
 
 async function requireOwner(req: Request, res: Response): Promise<boolean> {
+  // owner-only data (prompts, logs, usage) must never sit in a proxy's or the
+  // browser's cache, whichever way this goes (security review 2026-11-30)
+  res.setHeader("Cache-Control", "no-store");
   if (await isOwner(req)) return true;
   res.status(401).json({ error: "Owner only." });
   return false;

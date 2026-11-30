@@ -84,6 +84,11 @@ export interface RunPanelProps {
   // record: a finished refine's outcome and its undo/redo (RefinePanel
   // RefineOutcome), in the same slot until the next thing replaces it
   outcomeSlot?: ReactNode;
+  // record (2026-11-30): another take's tab offers "Use take N" when App
+  // says it can (refineRun.ts canUseTake), with the same tail as undo's
+  canUseTake?: (take: number) => boolean;
+  onUseTake?: (take: number) => void;
+  useTakeAside?: string;
 }
 
 // "Searched Spotify for" shows about this many lines, then scrolls (newest in view)
@@ -130,8 +135,12 @@ export default function RunPanel(props: RunPanelProps) {
     isOwner = false,
     liveSlot = null,
     outcomeSlot = null,
+    canUseTake,
+    onUseTake,
+    useTakeAside,
   } = props;
   const regionId = useId();
+  const useAsideId = useId();
   // a halted run's sheet opens on its own (2026-11-30, inspector plan item
   // 11): what it got through is what the visitor still has, so it is shown,
   // not folded away. Local to this panel, so the visitor's "How it was made"
@@ -330,6 +339,31 @@ export default function RunPanel(props: RunPanelProps) {
       ) : outcomeSlot && (!l || currentTake === undefined || l.take === currentTake) ? (
         // only on the tab of the take on the card: another take's tab says its own line
         <div className="run-made-line run-made-line--outcome">{outcomeSlot}</div>
+      ) : l && l.take !== currentTake && onUseTake && canUseTake?.(l.take) ? (
+        // another take's tab (2026-11-30): its own line, cut to one, and the
+        // way to put its card back on screen under it, in the same two lines
+        <div className="run-made-line run-made-line--use">
+          <span className="run-made-text run-made-text--one" title={lineFor(l) ?? undefined}>
+            {lineFor(l)}
+          </span>
+          <span className="run-use">
+            <button
+              type="button"
+              className="btn-ghost btn-ghost--text run-use-take"
+              onClick={() => onUseTake(l.take)}
+              aria-label={`Use take ${l.take} — put its card back on screen`}
+              aria-describedby={useTakeAside ? useAsideId : undefined}
+            >
+              <span aria-hidden>↶</span> Use take {l.take}
+            </button>
+            {useTakeAside && (
+              <span className="notice-aside run-use-note" id={useAsideId}>
+                <span aria-hidden>· </span>
+                {useTakeAside}
+              </span>
+            )}
+          </span>
+        </div>
       ) : (
         <p className="run-made-line" aria-live="off">
           <span className="run-made-text" title={lineFor(l) ?? undefined}>

@@ -273,32 +273,6 @@ test("a running row is drawn to now; a done row's title says it is full (items 1
   assert.equal(glossOf("visitor left"), undefined);
 });
 
-test("the cost tile's dots are the kept runs' own estimates, never NaN (item 16)", async () => {
-  const { costPoints } = await import("../../client/src/runsData.ts");
-  const price = { inputPerMTok: 2, outputPerMTok: 10 };
-  const runs = [
-    run({ startedAt: T - 3000, tokensIn: 10_000, tokensOut: 1000 }), // $0.03
-    run({ startedAt: T - 5000, tokensIn: 20_000, tokensOut: 2000 }), // $0.06
-    run({ startedAt: T - 4000, kind: "refine", tokensIn: 5000, tokensOut: 500 }), // $0.015
-    run({ startedAt: T - 2000 }), // no token count
-    run({ startedAt: T - 999_999, tokensIn: 10_000, tokensOut: 1000 }), // before the window
-  ];
-  const all = costPoints(runs, T - 10_000, "all", price);
-  assert.deepEqual(all.costs.map((c) => Math.round(c * 1000)), [60, 15, 30]); // oldest first
-  assert.equal(Math.round(all.max * 1000), 60);
-  assert.equal(Math.round(all.median! * 1000), 30);
-  assert.deepEqual(costPoints(runs, T - 10_000, "refine", price).costs.length, 1);
-  // no price, nothing kept, or all zero: no dots, and max never 0
-  for (const c of [costPoints(runs, T - 10_000, "all", null), costPoints([], 0, "all", price)]) {
-    assert.deepEqual(c.costs, []);
-    assert.equal(c.median, null);
-    assert.ok(c.max > 0);
-  }
-  const zero = costPoints([run({ tokensIn: 0, tokensOut: 0 })], 0, "all", price);
-  assert.deepEqual(zero.costs, [0]);
-  assert.ok(zero.max > 0 && Number.isFinite(0 / zero.max));
-});
-
 test("the headline success rate counts full cards from the kept runs alone (edit pass)", async () => {
   const { fullCardRate } = await import("../../client/src/runsData.ts");
   const runs = [

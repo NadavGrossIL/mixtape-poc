@@ -3,10 +3,10 @@ import useRuns from "./useRuns.ts";
 import Kpis from "./Kpis.tsx";
 import Waterfall from "./Waterfall.tsx";
 import RunDetail from "./RunDetail.tsx";
-import TimeSplit from "./TimeSplit.tsx";
 import Failures from "./Failures.tsx";
 import Searches from "./Searches.tsx";
-import { ago, plural, waterfallRows, WINDOW_LABEL, type SortKey, type StatusFilter } from "../runsData.ts";
+import Attention from "./Attention.tsx";
+import { ago, attention, plural, waterfallRows, WINDOW_LABEL, type SortKey, type StatusFilter } from "../runsData.ts";
 import type { RunsKindFilter, RunsWindow } from "../types.ts";
 import "../styles/runs.css";
 
@@ -98,6 +98,9 @@ export default function RunsPage() {
   const [status, setStatus] = useState<StatusFilter>("all");
   const [sort, setSort] = useState<SortKey>("newest");
   const [selected, setSelected] = useState<string | null>(null);
+  // the "Needs a look" item the fleet is filtered to (its key, so the ids
+  // follow each poll); any chip, window or kind change clears it
+  const [focus, setFocus] = useState<string | null>(null);
 
   const ready = state.kind === "ready" ? state : null;
   const live = Boolean(ready && ready.snap.summary.all.all.running > 0);
@@ -107,9 +110,26 @@ export default function RunsPage() {
     document.title = "Runs · Mixtape";
   }, []);
 
+  const verdict = useMemo(
+    () =>
+      ready
+        ? attention(ready.snap.recent, {
+            window: win,
+            kind,
+            now,
+            slowestCardMs: ready.snap.summary[win][kind].timeToCard.max,
+            live: !ready.stale,
+          })
+        : null,
+    [ready, win, kind, now]
+  );
+  const focusItem = verdict?.kind === "act" ? (verdict.items.find((i) => i.key === focus) ?? null) : null;
+  const onlyKey = focusItem ? focusItem.ids.join(",") : null;
+  const only = useMemo(() => (onlyKey ? new Set(onlyKey.split(",")) : null), [onlyKey]);
+
   const wave = useMemo(
-    () => (ready ? waterfallRows(ready.snap.recent, { window: win, kind, status, sort, now }) : null),
-    [ready, win, kind, status, sort, now]
+    () => (ready ? waterfallRows(ready.snap.recent, { window: win, kind, status, sort, now, only }) : null),
+    [ready, win, kind, status, sort, now, only]
   );
 
   if (state.kind === "loading") {
@@ -179,12 +199,11 @@ export default function RunsPage() {
                 search, the final check.
               </li>
               <li>
-                <strong>The numbers</strong>: success rate, median and p95 time to a card, model time against Spotify
-                time, and an estimated cost per run.
+                <strong>The numbers</strong>: success rate, median and p95 time to a card, and an estimated cost per
+                run.
               </li>
               <li>
-                <strong>What broke</strong>: failures by cause, runs visitors stopped, and requests the daily caps
-                turned away.
+                <strong>What needs you</strong>: failures by cause, and requests the daily caps turned away.
               </li>
             </ul>
             <p className="rd-dim">
@@ -231,10 +250,10 @@ export default function RunsPage() {
               role="radio"
               aria-checked={win === w}
               className="rd-seg-btn"
-              onClick={() => setWin(w)}
+              onClick={() => (setWin(w), setFocus(null))}
+              title={w === "all" ? `The last ${snap.kept.runs} of up to ${snap.kept.max} runs this server keeps` : undefined}
             >
               {WINDOW_LABEL[w]}
-              <span className="rd-seg-n">{snap.summary[w][kind].started}</span>
             </button>
           ))}
         </div>
@@ -246,23 +265,25 @@ export default function RunsPage() {
               role="radio"
               aria-checked={kind === k.id}
               className="rd-seg-btn"
-              onClick={() => setKind(k.id)}
+              onClick={() => (setKind(k.id), setFocus(null))}
             >
               {k.label}
             </button>
           ))}
         </div>
-        <p className="rd-scope">
-          Every number below covers{" "}
-          <strong>
-            {win === "today" ? "today (UTC)" : WINDOW_LABEL[win].toLowerCase()},{" "}
-            {KINDS.find((k) => k.id === kind)!.label.toLowerCase()}
-          </strong>
-          . Kept: the last {snap.kept.runs} of up to {snap.kept.max} runs.
-        </p>
       </div>
 
       <main id="rd-main" className="rd-main">
+        {verdict ? (
+          <Attention
+            verdict={verdict}
+            focus={focusItem?.key ?? null}
+            onShow={(key) => {
+              setFocus((cur) => (cur === key ? null : key));
+              setStatus("all");
+            }}
+          />
+        ) : null}
         <Kpis s={summary} snap={snap} kind={kind} />
 
         <div className="rd-fleet">
@@ -277,26 +298,20 @@ export default function RunsPage() {
               stopped: summary.stopped,
             }}
             status={status}
-            onStatus={setStatus}
+            onStatus={(st) => (setStatus(st), setFocus(null))}
+            focus={focusItem ? { what: focusItem.what, n: focusItem.ids.length } : null}
+            onClearFocus={() => setFocus(null)}
             sort={sort}
             onSort={setSort}
             now={now}
             selected={selected}
             onSelect={(id) => setSelected((cur) => (cur === id ? null : id))}
-            price={snap.price}
           />
           <RunDetail run={selectedRun} fallback={wave.rows.find((r) => r.status !== "running") ?? wave.rows[0] ?? null} now={now} snap={snap} onClose={() => setSelected(null)} />
         </div>
 
         <div className="rd-lower">
-          <TimeSplit
-            points={snap.points}
-            window={win}
-            kind={kind}
-            now={now}
-            s={summary}
-          />
-          <Failures s={summary} now={now} />
+          <Failures s={summary} now={now} raised={verdict?.kind === "act" ? verdict.items.map((i) => i.key) : []} />
           <Searches s={summary} />
         </div>
       </main>

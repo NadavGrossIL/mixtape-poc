@@ -4,9 +4,9 @@ import { type MixCard } from "./types";
 import { accentInkFor, cardTrackLabel, refinedLine, refinesBehind, reorderTracks, trackId, tracedKeys, verifiedCount } from "./card";
 import { SHOW_LOGS } from "./debug";
 import { loadCurrentCard, saveCurrentCard } from "./currentCard";
-import { nextTake, takesIdle, takesRun } from "./refineRun";
+import { canUseTake, nextTake, takesIdle, takesRun } from "./refineRun";
 import { UNVERIFIED_CLAUSE, provenanceOf, type Highlight } from "./runLog";
-import { SHARE_LINK_BY_HAND, START_OVER_CONFIRM } from "./messages";
+import { SHARE_LINK_BY_HAND, START_OVER_CONFIRM, undoAside } from "./messages";
 import { madeLine, songOrigin } from "./plainRun";
 import { readHoodOpen, writeHoodOpen } from "./underTheHood";
 
@@ -185,7 +185,7 @@ export default function App() {
   // hook but is nobody's take.
   useEffect(() => {
     if (card && gen.run?.kind === "make" && gen.run.status === "done") {
-      dispatchTakes({ type: "make", run: gen.run });
+      dispatchTakes({ type: "make", run: gen.run, card });
     }
   }, [gen.run, card]);
 
@@ -202,7 +202,8 @@ export default function App() {
     announce: setAnnounce,
     onCard: setCard,
     onTake: (e) => {
-      if (e.type === "refined") dispatchTakes({ type: "refined", run: e.run, parent: e.parent });
+      if (e.type === "refined")
+        dispatchTakes({ type: "refined", run: e.run, parent: e.parent, before: e.before, after: e.after });
       else if (e.type === "undone") dispatchTakes({ type: "undone", take: e.take, backTo: e.backTo });
       else dispatchTakes({ type: "redone", take: e.take });
     },
@@ -215,6 +216,22 @@ export default function App() {
   // the record's tab follows the card: a new take, an undo or a running
   // refine shows that take again, whatever was picked before
   useEffect(() => setShownChoice(null), [takes.current, refine.adjusting]);
+
+  // "Use take N" on another take's tab (refineRun.ts canUseTake says which
+  // takes the server still knows): that take's card, the very object, goes
+  // back on screen and the dot moves with it. Nothing is called or counted;
+  // the record's tab then follows the card, as after an undo.
+  const takeUsable = (n: number) =>
+    Boolean(card) && !save.playlistUrl && !save.saving && !refine.adjusting && !gen.loading && canUseTake(takes, n);
+  const putTakeBack = (n: number) => {
+    const back = takes.cards[n];
+    if (!card || !back || !takeUsable(n)) return;
+    setCard(back);
+    dispatchTakes({ type: "used", take: n, leaving: card });
+    refine.leave();
+    setHighlight(null);
+    setAnnounce(`Back to take ${n}.`);
+  };
 
   // a jam set's other way out: its page, without a Spotify save
   const shareSet = useShareSet({ card, announce: setAnnounce });
@@ -692,6 +709,9 @@ export default function App() {
                   // sheet head's line (a laptop): never under the old take's
                   // line, and nothing under the box moves the sheet
                   made={made}
+                  canUseTake={takeUsable}
+                  onUseTake={putTakeBack}
+                  useTakeAside={undoAside({ limited, connected: loggedIn === true })}
                   isOwner={isOwner}
                   liveSlot={!save.playlistUrl && refine.adjusting ? <RefineLiveStatus refine={refine} /> : null}
                   outcomeSlot={

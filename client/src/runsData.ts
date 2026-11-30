@@ -329,20 +329,142 @@ function windowStartOf(w: RunsWindow, now: number): number {
   return 0;
 }
 
+// `only`: the runs one "Needs a look" item names (attention below); when set
+// it replaces the status filter, applied before the 40-row cut.
 function waterfallRows(
   runs: BookRun[],
-  { window, kind, status, sort, now }: { window: RunsWindow; kind: RunsKindFilter; status: StatusFilter; sort: SortKey; now: number }
+  {
+    window,
+    kind,
+    status,
+    sort,
+    now,
+    only = null,
+  }: { window: RunsWindow; kind: RunsKindFilter; status: StatusFilter; sort: SortKey; now: number; only?: ReadonlySet<string> | null }
 ): { rows: BookRun[]; matching: number; counts: Record<StatusFilter, number> } {
   const since = windowStartOf(window, now);
   const scoped = runs.filter((r) => r.startedAt >= since && (kind === "all" || r.kind === kind));
   const counts: Record<StatusFilter, number> = { all: scoped.length, running: 0, done: 0, failed: 0, stopped: 0 };
   for (const r of scoped) counts[statusGroup(r.status)]++;
-  const picked = scoped.filter((r) => status === "all" || statusGroup(r.status) === status);
+  const picked = only
+    ? scoped.filter((r) => only.has(r.id))
+    : scoped.filter((r) => status === "all" || statusGroup(r.status) === status);
   const ordered =
     sort === "slowest"
       ? [...picked].sort((a, b) => elapsedOf(b, now) - elapsedOf(a, now))
       : [...picked].sort((a, b) => b.startedAt - a.startedAt);
   return { rows: ordered.slice(0, WAVE_ROWS), matching: picked.length, counts };
+}
+
+// ── "Should I act?" (the verdict at the top of the page) ─────
+//
+// Read from the kept runs in the chosen window and kind, the same runs the
+// fleet draws, so "Show these 3 runs" always shows exactly 3. The rules:
+//   - a failure on our side, grouped by cause, raises an item when 2 or more
+//     share the cause, or the most recent finished run failed with it;
+//   - the Spotify quota running out, or a run passing the 6-minute limit,
+//     raises one even once;
+//   - a run still going after longer than any card in the window took
+//     (the window's slowest card, the server's own number) raises one,
+//     unless the page has stopped updating (its clock would lie).
+// Never raised: the visitor stopping a run, the daily caps (refusals, not
+// runs), a seed playlist the visitor's link couldn't open (the visitor's
+// input), and a server restart (the owner's own redeploy, as a rule).
+// Ordered by how many visitors it blocks: quota and the model's key first,
+// then the rest by count; at most three.
+
+type AttentionItem = {
+  key: string; // the cause's code, or "hung"
+  what: string; // a few words, never a raw code
+  ids: string[]; // newest first; n is ids.length
+  lastAt: number; // the newest one's start
+  note: string | null; // the owner's action, only where it is certainly true
+};
+type Attention =
+  | { kind: "act"; items: AttentionItem[] }
+  | { kind: "quiet"; lastFailure: { at: number; what: string } | null };
+
+const NOT_OURS = new Set(["seed-unreadable", "interrupted"]);
+const EVEN_ONCE = new Set(["quota", "deadline"]);
+const BLOCKS_ALL: Record<string, number> = { quota: 0, "curator-offline": 0, "spotify-auth": 0 };
+const MAX_ITEMS = 3;
+
+function codeOf(r: Pick<BookRun, "status" | "code">): string {
+  return r.code ?? (r.status === "interrupted" ? "interrupted" : "failed");
+}
+const endOf = (r: BookRun) => r.startedAt + (r.durationMs ?? r.lastAt);
+
+function attention(
+  runs: BookRun[],
+  {
+    window,
+    kind,
+    now,
+    slowestCardMs,
+    live,
+  }: { window: RunsWindow; kind: RunsKindFilter; now: number; slowestCardMs: number | null; live: boolean }
+): Attention {
+  const since = windowStartOf(window, now);
+  const scoped = runs
+    .filter((r) => r.startedAt >= since && (kind === "all" || r.kind === kind))
+    .sort((a, b) => b.startedAt - a.startedAt);
+  const ours = scoped.filter((r) => (r.status === "failed" || r.status === "interrupted") && !NOT_OURS.has(codeOf(r)));
+  const finished = scoped.filter((r) => r.status !== "running" && r.status !== "stopped");
+  const latest = finished.reduce<BookRun | null>((a, r) => (!a || endOf(r) > endOf(a) ? r : a), null);
+  const latestCode = latest && (latest.status === "failed" || latest.status === "interrupted") ? codeOf(latest) : null;
+
+  const byCode = new Map<string, BookRun[]>();
+  for (const r of ours) byCode.set(codeOf(r), [...(byCode.get(codeOf(r)) ?? []), r]);
+
+  const items: (AttentionItem & { rank: number })[] = [];
+  for (const [code, rs] of byCode) {
+    if (!(rs.length >= 2 || EVEN_ONCE.has(code) || code === latestCode)) continue;
+    let note: string | null = null;
+    if (code === "quota") {
+      const cardSince = scoped.some((r) => r.status === "done" && r.startedAt > rs[0]!.startedAt);
+      note = cardSince
+        ? "Cards have come back since."
+        : "Searches stay blocked for everyone until Spotify resets it; nothing to do but wait.";
+    } else if (code === "curator-offline") note = "Check the Anthropic key and the credit balance.";
+    items.push({
+      key: code,
+      what: wordsOfCode(code),
+      ids: rs.map((r) => r.id),
+      lastAt: rs[0]!.startedAt,
+      note,
+      // a blocker that cards have since come back from ranks as any other
+      rank: note === "Cards have come back since." ? 1 : (BLOCKS_ALL[code] ?? 1),
+    });
+  }
+  if (live && slowestCardMs !== null) {
+    const hung = scoped.filter((r) => r.status === "running" && now - r.startedAt > slowestCardMs);
+    if (hung.length)
+      items.push({
+        key: "hung",
+        what: `Running longer than any card took (slowest ${fmtSec(slowestCardMs)})`,
+        ids: hung.map((r) => r.id),
+        lastAt: hung[0]!.startedAt,
+        note: null,
+        rank: 2,
+      });
+  }
+  if (items.length) {
+    items.sort((a, b) => a.rank - b.rank || b.ids.length - a.ids.length || b.lastAt - a.lastAt);
+    return { kind: "act", items: items.slice(0, MAX_ITEMS).map(({ rank: _rank, ...it }) => it) };
+  }
+  const last = ours[0];
+  return { kind: "quiet", lastFailure: last ? { at: last.startedAt, what: wordsOfCode(codeOf(last)) } : null };
+}
+
+// the item's one line: "Anthropic rate-limiting · 3 runs · last at 16:07"
+function attentionLine(it: AttentionItem): string {
+  return `${it.what} · ${plural(it.ids.length, "run")} · ${it.key === "hung" ? "started" : "last at"} ${clock(it.lastAt)}`;
+}
+
+function quietLine(a: Extract<Attention, { kind: "quiet" }>): string {
+  return a.lastFailure
+    ? `Nothing needs you. Last failure ${clock(a.lastFailure.at)} (${a.lastFailure.what}).`
+    : "Nothing needs you. No failures on our side in this window.";
 }
 
 // ── words ────────────────────────────────────────────────────
@@ -518,41 +640,13 @@ function legendOf(rows: BookRun[], now: number): LegendKey[] {
   return LEGEND_ORDER.filter((k) => seen.has(k));
 }
 
-// ── the cost tile's picture ──────────────────────────────────
-
-// Each kept run's estimated cost in the window, oldest first, for a dot
-// strip on $0..max. Only runs with a token count and a list price on file;
-// `max` is never 0, so a position is never NaN.
-function costPoints(
-  runs: Pick<BookRun, "startedAt" | "kind" | "tokensIn" | "tokensOut">[],
-  from: number,
-  kind: RunsKindFilter,
-  price: { inputPerMTok: number; outputPerMTok: number } | null
-): { costs: number[]; max: number; median: number | null } {
-  const costs: number[] = [];
-  for (const r of [...runs].sort((a, b) => a.startedAt - b.startedAt)) {
-    if (r.startedAt < from || (kind !== "all" && r.kind !== kind)) continue;
-    const c = runCost(r, price);
-    if (c !== null && Number.isFinite(c) && c >= 0) costs.push(c);
-  }
-  const top = costs.length ? Math.max(...costs) : 0;
-  return { costs, max: top > 0 ? top : 0.01, median: percentile(costs, 0.5) };
-}
-
 const WINDOW_LABEL: Record<RunsWindow, string> = {
   hour: "Last hour",
   today: "Today (UTC)",
   all: "All kept",
 };
 
-// the sparkline's bucket width, said plainly: "5 min", "2 h"
-function bucketLabel(ms: number): string {
-  if (ms < 3_600_000) return `${Math.round(ms / 60_000)} min`;
-  const h = ms / 3_600_000;
-  return `${Number.isInteger(h) ? h : h.toFixed(1)} h`;
-}
-
-export type { StatusFilter, SortKey, CallMark, SearchMark, RowMarks, LegendKey };
+export type { StatusFilter, SortKey, CallMark, SearchMark, RowMarks, LegendKey, Attention, AttentionItem };
 export {
   fmtSec,
   fmtMs,
@@ -583,7 +677,9 @@ export {
   rowMarks,
   legendOf,
   LEGEND,
-  costPoints,
+  attention,
+  attentionLine,
+  quietLine,
   fullCardRate,
   partsOf,
   runCost,
@@ -596,5 +692,4 @@ export {
   causeOf,
   OUTCOME_LABEL,
   WINDOW_LABEL,
-  bucketLabel,
 };

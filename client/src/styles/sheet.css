@@ -91,6 +91,38 @@
   .sheet .run-made-line--live .refine-status {
     width: 100%;
   }
+  /* another take's tab (2026-11-30): its line cut to one, "↶ Use take N"
+     and its tail on the second, inside the same two-line slot */
+  .sheet .run-made-line--use {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+  }
+  .sheet .run-made-text--one {
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+  }
+  .sheet .run-use {
+    display: flex;
+    gap: 12px;
+    align-items: baseline;
+    white-space: nowrap;
+  }
+  .sheet .run-use-take {
+    min-height: 22px;
+    padding: 0;
+    border: 0;
+    color: var(--sheet-ink);
+    font-size: 15px;
+    line-height: 22px;
+    font-weight: 500;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  /* the same ink as undo's tail on the outcome line */
+  .sheet .run-use-note {
+    color: var(--sheet-ink);
+  }
   .sheet .run-status-line,
   .sheet .run-status-head {
     color: var(--sheet-ink);

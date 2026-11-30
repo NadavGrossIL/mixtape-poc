@@ -37,7 +37,7 @@ const NO_POSITIONS: number[] = [];
 const NO_REPLACED: ReplacedSong[] = [];
 
 export type TakeEvent =
-  | { type: "refined"; run: RunLog; parent: number }
+  | { type: "refined"; run: RunLog; parent: number; before: MixCard; after: MixCard }
   | { type: "undone"; take: number; backTo: number }
   | { type: "redone"; take: number };
 
@@ -179,7 +179,7 @@ export default function useRefine({
       announce(said.title);
       track("refine_done", { kind, changes: changeCount });
       onCard(doneCard);
-      onTake({ type: "refined", run: finished, parent });
+      onTake({ type: "refined", run: finished, parent, before: card, after: doneCard });
       // `card` is this render's card, the one sent: kept as is for undo
       dispatch({
         type: "succeeded",
@@ -289,5 +289,8 @@ export default function useRefine({
       abortRef.current?.abort();
     },
     reset: () => dispatch({ type: "reset" }),
+    // another take's card went on screen ("Use take N", App): the last
+    // refine's outcome and undo/redo are about a card no longer shown
+    leave: () => dispatch({ type: "left" }),
   };
 }

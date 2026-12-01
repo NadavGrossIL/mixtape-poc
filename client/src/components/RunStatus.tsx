@@ -33,7 +33,7 @@ export interface RunStatusProps {
   onStop?: () => void; // panel only; omitted once the run is over (S1)
   // accepted for older callers; a run that is over passes no onStop instead
   stopDisabled?: boolean;
-  headingRef?: RefObject<HTMLHeadingElement>; // panel: focused on run start
+  headingRef?: RefObject<HTMLHeadingElement | null>; // panel: focused on run start
   // the disc beside the headline (panel). Off for a jam run: the composer's
   // area already shows the run is on.
   disc?: boolean;

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import useMediaQuery from "../hooks/useMediaQuery.ts";
 import useRuns from "./useRuns.ts";
 import Kpis from "./Kpis.tsx";
 import Waterfall from "./Waterfall.tsx";
@@ -25,19 +26,7 @@ const KINDS: { id: RunsKindFilter; label: string }[] = [
   { id: "refine", label: "Refines" },
 ];
 
-function usePrefersReducedMotion(): boolean {
-  const [reduced, setReduced] = useState(
-    () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
-  );
-  useEffect(() => {
-    const m = window.matchMedia?.("(prefers-reduced-motion: reduce)");
-    if (!m) return;
-    const on = () => setReduced(m.matches);
-    m.addEventListener("change", on);
-    return () => m.removeEventListener("change", on);
-  }, []);
-  return reduced;
-}
+const usePrefersReducedMotion = () => useMediaQuery("(prefers-reduced-motion: reduce)");
 
 // The server's clock, advanced locally: running rows grow between polls.
 function useServerNow(offset: number | null, live: boolean, reduced: boolean): number {

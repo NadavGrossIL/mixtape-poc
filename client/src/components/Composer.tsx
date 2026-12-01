@@ -49,9 +49,9 @@ interface ComposerProps {
   showSeedEntry: boolean;
   seedOpen: boolean;
   onToggleSeed: () => void;
-  inputRef: RefObject<HTMLTextAreaElement>;
+  inputRef: RefObject<HTMLTextAreaElement | null>;
   // the seed trigger, so the picker can hand focus back when it closes
-  seedEntryRef: RefObject<HTMLButtonElement>;
+  seedEntryRef: RefObject<HTMLButtonElement | null>;
   // the Mixtape · Jam toggle, shown only when the server offers jam mode
   jamOffered: boolean;
   jam: boolean;

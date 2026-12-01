@@ -85,8 +85,8 @@ export function HoodRegion({ open, id, children }: { open: boolean; id: string; 
       id={id}
       className={"hood" + (open ? " is-open" : " is-closing") + (motion ? " is-moving" : " is-settled")}
       aria-hidden={open ? undefined : true}
-      // not reachable while it eases shut (React 18 has no boolean `inert`)
-      {...(open ? {} : { inert: "" })}
+      // not reachable while it eases shut
+      inert={!open}
       // the steps' own transitions bubble here too; only the region's height ends it
       onTransitionEnd={(e) => {
         if (e.target === e.currentTarget && e.propertyName === "grid-template-rows") setMotion(null);

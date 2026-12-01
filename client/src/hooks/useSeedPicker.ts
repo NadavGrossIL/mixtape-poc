@@ -105,7 +105,7 @@ export default function useSeedPicker({
     armed: seedPlaylist,
     shown: seedShown,
     open: seedOpen,
-    toggle: () => setSeedOpen(!seedOpen),
+    toggle: () => setSeedOpen((o) => !o),
     // the panel's ✕
     close: () => {
       setSeedOpen(false);

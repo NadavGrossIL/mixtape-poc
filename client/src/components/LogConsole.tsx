@@ -185,16 +185,24 @@ export default function LogConsole() {
 
   useEffect(() => {
     if (!open) return;
+    // a close and reopen before the first answers came back must not let
+    // the older answers land over the newer ones
+    let ignore = false;
     fetch("/api/usage")
       .then((r) => (r.ok ? r.json() : null))
-      .then((d: { users?: UsageRow[] } | null) =>
-        setUsers(d && Array.isArray(d.users) ? d.users : null)
-      )
-      .catch(() => setUsers(null));
+      .then((d: { users?: UsageRow[] } | null) => {
+        if (!ignore) setUsers(d && Array.isArray(d.users) ? d.users : null);
+      })
+      .catch(() => !ignore && setUsers(null));
     fetch("/api/metrics")
       .then((r) => (r.ok ? r.json() : null))
-      .then((d: Metrics | null) => setMetrics(d && Array.isArray(d.days) ? d : null))
-      .catch(() => setMetrics(null));
+      .then((d: Metrics | null) => {
+        if (!ignore) setMetrics(d && Array.isArray(d.days) ? d : null);
+      })
+      .catch(() => !ignore && setMetrics(null));
+    return () => {
+      ignore = true;
+    };
   }, [open]);
 
   const shown = useMemo(
@@ -209,11 +217,11 @@ export default function LogConsole() {
   }, [shown, open]);
 
   // Mark everything seen while the panel is open, so the badge only ever
-  // means "problems you haven't looked at".
-  useEffect(() => {
-    const last = entries[entries.length - 1];
-    if (open && last) setReadSeq(last.seq);
-  }, [open, entries]);
+  // means "problems you haven't looked at". Set during render (guarded, so
+  // it settles in one extra pass), not in an effect that would paint the
+  // stale badge first.
+  const last = entries[entries.length - 1];
+  if (open && last && last.seq > readSeq) setReadSeq(last.seq);
 
   const unseenProblems = entries.filter(
     (e) => e.level !== "info" && e.seq > readSeq

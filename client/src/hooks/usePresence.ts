@@ -11,12 +11,12 @@ const REDUCED_MOTION =
 
 export function usePresence(open: boolean, exitMs: number) {
   const [mounted, setMounted] = useState(open);
+  // set during render, not in an effect: the render that opens it is the
+  // one that marks it mounted, with no extra pass after the paint
+  if (open && !mounted) setMounted(true);
 
   useEffect(() => {
-    if (open) {
-      setMounted(true);
-      return;
-    }
+    if (open) return;
     const t = setTimeout(() => setMounted(false), REDUCED_MOTION ? 0 : exitMs);
     return () => clearTimeout(t);
   }, [open, exitMs]);

@@ -66,7 +66,7 @@ export interface RunPanelProps {
   // record: the take whose card was pressed to Spotify (App, from the save
   // itself); its tab alone says "saved" (panel round 6). null → none
   savedTake?: number | null;
-  headingRef?: RefObject<HTMLHeadingElement>; // live: the status headline, focused on run start
+  headingRef?: RefObject<HTMLHeadingElement | null>; // live: the status headline, focused on run start
   disc?: boolean; // live: the spinning disc beside the headline (off for jam)
   // the three levels (2026-11-29): level 2's open/closed (App's one
   // preference) and level 1's words, made in plainRun.ts by the caller

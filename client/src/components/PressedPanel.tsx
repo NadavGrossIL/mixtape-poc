@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
+import useFlash from "../hooks/useFlash";
 import SpotifyMark from "./SpotifyMark";
 import { followSpotifyLink } from "../spotifyLink";
 import ShareButton from "./ShareButton";
@@ -32,7 +33,7 @@ export default function PressedPanel({
   // restored already saved, currentCard.ts): no scroll, no focus move
   arrived?: boolean;
 }) {
-  const [copied, setCopied] = useState<"tracks" | null>(null);
+  const [copied, flashCopied] = useFlash();
   const pressedRef = useRef<HTMLDivElement | null>(null);
   const pressedOpenRef = useRef<HTMLAnchorElement | null>(null);
 
@@ -56,12 +57,11 @@ export default function PressedPanel({
   }, []);
 
   // Clipboard feedback is the button's own label for a beat, not a toast.
-  const copyText = async (text: string, what: "tracks") => {
+  const copyText = async (text: string) => {
     try {
       await navigator.clipboard.writeText(text);
-      setCopied(what);
+      flashCopied();
       announce("Song list copied.");
-      setTimeout(() => setCopied((c) => (c === what ? null : c)), 1800);
     } catch {
       announce("Couldn't copy — select it by hand.");
     }
@@ -120,9 +120,9 @@ export default function PressedPanel({
         <button
           type="button"
           className="btn-ghost"
-          onClick={() => copyText(trackListText(card.tracks), "tracks")}
+          onClick={() => copyText(trackListText(card.tracks))}
         >
-          {copied === "tracks" ? "copied ✓" : "copy song list"}
+          {copied ? "copied ✓" : "copy song list"}
         </button>
       </details>
     </div>

@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef } from "react";
+import useMediaQuery from "../hooks/useMediaQuery";
 import StudioChatter from "./StudioChatter";
 import LogLine from "./LogLine";
 import Notice from "./Notice";
@@ -40,18 +41,7 @@ import { runSteps } from "../runSteps";
 // is a different component there (RunStatus vs the phone's log lines), so
 // the panel asks the same media query the stylesheet does.
 const DESK = "(min-width: 1120px)";
-function useDesk() {
-  const [desk, setDesk] = useState(() => window.matchMedia?.(DESK).matches ?? false);
-  useEffect(() => {
-    const mq = window.matchMedia?.(DESK);
-    if (!mq) return;
-    const on = () => setDesk(mq.matches);
-    on();
-    mq.addEventListener("change", on);
-    return () => mq.removeEventListener("change", on);
-  }, []);
-  return desk;
-}
+const useDesk = () => useMediaQuery(DESK);
 
 const cursor = (
   <span className="cursor" aria-hidden>

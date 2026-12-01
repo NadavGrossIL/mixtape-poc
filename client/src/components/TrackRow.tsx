@@ -1,4 +1,4 @@
-import { type CSSProperties, Fragment, type MouseEvent, type MutableRefObject, useContext, useId } from "react";
+import { type CSSProperties, Fragment, type MouseEvent, type RefObject, useContext, useId } from "react";
 import { HoodOpenContext } from "./UnderTheHood";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -48,7 +48,7 @@ interface TrackRowProps {
   // replacedSongs), or null
   was: { artist: string; title: string } | null;
   href: string;
-  justDragged: MutableRefObject<boolean>;
+  justDragged: RefObject<boolean>;
   onSwap: () => void;
   // a jam card's row: plain title, and the link chips under the entry
   jam: boolean;

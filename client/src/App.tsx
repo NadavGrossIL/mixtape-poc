@@ -177,12 +177,14 @@ export default function App() {
   // Take 1 is the generate run that made the card, read by reference as it
   // stands: its end, total and keys can land after the card does. Only
   // while a card is up — after "+ New mixtape" the last run stays in the
-  // hook but is nobody's take.
-  useEffect(() => {
-    if (card && gen.run?.kind === "make" && gen.run.status === "done") {
-      dispatchTakes({ type: "make", run: gen.run, card });
-    }
-  }, [gen.run, card]);
+  // hook but is nobody's take. Recorded during render when a new run object
+  // shows up (the halt reset's pattern below), not in an effect that paints
+  // the take tabs one frame without it.
+  const [takenRun, setTakenRun] = useState(gen.run);
+  if (card && gen.run !== takenRun && gen.run?.kind === "make" && gen.run.status === "done") {
+    setTakenRun(gen.run);
+    dispatchTakes({ type: "make", run: gen.run, card });
+  }
 
   // the mode the last generate run was started in (2026-11-29, panel round
   // 3 R4): the wait and halted screens follow the run, not the toggle — a

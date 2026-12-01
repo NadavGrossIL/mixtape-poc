@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useEffectEvent } from "react";
 import { type SeedPicker } from "../hooks/useSeedPicker";
 import { usePresence } from "../hooks/usePresence";
 
@@ -36,14 +36,18 @@ export default function SeedPanel({
     onClosed();
   };
 
+  // Escape closes it. `close` is an effect event: it always sees this
+  // render's picker and onClosed, so the listener is added once per opening
+  // instead of torn down and re-added on every render.
+  const onEscape = useEffectEvent(close);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close();
+      if (e.key === "Escape") onEscape();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  });
+  }, [open]);
 
   if (!mounted) return null;
   return (

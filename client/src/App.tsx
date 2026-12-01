@@ -110,10 +110,6 @@ export default function App() {
   // jam mode). It shapes the NEXT generate only: a card on screen keeps its
   // own mode, and that is what its rows and its refines follow.
   const [jam, setJam] = useState(false);
-  // the mode the last generate run was started in (2026-11-29, panel round
-  // 3 R4): the wait and halted screens follow the run, not the toggle — a
-  // toggle flipped afterwards re-skinned a halted run as the other mode
-  const [runJam, setRunJam] = useState(false);
 
   // the prompt box, focused by the seed picker, the chips, an
   // empty generate and "make another one"
@@ -166,10 +162,7 @@ export default function App() {
     announce: setAnnounce,
     setHint: setInputHint,
     focusPrompt,
-    onStart: () => {
-      clearDraft();
-      setRunJam(jamMode && jam);
-    },
+    onStart: () => clearDraft(),
     onCard: (doneCard) => {
       setCard(doneCard);
       // The card records the seed (card.seed, printed on the sleeve); the
@@ -191,11 +184,22 @@ export default function App() {
     }
   }, [gen.run, card]);
 
+  // the mode the last generate run was started in (2026-11-29, panel round
+  // 3 R4): the wait and halted screens follow the run, not the toggle — a
+  // toggle flipped afterwards re-skinned a halted run as the other mode.
+  // Read off what the run sent (useGeneration's `submitted`), not kept as a
+  // second copy in state.
+  const runJam = gen.submitted?.mode === "jam";
+
   // a halted run's TRY AGAIN retries it as it was: the toggle is not on that
-  // screen (R4), so it is put back to the run's own mode
-  useEffect(() => {
+  // screen (R4), so it is put back to the run's own mode. Set during render
+  // when a new halt lands (HoodRegion's pattern), not in an effect that
+  // paints the halted screen once with the wrong mode first.
+  const [haltSeen, setHaltSeen] = useState(gen.halted);
+  if (gen.halted !== haltSeen) {
+    setHaltSeen(gen.halted);
     if (gen.halted) setJam(runJam);
-  }, [gen.halted, runJam]);
+  }
 
   // refine and swap; blocked while a mixtape is being made or saved
   const refine = useRefine({
@@ -216,8 +220,14 @@ export default function App() {
 
 
   // the record's tab follows the card: a new take, an undo or a running
-  // refine shows that take again, whatever was picked before
-  useEffect(() => setShownChoice(null), [takes.current, refine.adjusting]);
+  // refine shows that take again, whatever was picked before. Reset during
+  // render when either changes, not in an effect that would paint the old
+  // pick for a frame.
+  const [choiceFor, setChoiceFor] = useState({ take: takes.current, adjusting: refine.adjusting });
+  if (choiceFor.take !== takes.current || choiceFor.adjusting !== refine.adjusting) {
+    setChoiceFor({ take: takes.current, adjusting: refine.adjusting });
+    setShownChoice(null);
+  }
 
   // "Use take N" on another take's tab (refineRun.ts canUseTake says which
   // takes the server still knows): that take's card, the very object, goes
@@ -372,7 +382,7 @@ export default function App() {
   // a click wins over the running take (2026-11-29): `refine.run` stays up
   // about a second after the run ends while the card finishes, and pinning
   // the tab to it then made a take's tab or row do nothing. A run's start
-  // still clears the pick (the effect above), so a new run shows itself.
+  // still clears the pick (the reset above), so a new run shows itself.
   const shownTake = shownChoice ?? (refine.run ? refine.run.take : takes.current);
   const traced = tracedKeys(recordRuns, highlight);
   const refined = refinedLine(refinesBehind(takes.runs, takes.current, takes.parents));

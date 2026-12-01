@@ -1,4 +1,4 @@
-import { useState } from "react";
+import useFlash from "../hooks/useFlash";
 import { shareOrCopy, shareUrlFor, type ShareOutcome } from "../share";
 import { track } from "../analytics";
 
@@ -38,7 +38,7 @@ export default function ShareButton({
   disabled?: boolean;
   onOutcome?: (outcome: ShareOutcome, url: string) => void;
 }) {
-  const [copied, setCopied] = useState(false);
+  const [copied, flashCopied] = useFlash();
   const onShare = async () => {
     const link =
       typeof url === "function"
@@ -55,9 +55,8 @@ export default function ShareButton({
     track("mixtape_shared", kind ? { outcome, where, kind } : { outcome, where });
     onOutcome?.(outcome, link);
     if (outcome === "copied") {
-      setCopied(true);
+      flashCopied();
       announce?.("Link copied.");
-      setTimeout(() => setCopied(false), 1800);
     } else if (outcome === "failed") {
       announce?.("Couldn't copy — select it by hand.");
     }

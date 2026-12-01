@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import useFlash from "../hooks/useFlash";
 import StudioChatter, { type ChatterPool } from "./StudioChatter";
 import LogLine from "./LogLine";
 import RunPanel from "./RunPanel";
@@ -135,7 +136,7 @@ export default function GeneratingProgress({
   const sleeve = !jam;
   const written = logTracks.filter(Boolean).length;
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const [copied, setCopied] = useState(false);
+  const [copied, flashCopied] = useFlash();
   // mounted inside the home → wait view transition (viewTransition.ts): the
   // move is the entrance, so the sleeve's deal-in and the panel's fade do
   // not play a second time after it (the burst of frames showed a washed
@@ -292,9 +293,8 @@ export default function GeneratingProgress({
     const lines = logTracks.filter(Boolean).map((t) => `${t!.artist} — ${t!.title}`);
     try {
       await navigator.clipboard.writeText(lines.join("\n"));
-      setCopied(true);
+      flashCopied();
       announce(`Copied ${lines.length} ${lines.length === 1 ? "song" : "songs"}.`);
-      window.setTimeout(() => setCopied(false), 1800);
     } catch {
       announce("Couldn't copy — select them by hand.");
     }

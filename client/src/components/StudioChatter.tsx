@@ -86,16 +86,18 @@ export default function StudioChatter({
   inline?: boolean;
 }) {
   const pool = CHATTER[name];
-  const [line, setLine] = useState(pool[0]);
+  // the line is kept with the pool it was picked from, so a new stage shows
+  // its own first line in the same render that brings the stage (derived,
+  // not reset by an effect a frame later)
+  const [picked, setPicked] = useState({ pool, line: pool[0] });
+  const line = picked.pool === pool ? picked.line : pool[0];
   useEffect(() => {
-    // new stage → its first line immediately, then wander the pool without
-    // repeating the line that's on screen
+    // then wander the pool without repeating the line that's on screen
     let current = pool[0];
-    setLine(current);
     const id = setInterval(() => {
       const rest = pool.filter((l) => l !== current);
       current = rest[Math.floor(Math.random() * rest.length)];
-      setLine(current);
+      setPicked({ pool, line: current });
     }, CHATTER_MS);
     return () => clearInterval(id);
   }, [pool]);

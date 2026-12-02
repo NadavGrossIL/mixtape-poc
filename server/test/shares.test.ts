@@ -17,7 +17,7 @@ import {
   shareSetDecision,
   SET_ID_RE,
 } from "../shares.ts";
-import { shareUrlFor, sharedIdFrom } from "../../client/src/share.ts";
+import { sharedIdFrom } from "../../client/src/share.ts";
 
 const uri = (n: number) => `spotify:track:${String(n).padStart(22, "a")}`;
 const track = (n: number, extra: Record<string, unknown> = {}) => ({
@@ -131,11 +131,8 @@ test("a mixtape with no stored tracks gets no stray period after its vibe", () =
   assert.equal(shareMeta({ title: "T", vibe: "" }).description, "A mixtape. Listen on Spotify, or make your own.");
 });
 
-test("the share link is /m/<id> on this site, from a Spotify playlist url", () => {
+test("a share page's id is read from /m/<id>", () => {
   const id = "B".repeat(22);
-  assert.equal(shareUrlFor(`https://open.spotify.com/playlist/${id}?si=x`, "https://mix.test"), `https://mix.test/m/${id}`);
-  // anything else falls back to the link it was given
-  assert.equal(shareUrlFor("https://open.spotify.com/album/x", "https://mix.test"), "https://open.spotify.com/album/x");
   assert.equal(sharedIdFrom(`/m/${id}`), id);
   assert.equal(sharedIdFrom(`/m/${id}/`), id);
   assert.equal(sharedIdFrom("/m/short"), null);

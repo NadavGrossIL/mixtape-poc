@@ -94,7 +94,7 @@ export default function PressedPanel({
       <Notice {...savedNotice(savedToLibrary)} className="pressed-note" />
       {/* share sits right under open, as a full-width button: it was a
           small ghost button and people didn't find it. It sends the
-          mixtape's own page (/m/<id>), not the Spotify link. */}
+          Spotify playlist with an invitation to Mixtape (share.ts). */}
       <ShareButton
         title={card.title}
         spotifyUrl={playlistUrl}

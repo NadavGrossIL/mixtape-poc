@@ -1,6 +1,6 @@
-// The share button's decision, kept out of the DOM so it can be unit-tested
-// under Node (no DOM lib here): `share`, `openWhatsApp` and `copy` are the
-// browser, injected.
+// The share button's decisions, kept out of the DOM so they can be
+// unit-tested under Node (no DOM lib here): the share sheet is the browser,
+// injected.
 //
 // What a share sends (2026-12-02): one message, not a bare link — the
 // playlist's own Spotify link, a line saying it was made with Mixtape, and
@@ -9,41 +9,52 @@
 // It is all in `text` (no separate `url`), because WhatsApp and other
 // targets drop or reorder text when a share also carries a url.
 
-export type ShareOutcome = "shared" | "dismissed" | "whatsapp" | "copied" | "failed";
+// How a tap ended, for analytics and the button's feedback. "whatsapp" /
+// "email" / "copied" come from the laptop's menu (shareOptions below).
+export type ShareOutcome = "shared" | "dismissed" | "whatsapp" | "email" | "copied" | "failed";
 
 export type ShareMessage = { title: string; text: string };
 
-export async function shareOrCopy(
+// A phone's own share sheet first: it already lists WhatsApp, Messages,
+// Instagram, Mail and Copy, ordered by what this person uses, so the app
+// never puts a menu of its own in front of it. "unavailable" (no sheet, as
+// on most laptops, or a sheet that refused the payload) means: show the menu.
+export async function shareViaSheet(
   message: ShareMessage,
-  deps: {
-    share?: (d: ShareMessage) => Promise<void>; // navigator.share, bound
-    // opens WhatsApp with the message; false when the browser blocked it
-    openWhatsApp?: (url: string) => boolean;
-    copy: (text: string) => Promise<void>; // clipboard write
-  },
-): Promise<ShareOutcome> {
-  if (deps.share) {
-    try {
-      await deps.share(message);
-      return "shared";
-    } catch (e) {
-      // The user closed the sheet: that is a choice, not a failure to fall back from.
-      if ((e as { name?: unknown } | null)?.name === "AbortError") return "dismissed";
-      // Anything else (payload refused, no user gesture): the user asked to
-      // share, and WhatsApp, then a copied message, is the nearest thing.
-    }
-  }
-  // No share sheet (a laptop): WhatsApp is where people share these, so
-  // open it with the message ready to send.
-  if (deps.openWhatsApp?.(whatsappUrl(message.text))) return "whatsapp";
+  share?: (d: ShareMessage) => Promise<void>, // navigator.share, bound
+): Promise<"shared" | "dismissed" | "unavailable"> {
+  if (!share) return "unavailable";
   try {
-    await deps.copy(message.text);
-    return "copied";
-  } catch {
-    // The clipboard can refuse (permissions, insecure context); the button
-    // reports it rather than throwing into React's click handler.
-    return "failed";
+    await share(message);
+    return "shared";
+  } catch (e) {
+    // The user closed the sheet: that is a choice, not a failure to fall back from.
+    if ((e as { name?: unknown } | null)?.name === "AbortError") return "dismissed";
+    // Anything else (payload refused, no user gesture): the user asked to
+    // share, and the menu is the nearest thing to the sheet.
+    return "unavailable";
   }
+}
+
+// The laptop's menu, in order. WhatsApp and email are links (a real <a>, so
+// no popup blocker stands in the way); the two copies are for everywhere
+// else — Slack, Discord, a DM — with or without the invitation.
+export type ShareOption =
+  | { id: "whatsapp" | "email"; label: string; href: string }
+  | { id: "copy-message" | "copy-link"; label: string; copy: string };
+
+export function shareOptions(message: ShareMessage, listenUrl: string): ShareOption[] {
+  const onSpotify = PLAYLIST_URL_RE.test(listenUrl);
+  return [
+    { id: "whatsapp", label: "WhatsApp", href: whatsappUrl(message.text) },
+    { id: "copy-message", label: "Copy message", copy: message.text },
+    { id: "copy-link", label: onSpotify ? "Copy Spotify link" : "Copy link", copy: listenUrl },
+    {
+      id: "email",
+      label: "Email",
+      href: `mailto:?subject=${encodeURIComponent(`${message.title} — a mixtape`)}&body=${encodeURIComponent(message.text)}`,
+    },
+  ];
 }
 
 export function whatsappUrl(text: string): string {

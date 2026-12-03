@@ -1,25 +1,16 @@
 // Sharing sends one message: the Spotify playlist, "made with Mixtape", and
-// an invitation to make your own. Share sheet first; without one, WhatsApp;
-// failing that, the message is copied. Dismissing the sheet is not a
-// fallback; nothing here ever throws at the button.
+// an invitation to make your own. A phone's share sheet first; without one
+// (a laptop), a menu: WhatsApp, copy the message, copy the link, email.
+// Dismissing the sheet is not a fallback; nothing here throws at the button.
 
 import test from "node:test";
 import assert from "node:assert";
-import { playlistLinkFor, shareMessage, shareOrCopy, whatsappUrl } from "../../client/src/share.ts";
+import { playlistLinkFor, shareMessage, shareOptions, shareViaSheet, whatsappUrl } from "../../client/src/share.ts";
 
 const ID = "37i9dQZF1DX0XUsuxWHRQd";
 const PLAYLIST = `https://open.spotify.com/playlist/${ID}`;
 const ORIGIN = "https://mix.test";
 const MESSAGE = shareMessage({ title: "late-night drive", listenUrl: PLAYLIST, origin: ORIGIN });
-
-// A clipboard is what it holds; a copy pushes to it.
-function fakeClipboard() {
-  const clipboard = { written: [] as string[] };
-  const copy = async (text: string) => {
-    clipboard.written.push(text);
-  };
-  return { clipboard, copy };
-}
 
 test("the message carries the Spotify playlist, says Mixtape made it, and invites the friend to make one", () => {
   assert.equal(MESSAGE.title, "late-night drive");
@@ -47,35 +38,18 @@ test("the WhatsApp link carries the whole message, encoded", () => {
   assert.equal(decodeURIComponent(url.slice("https://wa.me/?text=".length)), MESSAGE.text);
 });
 
-test("with a native share sheet the message is shared, not opened in WhatsApp or copied", async () => {
-  const { clipboard, copy } = fakeClipboard();
+test("the share sheet gets the message as title and text only", async () => {
   let received: unknown = null;
-  const share = async (d: unknown) => {
+  const outcome = await shareViaSheet(MESSAGE, async (d) => {
     received = d;
-  };
-  const opened: string[] = [];
-  const outcome = await shareOrCopy(MESSAGE, { share, openWhatsApp: (u) => (opened.push(u), true), copy });
+  });
   assert.strictEqual(outcome, "shared");
-  // text only, no separate url: WhatsApp drops or reorders text that rides with a url
+  // no separate url: WhatsApp drops or reorders text that rides with a url
   assert.deepStrictEqual(received, MESSAGE);
-  assert.deepStrictEqual(opened, []);
-  assert.deepStrictEqual(clipboard.written, []);
 });
 
-test("without a share sheet WhatsApp opens with the message", async () => {
-  const { clipboard, copy } = fakeClipboard();
-  const opened: string[] = [];
-  const outcome = await shareOrCopy(MESSAGE, { openWhatsApp: (u) => (opened.push(u), true), copy });
-  assert.strictEqual(outcome, "whatsapp");
-  assert.deepStrictEqual(opened, [whatsappUrl(MESSAGE.text)]);
-  assert.deepStrictEqual(clipboard.written, []);
-});
-
-test("when WhatsApp can't open (popup blocked) the message is copied", async () => {
-  const { clipboard, copy } = fakeClipboard();
-  const outcome = await shareOrCopy(MESSAGE, { openWhatsApp: () => false, copy });
-  assert.strictEqual(outcome, "copied");
-  assert.deepStrictEqual(clipboard.written, [MESSAGE.text]);
+test("without a share sheet the menu is shown", async () => {
+  assert.strictEqual(await shareViaSheet(MESSAGE), "unavailable");
 });
 
 // A share sheet that rejects the way the browser does: a named DOMException-like error.
@@ -87,40 +61,49 @@ function refusingShare(name: string) {
   };
 }
 
-test("closing the share sheet is not a fallback", async () => {
-  const { clipboard, copy } = fakeClipboard();
-  const opened: string[] = [];
-  const outcome = await shareOrCopy(MESSAGE, {
-    share: refusingShare("AbortError"),
-    openWhatsApp: (u) => (opened.push(u), true),
-    copy,
-  });
-  assert.strictEqual(outcome, "dismissed");
-  assert.deepStrictEqual(opened, []);
-  assert.deepStrictEqual(clipboard.written, []);
+test("closing the share sheet is a choice, not a reason to show the menu", async () => {
+  assert.strictEqual(await shareViaSheet(MESSAGE, refusingShare("AbortError")), "dismissed");
 });
 
-test("a share sheet that refuses the payload falls back to WhatsApp", async () => {
-  const { copy } = fakeClipboard();
-  const outcome = await shareOrCopy(MESSAGE, {
-    share: refusingShare("NotAllowedError"),
-    openWhatsApp: () => true,
-    copy,
-  });
-  assert.strictEqual(outcome, "whatsapp");
-});
-
-const refusingCopy = async () => {
-  throw new Error("clipboard refused");
-};
-
-test("when nothing takes the message the outcome is failed, never a throw", async () => {
+test("a share sheet that refuses the payload falls back to the menu, never a throw", async () => {
   await assert.doesNotReject(async () => {
-    const outcome = await shareOrCopy(MESSAGE, {
-      share: refusingShare("TypeError"),
-      openWhatsApp: () => false,
-      copy: refusingCopy,
-    });
-    assert.strictEqual(outcome, "failed");
+    assert.strictEqual(await shareViaSheet(MESSAGE, refusingShare("NotAllowedError")), "unavailable");
   });
+});
+
+test("the menu: WhatsApp, copy the message, copy the Spotify link, email — in that order", () => {
+  const options = shareOptions(MESSAGE, PLAYLIST);
+  assert.deepStrictEqual(
+    options.map((o) => [o.id, o.label]),
+    [
+      ["whatsapp", "WhatsApp"],
+      ["copy-message", "Copy message"],
+      ["copy-link", "Copy Spotify link"],
+      ["email", "Email"],
+    ],
+  );
+  const by = Object.fromEntries(options.map((o) => [o.id, o]));
+  assert.equal("href" in by.whatsapp! && by.whatsapp.href, whatsappUrl(MESSAGE.text));
+  assert.equal("copy" in by["copy-message"]! && by["copy-message"].copy, MESSAGE.text);
+  // the bare playlist, for someone who doesn't want the invitation
+  assert.equal("copy" in by["copy-link"]! && by["copy-link"].copy, PLAYLIST);
+});
+
+test("the email option carries the title as subject and the whole message as body", () => {
+  const email = shareOptions(MESSAGE, PLAYLIST).find((o) => o.id === "email");
+  assert.ok(email && "href" in email);
+  const url = new URL(email.href);
+  assert.equal(url.protocol, "mailto:");
+  assert.equal(url.searchParams.get("subject"), "late-night drive — a mixtape");
+  assert.equal(url.searchParams.get("body"), MESSAGE.text);
+});
+
+test("a jam set's link is on Mixtape, so its copy option doesn't say Spotify", () => {
+  const page = `${ORIGIN}/m/${"C".repeat(23)}`;
+  const link = shareOptions(shareMessage({ title: "set", listenUrl: page, origin: ORIGIN }), page).find(
+    (o) => o.id === "copy-link",
+  );
+  assert.ok(link && "copy" in link);
+  assert.equal(link.label, "Copy link");
+  assert.equal(link.copy, page);
 });

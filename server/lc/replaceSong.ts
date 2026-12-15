@@ -1,16 +1,25 @@
 // Replacing one song: what the model is told, and when the song it delivers
 // cannot go on the card. Pure. The run itself is replaceTrack in curator-lc.ts.
 
-import { NO_REF, isFilled, toTrackList } from "../curator.ts";
+import { NO_REF, fence, isFilled, toTrackList } from "../curator.ts";
 import type { MixtapeCard } from "../curator.ts";
 import { MAX_CATALOG_FIELD_CHARS, normalize, refOf, stripSuffixes } from "../spotify.ts";
-import { cardContext } from "./cardDiff.ts";
 
+// What the pick depends on and no more: the request, the mood, and the songs in
+// order (what not to repeat, and the neighbors to fit between). The notes stay
+// out, unlike adjustMessage's: none of them is this run's to keep or rewrite.
+//
 // The row is named by its slot only: its artist and title are text the browser
 // sent, and they are already inside the fence.
 function replaceMessage(card: MixtapeCard, position: number): string {
+  const current = {
+    title: card.title,
+    vibe: card.vibe,
+    tracks: card.tracks.map((t, i) => ({ slot: `track${i + 1}`, artist: t.artist, title: t.title })),
+  };
   return (
-    cardContext(card) +
+    `Original prompt:\n${fence("listener_prompt", card.prompt || "")}\n` +
+    `The mixtape as the listener has it now (JSON):\n${fence("current_mixtape", JSON.stringify(current))}\n\n` +
     `Replace the track in slot track${position + 1} with a different song:\n` +
     "- It must not be the song it replaces, nor any other song on the mixtape — " +
     "a remaster, a live take or another version of one of those is still the same song.\n" +

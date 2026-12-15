@@ -81,6 +81,19 @@ function matched(name: string | undefined): Named[] {
   return at === -1 ? [] : [{ artist: name!.slice(0, at), title: name!.slice(at + 3) }];
 }
 
+// The card already holds one of these names, or the record behind `ref`.
+function repeatOf(card: MixtapeCard, position: number, ref: string, names: Named[]): string | null {
+  const at = card.tracks.findIndex(
+    (row) =>
+      (ref && (row.ref === ref || refOf({ uri: row.spotifyUri }) === ref)) ||
+      [row, ...matched(row.matchedName)].some((r) => names.some((n) => sameSong(n, r)))
+  );
+  if (at === -1) return null;
+  return at === position
+    ? "it is the same song as the one being replaced — pick a different song"
+    : `that song is already on the mixtape, as track ${at + 1} — pick a different song`;
+}
+
 // Why the delivered track cannot take the row at `position`, or null. Never
 // waived, however late in the run. The reason goes back to the model, so it
 // names rows by slot and quotes nothing from the card.
@@ -89,6 +102,9 @@ function matched(name: string | undefined): Named[] {
 // note-facts gate reads (curator.ts makeGroundingGate), so its reasons name
 // the right track number. `lookup` finds the record behind a ref: the model
 // can write one song and quote another's ref, so both are compared.
+//
+// No record, no replace. With Spotify search down the model falls back on
+// memory, and that would trade a checked song for one nobody checked.
 function replacementGap(
   card: MixtapeCard,
   position: number,
@@ -101,30 +117,22 @@ function replacementGap(
   }
   const ref = typeof t.ref === "string" && t.ref !== NO_REF ? t.ref : "";
   const record = ref ? lookup(ref) : null;
-  const delivered: Named[] = [t];
+  const names: Named[] = [t];
   if (record) {
-    delivered.push({ artist: (record.artists ?? []).map((a: any) => a.name).join(", "), title: String(record.name ?? "") });
+    names.push({ artist: (record.artists ?? []).map((a: any) => a.name).join(", "), title: String(record.name ?? "") });
   }
-  const at = card.tracks.findIndex(
-    (row) =>
-      (ref && (row.ref === ref || refOf({ uri: row.spotifyUri }) === ref)) ||
-      [row, ...matched(row.matchedName)].some((r) => delivered.some((d) => sameSong(d, r)))
+  return (
+    repeatOf(card, position, ref, names) ??
+    (record ? null : "its ref is not a row a search returned — pick a song from the search results and copy that row's ref")
   );
-  if (at === -1) return null;
-  return at === position
-    ? "it is the same song as the one being replaced — pick a different song"
-    : `that song is already on the mixtape, as track ${at + 1} — pick a different song`;
 }
 
-// The same question once Spotify has matched the song: a misspelled title with
-// no ref passes the check above and can still resolve to a song on the card.
-// A song Spotify did not match has nothing more to compare.
+// The last word, once Spotify has matched the song: the name the model wrote
+// can belong to another record than the ref it quoted, so the match can still
+// be a song on the card, or nothing at all.
 function resolvedGap(card: MixtapeCard, position: number, row: MixtapeCard["tracks"][number]): string | null {
-  const [found] = matched(row.matchedName);
-  if (!found) return null;
-  const tracks: unknown[] = new Array(position);
-  tracks[position] = { ...row, ...found, ref: refOf({ uri: row.spotifyUri }) };
-  return replacementGap(card, position, { tracks }, () => null);
+  if (!row.resolved) return "Spotify could not find the song";
+  return repeatOf(card, position, refOf({ uri: row.spotifyUri }), matched(row.matchedName));
 }
 
 export { replaceMessage, replacementGap, resolvedGap, sameSong };

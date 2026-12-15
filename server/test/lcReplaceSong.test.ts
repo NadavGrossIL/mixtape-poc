@@ -66,15 +66,18 @@ const card = () => ({
   })),
 });
 const good = { ref: "new", artist: "New Artist", title: "New Song", note: "warm brass over a slow walk" };
-const gap = (track: unknown, position = 3, lookup: (ref: string) => any = () => null) => {
+const found = (ref: string) => (ref === "new" ? { name: "New Song", artists: [{ name: "New Artist" }] } : null);
+const gap = (track: unknown, position = 3, lookup: (ref: string) => any = found) => {
   const tracks: unknown[] = new Array(position);
   tracks[position] = track;
   return replacementGap(card(), position, { tracks }, lookup);
 };
 
-test("a new song with every field filled is accepted, with or without a ref", () => {
+test("a new song is accepted only with the ref of a row a search returned", () => {
   assert.equal(gap(good), null);
-  assert.equal(gap({ ...good, ref: "none" }), null);
+  for (const ref of ["none", "made-up", "", undefined]) {
+    assert.match(gap({ ...good, ref })!, /not a row a search returned/, String(ref));
+  }
 });
 
 test("a missing, blank or placeholder field is refused", () => {
@@ -104,14 +107,13 @@ test("a ref that points at a song on the card is caught even under another name"
   assert.match(gap({ ...good, ref: "other-release" }, 3, lookup)!, /as track 2 /);
 });
 
-test("a song that only turns out to be a repeat once Spotify matches it is refused", () => {
-  const row = (uri: string, matchedName?: string) => ({ ...good, ref: "none", title: "Sonng 1", spotifyUri: uri, matchedName });
-  assert.equal(gap(row("spotify:track:id1")), null, "nothing to see before the match");
+test("after the match: a repeat is refused, and so is a song Spotify could not find", () => {
+  const row = (uri: string, matchedName?: string) => ({ ...good, ref: "none", title: "Sonng 1", resolved: true, spotifyUri: uri, matchedName });
   assert.match(resolvedGap(card(), 3, row("spotify:track:id1", "Artist 1 — Song 1"))!, /as track 1 /);
   assert.match(resolvedGap(card(), 3, row("spotify:track:other", "Artist 1 — Song 1 - Remastered 2009"))!, /as track 1 /);
   assert.match(resolvedGap(card(), 3, row("spotify:track:id4", "Artist 4 — Song 4"))!, /being replaced/);
   assert.equal(resolvedGap(card(), 3, row("spotify:track:fresh", "New Artist — New Song")), null);
-  assert.equal(resolvedGap(card(), 3, { ...good }), null, "unmatched");
+  assert.match(resolvedGap(card(), 3, { ...good, resolved: false })!, /could not find/);
 });
 
 test("the message carries the request, the mood and the songs in order, and none of the notes", () => {

@@ -633,8 +633,10 @@ test("a new mixtape and a typed refine send exactly what they always did", async
 const { rememberItems } = await import("../spotify.ts");
 const { replaceSystemFor, REPLACE_TOOL, SEARCH_TOOL } = await import("../curator.ts");
 const REPLACE = "replace_track";
+// The search result behind the new song: a replace takes nothing else.
+rememberItems([{ name: "New Song", uri: "spotify:track:new-song", artists: [{ name: "New Artist" }], album: { name: "An Album" } }]);
 const song = (over: Record<string, unknown> = {}) => ({
-  ref: "none",
+  ref: "new-song",
   artist: "New Artist",
   title: "New Song",
   note: "warm brass over a slow walk home",
@@ -723,6 +725,18 @@ test("replace: a track with a field missing altogether goes back to the model", 
   const diff = await replaceTrack(onScreen(), 2, { model, search: catalog().search });
   assert.equal(model.callCount, 2);
   assert.equal(diff.changes[0]!.track.note, song().note);
+});
+
+test("replace: with Spotify search down, a song from memory never lands on the card", async () => {
+  const fromMemory = () => says(swapIn({ ref: "none" }));
+  const { model } = script(says(search()), says(swapIn({ ref: "made-up" })), ...Array.from({ length: 7 }, fromMemory));
+  const { seen, onCommit } = commits();
+  await assert.rejects(
+    replaceTrack(onScreen(), 2, { model, search: async () => Promise.reject(new Error("Spotify is down")), onCommit }),
+    (err: any) => err.code === "no-card"
+  );
+  assert.equal(seen.length, 7);
+  for (const [, gap] of seen) assert.match(gap!, /not a row a search returned/);
 });
 
 test("replace: a false fact in the note is sent back, at most twice", async () => {
@@ -818,7 +832,7 @@ test("replace: the card's conversation is left alone, and a later refine continu
   assert.equal(refined.threadId, undefined, "the same thread, continued");
   const sent = model.calls[0]!.messages.map((m) => m.text);
   assert.ok(sent.some((m) => m.includes("first prompt words")));
-  assert.match(sent.at(-1)!, /"slot":"track4","ref":"none","artist":"New Artist","title":"New Song"/);
+  assert.match(sent.at(-1)!, /"slot":"track4","ref":"new-song","artist":"New Artist","title":"New Song"/);
   assert.deepEqual(refined.changes.map((c) => c.index), [0], "the replaced song is the one kept");
 });
 

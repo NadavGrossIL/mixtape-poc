@@ -1474,8 +1474,8 @@ app.post("/api/adjust/stream", sameOriginOnly, async (req, res) => {
       console.log("[adjust/stream] client disconnected — stopped");
       return res.end();
     }
-    const repeat = position !== null && resolved[0] ? resolvedGap(card, position, resolved[0]) : null;
-    if (repeat) throw Object.assign(new Error(`replace refused after matching: ${repeat}`), { code: "no-card" });
+    const gap = position !== null && resolved[0] ? resolvedGap(card, position, resolved[0]) : null;
+    if (gap) throw Object.assign(new Error(`replace refused after matching: ${gap}`), { code: "no-card" });
     const tracks = card.tracks.slice();
     diff.changes.forEach((c, i) => {
       // always set: resolution returns one row per change unless aborted,

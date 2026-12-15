@@ -22,6 +22,8 @@ import { makeSearchBudget } from "./searchBudget.ts";
 import { originAllowed, allowedOriginsFromUrls, isRemoteUrl } from "./httpOrigin.ts";
 import { parseTrackUris } from "./trackUris.ts";
 import { WireCardSchema } from "./wire.ts";
+import { replacePosition } from "./replacePosition.ts";
+import { resolvedGap } from "./lc/replaceSong.ts";
 import { adjustMode, generateMode, jamAllowed, jamEnabled, jamInviteToken, JAM_COOKIE, MIN_INVITE } from "./jamMode.ts";
 import { playlistDescription, cleanVibe } from "./playlistDescription.ts";
 import { makeLatest, makeVouches } from "./latest.ts";
@@ -275,7 +277,7 @@ if (!spotify.isLoggedIn("host") && spotify.isLoggedIn()) {
 }
 // `curator` (the static import) is the curator's rules — no model, no
 // LangChain — and the source of shared checks such as anthropicConfigured.
-// `agent` is what runs them: generateCard and adjustCard.
+// `agent` is what runs them: generateCard, adjustCard and replaceTrack.
 // DEPLOYED goes in so the LangSmith tracing guard (curatorLoader.ts) uses the
 // same "is this host reachable" rule as everything else here.
 const agent = await loadCurator({ deployed: DEPLOYED });
@@ -1341,10 +1343,12 @@ app.post("/api/generate/stream", sameOriginOnly, async (req, res) => {
   res.end();
 });
 
-// Streaming refine ("second chance"). Body: { card, adjustment, kind? } — the client's
+// Streaming refine ("second chance"). Body: { card, adjustment, kind?, position? } —
+// `position` (from 0) is the row a "replace" is for (replacePosition.ts). The client's
 // card is authoritative (the user may have drag-reordered it). Emits, in order:
 //   adjusting → round / rounded, search / searched (as on generate) and
-//   change (per change, as Claude streams it) → adjusted (count)
+//   change (per change, as Claude streams it; a replace's one song once it is
+//   accepted) → adjusted (count)
 //   → resolving / resolved (changed indices only) → done (merged card +
 //   trace of the changed rows) | error
 // Unchanged tracks never round-trip through the model or Spotify — their
@@ -1379,14 +1383,18 @@ app.post("/api/adjust/stream", sameOriginOnly, async (req, res) => {
   if (card.tracks.length > MAX_CARD_TRACKS) {
     return res.status(400).json({ error: "That card has too many tracks.", code: "invalid" });
   }
+  const position = kind === "replace" ? replacePosition(req.body.position, card.tracks.length) : null;
+  if (position !== null && typeof position !== "number") {
+    return res.status(400).json({ error: position.error, code: "invalid" });
+  }
   // The mode is the card's, never the body's, and the flag guards it here
   // too: the card is the browser's, so with JAM_MODE off a hand-edited jam
   // card is refused, before anything is charged or counted (jamMode.ts).
-  // The curator reads card.mode itself (lc/curator-lc.ts adjustCard).
+  // The curator reads card.mode itself (lc/curator-lc.ts).
   const mode = adjustMode(card, jamAllowedFor(req));
   if (typeof mode !== "string") return res.status(400).json({ error: mode.error, code: "invalid" });
   if (mock) {
-    const events = mockRuns.planAdjust(mock.recordings, card, adjustment, kind);
+    const events = mockRuns.planAdjust(mock.recordings, card, adjustment, kind, position);
     return mockStream(res, mock.speed, events, kind);
   }
   if (!curator.anthropicConfigured()) {
@@ -1425,7 +1433,7 @@ app.post("/api/adjust/stream", sameOriginOnly, async (req, res) => {
   trace.enter("curate");
   sseSend(res, "adjusting", { adjustment });
   try {
-    const diff = await inRun(run, () => agent.adjustCard(card, adjustment, {
+    const opts: Parameters<typeof agent.adjustCard>[2] = {
       signal: abort.signal,
       budget,
       owner: user,
@@ -1441,7 +1449,10 @@ app.post("/api/adjust/stream", sameOriginOnly, async (req, res) => {
       // each model call as it leaves and comes back: the model's own lane
       onModelCall: (n) => sseSend(res, "round", trace.modelCall(n)),
       onModelAnswer: (n, a) => sseSend(res, "rounded", trace.modelAnswer(n, a)),
-    }));
+    };
+    const diff = await inRun(run, () =>
+      position === null ? agent.adjustCard(card, adjustment, opts) : agent.replaceTrack(card, position, opts)
+    );
     outages.clear(); // the model answered — same as /api/generate/stream
     sseSend(res, "adjusted", { count: diff.changes.length, rounds: trace.rounds() });
     phase = "check";
@@ -1463,6 +1474,8 @@ app.post("/api/adjust/stream", sameOriginOnly, async (req, res) => {
       console.log("[adjust/stream] client disconnected — stopped");
       return res.end();
     }
+    const gap = position !== null && resolved[0] ? resolvedGap(card, position, resolved[0]) : null;
+    if (gap) throw Object.assign(new Error(`replace refused after matching: ${gap}`), { code: "no-card" });
     const tracks = card.tracks.slice();
     diff.changes.forEach((c, i) => {
       // always set: resolution returns one row per change unless aborted,

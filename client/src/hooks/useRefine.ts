@@ -17,7 +17,7 @@ import { track } from "../analytics";
 
 // Second-chance refine: the refine box's text, the refine run (its stage,
 // progress log and notice; refineRun.ts) and its abort controller, plus the
-// per-track ↻ swap, which is a canned instruction through the same run.
+// per-track ↻ swap, which sends its row's position through the same run.
 // RefinePanel is its UI and takes the whole return value. The card stays
 // App's: the run reads this render's card and hands the merged one to
 // `onCard`. `blocked` is the other runs' half of the guard (a mixtape
@@ -81,7 +81,7 @@ export default function useRefine({
   // Send the current card + an adjustment instruction, stream the diff,
   // swap in the merged card. One pipeline serves both the refine box and
   // the per-track ↻ swap buttons.
-  const refine = async (instruction?: string, kind: "typed" | "swap" = "typed") => {
+  const refine = async (instruction?: string, kind: "typed" | "swap" = "typed", position?: number) => {
     const theInstruction = (instruction ?? state.text).trim();
     if (!card || state.adjusting || blocked) return;
     if (!theInstruction) {
@@ -114,11 +114,14 @@ export default function useRefine({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         // `kind` picks which daily allowance the server spends
-        // (server/runCaps.ts): the ↻ replace button has its own
+        // (server/runCaps.ts): the ↻ replace button has its own.
+        // `position`, the row to replace, is what makes the server change
+        // that row and no other; a typed refine has none
         body: JSON.stringify({
           card,
           adjustment: theInstruction,
           kind: runKind,
+          position,
         }),
         signal: controller.signal,
       });
@@ -210,15 +213,17 @@ export default function useRefine({
     }
   };
 
-  // Per-track replace: a canned instruction through the same refine pipeline.
-  // The instruction is sent to the model, so it names Spotify's own title,
-  // never the display title (displayTitle.ts).
+  // Per-track replace: the row's position, through the same refine pipeline.
+  // The sentence is for the server's log and runs book (the model is told the
+  // position, not this); it names Spotify's own title, never the display
+  // title (displayTitle.ts).
   const swap = (i: number, t: Track) => {
     if (!card || state.adjusting || blocked) return;
     setSwapping(i);
     return refine(
       `Replace track ${i + 1} (${t.artist} — ${t.title}) with a different track that fits the mixtape. Keep every other track exactly as it is.`,
-      "swap"
+      "swap",
+      i
     );
   };
 

@@ -1,11 +1,12 @@
-// The curator agent, built on LangChain/LangGraph. Its front door is two
-// calls — generateCard(prompt, opts) → MixtapeCard and
-// adjustCard(card, adjustment, opts) → AdjustDiff — used by index.ts (through
+// The curator agent, built on LangChain/LangGraph. Its front door is three
+// calls — generateCard(prompt, opts) → MixtapeCard,
+// adjustCard(card, adjustment, opts) → AdjustDiff and
+// replaceTrack(card, position, opts) → AdjustDiff — used by index.ts (through
 // ../curatorLoader.ts) and by the evals.
 //
 // What LangChain does here: the loop (model → tools → model …), the memory
 // (a checkpointer and a thread id), the middleware hooks, the streaming.
-// What stays ours, in ../curator.ts: the SYSTEM prompt, the two tool
+// What stays ours, in ../curator.ts: the SYSTEM prompt, the tool
 // definitions the model sees, the fences around untrusted text, the card
 // check, the search rules.
 //
@@ -17,6 +18,7 @@
 // test in ../test/:
 //   cardStream.ts  tracks one by one, read from the tool call as it is written
 //   cardDiff.ts    adjust: old card vs new card → only the changed rows
+//   replaceSong.ts replace: what the model is told, and is it the same song?
 //   searchStep.ts  one search: cache is free, two budgets, two at a time
 //   modelCall.ts   the last round, marking Anthropic failures, a delivery
 //                  mixed with searches, an answer in plain words
@@ -37,6 +39,7 @@ import { isSearchCached, recallByRef, searchCatalog } from "../spotify.ts";
 import {
   CURATOR_TOOL,
   MODEL,
+  REPLACE_TOOL,
   RUN_DEADLINE_MS,
   SEARCH_BUDGET,
   SEARCH_TOOL,
@@ -45,6 +48,7 @@ import {
   cardIncompleteReason,
   generateUserContent,
   makeGroundingGate,
+  replaceSystemFor,
   systemFor,
   toTrackList,
 } from "../curator.ts";
@@ -54,14 +58,15 @@ import { ACCENTS } from "../wire.ts";
 import type { SearchBudget } from "../searchBudget.ts";
 import { makeCardStream } from "./cardStream.ts";
 import { adjustMessage, diffCards, isEmptyDiff, sameTrack } from "./cardDiff.ts";
+import { replaceMessage, replacementGap } from "./replaceSong.ts";
 import { makeSearchStep } from "./searchStep.ts";
 import type { SearchObservation, SearchTiming } from "./searchStep.ts";
 import { deliverNudge, deliveryAlone, lastRoundRequest, modelFailure } from "./modelCall.ts";
 import { makeThreadBook } from "./threads.ts";
 import { runSummary, tokensOf } from "./runLog.ts";
 
-// The two tools, as the model sees them, are defined ONCE, in curator.ts
-// (SEARCH_TOOL, CURATOR_TOOL): name, description and JSON schema, in
+// The tools, as the model sees them, are defined ONCE, in curator.ts
+// (SEARCH_TOOL, CURATOR_TOOL, REPLACE_TOOL): name, description and JSON schema, in
 // Anthropic's own format. Each LangChain tool below hands that definition to
 // the model untouched through `extras.providerToolDefinition` — LangChain's
 // "send the provider exactly this" option. Two things ride along that
@@ -74,7 +79,6 @@ import { runSummary, tokensOf } from "./runLog.ts";
 //     (measured).
 // The zod schemas next to each tool are for LangChain's own use: it checks
 // the arguments against them before running the tool.
-const DELIVER = CURATOR_TOOL.name;
 
 // The practice knobs (LC_SEARCH_LIMIT, LC_ROUND_LIMIT, LC_TEST_BOUNCE) are
 // read only when this file is run directly. Imported — by the server, by the
@@ -149,16 +153,49 @@ const Card = z.object({
     .describe("All 8 tracks, ordered like a DJ set with an arc."),
 });
 type CardInput = z.infer<typeof Card>;
+type TrackInput = z.infer<typeof Track>;
 
-// Why a delivered card cannot be accepted, or null when it can.
-type Check = (card: Record<string, unknown>, ctx: { lastTurn: boolean }) => string | null;
+// Why a delivery cannot be accepted, or null when it can.
+type Check<T> = (input: T, ctx: { lastTurn: boolean }) => string | null;
+
+// What a run hands in, and everything the model is told about handing it in.
+// A run has exactly one: the whole card, or (a replace) one song.
+type Delivery<T> = {
+  tool: typeof CURATOR_TOOL | typeof REPLACE_TOOL;
+  schema: z.ZodType<T>;
+  system: string;
+  // the model's answer to a delivery the check refused
+  sentBack: (problem: string) => string;
+  accepted: string;
+  // the last-round note's words for it (modelCall.ts); its own when absent
+  lastRound?: string;
+};
+
+// `mode` picks the rules: SYSTEM, or the jam prompt (curator.ts systemFor).
+const wholeCard = (mode: "mix" | "jam"): Delivery<CardInput> => ({
+  tool: CURATOR_TOOL,
+  schema: Card,
+  system: systemFor(mode),
+  sentBack: (problem) =>
+    `The card was not accepted: ${problem}. Fix it and call ${CURATOR_TOOL.name} again with the full card.`,
+  accepted: "Card accepted.",
+});
+
+const oneSong = (mode: "mix" | "jam"): Delivery<TrackInput> => ({
+  tool: REPLACE_TOOL,
+  schema: Track,
+  system: replaceSystemFor(mode),
+  sentBack: (problem) => `The track was not accepted: ${problem}. Then call ${REPLACE_TOOL.name} again.`,
+  accepted: "Track accepted.",
+  lastRound: "single track you can pick",
+});
 
 // What one run shares between its parts.
-type Run = {
+type Run<T> = {
   seams: Seams;
-  // which rules the model gets: SYSTEM, or the jam prompt (curator.ts systemFor)
-  mode: "mix" | "jam";
-  check: Check;
+  delivery: Delivery<T>;
+  remember: boolean; // keep the conversation in the notebook
+  check: Check<T>;
   budget: SearchBudget; // the request-wide search allowance
   onCommit?: (attempt: number, gap: string | null) => void;
   // Told each query as the model asks for it, before the search runs, so the
@@ -182,7 +219,7 @@ type Run = {
   tokensIn: number;
   tokensOut: number;
   liveSearches: SearchBudget; // this run's own search cap; spent() = quota used
-  card?: CardInput; // set only when the check accepted a card
+  delivered?: T; // set only when the check accepted it
   // A failure that must end the run. LangChain turns what a tool throws into
   // a message for the model, so "stop everything" is said two ways: remember
   // the error here, and pull the plug with `stop`.
@@ -193,8 +230,8 @@ type Run = {
 // What one model call came back with, as far as it is known there:
 //   searches   search_spotify calls in the answer that will run (after a
 //              delivery mixed with searches is trimmed to the delivery alone)
-//   committed  the answer calls create_mixtape — the check may still send
-//              the card back, which costs another round
+//   committed  the answer calls the delivery tool — the check may still send
+//              it back, which costs another round
 //   failed     the call threw (Anthropic error, abort); an error follows
 // searches/committed are absent when the answer is not a message (a Command).
 type ModelAnswer = { searches?: number; committed?: boolean; failed?: true };
@@ -212,7 +249,7 @@ function observe(fn: () => void) {
 // Tool 1: the Spotify search. Results go back to the model fenced exactly as
 // the hand-written loop fences them (catalog rows are untrusted). The rules —
 // cache, budgets, two at a time, quota — are in searchStep.ts.
-function searchTool(run: Run) {
+function searchTool<T>(run: Run<T>) {
   const step = makeSearchStep({
     // A test's stand-in search has no cache: every call counts.
     isCached: run.seams.search ? () => false : isSearchCached,
@@ -254,41 +291,41 @@ function searchTool(run: Run) {
 //   - problem → the tool throws; LangChain hands the message back to the model
 //     as a failed tool result, and the loop goes on
 //   - no problem → returnDirect ends the run
-function deliverTool(run: Run) {
+function deliverTool<T>(run: Run<T>) {
+  const { tool: definition, schema, sentBack, accepted } = run.delivery;
   let attempt = 0;
   return tool(
-    async (card) => {
+    async (input: T) => {
       attempt++;
       // No round left to fix anything in: tell the check, so a soft problem
       // is accepted instead of bounced into the round limit.
-      let problem = run.check(card, { lastTurn: run.rounds >= ROUND_LIMIT });
+      let problem = run.check(input, { lastTurn: run.rounds >= ROUND_LIMIT });
       // Test switch: reject the first card once, to watch a send-back.
       if (LESSON.LC_TEST_BOUNCE && attempt === 1 && !problem) {
         problem = "test: this is a practice rejection, the card is fine";
       }
       run.onCommit?.(attempt, problem);
       if (problem) {
-        console.warn(`[curator-lc] ${DELIVER} sent back (${problem})`);
-        throw new Error(
-          `The card was not accepted: ${problem}. Fix it and call ${DELIVER} again with the full card.`
-        );
+        console.warn(`[curator-lc] ${definition.name} sent back (${problem})`);
+        throw new Error(sentBack(problem));
       }
-      run.card = card;
-      return "Card accepted.";
+      run.delivered = input;
+      return accepted;
     },
     {
-      name: DELIVER,
-      description: CURATOR_TOOL.description,
-      schema: Card,
+      name: definition.name,
+      description: definition.description,
+      schema,
       returnDirect: true,
-      extras: { providerToolDefinition: CURATOR_TOOL },
+      extras: { providerToolDefinition: definition },
     }
   );
 }
 
 // One agent per run, because both tools hold per-run state.
-const makeAgent = (run: Run) =>
-  createAgent({
+function makeAgent<T>(run: Run<T>) {
+  const deliver = run.delivery.tool.name;
+  return createAgent({
     // Same request settings as the hand-written loop: 4000 tokens of room, three retries.
     // LC_MODEL=claude-opus-5-5 node lc/curator-lc.ts tries another model.
     // (LC_MODEL is honoured everywhere, not only in practice runs: the evals
@@ -303,8 +340,8 @@ const makeAgent = (run: Run) =>
     tools: [searchTool(run), deliverTool(run)],
     // Picked per run, not per thread: a remembered thread's checkpoints hold
     // the conversation, and the system prompt is added to each model call.
-    systemPrompt: systemFor(run.mode),
-    checkpointer: memory,
+    systemPrompt: run.delivery.system,
+    ...(run.remember ? { checkpointer: memory } : {}),
     // Order matters. LangChain runs the after-model hooks last-to-first, and
     // only the FIRST middleware's hook may send the run back to the model
     // (jumpTo) without skipping the hooks before it. Ours is first so that
@@ -328,7 +365,7 @@ const makeAgent = (run: Run) =>
           try {
             // Last round: only the delivery tool is left, and the model is
             // told so (modelCall.ts). Not forced.
-            response = await handler(last ? lastRoundRequest(request, DELIVER) : request);
+            response = await handler(last ? lastRoundRequest(request, deliver, run.delivery.lastRound) : request);
           } catch (err) {
             // An Anthropic failure (dead key, no credit, overloaded) is marked
             // here so index.ts can tell the visitor "our side, not yours".
@@ -342,17 +379,17 @@ const makeAgent = (run: Run) =>
             observe(() => run.onModelAnswer?.(n, {}));
             return response;
           }
-          const alone = deliveryAlone(response, DELIVER);
+          const alone = deliveryAlone(response, deliver);
           const kept = (alone?.tool_calls ?? response.tool_calls ?? []) as { name: string }[];
           observe(() =>
             run.onModelAnswer?.(n, {
               searches: kept.filter((c) => c.name === SEARCH_TOOL.name).length,
-              committed: kept.some((c) => c.name === DELIVER),
+              committed: kept.some((c) => c.name === deliver),
             })
           );
           if (!alone) return response;
           console.warn(
-            `[curator-lc] ${DELIVER} came with ${alone.dropped.join(",")} — handling the delivery alone`
+            `[curator-lc] ${deliver} came with ${alone.dropped.join(",")} — handling the delivery alone`
           );
           return new AIMessage({
             id: response.id,
@@ -383,7 +420,7 @@ const makeAgent = (run: Run) =>
             // run ends with its error.
             if (calls.length === 0 && run.rounds < ROUND_LIMIT) {
               return {
-                messages: [new HumanMessage(deliverNudge(DELIVER))],
+                messages: [new HumanMessage(deliverNudge(deliver))],
                 jumpTo: "model" as const,
               };
             }
@@ -394,6 +431,7 @@ const makeAgent = (run: Run) =>
       modelCallLimitMiddleware({ runLimit: ROUND_LIMIT, exitBehavior: "end" }),
     ],
   });
+}
 
 // Stand-ins for the two outside services, for ../test/lcCurator.test.ts only.
 // The server and the evals never pass them.
@@ -412,7 +450,7 @@ type RunOpts = {
   signal?: AbortSignal;
   budget?: SearchBudget;
   // jam mode (specs/0006). generateCard takes it from here; adjustCard
-  // ignores it and reads the card's own mode.
+  // and replaceTrack ignore it and read the card's own mode.
   mode?: "mix" | "jam";
 } & Seams;
 
@@ -425,20 +463,25 @@ async function forget(threadId: string) {
   await memory.deleteThread(threadId).catch(() => {});
 }
 
-// One run on one thread: send a message, get back an accepted card.
-// onItem(i, track) fires for each track as the model finishes writing it.
-async function runOnThread(
-  threadId: string,
+// One run: send a message, get back an accepted delivery.
+// `threadId` is the page of the notebook it continues and is saved on; null
+// keeps nothing, so such a run has no checkpoints to clean up.
+// onItem(i, track) fires for each track of a card as the model finishes
+// writing it.
+async function runAgent<T>(
+  threadId: string | null,
   content: string,
-  check: Check,
+  delivery: Delivery<T>,
+  check: Check<T>,
   onItem: ((index: number, track: any) => void) | undefined,
-  { onCommit, onSearch, onSearched, onRound, onModelCall, onModelAnswer, signal, budget, model, search, mode = "mix" }: RunOpts,
+  { onCommit, onSearch, onSearched, onRound, onModelCall, onModelAnswer, signal, budget, model, search }: RunOpts,
   // What kind of run this is, for its log line.
-  about: { kind: "generate" | "adjust"; remembered?: boolean }
-): Promise<MixtapeCard> {
-  const run: Run = {
+  about: { kind: "generate" | "adjust" | "replace"; remembered?: boolean }
+): Promise<T> {
+  const run: Run<T> = {
     seams: { model, search },
-    mode,
+    delivery,
+    remember: threadId !== null,
     check,
     // Called without a budget — evals, the demo below — the run makes a
     // private one of its own size and behaves as if it were alone.
@@ -473,7 +516,7 @@ async function runOnThread(
   // Three ways a run is stopped: our deadline, the caller (the visitor left),
   // or a fatal failure inside a tool. Kept apart as facts — see the catch.
   const deadline = AbortSignal.timeout(RUN_DEADLINE_MS);
-  const reader = makeCardStream(DELIVER, (i, t) => onItem?.(i, t));
+  const reader = makeCardStream(delivery.tool.name, (i, t) => onItem?.(i, t));
   try {
     // stream, not invoke: with streamMode "messages" every small piece the
     // model writes arrives here as [piece, info]. The pieces of the delivery
@@ -483,7 +526,7 @@ async function runOnThread(
       {
         streamMode: "messages",
         // Which page of the notebook this run reads and writes.
-        configurable: { thread_id: threadId },
+        ...(threadId !== null ? { configurable: { thread_id: threadId } } : {}),
         // LangGraph's own step counter (default 25). Every node is a step —
         // the model, the tools, each middleware hook — about 5 per round here,
         // so the default would cut a run at round 5. ROUND_LIMIT is the real
@@ -518,10 +561,10 @@ async function runOnThread(
     throw run.fatal;
   }
 
-  // Only a card the check accepted counts.
-  const card = run.card;
-  logRun(card ? "card" : "no card");
-  if (!card) {
+  // Only what the check accepted counts.
+  const delivered = run.delivered;
+  logRun(delivered ? "card" : "no card");
+  if (!delivered) {
     throw Object.assign(
       new Error(
         run.rounds >= ROUND_LIMIT
@@ -531,6 +574,12 @@ async function runOnThread(
       { code: "no-card" }
     );
   }
+  return delivered;
+}
+
+// A delivered card as the rest of the app knows it: tracks as a list, and the
+// thread it lives on.
+function toCard(card: CardInput, threadId: string): MixtapeCard {
   const tracks = toTrackList(card.tracks);
   const withRef = tracks.filter((t) => t.ref && t.ref !== "none").length;
   console.log(`[curator-lc] ${withRef}/${tracks.length} tracks committed with a search ref`);
@@ -554,11 +603,12 @@ async function generateCard(
   } = {}
 ): Promise<MixtapeCard> {
   const threadId = crypto.randomUUID();
-  let card: MixtapeCard;
+  let card: CardInput;
   try {
-    card = await runOnThread(
+    card = await runAgent(
       threadId,
       generateUserContent(prompt, seed),
+      wholeCard(opts.mode ?? "mix"),
       // The rules are curator.ts's, unchanged: 8 filled slots, nothing hollow,
       // note facts that match the search results, at most 2 send-backs.
       // Fresh per run: the gate counts its own send-backs.
@@ -574,7 +624,7 @@ async function generateCard(
   }
   // Recorded only now: a thread whose run failed is never continued.
   threads.add(threadId, owner);
-  return card;
+  return toCard(card, threadId);
 }
 
 // Adjust a card. Only the changed rows come back: the model delivers the
@@ -602,16 +652,19 @@ async function adjustCard(
   if (mine !== null && !remembered) await forget(mine);
   const threadId = remembered ? mine : crypto.randomUUID();
   let changeCount = 0;
-  let next: MixtapeCard;
+  let next: CardInput;
   try {
-    next = await runOnThread(
+    next = await runAgent(
       threadId,
       adjustMessage(card, adjustment),
+      // The mode is the card's, never the caller's: a jam card is refined
+      // with the jam rules and a mixtape with SYSTEM, whatever opts say.
+      wholeCard(card.mode ?? "mix"),
       // As in the hand-written loop, an adjust gets the completeness check but not the
       // note-facts check — and a card that changes nothing is sent back.
       (input) =>
         cardIncompleteReason(input) ??
-        (isEmptyDiff(diffCards(card, { ...(input as any), tracks: toTrackList(input.tracks) }))
+        (isEmptyDiff(diffCards(card, { ...input, tracks: toTrackList(input.tracks) }))
           ? "it changed nothing — the card is the same as before"
           : null),
       onChange &&
@@ -620,9 +673,7 @@ async function adjustCard(
           if (i >= card.tracks.length || !t?.artist || !t?.title || sameTrack(card.tracks[i], t)) return;
           onChange(changeCount++, { index: i, track: t });
         }),
-      // The mode is the card's, never the caller's: a jam card is refined
-      // with the jam rules and a mixtape with SYSTEM, whatever opts say.
-      { ...opts, mode: card.mode ?? "mix" },
+      opts,
       { kind: "adjust", remembered }
     );
   } catch (err) {
@@ -635,12 +686,57 @@ async function adjustCard(
   // A continued thread has one adjust more behind it; a new one starts at 0.
   if (remembered) threads.adjusted(threadId);
   else threads.add(threadId, owner);
-  const diff = diffCards(card, next);
+  const diff = diffCards(card, toCard(next, threadId));
   if (threadId !== card.threadId) diff.threadId = threadId;
   return diff;
 }
 
-export { generateCard, adjustCard };
+// Replace the song at `position` (from 0). The model delivers one track and
+// nothing else (REPLACE_TOOL); this code puts it in the row, so no answer it
+// can give touches the other rows, the title, the vibe or the accent.
+//
+// It runs in a conversation of its own that is never saved, not in the card's
+// remembered one. The message carries all it needs (the request, the card, the
+// slot), so it does not pay to replay the card's history, does not use up one
+// of the thread's MAX_ADJUSTS_PER_THREAD, and a failed replace cannot cost the
+// card its memory. A later refine continues the card's own thread and still
+// sees the new song: adjustMessage sends it the card as it is then.
+async function replaceTrack(
+  card: MixtapeCard,
+  position: number,
+  {
+    onChange,
+    ...opts
+  }: RunOpts & {
+    onChange?: (i: number, c: { index: number; track: { artist: string; title: string } }) => void;
+  } = {}
+): Promise<AdjustDiff> {
+  const gate = makeGroundingGate({
+    hard: (input) => replacementGap(card, position, input, recallByRef),
+    lookup: recallByRef,
+  });
+  const { ref, artist, title, note } = await runAgent(
+    null,
+    replaceMessage(card, position),
+    // the card's mode, never the caller's, as in adjustCard
+    oneSong(card.mode ?? "mix"),
+    (track, ctx) => {
+      const tracks: unknown[] = new Array(position);
+      tracks[position] = track;
+      return gate({ tracks }, ctx);
+    },
+    undefined,
+    opts,
+    { kind: "replace" }
+  );
+  const change = { index: position, track: { ref, artist, title, note } };
+  // Told once, on acceptance: there is no second row to wait for, and a song
+  // the check refused is never shown.
+  observe(() => onChange?.(0, change));
+  return { changes: [change] };
+}
+
+export { generateCard, adjustCard, replaceTrack };
 export type { ModelAnswer };
 // For ../test/lcCurator.test.ts only: the notebook, to check what a run left
 // in it, and the adjust limit.

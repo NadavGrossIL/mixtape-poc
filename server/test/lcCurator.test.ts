@@ -19,7 +19,7 @@ process.env.LC_TEST_BOUNCE = "1";
 process.env.LC_ROUND_LIMIT = "2";
 process.env.LC_SEARCH_LIMIT = "1";
 
-const { generateCard, adjustCard, _memory, MAX_ADJUSTS_PER_THREAD } = await import(
+const { generateCard, adjustCard, replaceTrack, _memory, MAX_ADJUSTS_PER_THREAD } = await import(
   "../lc/curator-lc.ts"
 );
 
@@ -579,4 +579,287 @@ test("a run that never delivers fails with code no-card", async () => {
     assert.equal(err.code, "no-card");
     return true;
   });
+});
+
+// ── what a new mixtape and a typed refine send, pinned byte for byte ──
+
+const { createHash } = await import("node:crypto");
+const sha = (v: unknown) => createHash("sha256").update(JSON.stringify(v)).digest("hex").slice(0, 16);
+
+// Every byte of text and every tool definition, per model call, in order.
+// The turns walk through each message the agent writes itself: a search
+// result, a card sent back, the "deliver now" nudge and the last-round note.
+async function everythingOnTheWire(run: (model: any) => Promise<unknown>) {
+  const { ChatAnthropic } = await import("@langchain/anthropic");
+  const format = new ChatAnthropic({ apiKey: "test", model: "m" });
+  const { model } = script(
+    says(search("slow piano")),
+    says(deliver(hollowCard())),
+    new AIMessage({ id: "words", content: "Here it is." }),
+    ...Array.from({ length: 4 }, (_, i) => says(search(`more ${i}`))),
+    says(deliver(card("a warmer opener than before")))
+  );
+  const tools: unknown[] = [];
+  const bind = model.bindTools.bind(model);
+  (model as any).bindTools = (t: any[]) => {
+    tools.push(format.formatStructuredToolToAnthropic(t));
+    return bind(t);
+  };
+  await run(model);
+  assert.equal(model.callCount, 8);
+  return { messages: everythingSent(model), tools };
+}
+
+test("a new mixtape and a typed refine send exactly what they always did", async () => {
+  // A hash that moves here is a prompt change, wanted or not: read
+  // docs/playbooks/change-the-curator-prompt.md before pinning a new one.
+  const opts = () => ({ search: catalog().search, owner: owner() });
+  const sent: Record<string, string> = {};
+  for (const mode of ["mix", "jam"] as const) {
+    sent[`generate ${mode}`] = sha(await everythingOnTheWire((model) => generateCard("rainy sunday", { ...opts(), model, mode })));
+    const sentCard = { ...card(), mode, prompt: "rainy sunday", tracks: Object.values(card().tracks) } as any;
+    sent[`refine ${mode}`] = sha(await everythingOnTheWire((model) => adjustCard(sentCard, "warmer", { ...opts(), model })));
+  }
+  assert.deepEqual(sent, {
+    "generate mix": "21fcf7fc2c47963c",
+    "refine mix": "65647e819c458f37",
+    "generate jam": "c8dbc8b4065a66f1",
+    "refine jam": "6b9cd69e65851a5a",
+  });
+});
+
+// ── replacing one song ─────────────────────────────────────────
+
+const { rememberItems } = await import("../spotify.ts");
+const { replaceSystemFor, REPLACE_TOOL, SEARCH_TOOL } = await import("../curator.ts");
+const REPLACE = "replace_track";
+// The search result behind the new song: a replace takes nothing else.
+rememberItems([{ name: "New Song", uri: "spotify:track:new-song", artists: [{ name: "New Artist" }], album: { name: "An Album" } }]);
+const song = (over: Record<string, unknown> = {}) => ({
+  ref: "new-song",
+  artist: "New Artist",
+  title: "New Song",
+  note: "warm brass over a slow walk home",
+  ...over,
+});
+const swapIn = (over: Record<string, unknown> = {}) => call(REPLACE, song(over));
+// The card as the browser holds it.
+const onScreen = (over: Record<string, unknown> = {}) =>
+  ({ ...card(), tracks: Object.values(card().tracks), prompt: "rainy sunday", ...over }) as any;
+const nothingKept = () => [[...threadsInMemory()], Object.keys(_memory.writes)];
+
+test("replace: one song lands in the chosen row, the first and the last included", async () => {
+  for (const position of [0, 3, 7]) {
+    const { model, offered } = script(says(search("slow brass")), says(swapIn()));
+    const heard: unknown[] = [];
+    const diff = await replaceTrack(onScreen(), position, {
+      model,
+      search: catalog().search,
+      onChange: (i, c) => void heard.push([i, c.index, c.track.title]),
+    });
+    assert.deepEqual(diff, { changes: [{ index: position, track: song() }] });
+    assert.deepEqual(heard, [[0, position, "New Song"]]);
+    assert.deepEqual(offered[0]!.names, [SEARCH, REPLACE], "the whole-card tool is not there to call");
+    const sent = everythingSent(model)[0]!;
+    assert.equal(sent.length, 2, "the rules and one message");
+    assert.equal(systemSent(model), replaceSystemFor("mix"));
+    assert.match(sent[1]!, /rainy sunday/);
+    assert.ok(sent[1]!.includes(`in slot track${position + 1} with`));
+  }
+});
+
+test("replace: the model is sent curator.ts's own definition, which holds one track and nothing else", async () => {
+  const { ChatAnthropic } = await import("@langchain/anthropic");
+  const { model } = script(says(swapIn()));
+  let bound: any[] = [];
+  const bind = model.bindTools.bind(model);
+  (model as any).bindTools = (tools: any[]) => ((bound = tools), bind(tools));
+  await replaceTrack(onScreen(), 2, { model, search: catalog().search });
+  const onTheWire = new ChatAnthropic({ apiKey: "test", model: "m" }).formatStructuredToolToAnthropic(bound);
+  assert.deepEqual(onTheWire, [SEARCH_TOOL, REPLACE_TOOL]);
+  assert.deepEqual(Object.keys(REPLACE_TOOL.input_schema.properties), ["ref", "artist", "title", "note"]);
+  assert.equal(REPLACE_TOOL.input_schema.additionalProperties, false);
+});
+
+test("replace: a misbehaving model cannot reach another row, the title, the vibe or the accent", async () => {
+  const { model } = script(
+    // the whole card, through a tool this run does not have
+    says(deliver({ ...card("every note rewritten"), title: "Hijacked" })),
+    // two songs at once, the first dressed up with everything else it wants
+    says(
+      swapIn({ title: "First", index: 6, position: 6, slot: "track7", vibe: "hijacked", accent: "rust", tracks: card().tracks }),
+      swapIn({ title: "Second" })
+    )
+  );
+  const diff = await replaceTrack(onScreen(), 2, { model, search: catalog().search });
+  assert.deepEqual(diff, { changes: [{ index: 2, track: song({ title: "First" }) }] });
+});
+
+test("replace: the same song, a song already on the card and a stub are sent back, with the reason", async () => {
+  const { model } = script(
+    says(swapIn({ artist: "ARTIST 3", title: "Song 3 - Remastered 2009" })),
+    says(swapIn({ artist: "Artist 6", title: "Sóng 6 (feat. Someone)" })),
+    says(swapIn({ note: "TBD" })),
+    says(swapIn())
+  );
+  const { seen, onCommit } = commits();
+  const heard: string[] = [];
+  const diff = await replaceTrack(onScreen(), 2, {
+    model,
+    search: catalog().search,
+    onCommit,
+    onChange: (_, c) => void heard.push(c.track.title),
+  });
+  assert.equal(diff.changes[0]!.track.title, "New Song");
+  assert.match(seen[0]![1]!, /same song as the one being replaced/);
+  assert.match(seen[1]![1]!, /already on the mixtape, as track 6/);
+  assert.match(seen[2]![1]!, /missing or placeholder/);
+  assert.deepEqual(seen[3], [4, null]);
+  assert.match(String(model.calls[1]!.messages.at(-1)!.text), /The track was not accepted: it is the same song/);
+  assert.deepEqual(heard, ["New Song"], "a refused song is never shown");
+});
+
+test("replace: a track with a field missing altogether goes back to the model", async () => {
+  const { note: _, ...noNote } = song();
+  const { model } = script(says(call(REPLACE, noNote)), says(swapIn()));
+  const diff = await replaceTrack(onScreen(), 2, { model, search: catalog().search });
+  assert.equal(model.callCount, 2);
+  assert.equal(diff.changes[0]!.track.note, song().note);
+});
+
+test("replace: with Spotify search down, a song from memory never lands on the card", async () => {
+  const fromMemory = () => says(swapIn({ ref: "none" }));
+  const { model } = script(says(search()), says(swapIn({ ref: "made-up" })), ...Array.from({ length: 7 }, fromMemory));
+  const { seen, onCommit } = commits();
+  await assert.rejects(
+    replaceTrack(onScreen(), 2, { model, search: async () => Promise.reject(new Error("Spotify is down")), onCommit }),
+    (err: any) => err.code === "no-card"
+  );
+  assert.equal(seen.length, 7);
+  for (const [, gap] of seen) assert.match(gap!, /not a row a search returned/);
+});
+
+test("replace: a false fact in the note is sent back, at most twice", async () => {
+  rememberItems([
+    {
+      name: "New Song",
+      uri: "spotify:track:replace-facts",
+      artists: [{ name: "New Artist" }],
+      album: { name: "An Album", release_date: "1995-01-01" },
+    },
+  ]);
+  const wrong = () => says(swapIn({ ref: "replace-facts", note: "recorded in 1971 and it shows" }));
+  const fixed = script(wrong(), says(swapIn({ ref: "replace-facts" })));
+  const first = commits();
+  await replaceTrack(onScreen(), 4, { model: fixed.model, search: catalog().search, onCommit: first.onCommit });
+  assert.match(first.seen[0]![1]!, /^grounding: track 5's note says "1971".*shows 1995/);
+  assert.deepEqual(first.seen[1], [2, null]);
+
+  // The bounce limit is the new mixtape's: the third one ships.
+  const stubborn = script(wrong(), wrong(), wrong());
+  const second = commits();
+  await replaceTrack(onScreen(), 4, { model: stubborn.model, search: catalog().search, onCommit: second.onCommit });
+  assert.deepEqual(second.seen.map(([, gap]) => gap === null), [false, false, true]);
+});
+
+test("replace: no acceptable song fails with no-card, even on the last round", async () => {
+  const same = () => says(swapIn({ artist: "Artist 3", title: "Song 3" }));
+  const { model, offered } = script(...Array.from({ length: 9 }, same));
+  const before = nothingKept();
+  const heard: unknown[] = [];
+  await assert.rejects(
+    replaceTrack(onScreen(), 2, { model, search: catalog().search, onChange: (...c) => void heard.push(c) }),
+    (err: any) => err.code === "no-card"
+  );
+  assert.equal(model.callCount, 8);
+  assert.deepEqual(offered[7]!.names, [REPLACE]);
+  assert.match(systemSent(model, 7)!, /replace_track is the only tool left: call it now with the best single track/);
+  assert.deepEqual(heard, []);
+  assert.deepEqual(nothingKept(), before);
+});
+
+test("replace: plain words are nudged towards the replace tool", async () => {
+  const { model } = script(new AIMessage({ id: "words", content: "How about New Song?" }), says(swapIn()));
+  await replaceTrack(onScreen(), 2, { model, search: catalog().search });
+  assert.match(model.calls[1]!.messages.at(-1)!.text, /calling replace_track/);
+});
+
+test("replace: outages, the quota, a spent budget and a visitor who leaves end it as they end any run", async () => {
+  const before = nothingKept();
+  const dead = script(Object.assign(new Error("401 no"), { status: 401 }));
+  await assert.rejects(replaceTrack(onScreen(), 2, { model: dead.model, search: catalog().search }), (err: any) => err.fromAnthropic && err.status === 401);
+
+  const quota = Object.assign(new Error("Spotify quota exceeded"), { quotaExceeded: true });
+  await assert.rejects(
+    replaceTrack(onScreen(), 2, { model: script(says(search()), says(swapIn())).model, search: async () => Promise.reject(quota) }),
+    (err) => err === quota
+  );
+
+  const leaving = new AbortController();
+  await assert.rejects(
+    replaceTrack(onScreen(), 2, {
+      model: script(says(search()), says(swapIn())).model,
+      signal: leaving.signal,
+      search: async () => (leaving.abort(), { tracks: { items: [] } }),
+    })
+  );
+
+  // the request's shared allowance, already spent: the search is not run
+  const { makeSearchBudget } = await import("../searchBudget.ts");
+  const spotify = catalog();
+  await replaceTrack(onScreen(), 2, { model: script(says(search()), says(swapIn())).model, search: spotify.search, budget: makeSearchBudget(0) });
+  assert.deepEqual(spotify.queries, []);
+  assert.deepEqual(nothingKept(), before);
+});
+
+test("replace: the card's conversation is left alone, and a later refine continues it with the new song", async () => {
+  const me = owner();
+  const made = await generateCard("first prompt words", { model: script(says(deliver())).model, search: catalog().search, owner: me });
+  const before = nothingKept();
+
+  // one that works, one that fails: neither touches the notebook
+  const diff = await replaceTrack(made, 3, { model: script(says(swapIn())).model, search: catalog().search });
+  await assert.rejects(replaceTrack(made, 3, { model: script(new Error("boom")).model, search: catalog().search }));
+  assert.equal(diff.threadId, undefined);
+  assert.deepEqual(nothingKept(), before);
+
+  const tracks = made.tracks.slice();
+  tracks[3] = diff.changes[0]!.track;
+  const next = card("a warmer opener than before") as any;
+  next.tracks.track4 = song();
+  const { model } = script(says(deliver(next)));
+  const refined = await adjustCard({ ...made, tracks }, "warmer", { model, search: catalog().search, owner: me });
+  assert.equal(refined.threadId, undefined, "the same thread, continued");
+  const sent = model.calls[0]!.messages.map((m) => m.text);
+  assert.ok(sent.some((m) => m.includes("first prompt words")));
+  assert.match(sent.at(-1)!, /"slot":"track4","ref":"new-song","artist":"New Artist","title":"New Song"/);
+  assert.deepEqual(refined.changes.map((c) => c.index), [0], "the replaced song is the one kept");
+});
+
+test("replace: a jam card is replaced under the jam rules, whatever opts say", async () => {
+  const { JAM_RULES, SYSTEM: mix } = await import("../curator.ts");
+  const { model } = script(says(swapIn()));
+  await replaceTrack(onScreen({ mode: "jam" }), 2, { model, search: catalog().search, mode: "mix" });
+  assert.equal(systemSent(model), replaceSystemFor("jam"));
+  assert.ok(replaceSystemFor("jam").endsWith(JAM_RULES));
+  assert.ok(!replaceSystemFor("jam").includes("DJ set"));
+  // The prompt asks for nothing its one-track tool has no room for, and keeps
+  // every note rule of a new mixtape's.
+  for (const mode of ["mix", "jam"] as const) {
+    assert.doesNotMatch(replaceSystemFor(mode), /eight|create_mixtape|vibe line/);
+    for (const rule of mix.split("\n").filter((l) => /\bnotes?\b|no fact|fenced block/i.test(l) && !/liner/.test(l))) {
+      assert.ok(replaceSystemFor(mode).includes(rule), rule.slice(0, 60));
+    }
+  }
+});
+
+test("a replace from a tab with no position still goes through adjustCard", async () => {
+  const me = owner();
+  const made = await generateCard("x", { model: script(says(deliver())).model, search: catalog().search, owner: me });
+  const next = card() as any;
+  next.tracks.track4 = song();
+  const { model, offered } = script(says(deliver(next)));
+  const diff = await adjustCard(made, "Replace track 4 (Artist 4 — Song 4) with a different track.", { model, search: catalog().search, owner: me });
+  assert.deepEqual(offered[0]!.names, [SEARCH, DELIVER]);
+  assert.deepEqual(diff.changes.map((c) => c.index), [3]);
 });

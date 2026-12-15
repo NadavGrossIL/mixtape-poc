@@ -23,22 +23,37 @@ import { parseArgs } from "node:util";
 import { RUNS_DIR, readJson, writeJson } from "./util.ts";
 import { limits } from "./graders/code/limits.ts";
 import { jamNotes } from "./graders/code/jam-notes.ts";
+import { tracks } from "./graders/code/tracks.ts";
+import { constraints } from "./graders/code/constraints.ts";
+import { edits } from "./graders/code/edits.ts";
+import { privacy } from "./graders/code/privacy.ts";
+import { reliability, summarizeReliability } from "./graders/code/reliability.ts";
+import { summarizeYearFit, yearFit } from "./graders/code/year-fit.ts";
+import { noteTruthCode } from "./graders/code/note-truth.ts";
 import type { CardEntry, Finding, Grade, Grader, SavedEntry } from "./graders/types.ts";
 
 const GRADES_DIR = path.join(import.meta.dirname, "grades");
-const GRADERS: Grader[] = [limits, jamNotes];
+const GRADERS = [
+  limits, tracks, constraints, edits, privacy, jamNotes, yearFit, noteTruthCode, reliability,
+] as Grader<SavedEntry>[];
+// The evals whose result is more than a count per status.
+const SUMMARIES: Record<string, (entries: SavedEntry[], inputs: Record<string, unknown>) => unknown> = {
+  [reliability.name]: (entries) => summarizeReliability(entries),
+  [yearFit.name]: summarizeYearFit,
+};
 
 type Counts = Record<string, number>;
 type RunGrade = {
   eval: string;
   run: string;
-  cards: number; // graded by this eval
+  cards: number; // graded by this eval; for reliability, runs with or without a card
   notes: number; // on those cards
   noCard: string[]; // entries that failed before a card arrived
   notApplicable: string[]; // cards this eval does not ask about
   statuses: Counts;
   findings: Counts;
-  results: ({ id: string } & Grade)[];
+  results: ({ id: string; trial?: number } & Grade)[];
+  summary?: unknown; // SUMMARIES, above
 };
 
 function count(names: string[]): Counts {
@@ -47,23 +62,30 @@ function count(names: string[]): Counts {
   return counts;
 }
 
-function gradeRun(run: string, entries: SavedEntry[], grader: Grader): RunGrade {
+// Answers fetched beforehand, so grading itself stays offline (year-fit-lookup.ts).
+function readInputs(dir: string): Record<string, unknown> {
+  if (!fs.existsSync(dir)) return {};
+  const files = fs.readdirSync(dir).filter((file) => file.endsWith(".json"));
+  return Object.fromEntries(files.map((file) => [path.basename(file, ".json"), readJson(path.join(dir, file))]));
+}
+
+function gradeRun(run: string, entries: SavedEntry[], grader: Grader<SavedEntry>, inputs: Record<string, unknown>): RunGrade {
   const results: RunGrade["results"] = [];
   const noCard: string[] = [];
   const notApplicable: string[] = [];
   let notes = 0;
   for (const entry of entries) {
-    if (!entry.card) {
+    if (!entry.card && !grader.gradesFailures) {
       noCard.push(entry.id);
       continue;
     }
-    const grade = grader.grade(entry as CardEntry);
+    const grade = grader.grade(entry as CardEntry, inputs);
     if (!grade) {
       notApplicable.push(entry.id);
       continue;
     }
-    results.push({ id: entry.id, ...grade });
-    notes += entry.card.tracks.length;
+    results.push({ id: entry.id, ...(entry.trial ? { trial: entry.trial } : {}), ...grade });
+    notes += entry.card?.tracks.length ?? 0;
   }
   return {
     eval: grader.name,
@@ -75,6 +97,7 @@ function gradeRun(run: string, entries: SavedEntry[], grader: Grader): RunGrade 
     statuses: count(results.map((r) => r.status)),
     findings: count(results.flatMap((r) => r.findings.map((f: Finding) => f.kind))),
     results,
+    ...(results.length && SUMMARIES[grader.name] ? { summary: SUMMARIES[grader.name]!(entries, inputs) } : {}),
   };
 }
 
@@ -130,11 +153,10 @@ function gradeRuns(dirs: string[], outDir: string): { ok: boolean; text: string 
     if (lost === entries.length) {
       empty++;
       lines.push("  NOTHING MEASURED: no card in this run");
-      continue;
-    }
-    graded++;
+    } else graded++;
+    const inputs = readInputs(path.join(out, run, "inputs"));
     for (const grader of GRADERS) {
-      const result = gradeRun(run, entries, grader);
+      const result = gradeRun(run, entries, grader, inputs);
       all.get(grader.name)!.push(result);
       lines.push(line(grader.name, [result]));
       if (!result.cards) continue;

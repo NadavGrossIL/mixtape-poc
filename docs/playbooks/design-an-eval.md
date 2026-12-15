@@ -143,10 +143,9 @@ comparable only after regrading the same cards with the same grader.
 
 ## Where files go
 
-Planned layout (2026-12-15), **partly built**: `README.md`, `grade.ts`,
-`grades/`, `tests/`, `fixtures/` and the first two files in `graders/code/`
-exist. The rest is still the flat files in `evals/`. The plan is
-`docs/evals/rebuild-plan.md`.
+Planned layout (2026-12-15), **partly built**. The older flat scripts
+(`judge.ts`, `aggregate.ts`, `grounding.ts`, `reliability.ts`, `fit.ts`) still
+work beside it until stage 6 of `docs/evals/rebuild-plan.md`.
 
 ```
 evals/

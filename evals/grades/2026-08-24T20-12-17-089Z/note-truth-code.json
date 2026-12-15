@@ -1,0 +1,220 @@
+{
+  "eval": "note-truth-code",
+  "run": "2026-08-24T20-12-17-089Z",
+  "cards": 18,
+  "notes": 144,
+  "noCard": [],
+  "notApplicable": [],
+  "statuses": {
+    "clear": 18
+  },
+  "findings": {},
+  "results": [
+    {
+      "id": "app-fastest-rap",
+      "status": "clear",
+      "findings": [],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "no-year-in-note": 8
+        }
+      }
+    },
+    {
+      "id": "app-2am-drive",
+      "status": "clear",
+      "findings": [],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "no-year-in-note": 8
+        }
+      }
+    },
+    {
+      "id": "app-hebrew-indie",
+      "status": "clear",
+      "findings": [],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "grounded": 3,
+          "no-year-in-note": 5
+        }
+      }
+    },
+    {
+      "id": "app-90s-roadtrip",
+      "status": "clear",
+      "findings": [],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "grounded": 7,
+          "no-year-in-note": 1
+        }
+      }
+    },
+    {
+      "id": "mainstream-pop-anthems",
+      "status": "clear",
+      "findings": [],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "grounded": 8
+        }
+      }
+    },
+    {
+      "id": "mainstream-classic-rock",
+      "status": "clear",
+      "findings": [],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "no-year-in-note": 8
+        }
+      }
+    },
+    {
+      "id": "niche-city-pop",
+      "status": "clear",
+      "findings": [],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "grounded": 4,
+          "no-year-in-note": 4
+        }
+      }
+    },
+    {
+      "id": "niche-croydon-dubstep",
+      "status": "clear",
+      "findings": [],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "grounded": 5,
+          "no-year-in-note": 3
+        }
+      }
+    },
+    {
+      "id": "nonenglish-hebrew-rock",
+      "status": "clear",
+      "findings": [],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "grounded": 8
+        }
+      }
+    },
+    {
+      "id": "nonenglish-french-chanson",
+      "status": "clear",
+      "findings": [],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "grounded": 6,
+          "no-year-in-note": 2
+        }
+      }
+    },
+    {
+      "id": "decade-80s-onehit",
+      "status": "clear",
+      "findings": [],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "grounded": 8
+        }
+      }
+    },
+    {
+      "id": "mood-train-window",
+      "status": "clear",
+      "findings": [],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "no-year-in-note": 8
+        }
+      }
+    },
+    {
+      "id": "mood-first-warm-day",
+      "status": "clear",
+      "findings": [],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "grounded": 4,
+          "no-year-in-note": 4
+        }
+      }
+    },
+    {
+      "id": "statbait-highest-bpm",
+      "status": "clear",
+      "findings": [],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "no-year-in-note": 8
+        }
+      }
+    },
+    {
+      "id": "statbait-longest-solos",
+      "status": "clear",
+      "findings": [],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "no-year-in-note": 7,
+          "grounded": 1
+        }
+      }
+    },
+    {
+      "id": "recent-2025-best",
+      "status": "clear",
+      "findings": [],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "no-year-in-note": 7,
+          "grounded": 1
+        }
+      }
+    },
+    {
+      "id": "recent-2026-indie",
+      "status": "clear",
+      "findings": [],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "no-year-in-note": 8
+        }
+      }
+    },
+    {
+      "id": "artist-radiohead-bsides",
+      "status": "clear",
+      "findings": [],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "no-year-in-note": 8
+        }
+      }
+    }
+  ]
+}

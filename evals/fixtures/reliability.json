@@ -1,0 +1,149 @@
+{
+  "firstTry": {
+    "id": "soul",
+    "trial": 1,
+    "card": {
+      "title": "Night Bus",
+      "vibe": "Low lights, long road.",
+      "tracks": [
+        {
+          "ref": "r1",
+          "artist": "Sade",
+          "title": "Smooth Operator",
+          "note": "Cool all the way down."
+        }
+      ]
+    },
+    "evidence": {
+      "searches": [],
+      "attempts": [
+        {
+          "attempt": 1,
+          "gap": null
+        }
+      ],
+      "rounds": 4,
+      "tokens": {
+        "in": 20000,
+        "out": 1500
+      },
+      "ms": 40000,
+      "spotifySearches": 8
+    }
+  },
+  "secondTry": {
+    "id": "soul",
+    "trial": 2,
+    "card": {
+      "title": "Night Bus",
+      "vibe": "Low lights, long road.",
+      "tracks": [
+        {
+          "ref": "r1",
+          "artist": "Sade",
+          "title": "Smooth Operator",
+          "note": "Cool all the way down."
+        }
+      ]
+    },
+    "evidence": {
+      "searches": [],
+      "attempts": [
+        {
+          "attempt": 1,
+          "gap": "grounding: track 7's note says \"1955\", but the search result you cited shows 1964"
+        },
+        {
+          "attempt": 2,
+          "gap": null
+        }
+      ],
+      "rounds": 6,
+      "tokens": {
+        "in": 30000,
+        "out": 2500
+      },
+      "ms": 60000,
+      "spotifySearches": 10
+    }
+  },
+  "neverDelivered": {
+    "id": "rap",
+    "trial": 1,
+    "error": "terminated",
+    "errorClass": "TypeError",
+    "evidence": {
+      "searches": [],
+      "attempts": [],
+      "rounds": 2,
+      "tokens": {
+        "in": 10000,
+        "out": 500
+      },
+      "ms": 600000,
+      "spotifySearches": 3
+    }
+  },
+  "rejectedThenLost": {
+    "id": "rap",
+    "trial": 2,
+    "error": "terminated",
+    "errorClass": "TypeError",
+    "evidence": {
+      "searches": [],
+      "attempts": [
+        {
+          "attempt": 1,
+          "gap": "only 1 of the 8 track slots were filled in"
+        }
+      ],
+      "rounds": 4,
+      "tokens": {
+        "in": 20000,
+        "out": 1500
+      },
+      "ms": 500000,
+      "spotifySearches": 8
+    }
+  },
+  "quota": {
+    "id": "rap",
+    "trial": 3,
+    "error": "Spotify's daily quota for this app is used up",
+    "errorClass": "Error",
+    "evidence": {
+      "searches": [
+        {
+          "id": 1,
+          "query": "rap god",
+          "outcome": "quota",
+          "cached": false,
+          "rows": []
+        }
+      ],
+      "attempts": [],
+      "rounds": 1,
+      "tokens": {
+        "in": 1000,
+        "out": 100
+      },
+      "ms": 5000,
+      "spotifySearches": 1
+    }
+  },
+  "old": {
+    "id": "app-fastest-rap",
+    "card": {
+      "title": "Night Bus",
+      "vibe": "Low lights, long road.",
+      "tracks": [
+        {
+          "ref": "r1",
+          "artist": "Sade",
+          "title": "Smooth Operator",
+          "note": "Cool all the way down."
+        }
+      ]
+    }
+  }
+}

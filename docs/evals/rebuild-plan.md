@@ -192,6 +192,7 @@ in mixed order, at least 15 of which the old judge called invented. The owner
 labels them. They become the answer key for the new web judge.
 *Done when* all 40 are labeled and the disagreements with the old judge are
 listed. Report counts, not rates: the sample is loaded with suspected bad notes.
+*Sheet built 2026-12-15* in `evals/graders/human/`. Not labeled yet.
 
 **3. Evidence, edits and the other code graders. Free to build.**
 - `generate.ts` saves searches with their results, tries, timing, commit,

@@ -71,3 +71,16 @@ The graders' own tests are in `evals/tests/`, on cards from `evals/fixtures/`.
 - Known blind spots: only 4 cards. Misses a bare chord letter ("hang on the
   D"), a chord pattern in numerals (I-IV-V), a tempo described as "slow" or
   "fast", a difficulty described as "simple", and any note not in English
+
+## Labels for note-truth
+
+A person labels 40 saved notes before seeing what the old judge said. The labels
+are the answer key for the new judge.
+
+1. Open `graders/human/note-sheet.html` and answer all 40. Leave
+   `note-sheet-key.json` and the runs' `verdicts.json` closed until then.
+2. Save the download as `graders/human/note-labels.json`. Comments are public.
+3. `node evals/graders/human/note-labels.ts compare evals/graders/human/note-labels.json`
+
+It prints counts, not rates: the notes were picked, not sampled fairly. `sheet`
+rebuilds the same 40. Changing the sheet makes old labels unusable, on purpose.

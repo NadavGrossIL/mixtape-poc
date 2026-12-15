@@ -1,5 +1,9 @@
 # Playbook — add an eval case
 
+Adding a new eval, grader or judge, or deciding whether to trust a score?
+Read `docs/playbooks/design-an-eval.md` first. This page covers only adding a
+case to an eval that already exists.
+
 A case is one entry in `evals/prompts.json`: `{ "id", "category", "prompt" }`.
 `id` is `<category-prefix>-<slug>` (`niche-city-pop`, `statbait-highest-bpm`);
 categories in use: `app-example`, `mainstream-safe`, `deep-niche`,

@@ -694,8 +694,10 @@ function noteGroundingReason(
           POSITION_AFTER.has(after) ||
           (c.kind === "clock" && before === "around")
         ) {
-          // a position is only refutable when it points past the end
-          if (c.seconds > actual) {
+          // a position is only refutable when it points past the end — the end
+          // the model was SHOWN, which formatClock rounds to the second: a
+          // 6:03.6 track reads "6:04", and a note saying 6:04 is faithful.
+          if (c.seconds > Math.round(actual)) {
             return `track ${i + 1}'s note puts a moment at "${c.text}", but the search result you cited shows the track is only ${shown} long — ${fix}`;
           }
         } else if (DIRECTIONAL.has(before)) {
@@ -745,12 +747,14 @@ function noteGroundingReason(
     }
 
     // 4. "Title track" vs the shown album. Normalized (suffixes stripped) so a
-    // "(Remastered)" album name can't fake a mismatch; album_type catches the
-    // single whose "album" IS the track.
+    // "(Remastered)" album name can't fake a mismatch, and without a leading
+    // "The" ("Vandalist" IS the title track of "THE VANDALIST"); album_type
+    // catches the single whose "album" IS the track.
     if (/title track/i.test(note)) {
       const albumName = String(item?.album?.name ?? "");
-      const normAlbum = albumName ? normalize(stripSuffixes(albumName)) : "";
-      const normTitle = normalize(stripSuffixes(item?.name ?? ""));
+      const bare = (name: string) => normalize(stripSuffixes(name)).replace(/^the /, "");
+      const normAlbum = bare(albumName);
+      const normTitle = bare(item?.name ?? "");
       if ((item?.album?.album_type ?? null) === "single") {
         return `track ${i + 1}'s note calls it a "title track", but the search result you cited shows its release is a single, not an album — ${fix}`;
       }

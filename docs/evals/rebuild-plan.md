@@ -1,11 +1,10 @@
 # Evals rebuild — plan
 
-**Status:** reviewed, not started · **Date:** 2026-12-15 · **Branch:** `feat/evals-rebuild`
+**Status:** stage 1 built, on branch `feat/evals-stage-1` · **Date:** 2026-12-15 · **Branch:** `feat/evals-rebuild`
 
 **Changed since the review:** replace now returns one song (PR #65, merged
 2026-12-15). Code puts it in the row and refuses repeats and songs Spotify
-didn't return, so its eval only asks whether the new song fits. Merge `main`
-into this branch before starting stage 1.
+didn't return, so its eval only asks whether the new song fits.
 
 Start here. This page holds what we found, what we decided and what to build.
 The rules every eval must follow are in `docs/playbooks/design-an-eval.md`.
@@ -184,6 +183,9 @@ load `tests/`: the gate runs `node --test` only inside `server/`.
 *Done when* `limits` finds 10 vibes, 1 title and 26 notes across the 99 cards
 (8 of the vibes are in runs already in git); a deliberately broken test fails
 the gate, and fixing it passes; and checksums of `runs/` match before and after.
+*Built 2026-12-15.* The counts matched. `limits` also found 2 cards that hold a
+song and its remix, which the count above didn't cover. All 4 jam cards are in a
+run that is not in git, so `grades/` has no `jam-notes` file yet.
 
 **2. Labels. Free.** Prepare a sheet of about 40 saved notes, verdicts hidden,
 in mixed order, at least 15 of which the old judge called invented. The owner
@@ -301,15 +303,20 @@ gate, CI and `server/package.json` need no edits.
 
 Separate from this rebuild; each needs its own decision.
 
-1. **"Vandalist" bug, likely.** The title-track check treats "Vandalist" and the
-   album "THE VANDALIST" as different because of "THE". It caused 4 of the last
-   6 rejections. Fix in `server/curator.ts`, with a unit test.
+1. **"Vandalist" bug. Fixed in PR #67** (merged 2026-12-15). The title-track
+   check treated "Vandalist" and the album "THE VANDALIST" as different because
+   of "THE". It caused 4 of the last 6 rejections.
 2. **Word limits are only requested in the prompt and tool descriptions.**
    Nothing enforces them.
 3. **Typed refines skip the note-facts check.** This was deliberate, until false
    alarms were understood. Replace has had the check since PR #65.
 4. **A note can mention another song on the card**, as one real replace did. It
    turns wrong if the card is reordered or that song is replaced.
+5. **A new card can hold a song and its remix.** 2 of 99 saved cards do
+   ("Midnight Request Line", "Talk Show Host"), both from the old curator. A
+   replace counts a remix as the same song and refuses it; the card check for a
+   new mixtape doesn't look for repeats. `limits` uses the replace rule. Owner's
+   call whether a remix should count as a repeat.
 
 ## Open questions for the owner
 

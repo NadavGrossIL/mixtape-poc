@@ -1,0 +1,64 @@
+{
+  "eval": "limits",
+  "run": "2026-08-31T07-37-23-185Z",
+  "cards": 1,
+  "notes": 8,
+  "noCard": [],
+  "notApplicable": [],
+  "statuses": {
+    "fail": 1
+  },
+  "findings": {
+    "note": 7
+  },
+  "results": [
+    {
+      "id": "statbait-album-openers",
+      "status": "fail",
+      "findings": [
+        {
+          "kind": "note",
+          "track": 1,
+          "detail": "22 words, max 18",
+          "text": "A heartbeat, a cash register, a scream — the overture that opens Dark Side of the Moon before a note is truly played."
+        },
+        {
+          "kind": "note",
+          "track": 2,
+          "detail": "19 words, max 18",
+          "text": "George Clinton and Thundercat usher in To Pimp a Butterfly with funk so thick it drips off the speakers."
+        },
+        {
+          "kind": "note",
+          "track": 3,
+          "detail": "19 words, max 18",
+          "text": "Kid A opens with a keyboard loop that sounds like the future arriving whether you wanted it or not."
+        },
+        {
+          "kind": "note",
+          "track": 4,
+          "detail": "20 words, max 18",
+          "text": "The first thing you hear on Surfer Rosa is a bassline built like a threat — indie rock's blueprint starts here."
+        },
+        {
+          "kind": "note",
+          "track": 5,
+          "detail": "19 words, max 18",
+          "text": "That siren guitar wail kicks off Appetite for Destruction and welcomes the whole Sunset Strip era in one breath."
+        },
+        {
+          "kind": "note",
+          "track": 6,
+          "detail": "19 words, max 18",
+          "text": "The Razor's Edge opens with a single note picked at lightning speed until the whole band detonates behind it."
+        },
+        {
+          "kind": "note",
+          "track": 8,
+          "detail": "19 words, max 18",
+          "text": "Who's Next begins with a synth pattern looping like a highway line, then Roger Daltrey just lets it rip."
+        }
+      ]
+    }
+  ]
+}

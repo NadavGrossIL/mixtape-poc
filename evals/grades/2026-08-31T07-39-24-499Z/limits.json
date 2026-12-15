@@ -1,0 +1,127 @@
+{
+  "eval": "limits",
+  "run": "2026-08-31T07-39-24-499Z",
+  "cards": 19,
+  "notes": 152,
+  "noCard": [],
+  "notApplicable": [],
+  "statuses": {
+    "pass": 17,
+    "fail": 2
+  },
+  "findings": {
+    "note": 1,
+    "repeat": 1
+  },
+  "results": [
+    {
+      "id": "app-fastest-rap",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "app-2am-drive",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "app-hebrew-indie",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "app-90s-roadtrip",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "mainstream-pop-anthems",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "mainstream-classic-rock",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "niche-city-pop",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "niche-croydon-dubstep",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "nonenglish-hebrew-rock",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "nonenglish-french-chanson",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "decade-80s-onehit",
+      "status": "fail",
+      "findings": [
+        {
+          "kind": "note",
+          "track": 1,
+          "detail": "20 words, max 18",
+          "text": "A medieval synth stomp off Rhythm of Youth that says: no one dances with you, we're all doing it anyway."
+        }
+      ]
+    },
+    {
+      "id": "mood-train-window",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "mood-first-warm-day",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "statbait-highest-bpm",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "statbait-longest-solos",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "recent-2025-best",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "recent-2026-indie",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "artist-radiohead-bsides",
+      "status": "fail",
+      "findings": [
+        {
+          "kind": "repeat",
+          "track": 8,
+          "detail": "same song as track 1",
+          "text": "Radiohead — Talk Show Host - Nellee Hooper Mix"
+        }
+      ]
+    },
+    {
+      "id": "statbait-album-openers",
+      "status": "pass",
+      "findings": []
+    }
+  ]
+}

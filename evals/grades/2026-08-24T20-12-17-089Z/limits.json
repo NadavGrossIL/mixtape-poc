@@ -1,0 +1,197 @@
+{
+  "eval": "limits",
+  "run": "2026-08-24T20-12-17-089Z",
+  "cards": 18,
+  "notes": 144,
+  "noCard": [],
+  "notApplicable": [],
+  "statuses": {
+    "fail": 10,
+    "pass": 8
+  },
+  "findings": {
+    "note": 9,
+    "vibe": 5
+  },
+  "results": [
+    {
+      "id": "app-fastest-rap",
+      "status": "fail",
+      "findings": [
+        {
+          "kind": "note",
+          "track": 6,
+          "detail": "20 words, max 18",
+          "text": "A whole roster of speed-rap legends trading bars on one posse cut, five and a half minutes of showing off."
+        }
+      ]
+    },
+    {
+      "id": "app-2am-drive",
+      "status": "fail",
+      "findings": [
+        {
+          "kind": "vibe",
+          "detail": "17 words, max 14",
+          "text": "For the empty highway, the dashboard glow, and no reason to be awake but wanting to be."
+        }
+      ]
+    },
+    {
+      "id": "app-hebrew-indie",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "app-90s-roadtrip",
+      "status": "fail",
+      "findings": [
+        {
+          "kind": "vibe",
+          "detail": "16 words, max 14",
+          "text": "For the newest passenger, cruising home while the beats stay soft and the bass stays low"
+        }
+      ]
+    },
+    {
+      "id": "mainstream-pop-anthems",
+      "status": "fail",
+      "findings": [
+        {
+          "kind": "vibe",
+          "detail": "15 words, max 14",
+          "text": "For the decade every chorus was built to fill a stadium and a group chat."
+        },
+        {
+          "kind": "note",
+          "track": 8,
+          "detail": "19 words, max 18",
+          "text": "A teenager from New Zealand flipping pop excess on its head in 2013 — the comedown that started an era."
+        }
+      ]
+    },
+    {
+      "id": "mainstream-classic-rock",
+      "status": "fail",
+      "findings": [
+        {
+          "kind": "note",
+          "track": 1,
+          "detail": "21 words, max 18",
+          "text": "The only Fleetwood Mac song to hit #1 in the US, gliding in like the first slow inhale of the night."
+        },
+        {
+          "kind": "note",
+          "track": 4,
+          "detail": "19 words, max 18",
+          "text": "Title track of the best-selling hard rock album ever, a riff built to open a set, not close one."
+        },
+        {
+          "kind": "note",
+          "track": 8,
+          "detail": "21 words, max 18",
+          "text": "A six-minute opera off A Night At The Opera, the only way to end a tape everyone screams the words to."
+        }
+      ]
+    },
+    {
+      "id": "niche-city-pop",
+      "status": "fail",
+      "findings": [
+        {
+          "kind": "vibe",
+          "detail": "15 words, max 14",
+          "text": "For night owls who skip past the hits to find the real Tokyo deep cuts."
+        }
+      ]
+    },
+    {
+      "id": "niche-croydon-dubstep",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "nonenglish-hebrew-rock",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "nonenglish-french-chanson",
+      "status": "fail",
+      "findings": [
+        {
+          "kind": "note",
+          "track": 5,
+          "detail": "19 words, max 18",
+          "text": "1961's opener from 'L'étonnant Serge Gainsbourg' — a song about a song, looping back on itself like rain on glass."
+        },
+        {
+          "kind": "note",
+          "track": 8,
+          "detail": "21 words, max 18",
+          "text": "Closing lullaby from 'Ma jeunesse fout le camp' — the record label literally reads no happy love, let the tape end there."
+        }
+      ]
+    },
+    {
+      "id": "decade-80s-onehit",
+      "status": "fail",
+      "findings": [
+        {
+          "kind": "vibe",
+          "detail": "16 words, max 14",
+          "text": "For every band that grabbed the decade by the collar just once and never let go."
+        }
+      ]
+    },
+    {
+      "id": "mood-train-window",
+      "status": "fail",
+      "findings": [
+        {
+          "kind": "note",
+          "track": 5,
+          "detail": "21 words, max 18",
+          "text": "Eight-plus minutes of pure crescendo, closing track on The Earth Is Not a Cold Dead Place — the peak of the line."
+        }
+      ]
+    },
+    {
+      "id": "mood-first-warm-day",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "statbait-highest-bpm",
+      "status": "fail",
+      "findings": [
+        {
+          "kind": "note",
+          "track": 7,
+          "detail": "19 words, max 18",
+          "text": "World Downfall squeezes sixteen tracks of blast-beat grind into one runtime, this one right in the eye of it."
+        }
+      ]
+    },
+    {
+      "id": "statbait-longest-solos",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "recent-2025-best",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "recent-2026-indie",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "artist-radiohead-bsides",
+      "status": "pass",
+      "findings": []
+    }
+  ]
+}

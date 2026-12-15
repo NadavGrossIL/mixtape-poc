@@ -143,8 +143,10 @@ comparable only after regrading the same cards with the same grader.
 
 ## Where files go
 
-Planned layout (2026-12-15), **not built yet**. Until it is, the real
-files are the flat ones in `evals/`. The plan is `docs/evals/rebuild-plan.md`.
+Planned layout (2026-12-15), **partly built**: `README.md`, `grade.ts`,
+`grades/`, `tests/`, `fixtures/` and the first two files in `graders/code/`
+exist. The rest is still the flat files in `evals/`. The plan is
+`docs/evals/rebuild-plan.md`.
 
 ```
 evals/
@@ -168,7 +170,7 @@ A grader and its test share the eval's name: `graders/code/privacy.ts`,
 
 ## Template
 
-Copy this into `evals/README.md` (create it if missing).
+Copy this into `evals/README.md`.
 
 ```md
 ### <name>

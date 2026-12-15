@@ -4,7 +4,7 @@
 // parses the returned card with.
 //
 // Every field and its optionality comes from the code that builds the card
-// (curator-lc.ts runOnThread, spotify.ts resolveTrack, the generate and adjust
+// (curator-lc.ts toCard, spotify.ts resolveTrack, the generate and adjust
 // routes in index.ts), so a card this server produced always parses. Loose
 // where that code is loose, never tighter. Unknown fields are dropped on
 // parse (zod's default), so nothing a caller adds is echoed back.

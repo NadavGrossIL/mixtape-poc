@@ -603,6 +603,31 @@ test("grounding PASSES a clock timestamp inside the track (Mykonos, 1:50 of 4:31
   assert.strictEqual(r, null);
 });
 
+// The shown length is rounded to the second, so a track of 6:03.6 is shown as
+// "6:04" — and a note repeating that must not be "past the end" of it.
+test("grounding: a moment at the track's own shown length passes, one second later flags", () => {
+  const rounded = { ...ROWS.stairway, duration_ms: 363600 };
+  const check = (note: string) =>
+    noteGroundingReason(gInput([gTrack("rounded", note)]), () => rounded);
+  assert.strictEqual(check("The last chord finally lets go at 6:04"), null);
+  assert.match(String(check("The last chord finally lets go at 6:05")), /only 6:04 long/);
+});
+
+// 4 of the last 6 first-try rejections on 2026-11-29 were this one song.
+test("grounding: 'title track' ignores a leading 'The', on either side", () => {
+  const check = (name: string, album: string) =>
+    noteGroundingReason(gInput([gTrack("x", "The title track, all swagger and strut")]), () => ({
+      name,
+      duration_ms: 200000,
+      album: { name: album, release_date: "2020-01-01", album_type: "album" },
+    }));
+  assert.strictEqual(check("Vandalist", "THE VANDALIST"), null);
+  assert.strictEqual(check("The Vandalist", "Vandalist"), null);
+  // only the whole word "the", and the rest must still match
+  assert.match(String(check("Vandalist", "The Vandals")), /title track/);
+  assert.match(String(check("Me Park", "Theme Park")), /title track/);
+});
+
 test("grounding: year rules — equal, off-by-one, and named-in-title all pass", () => {
   // faithfully repeating the shown year (the judge-definition floor)
   assert.strictEqual(

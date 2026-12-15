@@ -134,6 +134,13 @@ test("replace: one new song, on the row whose button was pressed", () => {
   for (const i of [0, 1, 2, 3, 4, 5, 7]) assert.deepEqual(done.card.tracks[i], card.tracks[i]);
 });
 
+test("replace: the position sent as data picks the row, whatever the sentence says", () => {
+  for (const at of [0, 7]) {
+    const events = planAdjust(recs, typicalCard(), "Replace track 4 (a — b)", "replace", at);
+    assert.deepEqual(events.filter((e) => e.event === "change").map((e) => (e.data as any).index), [at]);
+  }
+});
+
 const uris = (events: Recorded[]) => doneOf(events).card.tracks.map((t: any) => t.spotifyUri);
 const swapLine = (i: number) => `Replace track ${i + 1} (a — b) with a different track that fits the mixtape.`;
 

@@ -252,6 +252,9 @@ test("a refine and a replace use the same grammar, in their own words", () => {
     1600
   );
   assert.deepStrictEqual(runSteps(direct).steps.map((s) => s.sentence), ["Read the card and picked a new song"]);
+  // a song the check refused is one song, never "the songs"
+  const bounced = { ...direct, calls: [{ n: 1, at: 0, doneAt: 5, committed: true }, { n: 2, at: 8, doneAt: 1500, committed: true }] };
+  assert.strictEqual(runSteps(bounced).steps[0]!.sentence, "Picked a song; the check sent it back");
   assert.strictEqual(takeLine({ ...direct, take: 3 }), "Take 3 · replaced song 05 · 2s");
   assert.strictEqual(takeLine({ ...newRunLog("make", 1, "x"), totalMs: 22400, status: "done" }), "Take 1 · from your prompt · 22s");
   assert.strictEqual(takeLine(newRunLog("refine", 2, "slower")), "Take 2 · “slower” · in progress");
@@ -493,7 +496,7 @@ test("live: every moment of a run shows exactly one running row, and none once i
 });
 
 // 2026-11-30, inspector plan item 6: true only as far as the card check in
-// server/curator.ts goes (a new mixtape's notes; a refine's are not checked)
+// server/curator.ts goes (a new mixtape's notes and a replaced song's; a refine's are not checked)
 test("the notes line says how far the notes are checked, by the kind of take", () => {
   const done = (kind: RunLog["kind"]) => ({ kind, status: "done" as const });
   assert.strictEqual(
@@ -501,7 +504,10 @@ test("the notes line says how far the notes are checked, by the kind of take", (
     "Notes are written by the AI. Years, lengths and album positions in them are checked against the Spotify result it cited for that song."
   );
   assert.strictEqual(notesLine(done("refine")), "Notes are written by the AI. On a refine, the facts in the new notes are not checked.");
-  assert.strictEqual(notesLine(done("replace")), notesLine(done("refine")));
+  assert.strictEqual(
+    notesLine(done("replace")),
+    "Notes are written by the AI. Years, lengths and album positions in the new one are checked against the Spotify result it cited for that song."
+  );
   assert.strictEqual(notesLine({ kind: "make", status: "running" }), null);
   assert.strictEqual(notesLine({ kind: "make", status: "stopped" }), null);
   assert.strictEqual(notesLine({ kind: "make", status: "failed" }), null);

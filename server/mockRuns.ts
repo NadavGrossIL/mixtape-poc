@@ -194,12 +194,13 @@ const rowKey = (t: Row) => t.spotifyUri || `${t.artist} — ${t.title}`.toLowerC
 // Its timing and frames are the recording's; WHICH rows change and to WHAT is
 // decided against the posted card, so the result never repeats a song:
 //   - refine: the recorded rows (index mod card length) change
-//   - replace: one change, on the row named by "Replace track N ("
+//   - replace: one change, on the row at `position`, or (an older tab, which
+//     sends none) the row named by "Replace track N ("
 // and each new song is the first of the pool — the refine's own new songs,
 // then the make's eight — that is not on the card yet. Only ten real songs
 // exist across the two recordings, so a second refine brings back the two
 // songs the first one took out.
-function planAdjust(recs: Recordings, card: PostedCard, adjustment: string, kind: "refine" | "replace"): Recorded[] {
+function planAdjust(recs: Recordings, card: PostedCard, adjustment: string, kind: "refine" | "replace", position: number | null = null): Recorded[] {
   const events = clone(recs.refine.events);
   const doneData = (r: Recording) => {
     const d = r.events.find((e) => e.event === "done")?.data;
@@ -214,7 +215,7 @@ function planAdjust(recs: Recordings, card: PostedCard, adjustment: string, kind
   const moves = new Map<number, number>();
   if (kind === "replace") {
     const from = recordedIdx[0];
-    const target = replaceTarget(adjustment);
+    const target = position ?? replaceTarget(adjustment);
     if (from !== undefined) moves.set(from, Math.min(target ?? from, n - 1));
   } else {
     const used = new Set<number>();

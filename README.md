@@ -16,7 +16,8 @@ resolved/unverified split is the measurement, not a bug to hide.
 ## How it's built
 
 - **The curator is a LangChain/LangGraph agent on Claude** with two tools:
-  `search_spotify` to look, `create_mixtape` to commit the card
+  `search_spotify` to look, `create_mixtape` to commit the card. Replacing one
+  song swaps the second for `replace_track`, which holds a single track
   (`server/lc/curator-lc.ts`; its prompt, tool schemas and card check live in
   `server/curator.ts`).
 - **Every track has to point at a real search result.** Each one carries the

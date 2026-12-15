@@ -368,18 +368,19 @@ export function visitorSteps(list: StepList, nowLine?: string | null): Step[] {
 }
 
 // The one sentence about the liner notes, true as far as the card check in
-// server/curator.ts goes (noteGroundingReason, wired into a NEW mixtape's
-// run only — curator-lc.ts generateCard). That check compares the years,
-// lengths and album positions (opens / closes the album) a note states with
+// server/curator.ts goes (noteGroundingReason, wired into a new mixtape's
+// run and a one-song replace's — curator-lc.ts generateCard, replaceTrack).
+// That check compares the years, lengths and album positions (opens / closes the album) a note states with
 // the Spotify search result the AI cited for that song (and "title track"),
 // and sends the card back on a mismatch, at most twice: a third mismatch
-// ships, which is why the words say "checked", never "correct". A refine or
-// a replace gets no such check, so its take says so. null while the take
-// runs or when it didn't finish.
+// ships, which is why the words say "checked", never "correct". A refine gets
+// no such check, so its take says so. null while the take runs or when it
+// didn't finish.
 export function notesLine(log: Pick<RunLog, "kind" | "status"> | null | undefined): string | null {
   if (!log || log.status !== "done") return null;
   if (log.kind === "make") return "Notes are written by the AI. Years, lengths and album positions in them are checked against the Spotify result it cited for that song.";
-  if (log.kind === "refine" || log.kind === "replace") return "Notes are written by the AI. On a refine, the facts in the new notes are not checked.";
+  if (log.kind === "replace") return "Notes are written by the AI. Years, lengths and album positions in the new one are checked against the Spotify result it cited for that song.";
+  if (log.kind === "refine") return "Notes are written by the AI. On a refine, the facts in the new notes are not checked.";
   return null;
 }
 
@@ -435,7 +436,7 @@ function thinkSentence(o: {
     if (o.hasWrites) return kind === "make" ? "Was choosing the songs" : "Was swapping the songs";
     return first ? `Was r${reading.slice(1)}` : "Was reading the results";
   }
-  if (o.isWriter && !o.isLastWriter) return "Chose the songs; the check sent some back";
+  if (o.isWriter && !o.isLastWriter) return kind === "replace" ? "Picked a song; the check sent it back" : "Chose the songs; the check sent some back";
   if (o.isWriter) {
     if (kind === "refine" || kind === "replace") return first && !o.asked ? `${read} and ${writeWords()}` : cap(writeWords());
     return first ? `${read}, ${writeWords()}` : cap(writeWords());

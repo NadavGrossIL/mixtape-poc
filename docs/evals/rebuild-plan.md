@@ -1,6 +1,6 @@
 # Evals rebuild — plan
 
-**Status:** stages 1 to 3 built; stage 4 needs the owner's go-ahead to spend · **Date:** 2026-12-15 · **Branch:** `feat/evals-rebuild`
+**Status:** stages 1 to 3 and 5 built; waiting for the owner: labels, then stage 4's paid runs · **Date:** 2026-12-15 · **Branch:** `feat/evals-rebuild`
 
 **Changed since the review:** replace now returns one song (PR #65, merged
 2026-12-15). Code puts it in the row and refuses repeats and songs Spotify
@@ -229,6 +229,8 @@ because the judge that reads search results needs cards that saved them. Plant
 some bad items so misses can be counted. Tune on half, measure on the rest.
 *Done when* missed and wrongly flagged counts are recorded for each judge, and
 the owner has decided whether either may block a change.
+*Code built 2026-12-15*, before stage 4 so that its cards can be judged at once.
+No judge has been run, checked or paid for yet.
 
 **6. Switch over.** The owner sets goals and gates. Check every item in "Lessons
 to carry forward" against the new code, then delete the replaced files and
@@ -236,6 +238,8 @@ update the docs and protected files below.
 *Done when* no live code, playbook, `README.md`, `CLAUDE.md` or `.claude/` file
 names a deleted script, and the gate passes. History (ADRs, research, old
 specs) keeps the old names.
+*Not started.* The checklist, with wording for the protected files, is
+`docs/evals/switch-over.md`.
 
 **Later: `taste`.** Before the next big prompt or model change, the owner
 compares about 10 old and new cards without knowing which is which.

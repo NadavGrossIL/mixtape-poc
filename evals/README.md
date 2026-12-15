@@ -261,6 +261,130 @@ The graders' own tests are in `evals/tests/`, on cards from `evals/fixtures/`.
   when that is a reissue's, and reads only four-digit years, so "the late 70s"
   passes unseen
 
+## Judge saved cards
+
+Costs money: ask the owner first. `--dry-run` shows the estimate for free.
+
+```sh
+R=evals/runs/<run>
+node evals/graders/judge/run.ts note-truth $R --dry-run
+node evals/graders/judge/run.ts note-truth $R --limit 1 --max-cost 1   # pilot
+node evals/graders/judge/run.ts note-truth $R --max-cost 10
+node evals/report.ts <run> --old <older run>                 # free
+```
+
+The other two judges are `request-fit` and `year-fit`. Every judging is a new
+file in `grades/<run>/`, saved after each card; `--resume` finishes one. A judge
+is **advisory** until the owner decides it may block a change.
+
+No judge has been run yet. All costs are estimates, and the $0.01 a web search
+is not checked. On the first card, look at the bill, and at how many answers
+say "source not verifiable": what the API really returns is untested.
+
+### note-truth
+- Question: Are the liner notes true?
+- Why a visitor cares: a note that states a wrong fact makes the whole card
+  look made up.
+- Pass / fail / unknown: every fact is supported by a saved Spotify row or a
+  cited web page / at least one fact is wrong, either "invented" or "repeated
+  Spotify date" / a fact nobody could settle, a "true" without a source, or no
+  answer. A note that states no fact is counted apart
+- Grader: judge, up to three calls a card. Without the web: is the note
+  generic, and which facts do the saved rows support. With web search: the
+  facts still open, and every release date. A "true" counts only if it cites a page the
+  search returned; otherwise it is unknown, and the judge's verdict is kept. `note-truth-code` checks years against Spotify's date, free
+- Cases: none of its own; it grades every saved card, and for an edit only the
+  rows that changed
+- Trials per case: whatever the run had
+- Goal / gate: owner decides / none until measured
+- Cost per run: about $0.48 a card (estimate, not a bill), no Spotify searches
+- Run when: the prompt, the note rules or the model changes, after the free
+  graders
+- Judge checked: not yet. See "Check the judge" below
+- Last result: not run yet
+- Known blind spots: facts the web doesn't cover stay unknown. A "wrong"
+  without a cited page still fails the note. Cards saved before 2026-12-15
+  have no search rows, so all their facts go to the web. If the API doesn't show
+  what a search returned, the verdict is kept and reported as "source not
+  verifiable". The quote itself is never checked against the page
+
+### request-fit
+- Question: Does each track suit the request?
+- Why a visitor cares: they asked for something, and a song that ignores it is
+  one of only eight.
+- Pass / fail / unknown: the person who asked would accept the song / it breaks
+  something they asked for, or is far from the mood / the judge doesn't know
+  the recording, or gave no answer
+- Grader: judge, without web search. It sees only the request, a later change
+  if there is one, whether it is a jam, and each artist and title. It is never
+  told what a correct result must do
+- Cases: every saved new card and typed refine. `cases/new.json`, 15, 5 traps;
+  `cases/edits.json`, 4 refines
+- Trials per case: 2
+- Goal / gate: owner decides / none until measured
+- Cost per run: about $0.07 a card (estimate, not a bill), no Spotify searches
+- Run when: the prompt or the model changes
+- Judge checked: not yet
+- Last result: not run yet
+- Known blind spots: it can't hear the songs, and may know a small artist less
+  well than it thinks. Not the order, nor whether the songs go together
+
+### replace-fit
+- Question: Does the new song suit the request and its place on the mixtape?
+- Why a visitor cares: they asked for a better song, not just another one.
+- Pass / fail / unknown: matches the request and sits well between its
+  neighbours / breaks the request or jars with them / the reader doesn't know
+  the music. A song without a verdict yet is counted as unread
+- Grader: person. `graders/human/replace-fit.ts sheet <run>` makes the reading
+  list, `read <run>` reads it back. It leaves out the case name, the trap, the
+  test's purpose and the notes
+- Cases: `cases/edits.json`, 4 replaces, 1 trap
+- Trials per case: 2
+- Goal / gate: owner decides / none until measured
+- Cost per run: free to read; about 2 cents a replace to make, plus 1-3 Spotify
+  searches
+- Run when: the replace prompt or the model changes
+- Judge checked: not applicable
+- Last result: not run yet
+- Known blind spots: one reader's taste, and the reader can see which song is
+  the new one. Not whether other rows changed: code makes that impossible
+
+### year-fit checker
+- Question: In which year did a track first come out, when code can't settle
+  it?
+- Why a visitor cares: they asked for an era, and reissue dates hide the misses.
+- Pass / fail / unknown: the year is inside the era asked for / outside it / no
+  page settles it, or no source was cited
+- Grader: judge with web search finds the year, without being told the era;
+  code compares. Its answers go to `grades/<run>/inputs/year-fit-checks.json`:
+  run `grade.ts` again for the score. It never replaces a person's answer
+- Cases: `cases/year-fit.json`, 26, 12 traps; only tracks still open after
+  `graders/code/year-fit-lookup.ts`
+- Trials per case: whatever the run had
+- Goal / gate: owner decides / none until measured
+- Cost per run: about $0.05 an open track (estimate, not a bill), no Spotify
+  searches
+- Run when: after year-fit leaves tracks unsettled
+- Judge checked: not yet
+- Last result: not run yet
+- Known blind spots: songs with little on the web stay unsure. Same source
+  check, and the same limit, as note-truth. A track that
+  code passed is never checked again
+
+### Check the judge
+
+With the 40 labels from the section below, judge only those notes (about $5.30):
+
+```sh
+K=evals/graders/human/note-sheet-key.json
+node evals/graders/judge/run.ts note-truth evals/runs/<run> --sheet $K --max-cost 2
+node evals/graders/human/agreement.ts note-truth --labels <labels.json> --judged <file> --judged <file>
+```
+
+Run the first command once for each of the five runs in the key, smallest first.
+Such a file is no score of the run. In it the judge sees one note at a time, not
+a whole card.
+
 ## Labels for note-truth
 
 A person labels 40 saved notes before seeing what the old judge said. The labels

@@ -9,11 +9,11 @@ file is a map. The reasoning lives next to the code as comments; read those.
 
 - `server/` — Express on 8888, plain `.ts` run by Node 24 (no build step).
   `index.ts` all routes + gate/identity/caps wiring · `curator.ts` the
-  curator's rules: prompt, the two tool schemas, the card check (no model
+  curator's rules: prompt, the three tool schemas, the card check (no model
   call in it) · `lc/curator-lc.ts` the LangChain/LangGraph agent that runs
   them — the only curator since 2026-11-21; its small decisions are pure
-  files beside it (`cardStream.ts` `cardDiff.ts` `searchStep.ts`
-  `modelCall.ts` `threads.ts` `runLog.ts`), and `lc/first-agent.ts`
+  files beside it (`cardStream.ts` `cardDiff.ts` `replaceSong.ts`
+  `searchStep.ts` `modelCall.ts` `threads.ts` `runLog.ts`), and `lc/first-agent.ts`
   `card-agent.ts` `press-agent.ts` are lesson files, never wired in ·
   `curatorLoader.ts` loads the agent behind the LangSmith tracing guard
   (tracing is forced off on a deployed host unless
@@ -24,8 +24,12 @@ file is a map. The reasoning lives next to the code as comments; read those.
   `errors.ts` pure helpers (`errors.ts` reads `status` / `message` /
   `quotaExceeded` off a caught value, so no route needs `catch (err: any)`) ·
   `wire.ts` the zod schema of the card on the wire and the one accent list;
-  `/api/adjust/stream` parses the card it is sent with it · `test/`
-  unit tests (`node:test`). `runCaps.ts` (2026-11-23) is the daily cap on
+  `/api/adjust/stream` parses the card it is sent with it ·
+  `replacePosition.ts` (2026-12-15) which row a one-song replace is for · `test/`
+  unit tests (`node:test`). Replacing one song is its own run (2026-12-15):
+  `replaceTrack` in `curator-lc.ts` delivers one track through `replace_track`,
+  and code puts it in the row; a typed refine (`adjustCard`) still delivers the
+  whole card and is diffed. `runCaps.ts` (2026-11-23) is the daily cap on
   curator runs, per kind for guests (2 new mixtapes, 2 refines, 5 replaces,
   each refused in its own words) under per-IP and all-guests totals; it
   replaced `caps.ts`'s one shared allowance on the run routes, and
@@ -144,8 +148,8 @@ are not in CI — they cost money (`docs/playbooks/change-the-curator-prompt.md`
 
 - Any route → `docs/playbooks/add-a-server-route.md`
 - `evals/prompts.json` → `docs/playbooks/add-an-eval-case.md`
-- `server/curator.ts`, `server/lc/curator-lc.ts`, `server/lc/cardDiff.ts`
-  (anything the model is sent) → `docs/playbooks/change-the-curator-prompt.md`
+- `server/curator.ts`, `server/lc/curator-lc.ts`, `server/lc/cardDiff.ts`,
+  `server/lc/replaceSong.ts` (anything the model is sent) → `docs/playbooks/change-the-curator-prompt.md`
 - Why it is shaped this way → `docs/decisions/` (three ADRs), `README.md`
 - Path-scoped gotchas load on their own from `.claude/rules/`
   (`curator.md`, `spotify.md`, `evals.md`).

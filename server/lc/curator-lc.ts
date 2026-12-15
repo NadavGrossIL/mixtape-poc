@@ -450,7 +450,7 @@ type RunOpts = {
   signal?: AbortSignal;
   budget?: SearchBudget;
   // jam mode (specs/0006). generateCard takes it from here; adjustCard
-  // ignores it and reads the card's own mode.
+  // and replaceTrack ignore it and read the card's own mode.
   mode?: "mix" | "jam";
 } & Seams;
 

@@ -1390,7 +1390,7 @@ app.post("/api/adjust/stream", sameOriginOnly, async (req, res) => {
   // The mode is the card's, never the body's, and the flag guards it here
   // too: the card is the browser's, so with JAM_MODE off a hand-edited jam
   // card is refused, before anything is charged or counted (jamMode.ts).
-  // The curator reads card.mode itself (lc/curator-lc.ts adjustCard).
+  // The curator reads card.mode itself (lc/curator-lc.ts).
   const mode = adjustMode(card, jamAllowedFor(req));
   if (typeof mode !== "string") return res.status(400).json({ error: mode.error, code: "invalid" });
   if (mock) {

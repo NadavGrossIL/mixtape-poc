@@ -107,4 +107,15 @@ function replacementGap(
     : `that song is already on the mixtape, as track ${at + 1} — pick a different song`;
 }
 
-export { replaceMessage, replacementGap, sameSong };
+// The same question once Spotify has matched the song: a misspelled title with
+// no ref passes the check above and can still resolve to a song on the card.
+// A song Spotify did not match has nothing more to compare.
+function resolvedGap(card: MixtapeCard, position: number, row: MixtapeCard["tracks"][number]): string | null {
+  const [found] = matched(row.matchedName);
+  if (!found) return null;
+  const tracks: unknown[] = new Array(position);
+  tracks[position] = { ...row, ...found, ref: refOf({ uri: row.spotifyUri }) };
+  return replacementGap(card, position, { tracks }, () => null);
+}
+
+export { replaceMessage, replacementGap, resolvedGap, sameSong };

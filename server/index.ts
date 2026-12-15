@@ -23,6 +23,7 @@ import { originAllowed, allowedOriginsFromUrls, isRemoteUrl } from "./httpOrigin
 import { parseTrackUris } from "./trackUris.ts";
 import { WireCardSchema } from "./wire.ts";
 import { replacePosition } from "./replacePosition.ts";
+import { resolvedGap } from "./lc/replaceSong.ts";
 import { adjustMode, generateMode, jamAllowed, jamEnabled, jamInviteToken, JAM_COOKIE, MIN_INVITE } from "./jamMode.ts";
 import { playlistDescription, cleanVibe } from "./playlistDescription.ts";
 import { makeLatest, makeVouches } from "./latest.ts";
@@ -1473,6 +1474,8 @@ app.post("/api/adjust/stream", sameOriginOnly, async (req, res) => {
       console.log("[adjust/stream] client disconnected — stopped");
       return res.end();
     }
+    const repeat = position !== null && resolved[0] ? resolvedGap(card, position, resolved[0]) : null;
+    if (repeat) throw Object.assign(new Error(`replace refused after matching: ${repeat}`), { code: "no-card" });
     const tracks = card.tracks.slice();
     diff.changes.forEach((c, i) => {
       // always set: resolution returns one row per change unless aborted,

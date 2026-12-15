@@ -4,7 +4,7 @@
 
 import test from "node:test";
 import assert from "node:assert";
-import { replaceMessage, replacementGap, sameSong } from "../lc/replaceSong.ts";
+import { replaceMessage, replacementGap, resolvedGap, sameSong } from "../lc/replaceSong.ts";
 
 const s = (artist: string, title: string) => ({ artist, title });
 
@@ -102,6 +102,16 @@ test("a song elsewhere on the card is refused, and its track number is named", (
 test("a ref that points at a song on the card is caught even under another name", () => {
   const lookup = (ref: string) => (ref === "other-release" ? { name: "Song 2 - Mono", artists: [{ name: "Artist 2" }] } : null);
   assert.match(gap({ ...good, ref: "other-release" }, 3, lookup)!, /as track 2 /);
+});
+
+test("a song that only turns out to be a repeat once Spotify matches it is refused", () => {
+  const row = (uri: string, matchedName?: string) => ({ ...good, ref: "none", title: "Sonng 1", spotifyUri: uri, matchedName });
+  assert.equal(gap(row("spotify:track:id1")), null, "nothing to see before the match");
+  assert.match(resolvedGap(card(), 3, row("spotify:track:id1", "Artist 1 — Song 1"))!, /as track 1 /);
+  assert.match(resolvedGap(card(), 3, row("spotify:track:other", "Artist 1 — Song 1 - Remastered 2009"))!, /as track 1 /);
+  assert.match(resolvedGap(card(), 3, row("spotify:track:id4", "Artist 4 — Song 4"))!, /being replaced/);
+  assert.equal(resolvedGap(card(), 3, row("spotify:track:fresh", "New Artist — New Song")), null);
+  assert.equal(resolvedGap(card(), 3, { ...good }), null, "unmatched");
 });
 
 test("the message names the slot, and card text cannot leave its fence", () => {

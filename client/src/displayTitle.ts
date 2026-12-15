@@ -8,7 +8,7 @@
 // Version, a featured artist who is not credited.
 //
 // DISPLAY ONLY. Never used for a trackId, an href or URI, the save body, the
-// swap instruction a replace sends the model, the copied song list (a paste
+// swap instruction a replace sends the server, the copied song list (a paste
 // should search exactly what Spotify lists) or a share payload. Jam cards
 // keep jamLinks.ts's cleanTitle. Pure; table-tested in
 // server/test/displayTitle.test.ts.

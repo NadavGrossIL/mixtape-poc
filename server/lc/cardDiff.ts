@@ -65,6 +65,29 @@ function isEmptyDiff(diff: AdjustDiff): boolean {
   return diff.changes.length === 0 && !diff.title && !diff.vibe && !diff.accent;
 }
 
+// The original request and the card as it stands, fenced: how every message
+// about an existing card opens (adjustMessage here, replaceMessage in
+// replaceSong.ts).
+function cardContext(card: CardLike): string {
+  const current = {
+    title: card.title,
+    vibe: card.vibe,
+    accent: card.accent,
+    tracks: card.tracks.map((t, i) => ({
+      slot: `track${i + 1}`,
+      ref: t.ref || "none",
+      artist: t.artist,
+      title: t.title,
+      note: t.note,
+      resolved: Boolean(t.resolved),
+    })),
+  };
+  return (
+    `Original prompt:\n${fence("listener_prompt", card.prompt || "")}\n` +
+    `The mixtape as the listener has it now (JSON):\n${fence("current_mixtape", JSON.stringify(current))}\n\n`
+  );
+}
+
 // The message for an adjust run. The listener's card is sent every time, even
 // when the thread remembers it: the card on their screen is the truth (they
 // may have dragged rows into a new order), and after a server restart the
@@ -86,22 +109,8 @@ function isEmptyDiff(diff: AdjustDiff): boolean {
 // ones. Their purpose survives as "copy exactly": a kept row that comes back
 // reworded is reported as a change and loses its Spotify match.
 function adjustMessage(card: CardLike, adjustment: string): string {
-  const current = {
-    title: card.title,
-    vibe: card.vibe,
-    accent: card.accent,
-    tracks: card.tracks.map((t, i) => ({
-      slot: `track${i + 1}`,
-      ref: t.ref || "none",
-      artist: t.artist,
-      title: t.title,
-      note: t.note,
-      resolved: Boolean(t.resolved),
-    })),
-  };
   return (
-    `Original prompt:\n${fence("listener_prompt", card.prompt || "")}\n` +
-    `The mixtape as the listener has it now (JSON):\n${fence("current_mixtape", JSON.stringify(current))}\n\n` +
+    cardContext(card) +
     `The listener asks for this change:\n${fence("listener_adjustment", adjustment)}\n\n` +
     "You are adjusting an existing mixtape, not building a new one:\n" +
     "- Change only what the request touches. Every other track stays in its slot, " +
@@ -119,4 +128,4 @@ function adjustMessage(card: CardLike, adjustment: string): string {
 }
 
 export type { CardLike, TrackLike };
-export { sameTrack, diffCards, isEmptyDiff, adjustMessage };
+export { sameTrack, diffCards, isEmptyDiff, cardContext, adjustMessage };

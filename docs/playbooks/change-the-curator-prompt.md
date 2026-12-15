@@ -2,8 +2,10 @@
 
 The prompt is `SYSTEM` in `server/curator.ts`. Generate and adjust use the
 same one; the extra rules for an adjust are in the message built by
-`adjustMessage` in `server/lc/cardDiff.ts`. The two tool definitions the model
-sees (`SEARCH_TOOL`, `CURATOR_TOOL`) sit in `curator.ts` too — read the schema
+`adjustMessage` in `server/lc/cardDiff.ts`. Replacing one song has its own
+prompt, `replaceSystemFor` (it shares SYSTEM's note rules), its own message
+(`server/lc/replaceSong.ts`) and its own tool. The tool definitions the model
+sees (`SEARCH_TOOL`, `CURATOR_TOOL`, `REPLACE_TOOL`) sit in `curator.ts` too — read the schema
 next to any rule you add, because a strict schema can forbid what the prompt
 demands (`d69f4bb`), and it silently drops constraints it can't compile
 (ADR 0001). Changing `MODEL` counts as a prompt change.

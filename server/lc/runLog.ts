@@ -9,7 +9,7 @@
 // Numbers only — never the prompt, the adjustment or the card.
 
 type RunFacts = {
-  kind: "generate" | "adjust";
+  kind: "generate" | "adjust" | "replace";
   // "card": a card was accepted. "no card": the run ended without one.
   // "stopped": the visitor left or the run was cut off.
   outcome: "card" | "no card" | "stopped";

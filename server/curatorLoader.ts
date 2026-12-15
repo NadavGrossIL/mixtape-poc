@@ -31,7 +31,7 @@ type RunWatchers = {
   onModelAnswer?: (n: number, a: ModelAnswer) => void;
 };
 
-// What index.ts needs from a curator — the two calls and nothing else.
+// What index.ts needs from a curator — the three calls and nothing else.
 // `owner` is the caller's identity: the curator keeps a memory thread per card
 // and uses it to refuse a thread to anyone but the visitor who made the card.
 interface Curator {
@@ -56,6 +56,16 @@ interface Curator {
       signal?: AbortSignal;
       budget?: SearchBudget;
       owner?: string;
+    }
+  ): Promise<AdjustDiff>;
+  // One song in, at `position` (from 0). No owner: it uses no memory thread.
+  replaceTrack(
+    card: MixtapeCard,
+    position: number,
+    opts?: RunWatchers & {
+      onChange?: (i: number, c: { index: number; track: { artist: string; title: string } }) => void;
+      signal?: AbortSignal;
+      budget?: SearchBudget;
     }
   ): Promise<AdjustDiff>;
 }

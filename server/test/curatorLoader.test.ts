@@ -21,6 +21,7 @@ import type { Curator } from "../curatorLoader.ts";
 const fakeCurator: Curator = {
   generateCard: async () => ({ title: "", vibe: "", accent: "", tracks: [] }),
   adjustCard: async () => ({ changes: [] }),
+  replaceTrack: async () => ({ changes: [] }),
 };
 
 test("loadCurator hands back the curator's two calls", async () => {

@@ -25,6 +25,7 @@ import type { Case, SavedCard, SavedEntry } from "../graders/types.ts";
 import { aggregateRun } from "../aggregate.ts";
 import { doneIds } from "../judge.ts";
 import { gradeRuns } from "../grade.ts";
+import { summarizeReliability } from "../graders/code/reliability.ts";
 import { readJson, writeJson, RUNS_DIR } from "../util.ts";
 
 const { AIMessage, fakeModel } = await import("../../server/node_modules/langchain/dist/index.js");
@@ -243,6 +244,7 @@ test("a replace refused after matching is a failed run, with its accepted delive
   });
   const { saved } = await go(tmp(t), [swap], deps, { startCards: { coffee: startCard() } });
   assert.match(saved[0]!.error!, /Spotify could not find the song/);
+  assert.strictEqual((saved[0]!.unmerged as any).changes[0].track.title, "Song 21");
   assert.deepStrictEqual(saved[0]!.evidence!.attempts, [{ attempt: 1, gap: null }]);
   assert.ok(saved[0]!.before);
 });
@@ -337,12 +339,91 @@ test("resuming a refine in a new process makes its original again; a replace nee
   assert.strictEqual(replaced!.before!.tracks[0]!.title, "Song 1");
 });
 
-test("an original made again that fails leaves its evidence with the edit", async (t) => {
+test("an original made again that fails is kept as a failed run of the original, and the edit never ran", async (t) => {
   const dir = tmp(t);
   await go(dir, [fresh, warmer], fakes([says(deliver()), new Error("boom")]).deps);
   const { saved } = await go(dir, [fresh, warmer], fakes([says(search("paid for")), new Error("boom")]).deps);
   assert.match(saved[1]!.error!, /"rain".*boom/);
-  assert.strictEqual(saved[1]!.evidence!.original!.searches[0]!.query, "paid for");
+  assert.strictEqual(saved[1]!.evidence, undefined);
+  assert.strictEqual(saved[0]!.error, undefined, "the finished original stands");
+  assert.deepStrictEqual(saved[0]!.retried!.map((r) => [r.error, r.evidence!.searches[0]!.query]), [["boom", "paid for"]]);
+  // the edit's own failed run from the first call is still there
+  assert.deepStrictEqual(saved[1]!.retried!.map((r) => r.error), ["boom"]);
+});
+
+test("a quota while matching an original made again keeps that card, through the next resume too", async (t) => {
+  const dir = tmp(t);
+  await go(dir, [fresh, warmer], fakes([says(deliver()), new Error("boom")]).deps);
+  const cut = fakes([says(deliver([9, 2, 3, 4, 5, 6, 7, 8]))], { resolveTracks: async () => Promise.reject(quotaError()) });
+  const { stopped } = await go(dir, [fresh, warmer], cut.deps);
+  assert.match(stopped!, /quota/);
+  const { saved } = await go(dir, [fresh, warmer], fakes([says(deliver()), says(deliver([1, 2, 3, 4, 5, 6, 7, 20]))]).deps);
+  assert.strictEqual(saved[0]!.retried![0]!.card!.tracks[0]!.title, "Song 9");
+  assert.ok(saved[1]!.card && !saved[1]!.error);
+  assert.deepStrictEqual(saved[1]!.retried!.map((r) => r.error), ["boom"], "an edit that never ran is not a run");
+});
+
+test("every failed run a resume replaces is kept, oldest first and not nested", async (t) => {
+  const dir = tmp(t);
+  const refused = { resolveTracks: async () => Promise.reject(quotaError()) };
+  await go(dir, [fresh], fakes([says(deliver([9, 2, 3, 4, 5, 6, 7, 8]))], refused).deps);
+  const worse = await go(dir, [fresh], fakes([says(search("second")), new TypeError("terminated")]).deps);
+  assert.strictEqual(worse.saved[0]!.retried![0]!.card!.tracks[0]!.title, "Song 9", "a lost run never erases a paid card");
+  const { saved } = await go(dir, [fresh], fakes([says(deliver())]).deps);
+  const { error, retried } = saved[0]!;
+  assert.strictEqual(error, undefined);
+  assert.deepStrictEqual(retried!.map((r) => r.errorClass), ["Error", "TypeError"]);
+  assert.strictEqual(retried![1]!.evidence!.searches[0]!.query, "second");
+  assert.ok(retried!.every((r) => !("retried" in r)));
+  const all = summarizeReliability(saved).all;
+  assert.deepStrictEqual([all.passed.text, all.neverDelivered.text, all.spotifyQuota.text], ["1 of 3", "1 of 3", "1 of 3"]);
+});
+
+test("an edit delivered but not matched is saved as unmerged, and survives a worse retry", async (t) => {
+  const dir = tmp(t);
+  const { after: _, ...rest } = warmer;
+  const cases = [{ ...rest, start: "coffee" }];
+  const opts = { startCards: { coffee: startCard() } };
+  const refused = { resolveTracks: async () => Promise.reject(quotaError()) };
+  const cut = await go(dir, cases, fakes([says(deliver([1, 2, 3, 4, 5, 6, 7, 20]))], refused).deps, opts);
+  const row = (e: { unmerged?: unknown }) => (e.unmerged as any).changes[0];
+  assert.deepStrictEqual([row(cut.saved[0]!).index, row(cut.saved[0]!).track.title, cut.saved[0]!.card], [7, "Song 20", undefined]);
+  const { saved } = await go(dir, cases, fakes([new Error("boom")]).deps, opts);
+  assert.strictEqual(saved[0]!.unmerged, undefined, "this run delivered nothing");
+  assert.strictEqual(row(saved[0]!.retried![0]!).track.title, "Song 20");
+});
+
+const deadSearch = async () => {
+  // spotify.ts throws the token endpoint's refusal without a status
+  throw new Error("Spotify token endpoint 400: invalid_grant");
+};
+
+test("Spotify answering none of a run's searches is an error and stops everything", async (t) => {
+  const { deps, model } = fakes([says(search("a"), search("b")), says(deliver()), says(deliver())]);
+  deps.seams.search = deadSearch;
+  const { saved, stopped, cards } = await go(tmp(t), [fresh, { ...fresh, id: "two" }], deps);
+  assert.match(stopped!, /Spotify answered none/);
+  assert.match(saved[0]!.error!, /Spotify answered none/);
+  assert.ok(saved[0]!.card, "the card is kept");
+  assert.deepStrictEqual([saved.length, cards, model.callCount], [1, 0, 2]);
+});
+
+test("one answer is enough, and a run cut off before any answer is not Spotify's fault", async (t) => {
+  const some = fakes([says(search("a"), search("b")), says(deliver())]);
+  let asked = 0;
+  some.deps.seams.search = async () => (++asked === 1 ? deadSearch() : []);
+  const fine = await go(tmp(t), [fresh], some.deps);
+  assert.deepStrictEqual([fine.saved[0]!.error, fine.stopped], [undefined, undefined]);
+
+  // the search is asked, then the run dies before it comes back
+  const cut = fakes([], {
+    generateCard: async (_prompt, opts) => {
+      opts!.onSearch!("never answered", 1);
+      throw new TypeError("terminated");
+    },
+  });
+  const lost = await go(tmp(t), [fresh], cut.deps);
+  assert.deepStrictEqual([lost.saved[0]!.error, lost.stopped], ["terminated", undefined]);
 });
 
 test("each trial is its own run: own card, own thread, own evidence", async (t) => {
@@ -364,11 +445,6 @@ test("each trial is its own run: own card, own thread, own evidence", async (t) 
 test("two refines of one card don't share a conversation: the second gets its own original", () => {
   const steps = planSteps([fresh, warmer, { ...warmer, id: "colder" }], 1, []);
   assert.deepStrictEqual(steps.map((s) => [s.case.id, s.remake]), [["rain", false], ["rain-warmer", false], ["colder", true]]);
-});
-
-test("without Spotify a new card is saved notes-only", async (t) => {
-  const { saved } = await go(tmp(t), [fresh], fakes([says(deliver())], { resolveTracks: null }).deps);
-  assert.deepStrictEqual([saved[0]!.card!.tracks[0]!.resolved, saved[0]!.error], [null, undefined]);
 });
 
 // --- cases and flags -------------------------------------------------------------------
@@ -411,6 +487,10 @@ test("flags: defaults, and a typo is an error rather than a bigger run", () => {
   assert.throws(() => parseFlags(["--limit", "two"]), /--limit/);
   assert.throws(() => parseFlags(["--trials", "0"]), /--trials/);
   assert.throws(() => parseFlags(["--trails", "2"]));
+  // an unset shell variable must not turn into the default, bigger run
+  for (const name of ["prompts", "cases", "only", "limit", "trials", "max-searches", "resume"]) {
+    for (const empty of ["", "  ", ","]) assert.throws(() => parseFlags([`--${name}`, empty]), new RegExp(`--${name}`), `${name} "${empty}"`);
+  }
   assert.throws(() => parseFlags(["--cases", "new", "--prompts", "prompts.json"]), /--cases/);
   assert.throws(() => parseFlags(["--resume", "x", "--only", "y"]), /--resume/);
 });
@@ -483,6 +563,23 @@ test("importing generate.ts runs nothing and loads no server code or keys", () =
     `console.log(process.listenerCount("SIGINT"), process.env.ANTHROPIC_API_KEY)`;
   const got = node(["--input-type=module", "-e", script]);
   assert.deepStrictEqual([got.status, got.stdout.trim()], [0, "0 undefined"], got.stderr);
+});
+
+test("a dead Spotify login is found before anything is paid for or written", () => {
+  const before = fs.readdirSync(RUNS_DIR);
+  // every request is refused and listed: nothing here can reach the network
+  const stub =
+    `globalThis.fetch = async (url) => { console.log("FETCH " + new URL(String(url?.url ?? url)).host);` +
+    ` return new Response("invalid_grant", { status: 401 }); };`;
+  const got = node(["--import", `data:text/javascript,${encodeURIComponent(stub)}`, GENERATE, "--limit", "1"], {
+    ANTHROPIC_API_KEY: "test", LANGSMITH_TRACING: "false", LANGCHAIN_TRACING: "",
+    SPOTIFY_CLIENT_ID: "test", SPOTIFY_CLIENT_SECRET: "test", SPOTIFY_REFRESH_TOKEN: "test",
+  });
+  assert.strictEqual(got.status, 1);
+  assert.match(got.stderr, /Spotify did not accept the login/);
+  const hosts = got.stdout.split("\n").filter((l) => l.startsWith("FETCH "));
+  assert.ok(hosts.length > 0 && hosts.every((h) => h.endsWith(".spotify.com")), got.stdout);
+  assert.deepStrictEqual(fs.readdirSync(RUNS_DIR), before);
 });
 
 test("--resume reads the plan and the cards, and lists only what is missing", (t) => {

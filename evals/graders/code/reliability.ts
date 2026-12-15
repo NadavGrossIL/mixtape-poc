@@ -16,10 +16,22 @@ import type { Action, Evidence, Finding, Grade, Grader, SavedEntry } from "../ty
 // is about the card itself (makeGroundingGate in server/curator.ts).
 const NOTE_FACTS = "grounding: ";
 
+// A card can be saved next to an error: the curator delivered, then matching
+// the songs on Spotify failed. The visitor got nothing.
+const arrived = (entry: SavedEntry) => Boolean(entry.card) && !entry.error;
+
+// Every run that was made: the ones --resume has since replaced come first.
+function everyRun(entries: SavedEntry[]): SavedEntry[] {
+  return entries.flatMap(({ retried = [], ...entry }) => {
+    const { card: _card, error: _error, errorClass: _errorClass, evidence: _evidence, ...which } = entry;
+    return [...retried.map((run) => ({ ...which, ...run })), entry];
+  });
+}
+
 // The quota ended this run: our limit, not the curator's work. The last
 // searches are for track links and only leave an error, hence the message.
 function stoppedByQuota(entry: SavedEntry, evidence: Evidence): boolean {
-  if (entry.card) return false;
+  if (arrived(entry)) return false;
   return evidence.searches.some((s) => s.outcome === "quota") || /spotify.*quota/i.test(entry.error ?? "");
 }
 
@@ -28,7 +40,7 @@ function findingFor(entry: SavedEntry, evidence: Evidence): Finding | null {
   const first = attempts[0];
   const n = attempts.length;
   const deliveries = `${n} ${n === 1 ? "delivery" : "deliveries"}`;
-  if (entry.card) {
+  if (arrived(entry)) {
     if (!first) return { kind: "no-attempt-recorded", detail: "a card arrived, but no delivery was saved", text: "" };
     if (first.gap === null) return null;
     return { kind: "first-try-rejected", detail: `card arrived after ${deliveries}`, text: first.gap };
@@ -47,7 +59,7 @@ function grade(entry: SavedEntry): Grade | null {
     status: !finding ? "pass" : finding.kind === "no-attempt-recorded" ? "unknown" : "fail",
     findings: finding ? [finding] : [],
     facts: {
-      delivered: Boolean(entry.card),
+      delivered: arrived(entry),
       firstTryAccepted: attempts.length ? attempts[0]!.gap === null : null,
       attempts: attempts.length,
       rejections: attempts.flatMap((a) => (a.gap === null ? [] : [a.gap])),
@@ -92,7 +104,7 @@ type Trial = { id: string; action: Action; evidence: Evidence; status: Grade["st
 function toTrial(entry: SavedEntry): Trial[] {
   const result = grade(entry);
   if (!result) return [];
-  const error = entry.card ? null : `${entry.errorClass ?? "unknown"}: ${entry.error ?? "no message"}`;
+  const error = arrived(entry) ? null : `${entry.errorClass ?? "unknown"}: ${entry.error ?? "no message"}`;
   return [{ id: entry.id, action: entry.action ?? "new", evidence: entry.evidence!, status: result.status, kind: result.findings[0]?.kind, error }];
 }
 
@@ -150,9 +162,10 @@ function summarizeGroup(entries: SavedEntry[], k?: number) {
 
 // k: how many trials in a row pass@k and pass^k ask about. Left out, it is
 // every trial the case had.
-function summarizeReliability(entries: SavedEntry[], k?: number) {
+function summarizeReliability(saved: SavedEntry[], k?: number) {
+  const entries = everyRun(saved);
   const of = (action: Action) => summarizeGroup(entries.filter((e) => (e.action ?? "new") === action), k);
   return { all: summarizeGroup(entries, k), new: of("new"), refine: of("refine"), replace: of("replace") };
 }
 
-export { reliability, summarizeReliability };
+export { everyRun, reliability, summarizeReliability };

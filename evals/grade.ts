@@ -17,6 +17,7 @@
 // Exit 1 when a run measured nothing. A card over a limit is a result, not a
 // failure: no gate has been set.
 
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
@@ -27,10 +28,10 @@ import { tracks } from "./graders/code/tracks.ts";
 import { constraints } from "./graders/code/constraints.ts";
 import { edits } from "./graders/code/edits.ts";
 import { privacy } from "./graders/code/privacy.ts";
-import { reliability, summarizeReliability } from "./graders/code/reliability.ts";
+import { everyRun, reliability, summarizeReliability } from "./graders/code/reliability.ts";
 import { summarizeYearFit, yearFit } from "./graders/code/year-fit.ts";
 import { noteTruthCode } from "./graders/code/note-truth.ts";
-import type { CardEntry, Finding, Grade, Grader, SavedEntry } from "./graders/types.ts";
+import type { Finding, Grade, Grader, SavedEntry } from "./graders/types.ts";
 
 const GRADES_DIR = path.join(import.meta.dirname, "grades");
 const GRADERS = [
@@ -45,6 +46,7 @@ const SUMMARIES: Record<string, (entries: SavedEntry[], inputs: Record<string, u
 type Counts = Record<string, number>;
 type RunGrade = {
   eval: string;
+  rubricHash: string;
   run: string;
   cards: number; // graded by this eval; for reliability, runs with or without a card
   notes: number; // on those cards
@@ -62,6 +64,19 @@ function count(names: string[]): Counts {
   return counts;
 }
 
+// A card saved next to an error is half a run, not a result.
+const delivered = (entry: SavedEntry) => Boolean(entry.card) && !entry.error;
+
+// What decided the grade: report.ts compares two runs only when it is the same.
+// All of graders/code/, because the graders share code with each other.
+const CODE = path.join(import.meta.dirname, "graders", "code");
+const RUBRIC_HASH = fs
+  .readdirSync(CODE)
+  .sort()
+  .reduce((hash, file) => hash.update(file).update(fs.readFileSync(path.join(CODE, file))), createHash("sha256"))
+  .digest("hex")
+  .slice(0, 12);
+
 // Answers fetched beforehand, so grading itself stays offline (year-fit-lookup.ts).
 function readInputs(dir: string): Record<string, unknown> {
   if (!fs.existsSync(dir)) return {};
@@ -69,17 +84,29 @@ function readInputs(dir: string): Record<string, unknown> {
   return Object.fromEntries(files.map((file) => [path.basename(file, ".json"), readJson(path.join(dir, file))]));
 }
 
+// The server never saves a song without a name, but one such row must not take
+// the whole run's grades down. Any other crash is a bug in the grader: let it.
+function gradeEntry(grader: Grader<SavedEntry>, entry: SavedEntry, inputs: Record<string, unknown>): Grade | null {
+  try {
+    return grader.grade(entry, inputs);
+  } catch (err) {
+    const row = entry.card?.tracks.findIndex((t) => typeof t?.artist !== "string" || typeof t?.title !== "string") ?? -1;
+    if (row === -1) throw err;
+    return { status: "unknown", findings: [{ kind: "malformed", track: row + 1, detail: "this song has no artist or title", text: "" }] };
+  }
+}
+
 function gradeRun(run: string, entries: SavedEntry[], grader: Grader<SavedEntry>, inputs: Record<string, unknown>): RunGrade {
   const results: RunGrade["results"] = [];
   const noCard: string[] = [];
   const notApplicable: string[] = [];
   let notes = 0;
-  for (const entry of entries) {
-    if (!entry.card && !grader.gradesFailures) {
+  for (const entry of grader.gradesFailures ? everyRun(entries) : entries) {
+    if (!delivered(entry) && !grader.gradesFailures) {
       noCard.push(entry.id);
       continue;
     }
-    const grade = grader.grade(entry as CardEntry, inputs);
+    const grade = gradeEntry(grader, entry, inputs);
     if (!grade) {
       notApplicable.push(entry.id);
       continue;
@@ -89,6 +116,7 @@ function gradeRun(run: string, entries: SavedEntry[], grader: Grader<SavedEntry>
   }
   return {
     eval: grader.name,
+    rubricHash: RUBRIC_HASH,
     run,
     cards: results.length,
     notes,
@@ -148,7 +176,7 @@ function gradeRuns(dirs: string[], outDir: string): { ok: boolean; text: string 
       continue;
     }
     const entries: SavedEntry[] = readJson(cardsPath);
-    const lost = entries.filter((e) => !e.card).length;
+    const lost = entries.filter((e) => !delivered(e)).length;
     lines.push(`${run}: ${entries.length} entries${lost ? `, ${lost} never became a card` : ""}`);
     if (lost === entries.length) {
       empty++;
@@ -159,9 +187,13 @@ function gradeRuns(dirs: string[], outDir: string): { ok: boolean; text: string 
       const result = gradeRun(run, entries, grader, inputs);
       all.get(grader.name)!.push(result);
       lines.push(line(grader.name, [result]));
-      if (!result.cards) continue;
-      fs.mkdirSync(path.join(out, run), { recursive: true });
-      writeJson(path.join(out, run, `${grader.name}.json`), result);
+      const file = path.join(out, run, `${grader.name}.json`);
+      if (!result.cards) {
+        fs.rmSync(file, { force: true }); // an earlier grade of cards that are gone
+        continue;
+      }
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      writeJson(file, result);
     }
   }
   lines.push(`all runs: ${graded} graded`, ...[...all].map(([name, grades]) => line(name, grades)));

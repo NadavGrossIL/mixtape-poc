@@ -14,6 +14,7 @@ import { errorMessage, errorStatus, isQuotaError } from "../server/errors.ts";
 import { classifyUpstream } from "../server/outage.ts";
 import { makeSearchBudget } from "../server/searchBudget.ts";
 import type { SearchBudget } from "../server/searchBudget.ts";
+import type { AdjustDiff } from "../server/curator.ts";
 import type { ResolveTracks } from "../server/sharedRun.ts";
 import type { WireCard } from "../server/wire.ts";
 import type { Case, Evidence, RunInfo, SavedCard, SavedEntry, SavedSearch, SavedTrack, SearchRow } from "./graders/types.ts";
@@ -57,6 +58,10 @@ function parseFlags(argv: string[]): Flags {
       "dry-run": { type: "boolean" },
     },
   });
+  // An unset shell variable gives "", which would read as "not asked for".
+  for (const [name, value] of Object.entries(values)) {
+    if (typeof value === "string" && !value.replace(/[\s,]/g, "")) throw new Error(`--${name} needs a value`);
+  }
   const whole = (name: "limit" | "trials" | "max-searches", least: number): number | undefined => {
     const text = values[name];
     if (text === undefined) return undefined;
@@ -252,8 +257,7 @@ type Deps = Pick<Curator, "generateCard" | "adjustCard" | "replaceTrack"> &
   Pick<Shared, "mergeAdjust" | "resolveChanges" | "REQUEST_SEARCH_BUDGET"> & {
     // The adjust route's own check of the card it is sent.
     parseCard: (card: unknown) => WireCard;
-    // null: Spotify isn't connected, so new cards are saved without matches.
-    resolveTracks: ResolveTracks | null;
+    resolveTracks: ResolveTracks;
     // The release date behind a ref, as the curator was shown it.
     releaseDate: (ref: string | undefined) => string | null;
     // Tests only: a scripted model and a stand-in search.
@@ -297,13 +301,15 @@ function makeRecorder(budget: SearchBudget, thread: NonNullable<Evidence["thread
   };
 }
 
-type Outcome = Pick<SavedEntry, "card" | "before" | "changed" | "evidence" | "error" | "errorClass"> & { failure?: unknown };
+type Outcome = Pick<SavedEntry, "card" | "before" | "changed" | "evidence" | "error" | "errorClass" | "unmerged"> & {
+  stop?: string; // why the runs after this one should not start
+};
 
 const failed = (err: unknown): Outcome => ({
   error: errorMessage(err),
   // "terminated" alone doesn't say which layer gave up; the class does
   errorClass: (err as object | null)?.constructor?.name ?? typeof err,
-  failure: err,
+  stop: stopReason(err) ?? undefined,
 });
 
 // Why no later run can do better, or null when only this one failed.
@@ -313,6 +319,16 @@ function stopReason(err: unknown): string | null {
   if (classifyUpstream(err, anthropic).persistent) return "Anthropic refused the key, or the account has no credit";
   if (!anthropic && errorStatus(err) === 401) return "Spotify refused the login";
   return null;
+}
+
+// spotify.ts throws a refused token without a status, and both the curator and
+// the matching go on without Spotify: the run would pass for a finished one,
+// its songs from memory. A search that was never answered (no callMs) says
+// nothing about Spotify: the run was cut off.
+const NO_ANSWER = "Spotify answered none of the run's searches. Is the login still good?";
+function spotifyIsDead({ evidence }: Outcome): boolean {
+  const sent = evidence?.searches.filter((s) => !s.cached && s.callMs !== undefined) ?? [];
+  return sent.length > 0 && sent.every((s) => s.outcome === "failed");
 }
 
 // The release date each new row was shown with: the search cache outlives no
@@ -335,7 +351,6 @@ async function runNew(c: Case, deps: Deps, budget: SearchBudget): Promise<Outcom
     made = await deps.generateCard(c.prompt, {
       ...deps.seams, ...watch, budget, owner: OWNER, ...(c.mode ? { mode: c.mode } : {}),
     });
-    if (!deps.resolveTracks) return { card: unmatched(made), evidence: evidence() };
     const tracks = await deps.resolveTracks(made.tracks, 3, undefined, undefined, budget);
     return { card: finish(made, tracks), evidence: evidence() };
   } catch (err) {
@@ -347,12 +362,12 @@ async function runNew(c: Case, deps: Deps, budget: SearchBudget): Promise<Outcom
 
 async function runEdit(c: Case, before: SavedCard, deps: Deps, budget: SearchBudget, original?: Evidence): Promise<Outcome> {
   const { watch, evidence, remembered } = makeRecorder(budget, "fresh", original);
+  let diff: AdjustDiff | undefined;
   try {
-    if (!deps.resolveTracks) throw new Error("Spotify is not connected, and an edit needs its songs matched");
     const card = deps.parseCard(before);
     const opts = { ...deps.seams, ...watch, budget };
     const position = c.action === "replace" ? c.position! : null;
-    const diff =
+    diff =
       position === null
         ? await deps.adjustCard(card, c.adjustment!, { ...opts, owner: OWNER })
         : await deps.replaceTrack(card, position, opts);
@@ -365,7 +380,8 @@ async function runEdit(c: Case, before: SavedCard, deps: Deps, budget: SearchBud
     if (position === null && c.after && !remembered()) return { ...done, ...failed(new Error("the card's thread was gone")) };
     return done;
   } catch (err) {
-    return { ...failed(err), before, evidence: evidence() };
+    // what the curator did deliver, and was paid for
+    return { ...failed(err), before, ...(diff ? { unmerged: diff } : {}), evidence: evidence() };
   }
 }
 
@@ -387,6 +403,21 @@ function readPlan(runDir: string): Plan & { saved: SavedEntry[] } {
   if (!fs.existsSync(file)) throw new Error(`${runDir} has no ${RUN_FILES.plan}, so there is nothing to resume from`);
   const cards = path.join(runDir, RUN_FILES.cards);
   return { ...(readJson(file) as Plan), saved: fs.existsSync(cards) ? readJson(cards) : [] };
+}
+
+type Retried = NonNullable<SavedEntry["retried"]>;
+
+// The failed runs a new entry must carry on: those the old one carried, then
+// the old one itself. Without evidence it never ran (its original had no card).
+// `before` goes along: an original made again for an edit is saved only there.
+function retriedWith({ retried = [], ...old }: Partial<SavedEntry>): Retried {
+  const { card, before, unmerged, evidence, error, errorClass } = old;
+  if (!evidence) return retried;
+  const run = {
+    error, errorClass, evidence,
+    ...(card ? { card } : {}), ...(before ? { before } : {}), ...(unmerged ? { unmerged } : {}),
+  };
+  return [...retried, run];
 }
 
 // Runs what `runDir` doesn't have yet, and saves after every run.
@@ -413,7 +444,10 @@ async function runCases({ runDir, cases, trials, startCards, maxSearches, info, 
     const budget = makeSearchBudget(deps.REQUEST_SEARCH_BUDGET);
     const outcome = await start(budget);
     searches += budget.spent();
-    return outcome;
+    if (!spotifyIsDead(outcome)) return outcome;
+    // a failure of its own stays the one on record
+    const own = outcome.error ? {} : { error: NO_ANSWER, errorClass: "Error" };
+    return { ...outcome, ...own, stop: outcome.stop ?? NO_ANSWER };
   };
   const entryOf = (id: string, trial: number) => entries.find((e) => keyOf(e.id, e.trial) === keyOf(id, trial));
 
@@ -430,15 +464,14 @@ async function runCases({ runDir, cases, trials, startCards, maxSearches, info, 
       ? await run((budget) => runNew(cases.find((o) => o.id === c.after)!, deps, budget))
       : entryOf(c.after!, trial);
     if (!original?.card || original.error) {
+      // An original made again is a run of that case, and is saved nowhere
+      // else: it goes with the case's other failed runs.
+      if (remake) {
+        const kept = entryOf(c.after!, trial)!;
+        kept.retried = retriedWith({ ...original, retried: kept.retried });
+      }
       const why = `"${c.after}" has no card to edit${original?.error ? `: ${original.error}` : ""}`;
-      return {
-        ...failed(new Error(why)),
-        failure: original?.failure,
-        // the original made just now is saved nowhere else, and was paid for
-        ...(remake && original?.evidence
-          ? { evidence: makeRecorder(makeSearchBudget(0), "fresh", original.evidence).evidence() }
-          : {}),
-      };
+      return { ...failed(new Error(why)), stop: original?.stop };
     }
     if (remake) await deps.sleep(DELAY_MS);
     return run((budget) => runEdit(c, original.card!, deps, budget, original.evidence));
@@ -452,7 +485,9 @@ async function runCases({ runDir, cases, trials, startCards, maxSearches, info, 
     }
     if (i) await deps.sleep(DELAY_MS);
     deps.log(`\n[generate] ${i + 1}/${steps.length} (${c.id}, trial ${trial}): "${c.adjustment ?? c.prompt}"`);
-    const { failure, ...outcome } = await runStep(step);
+    const { stop, ...outcome } = await runStep(step);
+    const at = entries.findIndex((e) => keyOf(e.id, e.trial) === keyOf(c.id, trial));
+    const retried = at === -1 ? [] : retriedWith(entries[at]!);
     const entry: SavedEntry = {
       id: c.id,
       trial,
@@ -465,8 +500,8 @@ async function runCases({ runDir, cases, trials, startCards, maxSearches, info, 
       ...(c.trap !== undefined ? { trap: c.trap } : {}),
       case: c,
       ...outcome,
+      ...(retried.length ? { retried } : {}),
     };
-    const at = entries.findIndex((e) => keyOf(e.id, e.trial) === keyOf(c.id, trial));
     if (at === -1) entries.push(entry);
     else entries[at] = entry;
     save(cardsPath, entries);
@@ -475,7 +510,7 @@ async function runCases({ runDir, cases, trials, startCards, maxSearches, info, 
         ? `[generate] ✗ ${c.id}: ${entry.error}`
         : `[generate]   "${entry.card!.title}", ${entry.evidence!.spotifySearches} live searches, ${searches} so far`
     );
-    stopped = stopReason(failure) ?? undefined;
+    stopped = stop;
     if (stopped) break;
   }
   if (stopped) saveInfo(stopped);

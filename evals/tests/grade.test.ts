@@ -138,3 +138,49 @@ test("files fetched beforehand reach the grader that asks for them", (t) => {
   gradeRuns(dirs, out);
   assert.deepStrictEqual(readJson(file).statuses, { pass: 1 });
 });
+
+test("a card saved with an error is not a result", (t) => {
+  const halfway = { ...lost("gone"), card: good.card };
+  const { dirs, out } = setup(t, { r1: [good, halfway] });
+  gradeRuns(dirs, out);
+  assert.deepStrictEqual(readJson(path.join(out, "r1", "limits.json")).noCard, ["gone"]);
+  assert.deepStrictEqual(readJson(path.join(out, "r1", "reliability.json")).statuses, { fail: 1 });
+});
+
+test("a failed run that was retried still counts against reliability", (t) => {
+  const evidence = { ...lost("x").evidence, attempts: [{ attempt: 1, gap: null }] };
+  const { error, errorClass, evidence: before } = lost("x");
+  const { dirs, out } = setup(t, { r1: [{ ...good, evidence, retried: [{ error, errorClass, evidence: before }] }] });
+  gradeRuns(dirs, out);
+  const grade = readJson(path.join(out, "r1", "reliability.json"));
+  assert.deepStrictEqual(grade.statuses, { fail: 1, pass: 1 });
+  assert.strictEqual(grade.summary.all.passed.text, "1 of 2");
+  assert.deepStrictEqual(readJson(path.join(out, "r1", "limits.json")).statuses, { pass: 1 });
+});
+
+test("a grade that no longer applies does not stay behind", (t) => {
+  const { dirs, out } = setup(t, { r1: [good] });
+  gradeRuns(dirs, out);
+  const file = path.join(out, "r1", "limits.json");
+  assert.ok(fs.existsSync(file));
+  writeJson(path.join(dirs[0]!, "cards.json"), [lost("gone")]);
+  gradeRuns(dirs, out);
+  assert.ok(!fs.existsSync(file));
+});
+
+test("a code grade names the grader's version, so old and new can be compared", (t) => {
+  const { dirs, out } = setup(t, { r1: [good] });
+  gradeRuns(dirs, out);
+  assert.match(readJson(path.join(out, "r1", "limits.json")).rubricHash, /^[0-9a-f]{12}$/);
+});
+
+test("a card with a song that has no name is unknown, and the rest is still graded", (t) => {
+  const broken = structuredClone(good);
+  broken.id = "broken";
+  delete broken.card.tracks[3].artist;
+  const { dirs, out } = setup(t, { r1: [broken, good] });
+  gradeRuns(dirs, out);
+  const grade = readJson(path.join(out, "r1", "limits.json"));
+  assert.deepStrictEqual(grade.results.map((r: any) => [r.id, r.status]), [["broken", "unknown"], [good.id, "pass"]]);
+  assert.deepStrictEqual(grade.findings, { malformed: 1 });
+});

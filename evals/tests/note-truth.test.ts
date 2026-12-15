@@ -19,6 +19,7 @@ test("each way a year can relate to the shown date", () => {
   // the server lets a year be off by one; that stays visible as its own status
   assert.strictEqual(status("a 2008 anthem", "2007-10-09"), "within-tolerance");
   assert.strictEqual(status("a 1955 postcard", "1964-01-01"), "mismatch");
+  assert.strictEqual(status("a 2009 anthem", "2007-10-09"), "mismatch", "off by two is already too far");
   assert.strictEqual(status("cut 1970, reissued 1999", "1970-11-01"), "partial");
 });
 

@@ -86,3 +86,12 @@ test("the limits are the ones the curator is told", () => {
   assert.ok(SYSTEM.includes(`Exactly ${LIMITS.songs} tracks`));
   assert.ok(replaceMessage(fixture().good.card, 0).includes(`Max ${LIMITS.note} words`));
 });
+
+test("one Spotify record under two names and two refs is a repeat", () => {
+  const { good } = fixture();
+  const card = structuredClone(good.card);
+  card.tracks[0].spotifyUri = card.tracks[5].spotifyUri = "spotify:track:same";
+  assert.deepStrictEqual(kinds({ ...good, card }), ["repeat"]);
+  card.tracks[0].spotifyUri = card.tracks[5].spotifyUri = null;
+  assert.deepStrictEqual(kinds({ ...good, card }), [], "two songs not found are not one song");
+});

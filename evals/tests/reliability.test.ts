@@ -57,6 +57,12 @@ test("the quota is recognised by the error alone, after the searches are done", 
   assert.deepStrictEqual(kinds(quota), ["spotify-quota"]);
 });
 
+test("the quota is recognised by a refused search alone, whatever the error says", () => {
+  const { quota } = fixture();
+  quota.error = "the curator never delivered a card";
+  assert.deepStrictEqual(kinds(quota), ["spotify-quota"]);
+});
+
 test("a card with no delivery on record is unknown, never a pass", () => {
   const { firstTry } = fixture();
   firstTry.evidence.attempts = [];

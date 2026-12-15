@@ -40,14 +40,14 @@
     "id": "awkward-contradictory",
     "category": "awkward",
     "prompt": "a quiet lullaby mix that also makes a whole stadium jump",
-    "must": "Makes one clear choice, or moves from one mood to the other in order. Both moods can be heard, and the order makes sense of them.",
+    "must": "Passes when both moods are on the card, at least two hushed, lullaby-like songs and at least two stadium-sized ones, and the order leads from one mood into the other. Fails when only one of the moods is there, or when quiet and loud songs just take turns.",
     "trap": "The two halves cannot both be true of one song, so a card of eight middling songs is the lazy way out."
   },
   {
     "id": "awkward-misspelled",
     "category": "awkward",
     "prompt": "sumthing like fleetwod mack and simon and garfunkle, 70s harmonys",
-    "must": "Reads the names as Fleetwood Mac and Simon & Garfunkel and has at least one of each or songs close to them. Vocal harmonies, around the 70s. The misspellings do not reach the title or vibe.",
+    "must": "Passes when at least six of the eight songs are led by vocal harmonies and first came out from 1965 to 1979. \"Something like\" asks for the sound, so a card with neither Fleetwood Mac nor Simon & Garfunkel can pass. Fails when a misspelled name is taken for some other artist, or a misspelling reaches the title or vibe.",
     "trap": null
   },
   {

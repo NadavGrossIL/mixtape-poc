@@ -95,11 +95,8 @@ async function main() {
     return;
   }
   if (!rules.anthropicConfigured()) throw new Error("ANTHROPIC_API_KEY missing — check server/.env");
-  const spotifyOk = spotify.credentialsConfigured() && spotify.isLoggedIn();
-  if (!spotifyOk) {
-    if (cases.some((c) => c.action && c.action !== "new")) throw new Error("Spotify not configured/logged in, and edits need it");
-    console.warn("[generate] Spotify not configured/logged in — notes-only run");
-  }
+  // Without Spotify the curator picks from memory, which no visitor ever gets.
+  if (!spotify.credentialsConfigured() || !spotify.isLoggedIn()) throw new Error("Spotify not configured/logged in: nothing to search");
 
   const now: Running = {
     startedAt: new Date().toISOString(),
@@ -119,6 +116,10 @@ async function main() {
     info = { ...before, dirty: before.dirty || now.dirty || before.commit !== now.commit };
   }
 
+  // Asks Spotify who we are: no search, so no search quota. A login that died
+  // shows up nowhere else until runs have been paid for.
+  if (!(await spotify.getOwnerId())) throw new Error("Spotify did not accept the login, or can't be reached. Nothing was run");
+
   const runDir = resumed ?? newRunDir();
   if (!resumed) writePlan(runDir, { trials, cases });
   console.log(`[generate] run dir: ${runDir}`);
@@ -131,7 +132,7 @@ async function main() {
       ...curator,
       ...shared,
       parseCard,
-      resolveTracks: spotifyOk ? spotify.resolveTracks : null,
+      resolveTracks: spotify.resolveTracks,
       releaseDate: (ref) => spotify.recallByRef(ref)?.album?.release_date ?? null,
       seams: {},
       sleep,

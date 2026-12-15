@@ -83,7 +83,7 @@
       "title": "Early Single",
       "verdict": "miss",
       "fact": "single released October 2024",
-      "source": null,
+      "source": "https://example.com/release",
       "by": "checker"
     },
     "only-2025#1#3": {
@@ -91,7 +91,7 @@
       "title": "Old News",
       "verdict": "miss",
       "fact": null,
-      "source": null,
+      "source": "https://example.com/release",
       "by": "checker"
     },
     "only-2025#1#4": {
@@ -99,7 +99,7 @@
       "title": "Harbor",
       "verdict": "fit",
       "fact": null,
-      "source": null,
+      "source": "https://example.com/release",
       "by": "checker"
     },
     "only-2025#1#5": {
@@ -107,7 +107,7 @@
       "title": "Paper Boat",
       "verdict": "unsure",
       "fact": null,
-      "source": null,
+      "source": "https://example.com/unclear",
       "by": "checker"
     }
   },

@@ -49,6 +49,16 @@ test("the banned things are caught in the shapes a note would use", () => {
     ["Stays in E minor throughout", "key"],
     ["Everyone sings it in G", "key"],
     ["The last chorus jumps a key", "key"],
+    ["Try it in B-flat", "key"],
+    ["Try it in B flat and hold on", "key"],
+    ["Try it in A flat", "key"],
+    ["A-flat is where it lives", "key"],
+    ["The bridge climbs to C sharp", "key"],
+    ["Sing it in A, then again", "key"],
+    ["Sing it in A and hold on", "key"],
+    ["In G, all together", "key"],
+    ["Guitars capoed high", "capo"],
+    ["Capoing up saves the singer", "capo"],
     ["Tune down a half-step first", "tuning"],
     ["Standard tuning does the job", "tuning"],
     ["Open G makes it ring", "tuning"],
@@ -71,10 +81,22 @@ test("ordinary words that only look musical are left alone", () => {
     "Monkeys on the cover, an uneasy smile",
     "Accord, record, concord",
     "I am what I am",
+    "Lost in A crowd of voices",
+    "A flat joke, a sharp answer",
+    "A sharp left after the chorus",
+    "Capoeira in the kitchen",
     "",
   ]) {
     assert.deepStrictEqual(flagNote(note), [], note);
   }
+});
+
+test("a flat or a sharp stays in what the reader is shown, and is said once", () => {
+  const details = (note: string) => flagNote(note).map((f) => f.detail);
+  assert.deepStrictEqual(details("B-flat major, all night"), ["B-flat major"]);
+  assert.deepStrictEqual(details("C sharp minor, all night"), ["C sharp minor"]);
+  assert.deepStrictEqual(details("Try it in B-flat"), ["B-flat"]);
+  assert.deepStrictEqual(details("Try it in A flat"), ["A flat"]);
 });
 
 test("only jam cards are graded, and only their notes", () => {

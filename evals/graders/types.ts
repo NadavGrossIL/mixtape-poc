@@ -73,8 +73,14 @@ export type SavedEntry = {
   before?: SavedCard; // edits: the card the edit was made on
   changed?: number[]; // edits: rows the curator changed, from 0
   evidence?: Evidence;
+  // Set when the run failed, even if a card was already there: matching the
+  // songs on Spotify comes after the card. An entry with an error is not a result.
   error?: string;
   errorClass?: string;
+  unmerged?: unknown; // an edit the curator delivered that never made it onto the card
+  // Failed runs of this same trial that --resume has since replaced. They
+  // happened, so reliability counts them.
+  retried?: Pick<SavedEntry, "error" | "errorClass" | "evidence" | "card" | "unmerged" | "before">[];
   // pre-2026-12-15 year-fit entries carry the case's fields on the entry itself
   era?: Era;
   trap?: string | null;

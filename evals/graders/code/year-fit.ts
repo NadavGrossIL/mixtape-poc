@@ -98,8 +98,11 @@ function judgeTrack(entry: CardEntry, era: Era, t: SavedTrack, track: number, lo
   if (settled) return { verdict: "fit", byCode: true };
 
   const check = forThis(checks[key]);
-  if (check?.verdict === "fit") return { verdict: "fit", byCode: false };
-  const verdict = check?.verdict === "miss" || check?.verdict === "unsure" ? check.verdict : "unsettled";
+  const said = check && ["fit", "miss", "unsure"].includes(check.verdict) ? check.verdict : null;
+  // A fit or a miss that names no source could be from memory: a doubt, not an answer.
+  const unsourced = (said === "fit" || said === "miss") && !check?.source?.trim();
+  const verdict = unsourced ? "unsure" : (said ?? "unsettled");
+  if (verdict === "fit") return { verdict, byCode: false };
   const shown = inRange(spotifyYear, era);
   const cause = shown === null ? "no-spotify-date" : shown ? "misled" : "ignored";
   const kind = verdict === "miss" ? cause : verdict;
@@ -107,7 +110,7 @@ function judgeTrack(entry: CardEntry, era: Era, t: SavedTrack, track: number, lo
     `asked ${era.from ?? "…"}–${era.to ?? "…"}`,
     `Spotify ${spotifyYear ?? "no date"}`,
     `MusicBrainz ${!lookup ? "not looked up" : (lookup.year ?? "not found")}`,
-    ...(check && verdict !== "unsettled" ? [check.fact, `checker: ${check.by}`] : [lookup && why]),
+    ...(check && verdict !== "unsettled" ? [unsourced && `checker said "${said}" without a source`, check.fact, `checker: ${check.by}`] : [lookup && why]),
   ];
   return { verdict, kind, byCode: false, finding: { kind, track, detail: detail.filter(Boolean).join("; "), text: `${t.artist} — ${t.title}` } };
 }

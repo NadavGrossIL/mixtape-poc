@@ -78,3 +78,11 @@ test("no tracks or no artist name is unknown, never a pass", () => {
   assert.deepEqual(kinds(blank), ["no-artist 2"]);
   assert.equal(grade(asked({ noArtists: ["Drake"] }, song("Drake"), song(""))).status, "fail", "a sure failure wins");
 });
+
+test("a missing artist next to a nameless row is unknown: that row could be theirs", () => {
+  const rules = { includeArtists: ["Sade"] };
+  const open = asked(rules, song("Rihanna"), song(""));
+  assert.equal(grade(open).status, "unknown");
+  assert.deepEqual(kinds(open), ["no-artist 2", "missing-artist -"]);
+  assert.equal(grade(asked(rules, song("Rihanna"))).status, "fail", "every row named, and none is hers");
+});

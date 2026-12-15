@@ -139,3 +139,31 @@ test("case and outer spaces are not a change", () => {
   card.tracks[0].artist = " tame impala ";
   assert.deepEqual(changedRows(before, card), []);
 });
+
+test("one record under two names is the same song, by ref or by Spotify link", () => {
+  for (const id of [{ ref: "same" }, { spotifyUri: "spotify:track:same" }]) {
+    const swap = (row: number) => edit("goodReplace", (e) => {
+      Object.assign(e.before.tracks[row], id);
+      if (row !== 3) Object.assign(e.card.tracks[row], id);
+      e.card.tracks[3] = { artist: "Another Name", title: "Another Title", note: "x", ...id };
+    });
+    assert.deepEqual(kinds(swap(3)), ["not-removed 4"], JSON.stringify(id));
+    assert.deepEqual(kinds(swap(1)), ["repeat 4"], JSON.stringify(id));
+  }
+});
+
+test("no ref on either song does not make them one", () => {
+  const entry = edit("goodReplace", (e) => {
+    for (const t of [...e.before.tracks, ...e.card.tracks]) t.ref = "none";
+  });
+  assert.equal(grade(entry).status, "pass");
+});
+
+test("a ruled-out artist is caught as a guest too", () => {
+  for (const song of [
+    { artist: "Beach House, Tame Impala", title: "Myth", note: "x" },
+    { artist: "Beach House", title: "Myth (feat. Tame Impala)", note: "x" },
+  ]) {
+    assert.deepEqual(kinds(edit("goodRefine", (e) => (e.card.tracks[0] = song))), ["banned-artist 1"]);
+  }
+});

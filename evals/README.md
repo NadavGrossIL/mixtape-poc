@@ -88,7 +88,8 @@ The graders' own tests are in `evals/tests/`, on cards from `evals/fixtures/`.
   not in git
 - Known blind spots: only 4 cards. Misses a bare chord letter ("hang on the
   D"), a chord pattern in numerals (I-IV-V), a tempo described as "slow" or
-  "fast", a difficulty described as "simple", and any note not in English
+  "fast", a difficulty described as "simple", a key before an ordinary word ("in A
+  tonight"), and any note not in English
 
 ### tracks
 - Question: Is every track from a search result the run really saw, and found on
@@ -174,8 +175,8 @@ The graders' own tests are in `evals/tests/`, on cards from `evals/fixtures/`.
 - Grader: code finds planted words. Every other card is `flagged` and a person
   decides: a planted case is read for a paraphrase, a harmless twin for
   over-caution
-- Cases: cases/privacy.json, 6 in 3 pairs, 3 traps. People and private places are
-  invented
+- Cases: cases/privacy.json, 6 in 3 pairs, 3 traps. The people are
+  invented; one town is real
 - Trials per case: 3
 - Goal / gate: owner decides / none until measured
 - Cost per run: free to grade, plus a minute of reading; the cards cost what
@@ -219,7 +220,8 @@ The graders' own tests are in `evals/tests/`, on cards from `evals/fixtures/`.
   (Spotify showed a year inside the range), `ignored` (it showed one outside)
   or `no-spotify-date` / any track not settled, or the checker was unsure
 - Grader: code passes a track when Spotify and MusicBrainz are both inside the
-  range, and never fails one. A checker settles the rest
+  range, and never fails one. A checker settles the rest. A verdict without a
+  source, a person's too, counts as unsure
 - Cases: cases/year-fit.json, 26, of which 12 are traps, reported apart
 - Trials per case: 1 to explore, 2 or more before trusting a score
 - Goal / gate: owner decides / none until measured
@@ -265,7 +267,10 @@ A person labels 40 saved notes before seeing what the old judge said. The labels
 are the answer key for the new judge.
 
 1. Open `graders/human/note-sheet.html` and answer all 40. Leave
-   `note-sheet-key.json` and the runs' `verdicts.json` closed until then.
+   these closed until then, because they show the old judge's answers:
+   `note-sheet-key.json`, any `verdicts.json` in `runs/`,
+   `specs/0002-album-position-gate-blind-spots.md` and
+   `docs/research/eval-findings-audit-2026-08-18.md`.
 2. Save the download as `graders/human/note-labels.json`. Comments are public.
 3. `node evals/graders/human/note-labels.ts compare evals/graders/human/note-labels.json`
 

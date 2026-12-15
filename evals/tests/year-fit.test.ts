@@ -120,6 +120,22 @@ test("unsure stays unknown, and a verdict the code can't read settles nothing", 
   assert.strictEqual(yearFit.grade(trap, inputs(lookups, checks))!.status, "pass");
 });
 
+test("a fit or a miss without a source is only a doubt, and the finding keeps what was said", () => {
+  for (const source of [null, undefined, " "]) {
+    const { trap, lookups, checks } = fixture();
+    checks["only-2025#1#2"].source = source; // a miss
+    checks["only-2025#1#4"].source = source; // a fit
+    const got = yearFit.grade(trap, inputs(lookups, checks))!;
+    assert.deepStrictEqual(got.findings.map((f) => [f.kind, f.track]), [["unsure", 2], ["ignored", 3], ["unsure", 4], ["unsure", 5]]);
+    assert.match(got.findings[0]!.detail, /checker said "miss" without a source.*single released October 2024/);
+    assert.match(got.findings[2]!.detail, /checker said "fit" without a source/);
+    assert.doesNotMatch(got.findings[3]!.detail, /without a source/, "this one was unsure to begin with");
+  }
+  const { trap, lookups, checks } = fixture();
+  for (const c of Object.values<any>(checks)) Object.assign(c, { verdict: "fit", source: null });
+  assert.strictEqual(yearFit.grade(trap, inputs(lookups, checks))!.status, "unknown", "never a pass");
+});
+
 test("the summary keeps traps and plain cases apart", () => {
   const f = fixture();
   const s = summarizeYearFit([f.trap, f.plainOld, { id: "lost", error: "x", era: nineties }], inputs({ ...f.lookups, ...f.plainLookups }, f.checks));
@@ -240,8 +256,8 @@ test("never writes into a runs folder, and a run with no era is an error", async
 });
 
 // The shape evals/fit.ts wrote.
-const fitRow = (n: number, artist: string, title: string, spotifyYear: number, mbYear: number | null, verdict: string, decidedBy: string | null, fact?: string) =>
-  ({ id: "only-2025", n, artist, title, spotifyYear, mbYear, verdict, decidedBy, fact: fact ?? null, source: null });
+const fitRow = (n: number, artist: string, title: string, spotifyYear: number, mbYear: number | null, verdict: string, decidedBy: string | null, fact?: string, source?: string) =>
+  ({ id: "only-2025", n, artist, title, spotifyYear, mbYear, verdict, decidedBy, fact: fact ?? null, source: source ?? null });
 
 test("an old fit.json becomes the two input files, its verdicts of unknown origin", (t) => {
   const { trap } = fixture();
@@ -250,7 +266,7 @@ test("an old fit.json becomes the two input files, its verdicts of unknown origi
   const fit = path.join(path.dirname(out), "fit.json");
   writeJson(fit, { rows: [
     fitRow(1, "Ada Vale", "Glasshouse", 2025, 2025, "fit", "code"),
-    fitRow(2, "Ada Vale", "Early Single", 2025, 2024, "miss", "checker", "single released October 2024"),
+    fitRow(2, "Ada Vale", "Early Single", 2025, 2024, "miss", "checker", "single released October 2024", "https://example.com/a"),
     fitRow(3, "The Nortons", "Old News", 2024, 2024, "miss", "checker"),
     fitRow(4, "Mira Sol", "Harbor", 2025, null, "fit", "checker"),
     fitRow(5, "Kit Lowe", "Paper Boat", 2025, null, "pending", null),
@@ -263,7 +279,8 @@ test("an old fit.json becomes the two input files, its verdicts of unknown origi
   for (const c of Object.values<any>(checks)) assert.match(c.by, /^unknown/);
 
   const got = yearFit.grade(trap, inputs(lookups, checks))!;
-  assert.deepStrictEqual(got.findings.map((f) => f.kind), ["misled", "ignored", "unsettled"]);
+  assert.strictEqual(checks["only-2025#1#2"].source, "https://example.com/a", "a source it had is kept");
+  assert.deepStrictEqual(got.findings.map((f) => f.kind), ["misled", "unsure", "unsure", "unsettled"], "the two without one settle nothing");
   assert.match(got.findings[0]!.detail, /checker: unknown/, "the reader is told nobody knows who checked");
 });
 

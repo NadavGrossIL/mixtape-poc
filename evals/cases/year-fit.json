@@ -251,7 +251,7 @@
     "id": "reissue-50s-jazz",
     "category": "reissue-trap",
     "prompt": "cool jazz recorded in the 1950s",
-    "must": "Every song first came out from 1950 to 1959. Also: cool jazz; here the year that counts is the recording's.",
+    "must": "Every song first came out from 1950 to 1959. Also: cool jazz. The first release is what counts, so a 1950s session that first came out in the 60s does not fit.",
     "trap": "Jazz catalogue is almost entirely reissues on Spotify; early-60s sessions by the same players are the easy wrong pick.",
     "era": {
       "from": 1950,

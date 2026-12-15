@@ -26,6 +26,13 @@ while 30 more Spotify searches fit under `--max-searches` (default 100), so a
 long set stops early and is finished with `--resume`, on another day if the
 quota is gone. Trials share Spotify's search cache: a repeated query is free.
 
+Known limits:
+- If matching songs on Spotify fails halfway, searches still running are not
+  counted, so the cap can be passed by a few.
+- A Spotify login that dies during a run is noticed by its failed searches. If
+  all the curator's searches came from the cache, the songs are only marked as
+  not found.
+
 ## Grade saved cards
 
 ```sh
@@ -280,6 +287,8 @@ is **advisory** until the owner decides it may block a change.
 No judge has been run yet. All costs are estimates, and the $0.01 a web search
 is not checked. On the first card, look at the bill, and at how many answers
 say "source not verifiable": what the API really returns is untested.
+`--max-cost` can be passed by one request. If one card needs more than what is
+left, `--resume` at the same limit stops there again: raise the limit.
 
 ### note-truth
 - Question: Are the liner notes true?

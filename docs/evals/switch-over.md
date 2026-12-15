@@ -12,6 +12,22 @@
 
 Until then the old scripts are the only judge with a measured baseline.
 
+## Choices made while building, for the owner to confirm
+
+Nothing is measured yet, so each is cheap to change now.
+
+| Choice | Where | Why it needs a look |
+|---|---|---|
+| "70s harmonies", misspelled, passes with 6 of 8 songs from 1965 to 1979 | `cases/new.json` | The numbers were picked, not measured |
+| "Quiet lullaby that makes a stadium jump" needs 2 hushed and 2 huge songs | `cases/new.json` | Same |
+| "Cool jazz *recorded* in the 1950s" is graded on the first *release* | `cases/year-fit.json` | Spotify and MusicBrainz give release dates. A 1959 session out in 1960 fits the request and fails the case |
+| A year verdict without a source counts as unsure, a person's too | `graders/code/year-fit.ts` | The 21 old checker verdicts all have one |
+| `generate.ts` refuses to run without Spotify | `generate.ts` | It used to make cards from memory, for grading notes only |
+| A card made again for an edit, when that fails, counts as a failed new card | `generate-lib.ts` | It is a real failure, but shows up under "new" |
+| A song and its remix count as a repeat | `graders/code/limits.ts` | Replace already refuses it; a new card doesn't |
+| Only 2 typical cases, marked `typical-draft` | `cases/new.json` | They should come from real requests |
+| "Velvet Ostrich Parade" is a made-up artist | `cases/new.json` | Check Spotify still has none, before the first run |
+
 ## Lessons, and where the new code keeps them
 
 Tick a line after reading the code and its test, not from this table.

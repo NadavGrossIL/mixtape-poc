@@ -21,14 +21,17 @@ sourced rules change when the source does.
 ## Is it an eval or a test?
 
 - Same input always gives the same answer → **unit test**. Free, runs in CI.
+- Code can make the mistake impossible → do that instead, and unit test it.
+  Replace once rewrote the whole mixtape; now it can only return one song.
+  [house]
 - It grades what the model wrote or chose → **eval**, even when code does the
   grading. Making the output costs money, so run it by hand.
 - A grader is code too, so every grader gets unit tests. [house, ADR 0003]
 
 ## Add an eval in seven steps
 
-1. **Write the question.** One sentence a visitor would care about: "Did
-   replace change only the track I picked?"
+1. **Write the question.** One sentence a visitor would care about: "Does the
+   replacement song suit what I asked for?"
    *Done when* two people would give the same pass or fail on an example. [A]
 2. **Define pass, fail and unknown.** Give one example of each, plus a
    borderline one.
@@ -53,7 +56,7 @@ sourced rules change when the source does.
 Use the first one that can answer the question reliably. [B][C]
 
 1. **Code** — the answer can be checked exactly: counts, word limits, banned
-   artists, duplicates, which slot changed.
+   artists, duplicates, which tracks a refine changed.
 2. **LLM judge** — differently worded answers can all be right: is this claim
    supported, does this track fit the mood.
 3. **Person** — taste, listening order, playability, and checking the judge.
@@ -186,20 +189,22 @@ Copy this into `evals/README.md` (create it if missing).
 Filled in:
 
 ```md
-### replace-scope
-- Question: Did replace change only the track the visitor picked?
-- Why a visitor cares: they liked the other seven.
-- Pass / fail / unknown: only the chosen slot differs / any other slot
-  differs, or the chosen one did not change / the run ended without a card
-- Grader: code — compares the card before and after
-- Cases: cases/edits.json, 4, no traps
+### replace-fit
+- Question: Does the new song suit the request and its place on the mixtape?
+- Why a visitor cares: they asked for a better song, not just another one.
+- Pass / fail / unknown: matches the request and sits well between its
+  neighbors / breaks the request or jars with them / the run ended without a
+  song, or the reader doesn't know the music
+- Grader: person — reads the request, the mixtape, the old song and the new one
+- Cases: cases/edits.json, 8, no traps
 - Trials per case: 2
-- Goal / gate: every trial passes / none until measured
-- Cost per run: measure in the pilot
-- Run when: the edit prompt, the model or the diff code changes
+- Goal / gate: owner decides / none until measured
+- Cost per run: about 2 cents a replace, plus 1-3 Spotify searches
+- Run when: the replace prompt or the model changes
 - Judge checked: not applicable
 - Last result: not run yet
-- Known blind spots: not whether the new track is a good pick
+- Known blind spots: not whether other rows changed; code makes that
+  impossible, and unit tests cover it
 ```
 
 ## Where the sources need a decision

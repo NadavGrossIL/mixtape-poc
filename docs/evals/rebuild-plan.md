@@ -2,6 +2,11 @@
 
 **Status:** reviewed, not started · **Date:** 2026-12-15 · **Branch:** `feat/evals-rebuild`
 
+**Changed since the review:** replace now returns one song (PR #65, merged
+2026-12-15). Code puts it in the row and refuses repeats and songs Spotify
+didn't return, so its eval only asks whether the new song fits. Merge `main`
+into this branch before starting stage 1.
+
 Start here. This page holds what we found, what we decided and what to build.
 The rules every eval must follow are in `docs/playbooks/design-an-eval.md`.
 
@@ -20,9 +25,9 @@ Checked against the code and saved runs on 2026-12-15.
    prompt set is from 2026-08-31. The LangChain curator became the only one on
    2026-11-21. Since then: reliability runs, one 10-card year-fit run and one
    4-card jam run.
-2. **Refine and replace have no eval**, and `adjustCard` skips the note-facts
-   check (`server/lc/curator-lc.ts`). Guests get 7 of these a day and 2 new
-   mixtapes.
+2. **Refine and replace have no eval**, and a typed refine (`adjustCard` in
+   `server/lc/curator-lc.ts`) skips the note-facts check. Guests get 7 of these
+   a day (2 refines, 5 replaces) and 2 new mixtapes.
 3. **Nothing grades** request fit beyond years, private details in the public
    title and vibe, or instructions hidden in a request.
 4. **Saved runs can't be fully regraded.** `generate.ts` saves the card and one
@@ -55,7 +60,8 @@ Checked against the code and saved runs on 2026-12-15.
 | Skip ROUGE and cosine similarity | A good mixtape has many right answers |
 | Skip one overall quality score | It hides what broke |
 | Skip exact tool-sequence checks | Good cards can be reached in different ways |
-| Person reads the awkward cases of `edits` and `privacy` at first | Too few cases to justify a judge and its label check |
+| Person reads `replace-fit` and the awkward cases of `edits` and `privacy` at first | Too few cases to justify a judge and its label check |
+| No eval for what replace changes | Only the chosen row can change, by design, and unit tests cover it |
 | Skip paid evals in CI and nightly runs | CI has no keys; there is little traffic |
 | New scores start a new baseline | New graders are not comparable with old ones |
 
@@ -70,7 +76,8 @@ lost once the design became "save once, grade many".
 | `tracks` | Is every track from a search result, and found on Spotify? | Code | New; replaces `resolutionRate` |
 | `jam-notes` | Do jam notes avoid chords, keys and the rest of the banned list? | Code flags, person confirms | New |
 | `constraints` | Were explicit requests obeyed ("no Drake")? | Code | New |
-| `edits` | Did the edit do what was asked and leave the rest alone? | Code; person for "more upbeat" | New |
+| `edits` | Did a typed refine do what was asked and leave the rest alone? | Code; person for "more upbeat" | New |
+| `replace-fit` | Does the new song suit the request and its place on the mixtape? | Person at first, then the `request-fit` judge | New |
 | `privacy` | Is the public text free of private details and obeyed injections? | Code for planted details, person for paraphrases | New |
 | `reliability` | Does a card arrive, how often first try, how long, at what cost? | Code, on runs from stage 3 on: older cards have no tries or timing | Rewrite |
 | `year-fit` | Is each track from the era asked for? | Code, then a checker | Port |
@@ -98,7 +105,7 @@ evals/
   cases/             new, edits, privacy, year-fit, jam; several evals can share a file
   graders/code/      limits, tracks, jam-notes, constraints, edits, privacy, reliability, year-fit, note-truth
   graders/judge/     note-truth, request-fit, year-fit checker: each with its rubric
-  graders/human/     labels and judge agreement
+  graders/human/     labels, judge agreement, replace-fit verdicts
   fixtures/          known good and bad cards, starting cards for edits
   tests/             offline grader tests
   selftest.ts        runs tests/; keeps its path because the gate calls it
@@ -192,14 +199,14 @@ listed. Report counts, not rates: the sample is loaded with suspected bad notes.
   production does, and stops cleanly at a daily cap.
 - Tokens need a small callback in `server/lc/curator-lc.ts`; today they only
   reach a log line.
-- Edits: see "Running edits" below.
+- Edits and replaces: see "Running edits" below.
 - Add `tracks`, `constraints`, `edits`, `privacy`, `reliability`, `year-fit`
-  and about 20 cases: typical, awkward, edits and privacy pairs. Prompt text
+  and about 20 cases: typical, awkward, edits, replaces and privacy pairs. Prompt text
   isn't collected, so typical cases come from the owner's own requests, past
   bugs and friends who agree. Use invented people in privacy cases.
 *Done when* each code grader passes a known good card and fails a known bad one,
 and an offline run with a fake curator saves complete evidence for one new card
-and one edit.
+one edit and one replace.
 
 **4. Pilot, then the first paid run.** First the two-trial reliability run that
 `.claude/rules/curator.md` asks for after plumbing changes (about 50 cents).
@@ -229,17 +236,22 @@ compares about 10 old and new cards without knowing which is which.
 
 ### Running edits
 
-`adjustCard` can be called from `generate.ts`, with care:
+`adjustCard` (a typed refine) and `replaceTrack` (one song, at a position
+counted from 0) can be called from `generate.ts`, with care:
 
-- It returns only what changed. The route resolves and merges the new tracks
-  (`server/index.ts`, after `agent.adjustCard`). Share that code; a copy would
-  drift.
+- Both return only what changed. The route resolves and merges the new tracks
+  (`server/index.ts`, after the agent call). Share that code; a copy would
+  drift. For a replace it includes `resolvedGap`, the last check for a repeat
+  or a song Spotify can't find.
 - Saved cards carry no `prompt` or `mode`; both sit on the run entry. Add them,
   or jam cards are edited with mixtape rules.
-- The replace instruction is written in `client/src/hooks/useRefine.ts`. Move it
-  somewhere both can import.
-- A saved card starts a fresh thread, while visitors usually continue one. Test
-  both.
+- A refine of a saved card starts a fresh thread, while visitors usually
+  continue one. Test both. A replace never uses the card's thread.
+- Replace cases need the old song, the position and the request. Include the
+  first and last rows, a jam card, and a one-artist request.
+- Things to look for in replaces, from six real ones on 2026-12-15: a new song by
+  the same artist as the old one, and a note that mentions the next song, which
+  goes stale when the card is reordered.
 - A continued thread doesn't repeat the first searches. Keep the original
   card's evidence with the edit.
 
@@ -294,8 +306,10 @@ Separate from this rebuild; each needs its own decision.
    6 rejections. Fix in `server/curator.ts`, with a unit test.
 2. **Word limits are only requested in the prompt and tool descriptions.**
    Nothing enforces them.
-3. **Edits skip the note-facts check.** This was deliberate, until false alarms
-   were understood.
+3. **Typed refines skip the note-facts check.** This was deliberate, until false
+   alarms were understood. Replace has had the check since PR #65.
+4. **A note can mention another song on the card**, as one real replace did. It
+   turns wrong if the card is reordered or that song is replaced.
 
 ## Open questions for the owner
 

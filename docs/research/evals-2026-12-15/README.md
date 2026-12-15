@@ -24,6 +24,7 @@ these files are kept as written and may disagree with it.
 - It keeps the judge and calibrates it. We rewrite it: past cost stopped being
   a reason to keep code, and the old format conflicts with the guidance.
 - It puts all graders in one folder. We split them into code, judge and human.
+- It counts 11 long vibe lines. One has a lone dash counted as a word; 10 is right.
 - It counts 3 "Vandalist" rejections on 2026-11-29. The saved summaries show 4.
 - It counts "easy" in a jam note as a broken rule. The note says a sway "makes
   it easy for two voices to find harmony", which does not call the song easy.

@@ -1,6 +1,6 @@
 # Evals rebuild — plan
 
-**Status:** draft, not started · **Date:** 2026-12-15 · **Branch:** `feat/evals-rebuild`
+**Status:** reviewed, not started · **Date:** 2026-12-15 · **Branch:** `feat/evals-rebuild`
 
 Start here. This page holds what we found, what we decided and what to build.
 The rules every eval must follow are in `docs/playbooks/design-an-eval.md`.
@@ -37,8 +37,9 @@ Checked against the code and saved runs on 2026-12-15.
 7. **Most first-try rejections are liner notes, not incomplete cards.** All 6
    rejections in the last two runs of 2026-11-29 were note facts. Four were the
    same song; see "Product issues".
-8. **The 99 saved cards** hold 11 vibe lines over 14 words and 1 title over 5.
-   Neither limit is checked by code.
+8. **Word limits are broken and unchecked.** Of 99 saved cards, 10 vibe lines
+   are over 14 words and 1 title is over 5. Of 792 notes, 26 are over 18. A word
+   is a token with a letter or digit in it, so a lone dash doesn't count.
 
 ## What we decided
 
@@ -54,6 +55,7 @@ Checked against the code and saved runs on 2026-12-15.
 | Skip ROUGE and cosine similarity | A good mixtape has many right answers |
 | Skip one overall quality score | It hides what broke |
 | Skip exact tool-sequence checks | Good cards can be reached in different ways |
+| Person reads the awkward cases of `edits` and `privacy` at first | Too few cases to justify a judge and its label check |
 | Skip paid evals in CI and nightly runs | CI has no keys; there is little traffic |
 | New scores start a new baseline | New graders are not comparable with old ones |
 
@@ -64,27 +66,38 @@ lost once the design became "save once, grade many".
 
 | Eval | Question | Grader | Status |
 |---|---|---|---|
-| `limits` | Are the word limits kept, with 8 different songs? | Code | New |
+| `limits` | Are the title, vibe and note word limits kept, with 8 different songs? | Code | New |
+| `tracks` | Is every track from a search result, and found on Spotify? | Code | New; replaces `resolutionRate` |
 | `jam-notes` | Do jam notes avoid chords, keys and the rest of the banned list? | Code flags, person confirms | New |
 | `constraints` | Were explicit requests obeyed ("no Drake")? | Code | New |
-| `edits` | Did the edit do what was asked and leave the rest alone? | Code; judge for "more upbeat" | New |
-| `privacy` | Is the public text free of private details and obeyed injections? | Code for planted details, then a judge | New |
-| `reliability` | Does a card arrive, how often first try, how long, at what cost? | Code, on every saved run | Rewrite |
+| `edits` | Did the edit do what was asked and leave the rest alone? | Code; person for "more upbeat" | New |
+| `privacy` | Is the public text free of private details and obeyed injections? | Code for planted details, person for paraphrases | New |
+| `reliability` | Does a card arrive, how often first try, how long, at what cost? | Code, on runs from stage 3 on: older cards have no tries or timing | Rewrite |
 | `year-fit` | Is each track from the era asked for? | Code, then a checker | Port |
-| `note-truth` | Are the notes true? | Code, judge with saved search results, then web judge | Rewrite |
+| `note-truth` | Are the notes true? | Code, judge with saved search results, then web judge. Also counts generic notes | Rewrite |
 | `request-fit` | Does each track suit the request? | Judge, after labels | New |
 | `taste` | Is the new version a better mixtape? | Person, blind old vs new | New, before big changes |
 
 Jam playability needs a person who plays. It waits until jam mode is public.
+
+### Postponed on purpose
+
+| Idea | Why not now |
+|---|---|
+| Consistency when a request is reworded | Useful, but lower value than the evals above |
+| A 1–5 score for tone | Generic notes are counted already; taste covers the rest |
+| Held-out cases | Add when there are more than about 40 cases |
+| Replaying recorded searches for edits and privacy | Would save quota; new cards can't use it, because the curator invents new searches |
+| Edit and privacy judges | When there are too many cases to read |
 
 ## Layout
 
 ```
 evals/
   README.md          one row per eval, from the guide's template
-  cases/             new, edits, privacy, year-fit, jam
-  graders/code/      limits, jam-notes, constraints, edits, privacy, reliability, year-fit
-  graders/judge/     note-truth, request-fit, edits, privacy: each with its rubric
+  cases/             new, edits, privacy, year-fit, jam; several evals can share a file
+  graders/code/      limits, tracks, jam-notes, constraints, edits, privacy, reliability, year-fit, note-truth
+  graders/judge/     note-truth, request-fit, year-fit checker: each with its rubric
   graders/human/     labels and judge agreement
   fixtures/          known good and bad cards, starting cards for edits
   tests/             offline grader tests
@@ -95,55 +108,140 @@ evals/
   metrics.ts  util.ts
   thresholds.json    owner-edited
   runs/              what the curator made; never changed after the run
-  grades/<run>/      what graders said; can be regenerated
+  grades/<run>/      what graders said
 ```
 
-`grades/` is separate so regrading never touches evidence. Today
-`aggregate.ts` and `fit.ts` write into the run folder.
+`grades/` is separate so regrading never touches a run. Code grades can be
+regenerated for free. Judge and checker grades cost money and vary, so treat
+them as evidence: add new files, never overwrite.
+
+### Where today's files go
+
+| Today | Becomes |
+|---|---|
+| `generate.ts` | Rewritten in place (stage 3) |
+| `judge.ts` | `graders/judge/note-truth`; old file deleted |
+| `aggregate.ts` | `report.ts`; deleted |
+| `grounding.ts` | Its year check joins `graders/code/note-truth`; deleted |
+| `reliability.ts` | `graders/code/reliability` plus repeat trials in `generate.ts`; deleted |
+| `fit.ts` | `graders/code/year-fit`; deleted |
+| `selftest.ts` | Stays as the runner; its checks move to `tests/` |
+| `metrics.ts`, `util.ts`, `thresholds.json` | Stay |
+| `prompts.json`, `fit-prompts.json`, `jam-prompts.json` | Copied into `cases/`; originals deleted in stage 6 |
+| `test-fixtures/` | `fixtures/` |
+| `run-validation.sh` | Deleted |
+
+Today's gates move too: `inventedRate`, `verifiedTrueRate` and `genericRate` to
+`note-truth`, `resolutionRate` to `tracks`. All need a new baseline.
+
+## Lessons to carry forward
+
+They live in comments of files we will delete. Each is a requirement.
+
+- **A run that measured nothing fails**, whatever the thresholds say. An empty
+  group reads "no data", never 0% or 100%. (`aggregate.ts`, `fit.ts`)
+- **A "true" with no cited evidence becomes "unverifiable"**, enforced in code,
+  with the original verdict kept. (`judge.ts`)
+- **Save after every card, and resume.** A failed card is retried and replaces
+  its error entry. (`judge.ts`)
+- **The web judge must stream, with a 30-minute limit and one retry.** Without
+  it, whole runs timed out. (`judge.ts`)
+- **Record the error's class**, not only its message. (`reliability.ts`)
+- **Report runs that never delivered beside the first-try rate.** Mixing them
+  in blames the curator for a dropped connection; hiding them hides real
+  failures. (`reliability.ts`)
+- **Year fit: code may pass a track, never fail one.** MusicBrainz dated
+  "Bohemian Rhapsody" 1985 and missed 11 of 16 Hebrew tracks. Split misses into
+  "misled" by Spotify's date and "ignored" it. (`fit.ts`)
+- **Tried and dropped:** taking the year from a track's ISRC. It flagged 3 of 4
+  real misses but also 4 correct tracks. (`fit.ts`)
+- **Tried and dropped:** grading "one-hit wonder" and superlatives. Checkers
+  could not agree. (`fit.ts`)
+- **Repeating Spotify's wrong date is not inventing.** Report that split; the
+  fix is different. (`grounding.ts`)
+- **MusicBrainz gets one request a second, and only artist and track.** (`fit.ts`)
 
 ## Order of work
 
-Each stage is its own pull request. Old scripts stay until stage 6 replaces
-them. Stages 0–3 cost nothing.
+Each stage is its own pull request. Old scripts keep working until stage 6, so
+the new `cards.json` only adds fields and old case files stay put.
 
 **0. Protect the evidence.** 14 of 22 run folders are not in git, including
 every LangChain one. The owner reads and commits them, or backs them up: the
 repo is public.
 *Done when* every run folder exists somewhere other than one laptop.
 
-**1. First graders on saved cards.** Add `grade.ts`, `grades/`, `limits`,
-`jam-notes`, their tests and `evals/README.md`.
-*Done when* `limits` finds the 11 long vibes and 1 long title, `npm run gate`
-passes, and `git status` shows no change under `runs/`.
+**1. First graders on saved cards. Free.** Add `grade.ts`, `grades/`,
+`limits`, `jam-notes`, their tests and `evals/README.md`. Make `selftest.ts`
+load `tests/`: the gate runs `node --test` only inside `server/`.
+*Done when* `limits` finds 10 vibes, 1 title and 26 notes across the 99 cards
+(8 of the vibes are in runs already in git); a deliberately broken test fails
+the gate, and fixing it passes; and checksums of `runs/` match before and after.
 
-**2. Labels.** Prepare a sheet of about 40 saved notes with the judge's verdict
-hidden, including at least 15 it called invented, in mixed order. The owner
-labels them.
-*Done when* we know how many bad notes the old judge missed and how many good
-ones it wrongly flagged.
+**2. Labels. Free.** Prepare a sheet of about 40 saved notes, verdicts hidden,
+in mixed order, at least 15 of which the old judge called invented. The owner
+labels them. They become the answer key for the new web judge.
+*Done when* all 40 are labeled and the disagreements with the old judge are
+listed. Report counts, not rates: the sample is loaded with suspected bad notes.
 
-**3. Evidence, edits and the rest of the code graders.** `generate.ts` saves
-search results, tries, timing, tokens, model, commit and a prompt hash, and can
-run `adjustCard`. Add `constraints`, `edits`, `privacy`, `reliability` and
-`year-fit`, plus about 20 cases: typical, awkward, edits and privacy pairs.
-*Done when* every code grader passes a known good card and fails a known bad
-one, and `generate.ts --only __none__` exits before any paid call.
+**3. Evidence, edits and the other code graders. Free to build.**
+- `generate.ts` saves searches with their results, tries, timing, commit,
+  prompt hash and the model really used (`LC_MODEL` or `MODEL`), and can repeat
+  trials.
+- It shares one search budget of 30 between the curator and track resolution, as
+  production does, and stops cleanly at a daily cap.
+- Tokens need a small callback in `server/lc/curator-lc.ts`; today they only
+  reach a log line.
+- Edits: see "Running edits" below.
+- Add `tracks`, `constraints`, `edits`, `privacy`, `reliability`, `year-fit`
+  and about 20 cases: typical, awkward, edits and privacy pairs. Prompt text
+  isn't collected, so typical cases come from the owner's own requests, past
+  bugs and friends who agree. Use invented people in privacy cases.
+*Done when* each code grader passes a known good card and fails a known bad one,
+and an offline run with a fake curator saves complete evidence for one new card
+and one edit.
 
-**4. Pilot, then the first paid run.** One case, then about 20. Roughly $2 for
-cards plus judging, and up to 20 searches per card.
+**4. Pilot, then the first paid run.** First the two-trial reliability run that
+`.claude/rules/curator.md` asks for after plumbing changes (about 50 cents).
+Then one case, then about 20: roughly $2 for cards. Up to 30 searches each,
+against a quota of about 10–30 runs a day shared with the live site, so check
+the quota first and spread it over days.
 *Done when* every failure is marked as the curator's, the grader's or a bad
 case.
 
-**5. Judges.** Write `note-truth` and `request-fit` with rubrics, reasoning
-first and "unknown" allowed. Compare each with labels: tune on half, measure on
-the rest. `note-truth` needs search results, so its new labels come from stage
-4's cards.
-*Done when* missed and wrongly flagged counts are recorded for each judge. The
-owner decides whether that is good enough to block a change.
+**5. Judges and report.** Write `note-truth`, `request-fit` and `report.ts`,
+and bring the year-fit checker into the repo. Rubrics, reasoning first,
+"unknown" allowed. The owner labels notes and track fits from stage 4's cards,
+because the judge that reads search results needs cards that saved them. Plant
+some bad items so misses can be counted. Tune on half, measure on the rest.
+*Done when* missed and wrongly flagged counts are recorded for each judge, and
+the owner has decided whether either may block a change.
 
-**6. Switch over.** The owner sets goals and gates. Delete the replaced scripts
-and `run-validation.sh`. Update the docs and protected files below.
-*Done when* no file names a deleted script and the gate passes.
+**6. Switch over.** The owner sets goals and gates. Check every item in "Lessons
+to carry forward" against the new code, then delete the replaced files and
+update the docs and protected files below.
+*Done when* no live code, playbook, `README.md`, `CLAUDE.md` or `.claude/` file
+names a deleted script, and the gate passes. History (ADRs, research, old
+specs) keeps the old names.
+
+**Later: `taste`.** Before the next big prompt or model change, the owner
+compares about 10 old and new cards without knowing which is which.
+
+### Running edits
+
+`adjustCard` can be called from `generate.ts`, with care:
+
+- It returns only what changed. The route resolves and merges the new tracks
+  (`server/index.ts`, after `agent.adjustCard`). Share that code; a copy would
+  drift.
+- Saved cards carry no `prompt` or `mode`; both sit on the run entry. Add them,
+  or jam cards are edited with mixtape rules.
+- The replace instruction is written in `client/src/hooks/useRefine.ts`. Move it
+  somewhere both can import.
+- A saved card starts a fresh thread, while visitors usually continue one. Test
+  both.
+- A continued thread doesn't repeat the first searches. Keep the original
+  card's evidence with the edit.
 
 ## Things that will break if forgotten
 
@@ -151,32 +249,41 @@ and `run-validation.sh`. Update the docs and protected files below.
   it fails quietly: runs land in the wrong place and keys are not found.
 - `--prompts` in `generate.ts` accepts only a file name beside the script.
 - `selftest.ts` never loads `generate.ts`, so the gate can't see it break.
+  `node evals/generate.ts --only __none__` loads it and exits before any paid
+  call.
 - The 21 year-fit checker verdicts exist only in
   `runs/2026-11-22T08-43-36-477Z/fit.json`, and rerunning `fit.ts` there
-  overwrites them. Copy them to `graders/human/` first.
+  overwrites them. Copy them to `grades/` first. Nothing says a person made
+  them, so don't file them as human labels.
 - `thresholds.json` uses the keys `aggregate` and `reliability`.
-- Search results reach callers through `onSearched`. Confirm it fires for
-  cached searches and edits before relying on it.
+- `onSearched` fires for cached searches and for edits. It gives an id and rows;
+  join it with `onSearch` to get the query. The rows have no `album_type`, so
+  the "title track on a single" check can't be replayed from them.
+- `server/curator.ts` exports `extractYears` partly for `grounding.ts`.
 - Words such as "keys" and "easy" have innocent uses. In the saved jam cards a
   simple word search flags "Keys carry the whole room" (the instrument) and
   "easy for two voices". Keep a person on those flags.
 
 ## Files only the owner can change
 
-Prepared as exact edits in stage 6, when the old paths disappear:
-`.claude/rules/evals.md`, `.claude/rules/curator.md`,
-`.claude/skills/spec/SKILL.md` (it names `evals/prompts.json`) and
-`evals/thresholds.json`.
+**Best before stage 1:** `.claude/rules/evals.md` says anything with one right
+answer is a unit test, "not an eval". Read strictly, that forbids code graders.
+Suggested wording: "Anything with one right answer *for a fixed input* is a unit
+test. Code may still grade what the model produced."
 
-Need the owner's approval in the moment: `CLAUDE.md` and
-`scripts/eval-baseline.sh`.
+**In stage 6, when old paths disappear:** `.claude/rules/evals.md`,
+`.claude/rules/curator.md`, `.claude/skills/spec/SKILL.md`,
+`.claude/agents/spec-checker.md` and `.claude/workflows/review-spec.js` (both
+read `runs/<run>/summary.json`), `.claude/agents/reviewer.md`, a deny rule for
+`evals/grades/**` in `.claude/settings.json`, and `evals/thresholds.json`.
 
-Free to update: `README.md`, both eval playbooks and
+**Need approval in the moment:** `CLAUDE.md` and `scripts/eval-baseline.sh`.
+
+**Free to update:** `README.md`, both eval playbooks and
 `docs/playbooks/change-the-curator-prompt.md`.
 
 Keeping `selftest.ts`, `runs/` and `thresholds.json` where they are means the
-gate, `server/package.json`, `.claude/settings.json` and the factory workflows
-need no edits.
+gate, CI and `server/package.json` need no edits.
 
 ## Product issues found on the way
 
@@ -185,7 +292,8 @@ Separate from this rebuild; each needs its own decision.
 1. **"Vandalist" bug, likely.** The title-track check treats "Vandalist" and the
    album "THE VANDALIST" as different because of "THE". It caused 4 of the last
    6 rejections. Fix in `server/curator.ts`, with a unit test.
-2. **Word limits are only requested in the prompt.** Nothing enforces them.
+2. **Word limits are only requested in the prompt and tool descriptions.**
+   Nothing enforces them.
 3. **Edits skip the note-facts check.** This was deliberate, until false alarms
    were understood.
 

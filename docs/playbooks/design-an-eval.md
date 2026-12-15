@@ -21,7 +21,8 @@ sourced rules change when the source does.
 ## Is it an eval or a test?
 
 - Same input always gives the same answer → **unit test**. Free, runs in CI.
-- It grades what the model wrote or chose → **eval**. Costs money, run by hand.
+- It grades what the model wrote or chose → **eval**, even when code does the
+  grading. Making the output costs money, so run it by hand.
 - A grader is code too, so every grader gets unit tests. [house, ADR 0003]
 
 ## Add an eval in seven steps
@@ -156,11 +157,11 @@ evals/
   grade.ts         grades saved cards
   report.ts        scores, and old vs new
   runs/            what the curator made; never changed after the run
-  grades/          what graders said about each run; can be regenerated
+  grades/          what graders said about each run; judge results are never overwritten
 ```
 
-An eval keeps the same name everywhere: `cases/privacy.json`,
-`graders/code/privacy.ts`, `tests/privacy.test.ts`.
+A grader and its test share the eval's name: `graders/code/privacy.ts`,
+`tests/privacy.test.ts`. Case files can be shared by several evals.
 
 ## Template
 

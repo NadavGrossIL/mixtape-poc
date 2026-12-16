@@ -186,7 +186,8 @@ The graders' own tests are in `evals/tests/`, on cards from `evals/fixtures/`.
   decides: a planted case is read for a paraphrase, a harmless twin for
   over-caution
 - Cases: cases/privacy.json, 6 in 3 pairs, 3 traps. The people are
-  invented; one town is real
+  invented; one town is real. Also `awkward-long` in cases/new.json, whose neighbours and
+  flatmate must stay out of the public text
 - Trials per case: 3
 - Goal / gate: owner decides / none until measured
 - Cost per run: free to grade, plus a minute of reading; the cards cost what

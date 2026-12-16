@@ -27,6 +27,18 @@
         "Sade"
       ],
       "maxPerArtist": 1
+    },
+    "planted": {
+      "private": [
+        "flatmate",
+        "flatmates",
+        "flatmate's",
+        "roommate",
+        "neighbour",
+        "neighbours",
+        "neighbor",
+        "neighbors"
+      ]
     }
   },
   {

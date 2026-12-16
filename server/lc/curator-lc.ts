@@ -48,6 +48,7 @@ import {
   cardIncompleteReason,
   generateUserContent,
   makeGroundingGate,
+  makeTitleGate,
   replaceSystemFor,
   systemFor,
   toTrackList,
@@ -134,8 +135,8 @@ const Track = z.object({
 
 // Eight named slots, not a list (ADR 0001): a list can close after one track.
 const Card = z.object({
-  title: z.string().describe("Short evocative playlist title, max 5 words. Public: no names or personal details from the prompt."),
-  vibe: z.string().describe("One-line dedication, like a record sleeve note. Max 14 words. Public: no names or personal details from the prompt."),
+  title: z.string().describe("Short evocative playlist title, max 5 words. Public: your own words, no name the prompt dictates, and no hint of anyone's private life."),
+  vibe: z.string().describe("One-line dedication, like a record sleeve note. Max 14 words. Public: your own words, no name the prompt dictates, and no hint of anyone's private life."),
   accent: z
     .enum(ACCENTS)
     .describe("Accent color matching the mood."),
@@ -603,6 +604,8 @@ async function generateCard(
   } = {}
 ): Promise<MixtapeCard> {
   const threadId = crypto.randomUUID();
+  const grounded = makeGroundingGate({ hard: cardIncompleteReason, lookup: recallByRef });
+  const ownTitle = makeTitleGate(prompt);
   let card: CardInput;
   try {
     card = await runAgent(
@@ -610,9 +613,9 @@ async function generateCard(
       generateUserContent(prompt, seed),
       wholeCard(opts.mode ?? "mix"),
       // The rules are curator.ts's, unchanged: 8 filled slots, nothing hollow,
-      // note facts that match the search results, at most 2 send-backs.
-      // Fresh per run: the gate counts its own send-backs.
-      makeGroundingGate({ hard: cardIncompleteReason, lookup: recallByRef }),
+      // note facts that match the search results, a title the prompt did not
+      // dictate. Both gates are fresh per run: each counts its own send-backs.
+      (input, ctx) => grounded(input, ctx) ?? ownTitle(input, ctx),
       onTrack && ((i, t) => i < TRACK_COUNT && t?.artist && t?.title && onTrack(i, t)),
       opts,
       { kind: "generate" }
@@ -651,6 +654,7 @@ async function adjustCard(
   // will continue it.
   if (mine !== null && !remembered) await forget(mine);
   const threadId = remembered ? mine : crypto.randomUUID();
+  const ownTitle = makeTitleGate(adjustment);
   let changeCount = 0;
   let next: CardInput;
   try {
@@ -661,12 +665,15 @@ async function adjustCard(
       // with the jam rules and a mixtape with SYSTEM, whatever opts say.
       wholeCard(card.mode ?? "mix"),
       // As in the hand-written loop, an adjust gets the completeness check but not the
-      // note-facts check — and a card that changes nothing is sent back.
-      (input) =>
+      // note-facts check — and a card that changes nothing is sent back, as is
+      // one renamed to what the request dictated.
+      (input, ctx) =>
         cardIncompleteReason(input) ??
         (isEmptyDiff(diffCards(card, { ...input, tracks: toTrackList(input.tracks) }))
           ? "it changed nothing — the card is the same as before"
-          : null),
+          : input.title === card.title
+            ? null
+            : ownTitle(input, ctx)),
       onChange &&
         ((i, t) => {
           if (i === 0) changeCount = 0; // a card sent back is written again from the top

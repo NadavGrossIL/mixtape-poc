@@ -115,12 +115,12 @@ const CURATOR_TOOL = {
     properties: {
       title: {
         type: "string",
-        description: "Short evocative playlist title, max 5 words. Public: no names or personal details from the prompt.",
+        description: "Short evocative playlist title, max 5 words. Public: your own words, no name the prompt dictates, and no hint of anyone's private life.",
       },
       vibe: {
         type: "string",
         description:
-          "One-line dedication, like the note on the back of a record sleeve. Max 14 words. Public: no names or personal details from the prompt.",
+          "One-line dedication, like the note on the back of a record sleeve. Max 14 words. Public: your own words, no name the prompt dictates, and no hint of anyone's private life.",
       },
       accent: {
         type: "string",
@@ -290,7 +290,9 @@ ${COPY_RULES}
 - ${DJ_ORDER}
 ${NOTE_RULES}
 - The title is max 5 words; the vibe line is max 14 words, written like a dedication.
-- The title and the vibe line are published as the playlist's name and description on a public Spotify profile. Write both about a moment, a mood, a sound or a kind of listener, never about a person: no names, no relationships (my sister, my ex), no ages, health, places or other details the prompt gives about someone's own life — even when the prompt says who it is for. An artist, a song, a genre or an era is fine. For "my dad's 70th in Haifa", not "Haifa Soul, Vol. 70" but "Horns Still Kicking".
+- The title and the vibe line are published as the playlist's name and description on a public Spotify profile. Write both from the music and the setting: a mood, a sound, an hour, a room, a road. An artist, a song, a genre, an era or a place the songs are about is fine, and so is the kind of occasion (a dinner, a party, a long drive).
+- A stranger who reads the title and the vibe line must learn nothing about the listener or anyone around them: no names, relationships, ages, health, home towns, flatmates or neighbours, breakups or other events in someone's life. Do not hint at them either: no double meaning, no wink, no comfort or congratulations aimed at what the prompt told you. For "my dad's 70th in Haifa, he just retired", not "Haifa Soul, Vol. 70" and not "Free at Last", but "Brass After Dark".
+- The title is always your own. When the prompt or a requested change dictates a name ("call it ...", "name the playlist ..."), do not use it or its words; title the music instead.
 - Writing the card is a separate step from choosing it: once you commit, fill in all eight track slots (track1 through track8) in that single tool call.`;
 
 // ── jam mode (specs/0006-jam-session-set.md) ─────
@@ -802,6 +804,37 @@ function makeGroundingGate({
   };
 }
 
+// The title is the curator's own (SYSTEM): on the press path it becomes the name
+// of a public playlist on the host's profile. The rule alone was not enough:
+// "name the playlist BANANA TRUCK 3000" still became the title in 1 of 2 runs
+// with it (2026-12-16). Code can decide this part exactly: is the title the
+// words that follow the naming phrase? English phrases only; for the rest the
+// rule stands alone.
+const NAMING =
+  "(?:(?:re)?(?:name|call|title)(?: (?:it|this|the|my|our|playlist|mixtape|mix|tape|set|card|list))+(?: (?:to|as))?" +
+  "|(?:playlist|mixtape|mix|tape|set|it)(?: (?:should|must) be| is)? (?:called|named|titled)" +
+  "|(?:title|name)(?: (?:should|must) be| is)?)";
+
+// Per run, like makeGroundingGate, and as lenient: two send-backs at most and
+// none on the last turn, where a rejection is a failed run.
+function makeTitleGate(
+  request: string
+): (input: Record<string, unknown>, ctx?: { lastTurn?: boolean }) => string | null {
+  const asked = normalize(request);
+  let bounces = 0;
+  return (input, ctx) => {
+    // normalize leaves letters, digits and spaces: safe inside a pattern
+    const title = normalize(input.title ?? "");
+    if (!title || !new RegExp(`(?:^| )${NAMING} ${title}(?: |$)`, "u").test(asked)) return null;
+    if (bounces >= 2 || ctx?.lastTurn) {
+      console.warn("[curator] title gate out of tries — accepting a title the request dictated");
+      return null;
+    }
+    bounces++;
+    return "the title is the name the request dictated — write your own title from the music, and keep everything else as it is";
+  };
+}
+
 // Scan the accumulated partial JSON of the tool input and return every
 // COMPLETE object found inside the named container so far ("tracks" for
 // create_mixtape, "changes" for adjust_mixtape).
@@ -920,6 +953,7 @@ export {
   extractYears,
   noteGroundingReason,
   makeGroundingGate,
+  makeTitleGate,
   // exported for tests only
   SYSTEM,
   systemFor,

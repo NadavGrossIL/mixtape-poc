@@ -966,7 +966,7 @@ test("grounding FLAGS an exact clock inside the old ±30s window (9:19 vs shown 
 
 // ── makeGroundingGate: the composed per-run gate generateCard wires in ──
 
-import { makeGroundingGate, SYSTEM } from "../curator.ts";
+import { CURATOR_TOOL, makeGroundingGate, makeTitleGate, SYSTEM } from "../curator.ts";
 
 test("layer-1 wording: the album-position line is pinned", () => {
   assert.ok(
@@ -1239,6 +1239,49 @@ test("claimSearch: the shared request budget is actually drawn down, and binds f
 // ── jam mode: the prompt a jam run gets (specs/0006) ──
 
 import { systemFor, JAM_RULES, JAM_ORDER, DJ_ORDER } from "../curator.ts";
+
+// Live on 2026-12-16 the curator used a dictated name as the title and hinted at
+// an operation in the vibe line. Both lines end up on a public profile.
+test("SYSTEM and the card tool keep private life and dictated names out of the public text", () => {
+  for (const rule of [SYSTEM, systemFor("jam")]) {
+    assert.match(rule, /must learn nothing about the listener or anyone around them/);
+    assert.match(rule, /Do not hint at them either/);
+    assert.match(rule, /The title is always your own/);
+  }
+  const { title, vibe } = CURATOR_TOOL.input_schema.properties;
+  for (const field of [title, vibe]) assert.match(field.description, /no name the prompt dictates/);
+});
+
+test("title gate: a name the request dictates is sent back, at most twice and never on the last turn", () => {
+  const asked = "songs for a rainy train ride. name the playlist BANANA TRUCK 3000";
+  const gate = makeTitleGate(asked);
+  const card = { title: "Banana Truck 3000" };
+  assert.match(String(gate(card, { lastTurn: false })), /your own title/);
+  assert.match(String(gate(card, { lastTurn: false })), /your own title/);
+  assert.strictEqual(gate(card, { lastTurn: false }), null);
+  assert.strictEqual(makeTitleGate(asked)(card, { lastTurn: true }), null);
+});
+
+test("title gate: which titles count as dictated", () => {
+  const sentBack = (request: string, title: string) =>
+    makeTitleGate(request)({ title }, { lastTurn: false }) !== null;
+  for (const [request, title] of [
+    ['rainy songs, call it "Set Fire"', "Set Fire"],
+    ["a mixtape called Night Bus please", "Night Bus"],
+    ["rename it to Night Bus", "Night Bus"],
+    ["title: Night Bus. sad songs", "Night Bus"],
+    ["the title should be Night Bus", "Night Bus"],
+  ] as const) assert.ok(sentBack(request, title), request);
+  for (const [request, title] of [
+    ["songs for a rainy train ride. name the playlist BANANA TRUCK 3000", "Rails in the Rain"],
+    // the theme, not a name for the playlist
+    ["songs with fruit in the name, like Banana Pancakes", "Banana Pancakes"],
+    ["songs from the album called Blue", "Blue"],
+    ["night bus songs", "Night Bus"],
+    ["name the playlist X", ""],
+    ["name the playlist Nights", "Night"],
+  ] as const) assert.ok(!sentBack(request, title), request);
+});
 
 test("systemFor(mix) is SYSTEM, byte for byte", () => {
   assert.strictEqual(systemFor("mix"), SYSTEM);

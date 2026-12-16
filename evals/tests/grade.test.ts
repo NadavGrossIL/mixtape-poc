@@ -4,10 +4,11 @@
 import test from "node:test";
 import type { TestContext } from "node:test";
 import assert from "node:assert";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { GRADES_DIR, gradeRuns } from "../grade.ts";
+import { GRADES_DIR, chooseRuns, gradeRuns } from "../grade.ts";
 import { readJson, writeJson } from "../util.ts";
 
 const fixture = (name: string) => readJson(path.join(import.meta.dirname, "..", "fixtures", `${name}.json`));
@@ -183,4 +184,42 @@ test("a card with a song that has no name is unknown, and the rest is still grad
   const grade = readJson(path.join(out, "r1", "limits.json"));
   assert.deepStrictEqual(grade.results.map((r: any) => [r.id, r.status]), [["broken", "unknown"], [good.id, "pass"]]);
   assert.deepStrictEqual(grade.findings, { malformed: 1 });
+});
+
+// The repo is public and grades quote the cards: a private run must not be
+// graded into evals/grades/ just because its folder is there.
+function setupRepo(t: TestContext) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "grade-repo-"));
+  t.after(() => fs.rmSync(root, { recursive: true }));
+  const runs = path.join(root, "evals", "runs");
+  for (const name of ["private", "public"]) {
+    fs.mkdirSync(path.join(runs, name), { recursive: true });
+    writeJson(path.join(runs, name, "cards.json"), [good]);
+  }
+  // in git, but with no cards to grade: not a private run
+  fs.mkdirSync(path.join(runs, "summary-only"));
+  // the notes of a private run may be in git when its cards are not
+  writeJson(path.join(runs, "private", "run.json"), {});
+  const git = (...args: string[]) => execFileSync("git", args, { cwd: root, stdio: "pipe" });
+  return { root, git, run: (name: string) => path.join(runs, name) };
+}
+
+test("with nothing named, only runs whose cards are in git are graded", (t) => {
+  const { root, git, run } = setupRepo(t);
+  git("init");
+  git("add", "evals/runs/public/cards.json", "evals/runs/private/run.json");
+  const { dirs, leftOut } = chooseRuns([], undefined, root);
+  assert.deepStrictEqual(dirs, [run("public")]);
+  assert.strictEqual(leftOut, 1);
+});
+
+test("with --out, or with runs named, git is not asked", (t) => {
+  const { root, run } = setupRepo(t); // not a git repo, so asking would throw
+  assert.deepStrictEqual(chooseRuns([], "/elsewhere", root), { dirs: [run("private"), run("public"), run("summary-only")], leftOut: 0 });
+  assert.deepStrictEqual(chooseRuns([run("private")], undefined, root), { dirs: [run("private")], leftOut: 0 });
+});
+
+test("when git can't say what is public, nothing is graded", (t) => {
+  const { root } = setupRepo(t);
+  assert.throws(() => chooseRuns([], undefined, root), /git/);
 });

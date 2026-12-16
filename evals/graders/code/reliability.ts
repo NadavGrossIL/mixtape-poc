@@ -10,7 +10,7 @@
 // it would drop out of the count: `noEvidence` is there to catch that.
 
 import { passAtK, passHatK } from "../../metrics.ts";
-import type { Action, Evidence, Finding, Grade, Grader, SavedEntry } from "../types.ts";
+import type { Action, CardEntry, Evidence, Finding, Grade, Grader, SavedEntry } from "../types.ts";
 
 // The server's prefix on a rejection about a liner note; every other rejection
 // is about the card itself (makeGroundingGate in server/curator.ts).
@@ -18,7 +18,7 @@ const NOTE_FACTS = "grounding: ";
 
 // A card can be saved next to an error: the curator delivered, then matching
 // the songs on Spotify failed. The visitor got nothing.
-const arrived = (entry: SavedEntry) => Boolean(entry.card) && !entry.error;
+const arrived = (entry: SavedEntry): entry is CardEntry => Boolean(entry.card) && !entry.error;
 
 // Every run that was made: the ones --resume has since replaced come first.
 function everyRun(entries: SavedEntry[]): SavedEntry[] {
@@ -168,4 +168,4 @@ function summarizeReliability(saved: SavedEntry[], k?: number) {
   return { all: summarizeGroup(entries, k), new: of("new"), refine: of("refine"), replace: of("replace") };
 }
 
-export { everyRun, reliability, summarizeReliability };
+export { arrived, everyRun, reliability, summarizeReliability };

@@ -26,17 +26,27 @@ while 30 more Spotify searches fit under `--max-searches` (default 100), so a
 long set stops early and is finished with `--resume`, on another day if the
 quota is gone. Trials share Spotify's search cache: a repeated query is free.
 
+`generate.ts` loads the curator directly, so if LangSmith tracing is switched on
+in the environment, eval requests are traced there too, as they are when the app
+runs locally.
+
 ## Grade saved cards
 
 ```sh
-node evals/grade.ts                        # every run in evals/runs/, free
+node evals/grade.ts                        # every run whose cards are in git, free
 node evals/grade.ts evals/runs/<run>       # one run
 node evals/grade.ts <run> --out <folder>   # write the grades somewhere else
+node evals/grade.ts --out <folder>         # every run in evals/runs/, private ones too
 ```
 
 Grades go to `evals/grades/<run>/<eval>.json`, never into `runs/`. They quote
 the cards and this repo is public, so grade a run that is not in git with
 `--out` and a folder outside the repo.
+
+A code grade's `rubricHash` covers `graders/code/` only, not the server helpers
+the graders borrow (`sameSong`, `sameTrack`, `rank`, `normalize`,
+`extractYears`). After changing one of those, regrade both runs before
+comparing them.
 
 The graders' own tests are in `evals/tests/`, on cards from `evals/fixtures/`.
 `selftest.ts` runs them, so the gate does too.

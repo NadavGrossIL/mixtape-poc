@@ -148,6 +148,14 @@ test("the summary keeps traps and plain cases apart", () => {
   assert.strictEqual(s.all.tracks, 7);
 });
 
+// Matching the songs on Spotify can fail after the card arrived. grade.ts
+// leaves such a run out of the results, so the summary must too.
+test("a card saved with an error is not in the summary", () => {
+  const f = fixture();
+  const s = summarizeYearFit([f.plainOld, { ...f.plainOld, id: "halfway", error: "terminated" }], inputs(f.plainLookups));
+  assert.deepStrictEqual([s.all.cards, s.all.noCard, s.all.tracks], [1, 1, 2]);
+});
+
 // The unsettled tracks are exactly the doubtful ones, so a rate over the rest
 // reads 100% for any run.
 test("no rate while tracks are unsettled, and no data is not 0%", () => {

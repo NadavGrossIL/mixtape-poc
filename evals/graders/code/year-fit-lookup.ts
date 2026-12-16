@@ -17,6 +17,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { RUNS_DIR, readJson, sleep, writeJson } from "../../util.ts";
+import { arrived } from "./reliability.ts";
 import { bareTitle, earliestYear, eraOf, trackKey } from "./year-fit.ts";
 import type { Checks, Lookups } from "./year-fit.ts";
 import type { SavedEntry, SavedTrack } from "../types.ts";
@@ -80,7 +81,7 @@ const readOr = <T>(file: string, empty: T): T => (fs.existsSync(file) ? readJson
 function tracksOf(runDir: string): { key: string; oldKey: string; track: SavedTrack }[] {
   const entries: SavedEntry[] = readJson(path.join(runDir, "cards.json"));
   const tracks = entries
-    .filter((e) => e.card && eraOf(e))
+    .filter((e) => arrived(e) && eraOf(e))
     .flatMap((e) => e.card!.tracks.map((track, i) => ({ key: trackKey(e, i + 1), oldKey: `${e.id}#${i + 1}`, track })));
   if (!tracks.length) throw new Error(`no card in ${runDir} has an era`);
   return tracks;

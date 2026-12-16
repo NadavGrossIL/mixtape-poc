@@ -813,14 +813,15 @@ function makeGroundingGate({
 const NAMING =
   "(?:(?:re)?(?:name|call|title)(?: (?:it|this|the|my|our|playlist|mixtape|mix|tape|set|card|list))+(?: (?:to|as))?" +
   "|(?:playlist|mixtape|mix|tape|set|it)(?: (?:should|must) be| is)? (?:called|named|titled)" +
-  "|(?:title|name)(?: (?:should|must) be| is)?)";
+  "|(?:title|name)(?: (?:should|must) be| is))";
 
 // Per run, like makeGroundingGate, and as lenient: two send-backs at most and
 // none on the last turn, where a rejection is a failed run.
 function makeTitleGate(
   request: string
 ): (input: Record<string, unknown>, ctx?: { lastTurn?: boolean }) => string | null {
-  const asked = normalize(request);
+  // "title: X" says "is"; without it "the name Jolene" is a theme
+  const asked = normalize(request.replace(/:/g, " is "));
   let bounces = 0;
   return (input, ctx) => {
     // normalize leaves letters, digits and spaces: safe inside a pattern

@@ -1278,6 +1278,8 @@ test("title gate: which titles count as dictated", () => {
     ["songs with fruit in the name, like Banana Pancakes", "Banana Pancakes"],
     ["songs from the album called Blue", "Blue"],
     ["night bus songs", "Night Bus"],
+    ["songs with the name Jolene in the title", "Jolene"],
+    ["songs that have the title Hello", "Hello"],
     ["name the playlist X", ""],
     ["name the playlist Nights", "Night"],
   ] as const) assert.ok(!sentBack(request, title), request);

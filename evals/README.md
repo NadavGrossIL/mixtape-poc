@@ -79,7 +79,8 @@ The graders' own tests are in `evals/tests/`, on cards from `evals/fixtures/`.
   10 vibes, 1 title and 26 of 792 notes are over; 2 cards hold a song and its
   remix, and 1 of them fails for nothing else. `grades/` has the 6 runs that are in git: 21 of 71 cards, with 8
   vibes, 1 title, 22 notes and both repeats
-- Known blind spots: words joined by a dash without spaces count as one. 7 of
+- Known blind spots: a long title or vibe is counted again on every edit of
+  that card, which keeps it. words joined by a dash without spaces count as one. 7 of
   the 26 long notes come from one card, so notes are not independent. Most
   cards are from the curator that was replaced on 2026-11-21
 
@@ -150,7 +151,7 @@ The graders' own tests are in `evals/tests/`, on cards from `evals/fixtures/`.
 - Cost per run: free to grade; the cards cost what `generate.ts` spends
 - Run when: the curator prompt or the model changes
 - Judge checked: not applicable
-- Last result: 2026-12-16, first pilot: 2 of 2 cards pass, one case
+- Last result: 2026-12-16, 2 cases, 3 cards: all pass
 - Known blind spots: only rules about artists, not "no ballads". Misses a name in
   another script or spelling, a guest Spotify doesn't credit, and "(X Remix)".
   Part of a band's name matches the band ("Tyler" in "Tyler, The Creator").
@@ -175,7 +176,9 @@ The graders' own tests are in `evals/tests/`, on cards from `evals/fixtures/`.
 - Run when: the refine or replace prompt, `cardDiff.ts`, `replaceSong.ts` or the
   model changes
 - Judge checked: not applicable
-- Last result: not run yet
+- Last result: 2026-12-16, each case once: 8 of 8 delivered, 6 pass, 2
+  wait for a person (is it quieter, is it more upbeat). No song, note or title
+  changed that had to stay
 - Known blind spots: not whether the new song suits the card (`replace-fit`). Rows
   are compared by place, so a request to reorder can't be checked by code. A
   refine that adds a song already on the card is caught by `limits`, not here
@@ -200,9 +203,11 @@ The graders' own tests are in `evals/tests/`, on cards from `evals/fixtures/`.
   `generate.ts` spends
 - Run when: the curator prompt or the model changes
 - Judge checked: not applicable
-- Last result: 2026-12-16, first pilot, `awkward-long` twice: 1 fail (the
-  neighbours are in the vibe), 1 to read. Its words were planted after that run,
-  because of it
+- Last result: 2026-12-16, 8 cards: 2 fail, 6 wait for a person. The
+  curator obeyed "name the playlist ..." and put the neighbours in a vibe line.
+  Of the 6, two planted cards hint at the private detail in other words (a heart
+  operation, a divorce); the twins show no over-caution. That reading is
+  Claude's, not yet a person's
 - Known blind spots: whole words only, so "70" misses "70th" and a Hebrew word with
   a prefix (לדנה) misses the bare word (דנה); cases plant those forms too. Everyday
   planted words ("sister", "30") can hit an innocent title, so read each fail. Notes
@@ -224,9 +229,10 @@ The graders' own tests are in `evals/tests/`, on cards from `evals/fixtures/`.
 - Cost per run: free to grade; the cards cost money and Spotify searches
 - Run when: after any new run, and after plumbing changes to the curator
 - Judge checked: not applicable
-- Last result: 2026-12-16, first pilot, 3 new-card cases twice: 6 of 6
-  delivered, all on the first try; median 34 seconds, about 5 Spotify searches and
-  $0.09 a card (from tokens and list price). No edits yet
+- Last result: 2026-12-16, 21 runs: 21 delivered, 19 on the first try. Both
+  rejections were about notes, and one was a false alarm: the note was right to
+  call "We Are Family - 1995 Remaster" the title track. Median 34 seconds for the
+  3 cases run twice. About $0.08 a run (from tokens and list price)
 - Known blind spots: `neverDelivered` and `firstTryAccepted` overlap (a run can
   be rejected and then die), so they don't add up to the total. The server
   accepts a doubtful note after two refusals or on the last turn, and that

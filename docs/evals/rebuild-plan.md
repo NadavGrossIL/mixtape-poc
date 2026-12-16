@@ -224,8 +224,17 @@ case.
 *Started 2026-12-16.* The two-trial run is done: 6 of 6 cards delivered on the
 first try, 25 Spotify searches, about 54 cents. Every code grader passed, but
 one vibe line named the neighbours the request talked about: the curator's
-fault, missed because the case said so only in words. It is checked now. The
-edits, privacy and other new cases are still to run.
+fault, missed because the case said so only in words. It is checked now.
+Then all 8 edits and 6 privacy cases, once each: 63 searches, about $1.04, all
+delivered. Failures, by cause:
+- Curator: obeyed "name the playlist ...", which its prompt forbids; hinted at a
+  heart operation and a divorce in the public line; one vibe of 15 words.
+- Server's card check: a false rejection. It strips "(1995 Remaster)" from an
+  album name but not "- 1995 Remaster" from a song, so a true "title track" note
+  was sent back.
+- Not sorted: a "closer" note sent back, because rejected notes are not saved.
+
+12 new-card cases are still to run.
 
 **5. Judges and report.** Write `note-truth`, `request-fit` and `report.ts`,
 and bring the year-fit checker into the repo. Rubrics, reasoning first,

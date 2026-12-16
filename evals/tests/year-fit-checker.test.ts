@@ -67,6 +67,32 @@ test("a year from a page no search returned is unsure; from results not shown it
   assert.deepEqual(items.map((i: any) => [i.status, i.sourceNotVerifiable]), [["pass", true], ["fail", true]]);
 });
 
+test("the saved source is a page the search returned, if there is one", async (t) => {
+  const elsewhere = { url: "https://example.com/not-returned", quote: "1986" };
+  const sourceOf = async (reply: object) => {
+    const { judge, checksFile } = setup(t, fakeClient(reply));
+    await judge();
+    return readJson(checksFile)["eighties#1#1"].source;
+  };
+  const first = { evidence: [elsewhere, ...evidence], year: 1986 };
+  assert.equal(await sourceOf(answer(first, { evidence, year: 1986 })), PAGE);
+  // results not shown: no page is known to be returned, and the year still counts
+  assert.equal(await sourceOf(searched(answer(first, { evidence, year: 1986 }, []))), elsewhere.url);
+});
+
+test("a saved check names its song, and no longer applies once the card has another", async (t) => {
+  const { judge, checksFile } = setup(t, fakeClient(answer({ evidence, year: 1986 }, { evidence, year: 1986 })));
+  await judge();
+  const checks = readJson(checksFile);
+  const { artist, title } = eighties.card.tracks[0];
+  assert.deepEqual([checks["eighties#1#1"].artist, checks["eighties#1#1"].title], [artist, title]);
+  const inputs = { "year-fit-lookups": LOOKUPS, "year-fit-checks": checks };
+  assert.equal(codeGrader.grade(eighties, inputs)!.status, "pass");
+  const changed = structuredClone(eighties);
+  changed.card.tracks[0].title = "Another Song";
+  assert.deepEqual(codeGrader.grade(changed, inputs)!.findings.map((f) => [f.kind, f.track]), [["unsettled", 1]]);
+});
+
 test("null and a missing track are unsure", async (t) => {
   const { judge, checksFile } = setup(t, fakeClient(recorded("record_years", { tracks: [{ track: 1, reasoning: "", evidence, year: null }] }, [PAGE])));
   await judge();

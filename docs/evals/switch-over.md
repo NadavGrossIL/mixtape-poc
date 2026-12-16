@@ -35,7 +35,7 @@ Tick a line after reading the code and its test, not from this table.
 | Lesson | Kept in |
 |---|---|
 | A run that measured nothing fails; empty reads "no data" | `grade.ts`, `report.ts` |
-| A "true" without evidence is not a pass; the original verdict is kept | `graders/judge/note-truth.ts`, `graders/code/year-fit.ts` |
+| A "true" without evidence is not a pass, nor a "wrong" a failure; the original verdict is kept | `graders/judge/note-truth.ts`, `graders/code/year-fit.ts` |
 | Save after every card, and resume | `generate-lib.ts`, `graders/judge/run.ts` |
 | The web judge streams, 30-minute limit, one retry | `graders/judge/ask.ts` |
 | Record the error's class | `generate-lib.ts`, `graders/judge/run.ts` |

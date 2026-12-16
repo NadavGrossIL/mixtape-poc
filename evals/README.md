@@ -296,12 +296,13 @@ left, `--resume` at the same limit stops there again: raise the limit.
   look made up.
 - Pass / fail / unknown: every fact is supported by a saved Spotify row or a
   cited web page / at least one fact is wrong, either "invented" or "repeated
-  Spotify date" / a fact nobody could settle, a "true" without a source, or no
-  answer. A note that states no fact is counted apart
+  Spotify date" / a fact nobody could settle, a "true" or "wrong" without a
+  source, or no answer. A note that states no fact is counted apart
 - Grader: judge, up to three calls a card. Without the web: is the note
   generic, and which facts do the saved rows support. With web search: the
-  facts still open, and every release date. A "true" counts only if it cites a page the
-  search returned; otherwise it is unknown, and the judge's verdict is kept. `note-truth-code` checks years against Spotify's date, free
+  facts still open, and every release date. A "true" or a "wrong" counts only if
+  it cites a page the search returned; otherwise the fact is unknown, and the
+  judge's verdict is kept. `note-truth-code` checks years against Spotify's date, free
 - Cases: none of its own; it grades every saved card, and for an edit only the
   rows that changed
 - Trials per case: whatever the run had
@@ -311,8 +312,9 @@ left, `--resume` at the same limit stops there again: raise the limit.
   graders
 - Judge checked: not yet. See "Check the judge" below
 - Last result: not run yet
-- Known blind spots: facts the web doesn't cover stay unknown. A "wrong"
-  without a cited page still fails the note. Cards saved before 2026-12-15
+- Known blind spots: facts the web doesn't cover stay unknown. A real
+  invention called "wrong" without a usable source doesn't fail the note:
+  `report.ts` counts those facts, so check them by hand. Cards saved before 2026-12-15
   have no search rows, so all their facts go to the web. If the API doesn't show
   what a search returned, the verdict is kept and reported as "source not
   verifiable". The quote itself is never checked against the page

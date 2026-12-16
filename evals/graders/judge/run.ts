@@ -56,7 +56,7 @@ type JudgeFile = {
   unit: "notes" | "tracks";
   judge: { model: string; rubricHash: string };
   servedBy: string[]; // the model the API says answered
-  curatorModel: string;
+  curatorModel: string; // or "unknown (…)"
   startedAt: string;
   updatedAt: string;
   sheet?: string; // only this labeling sheet's notes were asked about
@@ -104,10 +104,15 @@ function refuseRunsFolder(out: string, runDir: string) {
   }
 }
 
-// Runs made before run.json existed used whatever MODEL was then.
-function curatorModelOf(runDir: string): string {
+// Runs made before run.json existed used whatever MODEL was then, which nobody
+// wrote down. So say it's unknown, but still refuse today's MODEL as the judge:
+// it is the likeliest one.
+function curatorModelOf(runDir: string): { recorded: string; notAllowedToJudge: string } {
   const info = path.join(runDir, "run.json");
-  return (fs.existsSync(info) && readJson(info).model) || MODEL;
+  const hasInfo = fs.existsSync(info);
+  const model: string | undefined = hasInfo ? readJson(info).model : undefined;
+  if (model) return { recorded: model, notAllowedToJudge: model };
+  return { recorded: `unknown (${hasInfo ? "run.json names no model" : "the run has no run.json"})`, notAllowedToJudge: MODEL };
 }
 
 const bareModel = (model: string) => model.replace(/^anthropic[:/.]/, "");
@@ -149,9 +154,10 @@ async function runJudge(options: Options): Promise<{ ok: boolean; file: string |
   const grades = path.join(out, run);
   refuseRunsFolder(out, runDir);
 
-  const curatorModel = curatorModelOf(runDir);
-  if (bareModel(curatorModel) === bareModel(judgeModel)) {
-    throw new Error(`The judge and the curator are both ${judgeModel}. A model can't judge its own cards.`);
+  const curator = curatorModelOf(runDir);
+  if (bareModel(curator.notAllowedToJudge) === bareModel(judgeModel)) {
+    const why = curator.recorded === curator.notAllowedToJudge ? `The judge and the curator are both ${judgeModel}` : `The curator of this run is ${curator.recorded}, and may be ${judgeModel} too`;
+    throw new Error(`${why}. A model can't judge its own cards.`);
   }
 
   // --- what there is to do
@@ -208,7 +214,7 @@ async function runJudge(options: Options): Promise<{ ok: boolean; file: string |
     unit: judge.unit,
     judge: rubric,
     servedBy: resumed?.servedBy ?? [],
-    curatorModel,
+    curatorModel: curator.recorded,
     startedAt: resumed?.startedAt ?? started,
     updatedAt: started,
     ...(sheet ? { sheet: sheet.name } : {}),
@@ -230,7 +236,7 @@ async function runJudge(options: Options): Promise<{ ok: boolean; file: string |
       `${done.size ? `, ${done.size} already judged` : ""}, ${data.noCard.length} never delivered, ${notApplicable.length + notAsked.length} not asked about`
   );
   if (sheet) log(`only the notes on labeling sheet ${sheet.name}: this is no score of the run`);
-  log(`judge ${judgeModel}, rubric ${rubric.rubricHash}; the cards are by ${curatorModel}`);
+  log(`judge ${judgeModel}, rubric ${rubric.rubricHash}; curator model: ${curator.recorded}`);
   log(`estimate: about ${usd(estimate)}${todo.length ? `, ${usd(estimate / todo.length)} a card, $${(estimate / items).toFixed(3)} a ${judge.unit.slice(0, -1)}` : ""}. ` +
     (maxCost === Infinity ? "No cost limit set." : `Limit ${usd(maxCost)}, ${usd(data.costUsd)} already spent in this file.`));
   if (!todo.length) {

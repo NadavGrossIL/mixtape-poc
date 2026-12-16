@@ -265,8 +265,9 @@ async function judge(entry: CardEntry, rows: number[], ask: Ask): Promise<Judged
       f.webReasoning = String(check?.reasoning ?? "the judge gave no verdict");
       f.evidence = evidence;
       f.verdict = oneOf(["true", "wrong", "unknown"], check?.verdict, "unknown");
-      if (f.verdict !== "true") return;
-      if (problem) Object.assign(f, { verdict: "unknown", downgraded: problem, rawVerdict: "true" });
+      if (f.verdict === "unknown") return;
+      // Either way: a verdict from memory can't clear a note or fail it.
+      if (problem) Object.assign(f, { verdict: "unknown", downgraded: problem, rawVerdict: f.verdict });
       if (notVerifiable) f.sourceNotVerifiable = true;
     });
   }
@@ -320,7 +321,7 @@ const noteTruth: JudgeEval = {
     notesMessage(SAMPLE, [0], []),
     factsMessage([{ fact: "First Light opens Lanterns." }]),
   ],
-  rules: 2,
+  rules: 3,
   rows: changedRows,
   estimate,
   judge,

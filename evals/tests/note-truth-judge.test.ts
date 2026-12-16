@@ -75,6 +75,28 @@ test("a true that cites a page no search returned becomes unknown", async () => 
   assert.deepEqual([f.verdict, f.rawVerdict, f.downgraded, f.evidence[0].notReturned], ["unknown", "true", "source-not-returned", true]);
 });
 
+test("a wrong without a usable source becomes unknown too, and keeps the original", async () => {
+  const bare = await judge(cook(), generic, standard, checks([PAGE], ["wrong", []], ["wrong", []]));
+  assert.deepEqual(bare.items.map((i) => [i.status, i.cause]), [["unknown", undefined], ["unknown", undefined], ["no-fact", undefined]]);
+  const f = bare.items[1].facts[0];
+  assert.deepEqual([f.verdict, f.rawVerdict, f.downgraded], ["unknown", "wrong", "no-evidence"]);
+  const other = await judge(cook(), generic, standard, checks(["https://example.com/other"], ["wrong", cited], ["wrong", cited]));
+  const g = other.items[1].facts[0];
+  assert.deepEqual([other.items[1].status, g.rawVerdict, g.downgraded], ["unknown", "wrong", "source-not-returned"]);
+});
+
+test("a wrong with a returned page still fails the note, beside one without", async () => {
+  const two = facts([], [DRUMS, fact("Copper Pans was recorded in Lisbon", "not-in-rows")], []);
+  const { items } = await judge(cook(), generic, two, checks([PAGE], ["wrong", cited], ["wrong", []]));
+  assert.deepEqual([items[1].status, items[1].cause], ["fail", "invented"]);
+  assert.deepEqual(items[1].facts.map((f: any) => [f.verdict, f.downgraded]), [["wrong", undefined], ["unknown", "no-evidence"]]);
+});
+
+test("a wrong from results the API didn't show is kept and marked", async () => {
+  const { items } = await judge(cook(), generic, standard, searched(checks([], ["true", cited], ["wrong", cited])));
+  assert.deepEqual([items[1].status, items[1].facts[0].verdict, items[1].sourceNotVerifiable], ["fail", "wrong", true]);
+});
+
 test("one address written two ways is one page", async () => {
   const { items } = await judge(cook(), generic, standard, checks(["http://www.Example.com/credits/?utm_source=x#top"], ["true", cited], ["true", cited]));
   assert.equal(items[1].status, "pass");

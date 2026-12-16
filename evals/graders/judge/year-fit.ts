@@ -104,15 +104,24 @@ async function judge(entry: CardEntry, rows: number[], ask: Ask): Promise<Judged
   });
 }
 
+// A page the search returned, if there is one: the others may be from memory.
+function sourceOf(item: JudgedItem): string | null {
+  const evidence = item.evidence as { url: string; notReturned?: true }[];
+  return (evidence.find((e) => !e.notReturned) ?? evidence[0])?.url ?? null;
+}
+
 // In the form graders/code/year-fit.ts reads: keyed by its own trackKey.
 function toChecks(card: { id: string; trial: number; items: JudgedItem[] }, by: string): Checks {
   return Object.fromEntries(
     card.items.map((item) => [
       trackKey(card, item.index + 1),
       {
+        // the code grader ignores a check that names another song than the card's
+        artist: item.artist,
+        title: item.title,
         verdict: VERDICT[item.status] ?? "unsure",
         fact: item.year ? `first released in ${item.year}` : null,
-        source: (item.evidence as { url: string }[])[0]?.url ?? null,
+        source: sourceOf(item),
         by,
       },
     ])

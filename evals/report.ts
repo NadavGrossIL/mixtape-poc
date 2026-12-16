@@ -66,6 +66,10 @@ function judgeNotes(file: JudgeFile, agreementDir: string): string[] {
   if (noRows) notes.push(`${noRows} had no saved search rows`);
   const unseen = items.filter((i) => i.sourceNotVerifiable).length;
   if (unseen) notes.push(`${unseen} with a source not verifiable: the API didn't show what the search returned`);
+  // Counted as unknown, so a real invention could be among them.
+  const facts = items.flatMap((i) => (Array.isArray(i.facts) ? i.facts : []));
+  const unproven = facts.filter((f) => f.downgraded && f.rawVerdict === "wrong").length;
+  if (unproven) notes.push(`${unproven} facts called wrong without a usable source, counted as unknown: check them by hand`);
   if (file.stopped) notes.push(`stopped early: ${file.stopped}`);
 
   const check = findAgreement(agreementDir, file.eval, file.judge);

@@ -134,7 +134,7 @@ test("a judging is saved with what made it, and its own file every time", async 
   const saved = readJson(first.file!);
   assert.deepEqual(
     { eval: saved.eval, run: saved.run, judge: saved.judge, servedBy: saved.servedBy, curator: saved.curatorModel, cards: saved.cards },
-    { eval: "simple", run: "run-1", judge: { model: JUDGE_MODEL, rubricHash: rubricHash(simple) }, servedBy: ["claude-opus-5-5"], curator: MODEL, cards: CARDS }
+    { eval: "simple", run: "run-1", judge: { model: JUDGE_MODEL, rubricHash: rubricHash(simple) }, servedBy: ["claude-opus-5-5"], curator: "unknown (the run has no run.json)", cards: CARDS }
   );
   assert.deepEqual(saved.noCard, [{ id: "lost", trial: 1 }]);
   assert.deepEqual(saved.results.map((r: any) => [r.id, r.trap]), [["cook", false], ["eighties", true], ["edit", false], ["swap", false]]);
@@ -330,6 +330,18 @@ test("a model never judges its own cards", async (t) => {
   await assert.rejects(runJudge({ ...options, judgeModel: MODEL }), /can't judge its own/);
   const own = tempRun(t, [], { model: `anthropic:${JUDGE_MODEL}` });
   await assert.rejects(runJudge({ ...options, runDir: own.runDir }), /can't judge its own/);
+});
+
+test("the curator's model is saved as run.json names it, and never guessed", async (t) => {
+  const curatorIn = async (info?: object) => {
+    const { runDir } = tempRun(t, undefined, info);
+    const { options, lines } = setup(t, fakeClient(done), { runDir });
+    const { file } = await runJudge(options);
+    return [readJson(file!).curatorModel, lines.find((l) => l.startsWith("judge "))!.split("; ")[1]];
+  };
+  assert.deepEqual(await curatorIn({ model: "other-model" }), ["other-model", "curator model: other-model"]);
+  assert.deepEqual(await curatorIn(), ["unknown (the run has no run.json)", "curator model: unknown (the run has no run.json)"]);
+  assert.deepEqual(await curatorIn({}), ["unknown (run.json names no model)", "curator model: unknown (run.json names no model)"]);
 });
 
 test("grades never go into a runs folder", async (t) => {

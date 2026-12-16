@@ -120,6 +120,16 @@ test("sources nobody could verify are reported", (t) => {
   assert.match(lineOf(report(options).text, "note-truth (judge)"), /1 with a source not verifiable/);
 });
 
+test("wrong facts that lost their verdict for lack of a source are reported", (t) => {
+  const line = (facts: object[]) => {
+    const { options } = setup(t, (f) => { f.new["note-truth.judge-2026-02-01.json"].results[0].items[3].facts = facts; });
+    return lineOf(report(options).text, "note-truth (judge)");
+  };
+  const wrong = { verdict: "unknown", rawVerdict: "wrong", downgraded: "no-evidence" };
+  assert.match(line([wrong, wrong, { ...wrong, rawVerdict: "true" }, { verdict: "wrong" }]), /2 facts called wrong without a usable source, counted as unknown/);
+  assert.doesNotMatch(line([{ ...wrong, rawVerdict: "true" }]), /called wrong/);
+});
+
 test("a card next to an error was never delivered, and failed tries still count", (t) => {
   const { options } = setup(t, (f) => {
     f.new.cards[3] = { id: "gone", error: "quota", card: { tracks: [] } };

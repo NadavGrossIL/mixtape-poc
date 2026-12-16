@@ -237,6 +237,14 @@ test("a lookup is saved after every track, resumes, and retries what failed", as
   assert.deepStrictEqual(fs.readdirSync(runDir), ["cards.json"], "the run is untouched");
 });
 
+test("a card saved with an error is not looked up: no grade will ask for it", async (t) => {
+  const { plainOld } = fixture();
+  const { runDir, out } = setup(t, [plainOld, { ...plainOld, id: "halfway", error: "terminated" }]);
+  const { net, calls } = fakeMusicBrainz(() => ({}));
+  assert.strictEqual((await lookUpRun(runDir, out, net)).asked, 2);
+  assert.strictEqual(calls.length, 2);
+});
+
 test("what was paid for in time survives a crash", async (t) => {
   const { plainOld } = fixture();
   const { runDir, out, file } = setup(t, [plainOld]);

@@ -376,7 +376,7 @@ per eval; the older scripts above move there as they are rebuilt
 (`docs/evals/rebuild-plan.md`).
 
 ```sh
-node evals/grade.ts                # every saved run
+node evals/grade.ts                # every saved run that is in git
 ```
 
 Generation, judging and reliability cost real API money; the selftest,

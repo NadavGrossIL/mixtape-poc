@@ -15,6 +15,7 @@
 //     flagged 4 correct tracks: it is the year the code was registered.
 //   - grading "one-hit wonder" and superlatives. Checkers could not agree.
 
+import { arrived } from "./reliability.ts";
 import type { CardEntry, Era, Finding, Grade, Grader, SavedEntry, SavedTrack } from "../types.ts";
 
 // grades/<run>/inputs/year-fit-lookups.json and year-fit-checks.json, both
@@ -139,7 +140,7 @@ const yearFit: Grader = { name: "year-fit", grade };
 // --- one or more runs -------------------------------------------------------------
 
 function summarizeGroup(entries: SavedEntry[], inputs?: Record<string, unknown>) {
-  const cards = entries.filter((e): e is CardEntry => Boolean(e.card));
+  const cards = entries.filter(arrived);
   const tracks = cards.flatMap((e) => judgeCard(e, eraOf(e)!, inputs));
   const verdict = (v: Outcome["verdict"]) => tracks.filter((t) => t.verdict === v).length;
   const kind = (k: string) => tracks.filter((t) => t.kind === k).length;

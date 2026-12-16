@@ -1,9 +1,10 @@
 // Grade cards that were already saved. Free: no model, no Spotify, no keys.
 //
 // Usage:
-//   node evals/grade.ts                          # every run in evals/runs/
+//   node evals/grade.ts                          # every run whose cards are in git
 //   node evals/grade.ts evals/runs/<run> ...     # only these, any path
 //   node evals/grade.ts <run dirs> --out <dir>   # write somewhere else
+//   node evals/grade.ts --out <dir>              # every run in evals/runs/, private ones too
 //
 // Writes <out>/<run>/<eval>.json, one file per eval that applies; <out> is
 // evals/grades/ beside this file, wherever the run was read from. Never writes
@@ -12,23 +13,25 @@
 // only when a grade moved). Judge grades will not be: add, don't overwrite.
 //
 // The repo is public. Grades quote the cards, so a run that is not in git
-// needs --out pointing outside the repo.
+// needs --out pointing outside the repo. Without names or --out such runs are
+// left out, and counted in the last line.
 //
 // Exit 1 when a run measured nothing. A card over a limit is a result, not a
 // failure: no gate has been set.
 
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { RUNS_DIR, readJson, writeJson } from "./util.ts";
+import { REPO_ROOT, RUNS_DIR, readJson, writeJson } from "./util.ts";
 import { limits } from "./graders/code/limits.ts";
 import { jamNotes } from "./graders/code/jam-notes.ts";
 import { tracks } from "./graders/code/tracks.ts";
 import { constraints } from "./graders/code/constraints.ts";
 import { edits } from "./graders/code/edits.ts";
 import { privacy } from "./graders/code/privacy.ts";
-import { everyRun, reliability, summarizeReliability } from "./graders/code/reliability.ts";
+import { arrived, everyRun, reliability, summarizeReliability } from "./graders/code/reliability.ts";
 import { summarizeYearFit, yearFit } from "./graders/code/year-fit.ts";
 import { noteTruthCode } from "./graders/code/note-truth.ts";
 import type { Finding, Grade, Grader, SavedEntry } from "./graders/types.ts";
@@ -63,9 +66,6 @@ function count(names: string[]): Counts {
   for (const name of names) counts[name] = (counts[name] ?? 0) + 1;
   return counts;
 }
-
-// A card saved next to an error is half a run, not a result.
-const delivered = (entry: SavedEntry) => Boolean(entry.card) && !entry.error;
 
 // What decided the grade: report.ts compares two runs only when it is the same.
 // All of graders/code/, because the graders share code with each other.
@@ -102,7 +102,7 @@ function gradeRun(run: string, entries: SavedEntry[], grader: Grader<SavedEntry>
   const notApplicable: string[] = [];
   let notes = 0;
   for (const entry of grader.gradesFailures ? everyRun(entries) : entries) {
-    if (!delivered(entry) && !grader.gradesFailures) {
+    if (!arrived(entry) && !grader.gradesFailures) {
       noCard.push(entry.id);
       continue;
     }
@@ -176,7 +176,7 @@ function gradeRuns(dirs: string[], outDir: string): { ok: boolean; text: string 
       continue;
     }
     const entries: SavedEntry[] = readJson(cardsPath);
-    const lost = entries.filter((e) => !delivered(e)).length;
+    const lost = entries.filter((e) => !arrived(e)).length;
     lines.push(`${run}: ${entries.length} entries${lost ? `, ${lost} never became a card` : ""}`);
     if (lost === entries.length) {
       empty++;
@@ -200,12 +200,29 @@ function gradeRuns(dirs: string[], outDir: string): { ok: boolean; text: string 
   return { ok: graded > 0 && empty === 0, text: lines.join("\n") };
 }
 
+// Which runs to grade. Left to itself this writes into a public repo, so it
+// takes only runs whose cards are in git already. When git can't answer, this
+// throws: grading everything would be the leak.
+function chooseRuns(named: string[], out: string | undefined, root = REPO_ROOT): { dirs: string[]; leftOut: number } {
+  if (named.length) return { dirs: named, leftOut: 0 };
+  const runs = path.join(root, "evals", "runs");
+  const dirs = fs.readdirSync(runs).sort().map((run) => path.join(runs, run));
+  if (out !== undefined) return { dirs, leftOut: 0 };
+  const listed = execFileSync("git", ["--no-optional-locks", "ls-files", "-z", "--", "evals/runs"], { cwd: root, encoding: "utf8", stdio: "pipe" });
+  const inGit = new Set(listed.split("\0"));
+  const tracked = dirs.filter((dir) => inGit.has(`evals/runs/${path.basename(dir)}/cards.json`));
+  // a folder with no cards has nothing to grade, so it isn't one left out
+  const withCards = dirs.filter((dir) => fs.existsSync(path.join(dir, "cards.json")));
+  return { dirs: tracked, leftOut: withCards.filter((dir) => !tracked.includes(dir)).length };
+}
+
 if (import.meta.main) {
   const { values, positionals } = parseArgs({ allowPositionals: true, options: { out: { type: "string" } } });
-  const dirs = positionals.length ? positionals : fs.readdirSync(RUNS_DIR).sort().map((run) => path.join(RUNS_DIR, run));
+  const { dirs, leftOut } = chooseRuns(positionals, values.out);
   const { ok, text } = gradeRuns(dirs, values.out ?? GRADES_DIR);
   console.log(text);
+  if (leftOut) console.log(`left out: ${leftOut} run(s) not in git. To grade one, name it and pass --out with a folder outside the repo`);
   if (!ok) process.exitCode = 1;
 }
 
-export { GRADES_DIR, gradeRuns };
+export { GRADES_DIR, chooseRuns, gradeRuns };

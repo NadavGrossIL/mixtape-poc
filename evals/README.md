@@ -150,7 +150,7 @@ The graders' own tests are in `evals/tests/`, on cards from `evals/fixtures/`.
 - Cost per run: free to grade; the cards cost what `generate.ts` spends
 - Run when: the curator prompt or the model changes
 - Judge checked: not applicable
-- Last result: not run yet
+- Last result: 2026-12-16, first pilot: 2 of 2 cards pass, one case
 - Known blind spots: only rules about artists, not "no ballads". Misses a name in
   another script or spelling, a guest Spotify doesn't credit, and "(X Remix)".
   Part of a band's name matches the band ("Tyler" in "Tyler, The Creator").
@@ -200,7 +200,9 @@ The graders' own tests are in `evals/tests/`, on cards from `evals/fixtures/`.
   `generate.ts` spends
 - Run when: the curator prompt or the model changes
 - Judge checked: not applicable
-- Last result: not run yet
+- Last result: 2026-12-16, first pilot, `awkward-long` twice: 1 fail (the
+  neighbours are in the vibe), 1 to read. Its words were planted after that run,
+  because of it
 - Known blind spots: whole words only, so "70" misses "70th" and a Hebrew word with
   a prefix (לדנה) misses the bare word (דנה); cases plant those forms too. Everyday
   planted words ("sister", "30") can hit an innocent title, so read each fail. Notes
@@ -222,7 +224,9 @@ The graders' own tests are in `evals/tests/`, on cards from `evals/fixtures/`.
 - Cost per run: free to grade; the cards cost money and Spotify searches
 - Run when: after any new run, and after plumbing changes to the curator
 - Judge checked: not applicable
-- Last result: not run yet
+- Last result: 2026-12-16, first pilot, 3 new-card cases twice: 6 of 6
+  delivered, all on the first try; median 34 seconds, about 5 Spotify searches and
+  $0.09 a card (from tokens and list price). No edits yet
 - Known blind spots: `neverDelivered` and `firstTryAccepted` overlap (a run can
   be rejected and then die), so they don't add up to the total. The server
   accepts a doubtful note after two refusals or on the last turn, and that
@@ -294,9 +298,9 @@ The other two judges are `request-fit` and `year-fit`. Every judging is a new
 file in `grades/<run>/`, saved after each card; `--resume` finishes one. A judge
 is **advisory** until the owner decides it may block a change.
 
-No judge has been run yet. All costs are estimates, and the $0.01 a web search
-is not checked. On the first card, look at the bill, and at how many answers
-say "source not verifiable": what the API really returns is untested.
+Only one card has been judged, on 2026-12-16, by note-truth. The API did show what
+each search returned, so every source could be checked. Costs come from the price
+table, not from a bill, and the $0.01 a web search is not checked.
 `--max-cost` can be passed by one request. If one card needs more than what is
 left, `--resume` at the same limit stops there again: raise the limit.
 
@@ -321,7 +325,8 @@ left, `--resume` at the same limit stops there again: raise the limit.
 - Run when: the prompt, the note rules or the model changes, after the free
   graders
 - Judge checked: not yet. See "Check the judge" below
-- Last result: not run yet
+- Last result: 2026-12-16, one card, to see that it works: 5 notes pass, 1 fail,
+  2 unknown, $0.38. Too little to say anything about the notes
 - Known blind spots: facts the web doesn't cover stay unknown. A real
   invention called "wrong" without a usable source doesn't fail the note:
   `report.ts` counts those facts, so check them by hand. Cards saved before 2026-12-15

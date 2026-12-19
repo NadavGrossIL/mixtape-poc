@@ -236,6 +236,15 @@ type Run<T> = {
 // searches/committed are absent when the answer is not a message (a Command).
 type ModelAnswer = { searches?: number; committed?: boolean; failed?: true };
 
+// What a run used, told once when it ends (RunOpts.onEnd).
+type RunTotals = {
+  rounds: number;
+  tokensIn: number;
+  tokensOut: number;
+  liveSearches: number; // the curator's own, without track resolution's
+  remembered: boolean; // an adjust that continued the card's thread
+};
+
 // A watcher (the route's SSE writer) must never be the reason a run changes:
 // LangChain hands what a tool throws back to the model as a message.
 function observe(fn: () => void) {
@@ -447,6 +456,9 @@ type RunOpts = {
   onRound?: (round: number) => void;
   onModelCall?: (n: number) => void;
   onModelAnswer?: (n: number, a: ModelAnswer) => void;
+  // Told once, however the run ends: card, no card or stopped. The evals save
+  // it; observation only, like the others.
+  onEnd?: (totals: RunTotals) => void;
   signal?: AbortSignal;
   budget?: SearchBudget;
   // jam mode (specs/0006). generateCard takes it from here; adjustCard
@@ -474,7 +486,7 @@ async function runAgent<T>(
   delivery: Delivery<T>,
   check: Check<T>,
   onItem: ((index: number, track: any) => void) | undefined,
-  { onCommit, onSearch, onSearched, onRound, onModelCall, onModelAnswer, signal, budget, model, search }: RunOpts,
+  { onCommit, onSearch, onSearched, onRound, onModelCall, onModelAnswer, onEnd, signal, budget, model, search }: RunOpts,
   // What kind of run this is, for its log line.
   about: { kind: "generate" | "adjust" | "replace"; remembered?: boolean }
 ): Promise<T> {
@@ -500,8 +512,9 @@ async function runAgent<T>(
     stop: new AbortController(),
   };
   const started = Date.now();
-  // The run's one log line, whatever way it ends (runLog.ts).
-  const logRun = (outcome: "card" | "no card" | "stopped") =>
+  // The run's one log line, whatever way it ends (runLog.ts), and its totals
+  // for whoever is watching.
+  const logRun = (outcome: "card" | "no card" | "stopped") => {
     console.log(
       runSummary({
         ...about,
@@ -513,6 +526,16 @@ async function runAgent<T>(
         ms: Date.now() - started,
       })
     );
+    observe(() =>
+      onEnd?.({
+        rounds: run.rounds,
+        tokensIn: run.tokensIn,
+        tokensOut: run.tokensOut,
+        liveSearches: run.liveSearches.spent(),
+        remembered: about.remembered ?? false,
+      })
+    );
+  };
   // Three ways a run is stopped: our deadline, the caller (the visitor left),
   // or a fatal failure inside a tool. Kept apart as facts — see the catch.
   const deadline = AbortSignal.timeout(RUN_DEADLINE_MS);
@@ -737,7 +760,7 @@ async function replaceTrack(
 }
 
 export { generateCard, adjustCard, replaceTrack };
-export type { ModelAnswer };
+export type { ModelAnswer, RunTotals };
 // For ../test/lcCurator.test.ts only: the notebook, to check what a run left
 // in it, and the adjust limit.
 export { memory as _memory, MAX_ADJUSTS_PER_THREAD };

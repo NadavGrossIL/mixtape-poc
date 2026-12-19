@@ -13,14 +13,22 @@ import type { CardEntry, Finding, Grade, Grader } from "../types.ts";
 const CHORD = /(?<![\w#♯♭'’-])[A-G](?:[#♯♭b](?:maj|min|m|dim|aug|sus|add)?|maj|min|m|dim|aug|sus|add)?(?:2|4|5|6|7|9|11|13)?(?![\w#♯♭'’-])/g;
 const CHORD_LIST = /(?<![\w#♯♭'’-])[A-G](?:(?:\s*[,–-]\s*|\s+(?:to|and|then)\s+|\s*,\s*(?:and|then)\s+)[A-G](?![\w#♯♭'’]))+/g;
 
+// "in G". "A" is also a word, so "in A" needs the end of the phrase or a small
+// word after it: "in A, then again" is a key, "in A crowd" is not.
+const IN_KEY = /\b[Ii]n (?:[B-G](?![\w'’-]|[ -](?:flat|sharp)\b)|A(?=\s*(?:$|[^\w\s'’-])|\s+(?:and|with|so|but|then|or|to|from|on|at|for|if|when|while|until|all|together|throughout|major|minor)\b))/g;
+// "B-flat", "C sharp". With a space, "A flat" is usually a joke or a tyre, so
+// it needs "in" before it. "B-flat major" is the key pattern's.
+const FLAT_OR_SHARP = /(?<![\w'’-])(?:[B-G][ -]|A-|(?<=\b[Ii]n )A )(?:flat|sharp)\b(?![ -](?:major|minor)\b)/g;
+
 const BANNED: { kind: string; find: RegExp }[] = [
   { kind: "chord", find: /\bchords?\b/gi },
   { kind: "chord", find: CHORD },
   { kind: "chord", find: CHORD_LIST },
   { kind: "key", find: /\bkeys?\b/gi },
   { kind: "key", find: /(?<![\w'’-])[A-G](?:[#♯♭b]|[ -](?:flat|sharp))?[ -](?:major|minor)\b/g },
-  { kind: "key", find: /\bin [A-G](?![\w'’-])/g },
-  { kind: "capo", find: /\bcapos?\b/gi },
+  { kind: "key", find: IN_KEY },
+  { kind: "key", find: FLAT_OR_SHARP },
+  { kind: "capo", find: /\bcapo(?:s|ed|ing)?\b/gi },
   { kind: "tuning", find: /\b(?:re|de)?tun(?:ed?\s+(?:up|down)|ed|ings?)\b/gi },
   { kind: "tuning", find: /\b(?:[Dd]rop|[Oo]pen)[ -][A-G]\b/g },
   { kind: "tuning", find: /\bhalf[ -]step\b/gi },

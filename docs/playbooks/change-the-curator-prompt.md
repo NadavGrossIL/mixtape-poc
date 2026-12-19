@@ -32,6 +32,9 @@ human reads the result. Nothing loops on it.
    node evals/aggregate.ts    # exit 1 = a threshold breached
    node evals/grounding.ts    # were invented years copied from Spotify rows?
    ```
+   `generate.ts` stops before it could pass 100 live searches and exits 1. Finish
+   with `node evals/generate.ts --resume evals/runs/<ts>`, or raise
+   `--max-searches` when the day's quota is free.
 4. Contract check, k=3 on the cheap eval (plan §9):
    `node evals/reliability.ts --only app-fastest-rap --trials 3`
 5. Read `evals/runs/<ts>/summary.json` against `evals/thresholds.json`

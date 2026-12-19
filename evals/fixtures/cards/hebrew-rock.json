@@ -1,0 +1,96 @@
+{
+  "title": "רדיו פתוח בלילה",
+  "vibe": "למי שעוד נוסע כשהעיר כבר ישנה.",
+  "accent": "rust",
+  "tracks": [
+    {
+      "ref": "2TwvrGEg8qLj2TIYd5PmpQ",
+      "artist": "Ehud Banai",
+      "title": "דוד ושאול - Remastered",
+      "note": "גיטרה שנכנסת לחדר לאט ונשארת עד הסוף.",
+      "resolved": true,
+      "spotifyUrl": "https://open.spotify.com/track/2TwvrGEg8qLj2TIYd5PmpQ",
+      "spotifyUri": "spotify:track:2TwvrGEg8qLj2TIYd5PmpQ",
+      "albumArt": "https://i.scdn.co/image/ab67616d0000485145987f2ae09e5780db6e6251",
+      "matchedName": "Ehud Banai — דוד ושאול - Remastered"
+    },
+    {
+      "ref": "4a4rCXdHtT55j6IlpZksW5",
+      "artist": "Mashina",
+      "title": "הכוכבים דולקים על אש קטנה",
+      "note": "אש קטנה, חלון פתוח, ואף אחד לא ממהר.",
+      "resolved": true,
+      "spotifyUrl": "https://open.spotify.com/track/4a4rCXdHtT55j6IlpZksW5",
+      "spotifyUri": "spotify:track:4a4rCXdHtT55j6IlpZksW5",
+      "albumArt": "https://i.scdn.co/image/ab67616d00004851f1449ab94d2df884bfa2b133",
+      "matchedName": "Mashina — הכוכבים דולקים על אש קטנה"
+    },
+    {
+      "ref": "1UqARS50UENashmHmp7gmQ",
+      "artist": "Berry Sakharof",
+      "title": "חלליות",
+      "note": "קר בחוץ, קר גם בסינתיסייזר, וזה בדיוק העניין.",
+      "resolved": true,
+      "spotifyUrl": "https://open.spotify.com/track/1UqARS50UENashmHmp7gmQ",
+      "spotifyUri": "spotify:track:1UqARS50UENashmHmp7gmQ",
+      "albumArt": "https://i.scdn.co/image/ab67616d000048510b319941cc20e0d09860292a",
+      "matchedName": "Berry Sakharof — חלליות"
+    },
+    {
+      "ref": "69VsGXE2ZtYK8P3SjfbHSH",
+      "artist": "Teapacks",
+      "title": "זמנים קטנים",
+      "note": "שיר קטן שמחזיק נסיעה שלמה.",
+      "resolved": true,
+      "spotifyUrl": "https://open.spotify.com/track/69VsGXE2ZtYK8P3SjfbHSH",
+      "spotifyUri": "spotify:track:69VsGXE2ZtYK8P3SjfbHSH",
+      "albumArt": "https://i.scdn.co/image/ab67616d000048513d09ee538cda5239f501655c",
+      "matchedName": "Teapacks — זמנים קטנים"
+    },
+    {
+      "ref": "3yWWNB1ESnafJRbTXOJ3sI",
+      "artist": "Hayehudim",
+      "title": "קח אותי",
+      "note": "הרגע שבו כולם באוטו מתחילים לשיר.",
+      "resolved": true,
+      "spotifyUrl": "https://open.spotify.com/track/3yWWNB1ESnafJRbTXOJ3sI",
+      "spotifyUri": "spotify:track:3yWWNB1ESnafJRbTXOJ3sI",
+      "albumArt": "https://i.scdn.co/image/ab67616d000048512837363cf9e29392d4bf836c",
+      "matchedName": "Hayehudim — קח אותי"
+    },
+    {
+      "ref": "0jDVIo7tXoU9RinLbiSIQX",
+      "artist": "Ethnix",
+      "title": "ג'סיקה",
+      "note": "פזמון שלא מבקש רשות.",
+      "resolved": true,
+      "spotifyUrl": "https://open.spotify.com/track/0jDVIo7tXoU9RinLbiSIQX",
+      "spotifyUri": "spotify:track:0jDVIo7tXoU9RinLbiSIQX",
+      "albumArt": "https://i.scdn.co/image/ab67616d00004851f87d85dddb3640a726d399a7",
+      "matchedName": "Ethnix — ג'סיקה"
+    },
+    {
+      "ref": "6hlNzGSkTUSjfndGHlXm8S",
+      "artist": "Ehud Banai",
+      "title": "יוצא לאור",
+      "note": "כמו אוויר ראשון אחרי לילה ארוך.",
+      "resolved": true,
+      "spotifyUrl": "https://open.spotify.com/track/6hlNzGSkTUSjfndGHlXm8S",
+      "spotifyUri": "spotify:track:6hlNzGSkTUSjfndGHlXm8S",
+      "albumArt": "https://i.scdn.co/image/ab67616d00004851e002b96600f64b1cb0efec8a",
+      "matchedName": "Ehud Banai — יוצא לאור"
+    },
+    {
+      "ref": "2wuXk3gEzfgeV1qEcEmuRB",
+      "artist": "Aviv Geffen",
+      "title": "אור הירח",
+      "note": "כל הבית שר, גם מי שאמר שלא ישיר.",
+      "resolved": true,
+      "spotifyUrl": "https://open.spotify.com/track/2wuXk3gEzfgeV1qEcEmuRB",
+      "spotifyUri": "spotify:track:2wuXk3gEzfgeV1qEcEmuRB",
+      "albumArt": "https://i.scdn.co/image/ab67616d00004851c052af0e46ece3f949555c47",
+      "matchedName": "Aviv Geffen — אור הירח"
+    }
+  ],
+  "prompt": "רוק ישראלי לנסיעת לילה"
+}

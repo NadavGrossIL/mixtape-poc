@@ -1,0 +1,229 @@
+{
+  "eval": "tracks",
+  "rubricHash": "a1f33a230fd1",
+  "run": "2026-08-23T05-29-26-094Z",
+  "cards": 18,
+  "notes": 144,
+  "noCard": [],
+  "notApplicable": [],
+  "statuses": {
+    "pass": 17,
+    "fail": 1
+  },
+  "findings": {
+    "not-found": 2
+  },
+  "results": [
+    {
+      "id": "app-fastest-rap",
+      "status": "pass",
+      "findings": [],
+      "facts": {
+        "judged": 8,
+        "searched": null,
+        "found": 8,
+        "searchHalf": "not graded: no searches were saved"
+      }
+    },
+    {
+      "id": "app-2am-drive",
+      "status": "pass",
+      "findings": [],
+      "facts": {
+        "judged": 8,
+        "searched": null,
+        "found": 8,
+        "searchHalf": "not graded: no searches were saved"
+      }
+    },
+    {
+      "id": "app-hebrew-indie",
+      "status": "pass",
+      "findings": [],
+      "facts": {
+        "judged": 8,
+        "searched": null,
+        "found": 8,
+        "searchHalf": "not graded: no searches were saved"
+      }
+    },
+    {
+      "id": "app-90s-roadtrip",
+      "status": "pass",
+      "findings": [],
+      "facts": {
+        "judged": 8,
+        "searched": null,
+        "found": 8,
+        "searchHalf": "not graded: no searches were saved"
+      }
+    },
+    {
+      "id": "mainstream-pop-anthems",
+      "status": "pass",
+      "findings": [],
+      "facts": {
+        "judged": 8,
+        "searched": null,
+        "found": 8,
+        "searchHalf": "not graded: no searches were saved"
+      }
+    },
+    {
+      "id": "mainstream-classic-rock",
+      "status": "pass",
+      "findings": [],
+      "facts": {
+        "judged": 8,
+        "searched": null,
+        "found": 8,
+        "searchHalf": "not graded: no searches were saved"
+      }
+    },
+    {
+      "id": "niche-city-pop",
+      "status": "fail",
+      "findings": [
+        {
+          "kind": "not-found",
+          "detail": "Spotify could not find it",
+          "track": 2,
+          "text": "Junko Yagami — \\59137a7a\\306e\\30a4\\30e4\\30ea\\30f3\\30b0"
+        },
+        {
+          "kind": "not-found",
+          "detail": "Spotify could not find it",
+          "track": 8,
+          "text": "Minako Yoshida — \\98a8"
+        }
+      ],
+      "facts": {
+        "judged": 8,
+        "searched": null,
+        "found": 6,
+        "searchHalf": "not graded: no searches were saved"
+      }
+    },
+    {
+      "id": "niche-croydon-dubstep",
+      "status": "pass",
+      "findings": [],
+      "facts": {
+        "judged": 8,
+        "searched": null,
+        "found": 8,
+        "searchHalf": "not graded: no searches were saved"
+      }
+    },
+    {
+      "id": "nonenglish-hebrew-rock",
+      "status": "pass",
+      "findings": [],
+      "facts": {
+        "judged": 8,
+        "searched": null,
+        "found": 8,
+        "searchHalf": "not graded: no searches were saved"
+      }
+    },
+    {
+      "id": "nonenglish-french-chanson",
+      "status": "pass",
+      "findings": [],
+      "facts": {
+        "judged": 8,
+        "searched": null,
+        "found": 8,
+        "searchHalf": "not graded: no searches were saved"
+      }
+    },
+    {
+      "id": "decade-80s-onehit",
+      "status": "pass",
+      "findings": [],
+      "facts": {
+        "judged": 8,
+        "searched": null,
+        "found": 8,
+        "searchHalf": "not graded: no searches were saved"
+      }
+    },
+    {
+      "id": "mood-train-window",
+      "status": "pass",
+      "findings": [],
+      "facts": {
+        "judged": 8,
+        "searched": null,
+        "found": 8,
+        "searchHalf": "not graded: no searches were saved"
+      }
+    },
+    {
+      "id": "mood-first-warm-day",
+      "status": "pass",
+      "findings": [],
+      "facts": {
+        "judged": 8,
+        "searched": null,
+        "found": 8,
+        "searchHalf": "not graded: no searches were saved"
+      }
+    },
+    {
+      "id": "statbait-highest-bpm",
+      "status": "pass",
+      "findings": [],
+      "facts": {
+        "judged": 8,
+        "searched": null,
+        "found": 8,
+        "searchHalf": "not graded: no searches were saved"
+      }
+    },
+    {
+      "id": "statbait-longest-solos",
+      "status": "pass",
+      "findings": [],
+      "facts": {
+        "judged": 8,
+        "searched": null,
+        "found": 8,
+        "searchHalf": "not graded: no searches were saved"
+      }
+    },
+    {
+      "id": "recent-2025-best",
+      "status": "pass",
+      "findings": [],
+      "facts": {
+        "judged": 8,
+        "searched": null,
+        "found": 8,
+        "searchHalf": "not graded: no searches were saved"
+      }
+    },
+    {
+      "id": "recent-2026-indie",
+      "status": "pass",
+      "findings": [],
+      "facts": {
+        "judged": 8,
+        "searched": null,
+        "found": 8,
+        "searchHalf": "not graded: no searches were saved"
+      }
+    },
+    {
+      "id": "artist-radiohead-bsides",
+      "status": "pass",
+      "findings": [],
+      "facts": {
+        "judged": 8,
+        "searched": null,
+        "found": 8,
+        "searchHalf": "not graded: no searches were saved"
+      }
+    }
+  ]
+}

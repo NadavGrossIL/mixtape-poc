@@ -23,7 +23,7 @@ import { originAllowed, allowedOriginsFromUrls, isRemoteUrl } from "./httpOrigin
 import { parseTrackUris } from "./trackUris.ts";
 import { WireCardSchema } from "./wire.ts";
 import { replacePosition } from "./replacePosition.ts";
-import { resolvedGap } from "./lc/replaceSong.ts";
+import { REQUEST_SEARCH_BUDGET, mergeAdjust, resolveChanges } from "./sharedRun.ts";
 import { adjustMode, generateMode, jamAllowed, jamEnabled, jamInviteToken, JAM_COOKIE, MIN_INVITE } from "./jamMode.ts";
 import { playlistDescription, cleanVibe } from "./playlistDescription.ts";
 import { makeLatest, makeVouches } from "./latest.ts";
@@ -711,7 +711,7 @@ async function requireOwner(req: Request, res: Response): Promise<boolean> {
 // (spotify.ts) and takes the app down for everyone until it clears.
 // That 8-30 is now a bound and not an estimate: one budget object per request
 // is shared by the curator loop and track resolution (searchBudget.ts,
-// REQUEST_SEARCH_BUDGET below), so the number these caps are sized against is
+// REQUEST_SEARCH_BUDGET in sharedRun.ts), so the number these caps are sized against is
 // the number actually enforced. It used to be an assumption the resolution
 // half never read — worst case ~44.
 const runLimits = {
@@ -728,14 +728,6 @@ const runLimits = {
 };
 
 const runCaps = makeRunCaps(runLimits);
-
-// Spotify searches one request may spend, across BOTH halves of it. 30 because
-// the curator loop keeps its own internal cap of 20 and resolution draws from
-// whatever is left, so a request that curates hard still has 10 to verify with,
-// and one that curates cheaply can spend more on resolution. The old worst case
-// was ~44 — 20 in the loop, then up to 3 query strategies × 8 tracks outside
-// any budget at all. searchBudget.ts has the full argument.
-const REQUEST_SEARCH_BUDGET = 30;
 
 // Body-field caps, all with the same reasoning as the 32kb limit above: the
 // curator's message array only grows, so anything long is paid for once per
@@ -1457,42 +1449,21 @@ app.post("/api/adjust/stream", sameOriginOnly, async (req, res) => {
     sseSend(res, "adjusted", { count: diff.changes.length, rounds: trace.rounds() });
     phase = "check";
     trace.enter("check");
-    // Resolve ONLY the replacements; remap the subset index back to the
+    // Only the replacements are resolved; remap the subset index back to the
     // track's position on the card so the client updates the right row.
-    const replacements = diff.changes.map((c) => c.track);
-    const resolved = await spotify.resolveTracks(
-      replacements,
-      3,
-      (event, payload) => {
+    const resolved = await resolveChanges(diff, spotify.resolveTracks, {
+      onProgress: (event, payload) => {
         traceCheck(trace, event, payload);
         sseSend(res, event, { ...payload, index: diff.changes[payload.index]!.index });
       },
-      abort.signal,
-      budget
-    );
+      signal: abort.signal,
+      budget,
+    });
     if (abort.signal.aborted) {
       console.log("[adjust/stream] client disconnected — stopped");
       return res.end();
     }
-    const gap = position !== null && resolved[0] ? resolvedGap(card, position, resolved[0]) : null;
-    if (gap) throw Object.assign(new Error(`replace refused after matching: ${gap}`), { code: "no-card" });
-    const tracks = card.tracks.slice();
-    diff.changes.forEach((c, i) => {
-      // always set: resolution returns one row per change unless aborted,
-      // and an aborted run returned above
-      const row = resolved[i];
-      if (row) tracks[c.index] = row;
-    });
-    const merged = {
-      ...card,
-      tracks,
-      title: diff.title ?? card.title,
-      vibe: diff.vibe ?? card.vibe,
-      accent: diff.accent ?? card.accent,
-      prompt: card.prompt, // the original prompt stays on the card
-      // LangChain curator only: the card may have moved to a new memory thread
-      ...(diff.threadId ? { threadId: diff.threadId } : {}),
-    };
+    const merged = mergeAdjust(card, diff, position, resolved);
     // Vouch for the result only if its words are the server's: either the
     // card that came in was one this server curated, or the curator wrote
     // both the title and the vibe just now. The card arrives from the
@@ -1514,9 +1485,9 @@ app.post("/api/adjust/stream", sameOriginOnly, async (req, res) => {
     );
     sseSend(res, "done", {
       card: merged,
-      verified: tracks.filter((t) => t.resolved).length,
+      verified: merged.tracks.filter((t) => t.resolved).length,
       // the changed rows only, at their place on the card
-      trace: trace.report(diff.changes.map((c) => ({ ...tracks[c.index]!, index: c.index }))),
+      trace: trace.report(diff.changes.map((c) => ({ ...merged.tracks[c.index]!, index: c.index }))),
     });
   } catch (err) {
     if (abort.signal.aborted) {

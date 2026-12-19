@@ -1,6 +1,6 @@
 # Evals rebuild — plan
 
-**Status:** stage 1 built, on branch `feat/evals-stage-1` · **Date:** 2026-12-15 · **Branch:** `feat/evals-rebuild`
+**Status:** stages 1 to 3 built; stage 4 needs the owner's go-ahead to spend · **Date:** 2026-12-15 · **Branch:** `feat/evals-rebuild`
 
 **Changed since the review:** replace now returns one song (PR #65, merged
 2026-12-15). Code puts it in the row and refuses repeats and songs Spotify
@@ -210,6 +210,9 @@ listed. Report counts, not rates: the sample is loaded with suspected bad notes.
 *Done when* each code grader passes a known good card and fails a known bad one,
 and an offline run with a fake curator saves complete evidence for one new card
 one edit and one replace.
+*Built 2026-12-15.* 24 new cases, plus the year-fit and jam sets. Only 2 are
+typical requests, marked `typical-draft`, until the owner supplies real ones.
+Nothing has been run against the real model or Spotify yet.
 
 **4. Pilot, then the first paid run.** First the two-trial reliability run that
 `.claude/rules/curator.md` asks for after plumbing changes (about 50 cents).

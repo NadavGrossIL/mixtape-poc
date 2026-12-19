@@ -25,7 +25,11 @@ file is a map. The reasoning lives next to the code as comments; read those.
   `quotaExceeded` off a caught value, so no route needs `catch (err: any)`) ·
   `wire.ts` the zod schema of the card on the wire and the one accent list;
   `/api/adjust/stream` parses the card it is sent with it ·
-  `replacePosition.ts` (2026-12-15) which row a one-song replace is for · `test/`
+  `replacePosition.ts` (2026-12-15) which row a one-song replace is for ·
+  `sharedRun.ts` (2026-12-15) what a run does around the model — the search
+  allowance (`REQUEST_SEARCH_BUDGET`), merging a refine, resolving changed
+  rows — shared by the routes and `evals/generate.ts`, so the evals measure
+  what a visitor gets; it must never import `lc/curator-lc.ts` · `test/`
   unit tests (`node:test`). Replacing one song is its own run (2026-12-15):
   `replaceTrack` in `curator-lc.ts` delivers one track through `replace_track`,
   and code puts it in the row; a typed refine (`adjustCard`) still delivers the
@@ -77,13 +81,18 @@ file is a map. The reasoning lives next to the code as comments; read those.
   typecheck if the two ever differ. Tokens in `src/styles/tokens.css` (all
   CSS under `src/styles/`, one file per surface, layered via `index.css`).
   Dev proxy in `vite.config.ts`; served from Express when built.
-- `evals/` — truthfulness (`generate` → `judge` → `aggregate`, plus
-  `grounding`) grades the liner notes, `reliability` (pass^k), year fit
-  (`fit.ts` over `fit-prompts.json`, 2026-11-22: is each track from the era
-  the listener asked for — the one eval that grades the playlist; code
-  passes a track when Spotify and MusicBrainz agree, the rest need a web
-  check), `selftest` (offline), `prompts.json` (the truthfulness cases),
-  `thresholds.json` (the gates), `runs/` (evidence).
+- `evals/` — rebuilt December 2026; `evals/README.md` has one entry per
+  eval and `docs/evals/rebuild-plan.md` the plan. Make cards once, grade
+  many times: `generate.ts` runs the real curator over `cases/*.json` and
+  saves every card with its searches, tries, time and tokens in `runs/`
+  (costs money and the live site's Spotify quota); `grade.ts` runs the
+  `graders/code/` graders for free into `grades/`; `graders/judge/` are the
+  paid LLM judges, advisory until checked against a person's labels
+  (`graders/human/`); `report.ts` prints counts, never one overall score.
+  `tests/` are the graders' own tests, run by `selftest.ts` (offline, in the
+  gate). Until stage 6 the old scripts — `judge.ts` `aggregate.ts`
+  `grounding.ts` `reliability.ts` `fit.ts` over `prompts.json` — still
+  work, and `thresholds.json` (the gates) is read only by them.
 - `docs/` — `reviews/` (2026-08-14 audit) · `research/` · `decisions/`
   (ADRs) · `playbooks/` (how we do X) · `factory/plan.md` (this workflow).
 - `specs/` — feature tickets, from `specs/_template.md`.

@@ -34,7 +34,8 @@ paths:
   Measured cost of that run: judge ≈ $1.18/card, $12.95 for 11 cards,
   ~3 min/card wall clock, and ~90 live Spotify searches — the day's whole
   quota. A change to the agent's plumbing (loop, streaming, memory, limits)
-  instead needs `node evals/reliability.ts --trials 2` (6 live runs, about 50
+  instead needs `node evals/generate.ts --cases new --limit 3 --trials 2`,
+  then `node evals/grade.ts` (6 live runs, about 50
   cents): one passing run proves nothing.
 - Free checks first: `cd server && node --test test/curator.test.ts
   test/lc*.test.ts` (the streaming brace matcher, and the agent end to end
@@ -46,7 +47,7 @@ paths:
 - `SEARCH_BUDGET` (20) and `SEARCH_CONCURRENCY` (2) exist because of the
   Spotify quota, not taste — `.claude/rules/spotify.md`. Since 2026-09-01 the
   20 is only the agent's SHARE of a request-scoped allowance of 30
-  (`REQUEST_SEARCH_BUDGET` in `index.ts`, built by `server/searchBudget.ts`)
+  (`REQUEST_SEARCH_BUDGET` in `sharedRun.ts`, built by `server/searchBudget.ts`)
   that the agent and track resolution spend from together
   (`server/lc/searchStep.ts`). Resolution used to be uncounted, which is how a
   worst-case run reached ~44 searches against a documented 8-20 and could trip

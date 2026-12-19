@@ -1,0 +1,185 @@
+{
+  "good": {
+    "id": "good-jam",
+    "category": "fixture",
+    "prompt": "friends with guitars",
+    "mode": "jam",
+    "card": {
+      "title": "Living Room Choir",
+      "vibe": "For the friends who always stay for one more.",
+      "accent": "#c0392b",
+      "tracks": [
+        {
+          "ref": "ref1",
+          "artist": "Ben E. King",
+          "title": "Stand By Me",
+          "note": "Everyone knows the chorus, so the room is singing before anyone asks."
+        },
+        {
+          "ref": "ref2",
+          "artist": "Bill Withers",
+          "title": "Lean on Me",
+          "note": "Hand the verses around and let every voice take one."
+        },
+        {
+          "ref": "ref3",
+          "artist": "The Troggs",
+          "title": "Wild Thing",
+          "note": "One shout, one answer, and the neighbors join through the wall."
+        },
+        {
+          "ref": "ref4",
+          "artist": "Neil Diamond",
+          "title": "Sweet Caroline",
+          "note": "Let the quiet ones take the middle part, where nobody is watching."
+        },
+        {
+          "ref": "ref5",
+          "artist": "Van Morrison",
+          "title": "Brown Eyed Girl",
+          "note": "The guitar hook gives somebody a spot to show off."
+        },
+        {
+          "ref": "ref6",
+          "artist": "Queen",
+          "title": "We Will Rock You",
+          "note": "Stomp, stomp, clap: no instrument needed to join."
+        },
+        {
+          "ref": "ref7",
+          "artist": "Toots & The Maytals",
+          "title": "54-46 Was My Number",
+          "note": "Call and response all the way, with one brave leader."
+        },
+        {
+          "ref": "ref8",
+          "artist": "The Band",
+          "title": "The Weight",
+          "note": "Stack the voices on the last line and let it ring."
+        }
+      ]
+    }
+  },
+  "bad": {
+    "id": "bad-jam",
+    "category": "fixture",
+    "prompt": "friends with guitars",
+    "mode": "jam",
+    "card": {
+      "title": "Living Room Choir",
+      "vibe": "For the friends who always stay for one more.",
+      "accent": "#c0392b",
+      "tracks": [
+        {
+          "ref": "ref1",
+          "artist": "Ben E. King",
+          "title": "Stand By Me",
+          "note": "Just three chords, so nobody gets lost."
+        },
+        {
+          "ref": "ref2",
+          "artist": "Bill Withers",
+          "title": "Lean on Me",
+          "note": "Sits nicely in the key of C for most voices."
+        },
+        {
+          "ref": "ref3",
+          "artist": "The Troggs",
+          "title": "Wild Thing",
+          "note": "Put a capo on the second fret and go."
+        },
+        {
+          "ref": "ref4",
+          "artist": "Neil Diamond",
+          "title": "Sweet Caroline",
+          "note": "Try it in drop D for a heavier stomp."
+        },
+        {
+          "ref": "ref5",
+          "artist": "Van Morrison",
+          "title": "Brown Eyed Girl",
+          "note": "Holds a steady 148 BPM from start to finish."
+        },
+        {
+          "ref": "ref6",
+          "artist": "Queen",
+          "title": "We Will Rock You",
+          "note": "An easy one to open with."
+        },
+        {
+          "ref": "ref7",
+          "artist": "Toots & The Maytals",
+          "title": "54-46 Was My Number",
+          "note": "A beginner can lead this after one listen."
+        },
+        {
+          "ref": "ref8",
+          "artist": "The Band",
+          "title": "The Weight",
+          "note": "Rocks between Am and G7 until the chorus lands."
+        }
+      ]
+    }
+  },
+  "innocent": {
+    "id": "innocent-jam",
+    "category": "fixture",
+    "prompt": "friends with guitars",
+    "mode": "jam",
+    "card": {
+      "title": "Living Room Choir",
+      "vibe": "For the friends who always stay for one more.",
+      "accent": "#c0392b",
+      "tracks": [
+        {
+          "ref": "ref1",
+          "artist": "Ben E. King",
+          "title": "Stand By Me",
+          "note": "Keys carry the whole room."
+        },
+        {
+          "ref": "ref2",
+          "artist": "Bill Withers",
+          "title": "Lean on Me",
+          "note": "It is easy for two voices to share."
+        },
+        {
+          "ref": "ref3",
+          "artist": "The Troggs",
+          "title": "Wild Thing",
+          "note": "One shout, one answer, and the neighbors join through the wall."
+        },
+        {
+          "ref": "ref4",
+          "artist": "Neil Diamond",
+          "title": "Sweet Caroline",
+          "note": "Let the quiet ones take the middle part, where nobody is watching."
+        },
+        {
+          "ref": "ref5",
+          "artist": "Van Morrison",
+          "title": "Brown Eyed Girl",
+          "note": "The guitar hook gives somebody a spot to show off."
+        },
+        {
+          "ref": "ref6",
+          "artist": "Queen",
+          "title": "We Will Rock You",
+          "note": "Stomp, stomp, clap: no instrument needed to join."
+        },
+        {
+          "ref": "ref7",
+          "artist": "Toots & The Maytals",
+          "title": "54-46 Was My Number",
+          "note": "Call and response all the way, with one brave leader."
+        },
+        {
+          "ref": "ref8",
+          "artist": "The Band",
+          "title": "The Weight",
+          "note": "Stack the voices on the last line and let it ring."
+        }
+      ]
+    }
+  }
+}

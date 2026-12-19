@@ -1,0 +1,157 @@
+// Grade cards that were already saved. Free: no model, no Spotify, no keys.
+//
+// Usage:
+//   node evals/grade.ts                          # every run in evals/runs/
+//   node evals/grade.ts evals/runs/<run> ...     # only these, any path
+//   node evals/grade.ts <run dirs> --out <dir>   # write somewhere else
+//
+// Writes <out>/<run>/<eval>.json, one file per eval that applies; <out> is
+// evals/grades/ beside this file, wherever the run was read from. Never writes
+// to a runs folder: those are evidence. Code grades are reproducible, so
+// rerunning replaces them (and they carry no timestamp, so git shows a diff
+// only when a grade moved). Judge grades will not be: add, don't overwrite.
+//
+// The repo is public. Grades quote the cards, so a run that is not in git
+// needs --out pointing outside the repo.
+//
+// Exit 1 when a run measured nothing. A card over a limit is a result, not a
+// failure: no gate has been set.
+
+import fs from "node:fs";
+import path from "node:path";
+import { parseArgs } from "node:util";
+import { RUNS_DIR, readJson, writeJson } from "./util.ts";
+import { limits } from "./graders/code/limits.ts";
+import { jamNotes } from "./graders/code/jam-notes.ts";
+import type { CardEntry, Finding, Grade, Grader, SavedEntry } from "./graders/types.ts";
+
+const GRADES_DIR = path.join(import.meta.dirname, "grades");
+const GRADERS: Grader[] = [limits, jamNotes];
+
+type Counts = Record<string, number>;
+type RunGrade = {
+  eval: string;
+  run: string;
+  cards: number; // graded by this eval
+  notes: number; // on those cards
+  noCard: string[]; // entries that failed before a card arrived
+  notApplicable: string[]; // cards this eval does not ask about
+  statuses: Counts;
+  findings: Counts;
+  results: ({ id: string } & Grade)[];
+};
+
+function count(names: string[]): Counts {
+  const counts: Counts = {};
+  for (const name of names) counts[name] = (counts[name] ?? 0) + 1;
+  return counts;
+}
+
+function gradeRun(run: string, entries: SavedEntry[], grader: Grader): RunGrade {
+  const results: RunGrade["results"] = [];
+  const noCard: string[] = [];
+  const notApplicable: string[] = [];
+  let notes = 0;
+  for (const entry of entries) {
+    if (!entry.card) {
+      noCard.push(entry.id);
+      continue;
+    }
+    const grade = grader.grade(entry as CardEntry);
+    if (!grade) {
+      notApplicable.push(entry.id);
+      continue;
+    }
+    results.push({ id: entry.id, ...grade });
+    notes += entry.card.tracks.length;
+  }
+  return {
+    eval: grader.name,
+    run,
+    cards: results.length,
+    notes,
+    noCard,
+    notApplicable,
+    statuses: count(results.map((r) => r.status)),
+    findings: count(results.flatMap((r) => r.findings.map((f: Finding) => f.kind))),
+    results,
+  };
+}
+
+const list = (counts: Counts) => Object.entries(counts).map(([name, n]) => `${n} ${name}`).join(", ");
+
+function line(name: string, grades: RunGrade[]): string {
+  const cards = grades.reduce((n, g) => n + g.cards, 0);
+  if (!cards) return `  ${name}: no data`;
+  const notes = grades.reduce((n, g) => n + g.notes, 0);
+  const merge = (pick: (g: RunGrade) => Counts) =>
+    count(grades.flatMap((g) => Object.entries(pick(g)).flatMap(([k, n]) => Array<string>(n).fill(k))));
+  const statuses = merge((g) => g.statuses);
+  const findings = list(merge((g) => g.findings));
+  return (
+    `  ${name}: ${cards} cards, ${notes} notes — ${list(statuses)}` +
+    (findings ? ` (${findings})` : "") +
+    (statuses.flagged ? " — a person decides each flag" : "")
+  );
+}
+
+function refuseRunsFolder(out: string, runDirs: string[]) {
+  for (const runs of new Set([RUNS_DIR, ...runDirs.map((dir) => path.dirname(dir))])) {
+    const rel = path.relative(runs, out);
+    const inside = rel === "" || (rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel));
+    if (inside) throw new Error(`Refusing to write grades into a runs folder: ${out}`);
+  }
+}
+
+function gradeRuns(dirs: string[], outDir: string): { ok: boolean; text: string } {
+  const runDirs = dirs.map((dir) => path.resolve(dir));
+  const out = path.resolve(outDir);
+  for (const dir of runDirs) if (!fs.existsSync(dir)) throw new Error(`Run dir not found: ${dir}`);
+  // two folders of one name would overwrite each other's grades and count twice
+  const names = runDirs.map((dir) => path.basename(dir));
+  const twice = names.find((name, i) => names.indexOf(name) !== i);
+  if (twice) throw new Error(`Run given twice: ${twice}`);
+  refuseRunsFolder(out, runDirs);
+
+  const lines: string[] = [];
+  const all = new Map<string, RunGrade[]>(GRADERS.map((g) => [g.name, []]));
+  let empty = 0;
+  let graded = 0;
+  for (const [i, dir] of runDirs.entries()) {
+    const run = names[i]!;
+    const cardsPath = path.join(dir, "cards.json");
+    if (!fs.existsSync(cardsPath)) {
+      lines.push(`${run}: no saved cards, skipped`);
+      continue;
+    }
+    const entries: SavedEntry[] = readJson(cardsPath);
+    const lost = entries.filter((e) => !e.card).length;
+    lines.push(`${run}: ${entries.length} entries${lost ? `, ${lost} never became a card` : ""}`);
+    if (lost === entries.length) {
+      empty++;
+      lines.push("  NOTHING MEASURED: no card in this run");
+      continue;
+    }
+    graded++;
+    for (const grader of GRADERS) {
+      const result = gradeRun(run, entries, grader);
+      all.get(grader.name)!.push(result);
+      lines.push(line(grader.name, [result]));
+      if (!result.cards) continue;
+      fs.mkdirSync(path.join(out, run), { recursive: true });
+      writeJson(path.join(out, run, `${grader.name}.json`), result);
+    }
+  }
+  lines.push(`all runs: ${graded} graded`, ...[...all].map(([name, grades]) => line(name, grades)));
+  return { ok: graded > 0 && empty === 0, text: lines.join("\n") };
+}
+
+if (import.meta.main) {
+  const { values, positionals } = parseArgs({ allowPositionals: true, options: { out: { type: "string" } } });
+  const dirs = positionals.length ? positionals : fs.readdirSync(RUNS_DIR).sort().map((run) => path.join(RUNS_DIR, run));
+  const { ok, text } = gradeRuns(dirs, values.out ?? GRADES_DIR);
+  console.log(text);
+  if (!ok) process.exitCode = 1;
+}
+
+export { GRADES_DIR, gradeRuns };

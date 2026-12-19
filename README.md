@@ -370,8 +370,17 @@ Reliability and year fit have none yet. Unset = report-only; a metric with
 an empty denominator reports "no data — skipped" rather than failing a build
 on an absence.
 
-Generation, judging and reliability cost real API money; the selftest and
-the year-fit scorer don't.
+**Word limits and jam notes** — `grade.ts` grades cards that were already
+saved, for free, and writes to `evals/grades/`. `evals/README.md` has one entry
+per eval; the older scripts above move there as they are rebuilt
+(`docs/evals/rebuild-plan.md`).
+
+```sh
+node evals/grade.ts                # every saved run
+```
+
+Generation, judging and reliability cost real API money; the selftest,
+`grade.ts` and the year-fit scorer don't.
 
 ## Docs
 

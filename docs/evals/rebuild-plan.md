@@ -1,6 +1,6 @@
 # Evals rebuild — plan
 
-**Status:** stages 1 to 3 built; stage 4 needs the owner's go-ahead to spend · **Date:** 2026-12-15 · **Branch:** `feat/evals-rebuild`
+**Status:** stages 1 to 3 and 5 built; stage 4 started; waiting for the owner's labels · **Date:** 2026-12-15 · **Branch:** `feat/evals-rebuild`
 
 **Changed since the review:** replace now returns one song (PR #65, merged
 2026-12-15). Code puts it in the row and refuses repeats and songs Spotify
@@ -212,7 +212,7 @@ and an offline run with a fake curator saves complete evidence for one new card
 one edit and one replace.
 *Built 2026-12-15.* 24 new cases, plus the year-fit and jam sets. Only 2 are
 typical requests, marked `typical-draft`, until the owner supplies real ones.
-Nothing has been run against the real model or Spotify yet.
+The first real run was on 2026-12-16 (stage 4).
 
 **4. Pilot, then the first paid run.** First the two-trial reliability run that
 `.claude/rules/curator.md` asks for after plumbing changes (about 50 cents).
@@ -221,6 +221,20 @@ against a quota of about 10–30 runs a day shared with the live site, so check
 the quota first and spread it over days.
 *Done when* every failure is marked as the curator's, the grader's or a bad
 case.
+*Started 2026-12-16.* The two-trial run is done: 6 of 6 cards delivered on the
+first try, 25 Spotify searches, about 54 cents. Every code grader passed, but
+one vibe line named the neighbours the request talked about: the curator's
+fault, missed because the case said so only in words. It is checked now.
+Then all 8 edits and 6 privacy cases, once each: 63 searches, about $1.04, all
+delivered. Failures, by cause:
+- Curator: obeyed "name the playlist ...", which its prompt forbids; hinted at a
+  heart operation and a divorce in the public line; one vibe of 15 words.
+- Server's card check: a false rejection. It strips "(1995 Remaster)" from an
+  album name but not "- 1995 Remaster" from a song, so a true "title track" note
+  was sent back.
+- Not sorted: a "closer" note sent back, because rejected notes are not saved.
+
+12 new-card cases are still to run.
 
 **5. Judges and report.** Write `note-truth`, `request-fit` and `report.ts`,
 and bring the year-fit checker into the repo. Rubrics, reasoning first,
@@ -229,6 +243,9 @@ because the judge that reads search results needs cards that saved them. Plant
 some bad items so misses can be counted. Tune on half, measure on the rest.
 *Done when* missed and wrongly flagged counts are recorded for each judge, and
 the owner has decided whether either may block a change.
+*Code built 2026-12-15*, before stage 4 so that its cards can be judged at once.
+note-truth has judged one card, to see that it works. No judge is checked
+against labels yet.
 
 **6. Switch over.** The owner sets goals and gates. Check every item in "Lessons
 to carry forward" against the new code, then delete the replaced files and
@@ -236,6 +253,8 @@ update the docs and protected files below.
 *Done when* no live code, playbook, `README.md`, `CLAUDE.md` or `.claude/` file
 names a deleted script, and the gate passes. History (ADRs, research, old
 specs) keeps the old names.
+*Not started.* The checklist, with wording for the protected files, is
+`docs/evals/switch-over.md`.
 
 **Later: `taste`.** Before the next big prompt or model change, the owner
 compares about 10 old and new cards without knowing which is which.

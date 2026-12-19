@@ -8,10 +8,11 @@ export type Finding = { kind: string; track?: number; detail: string; text: stri
 // clear/flagged code only points; a person decides what a flag means
 export type Grade = { status: "pass" | "fail" | "clear" | "flagged"; findings: Finding[] };
 
-export type SavedTrack = { ref?: string; artist: string; title: string; note?: string; spotifyUri?: string };
+export type SavedTrack = { ref?: string; artist: string; title: string; note?: string; spotifyUri?: string; shownReleaseDate?: string | null };
 export type SavedEntry = {
   id: string;
   mode?: string;
+  prompt?: string;
   error?: string;
   card?: { title?: string; vibe?: string; tracks: SavedTrack[] };
 };

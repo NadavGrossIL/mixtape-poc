@@ -1,0 +1,39 @@
+{
+  "before": { "title": "Open Road", "vibe": "For the last hour of the drive.", "accent": "cobalt", "tracks": [
+    { "ref": "t1", "artist": "Tame Impala", "title": "Eventually", "note": "The drums fall down the stairs and land on their feet." },
+    { "ref": "t2", "artist": "Khruangbin", "title": "White Gloves", "note": "A ceiling fan with a bassline." },
+    { "ref": "t3", "artist": "Nick Drake", "title": "Northern Sky", "note": "Window down, nobody talking." },
+    { "ref": "t4", "artist": "M83", "title": "Midnight City", "note": "Every streetlight at once." }
+  ] },
+  "goodRefine": {
+    "id": "good-refine", "action": "refine",
+    "case": { "id": "good-refine", "category": "fixture", "action": "refine", "prompt": "a long drive", "start": "x", "adjustment": "no Tame Impala", "must": "Only track 1 changes.",
+      "expect": { "remove": [0], "noArtists": ["Tame Impala"], "sameTitle": true } },
+    "put": { "0": { "ref": "n1", "artist": "Beach House", "title": "Myth", "note": "Slow light through a dirty windscreen." } }
+  },
+  "badRefine": {
+    "id": "bad-refine", "action": "refine",
+    "case": { "id": "bad-refine", "category": "fixture", "action": "refine", "prompt": "a long drive", "start": "x", "adjustment": "no Tame Impala", "must": "Only track 1 changes.",
+      "expect": { "remove": [0], "noArtists": ["Tame Impala"], "sameTitle": true } },
+    "title": "Closed Road",
+    "put": {
+      "0": { "ref": "n2", "artist": "Tame Impala", "title": "Borderline", "note": "Same band, new coat." },
+      "1": { "ref": "t2", "artist": "Khruangbin", "title": "White Gloves", "note": "A fan with a bassline." },
+      "2": { "ref": "n3", "artist": "Beach House", "title": "Myth", "note": "Slow light." },
+      "3": { "ref": "t1", "artist": "Tame Impala", "title": "Eventually", "note": "Moved, not removed." }
+    }
+  },
+  "goodReplace": {
+    "id": "good-replace", "action": "replace",
+    "case": { "id": "good-replace", "category": "fixture", "action": "replace", "prompt": "a long drive", "start": "x", "position": 3, "must": "Only track 4 changes." },
+    "put": { "3": { "ref": "n1", "artist": "Beach House", "title": "Myth", "note": "Slow light through a dirty windscreen." } }
+  },
+  "badReplace": {
+    "id": "bad-replace", "action": "replace",
+    "case": { "id": "bad-replace", "category": "fixture", "action": "replace", "prompt": "a long drive", "start": "x", "position": 3, "must": "Only track 4 changes." },
+    "put": {
+      "0": { "ref": "n1", "artist": "Beach House", "title": "Myth", "note": "Not asked for." },
+      "3": { "ref": "n4", "artist": "Nick Drake", "title": "Northern Sky - Remastered 2000", "note": "Already track 3." }
+    }
+  }
+}

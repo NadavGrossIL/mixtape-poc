@@ -1,0 +1,96 @@
+{
+  "title": "Mop Bucket Disco",
+  "vibe": "For socks on a wet floor and nobody watching.",
+  "accent": "ember",
+  "tracks": [
+    {
+      "ref": "0bRXwKfigvpKZUurwqAlEh",
+      "artist": "Bill Withers",
+      "title": "Lovely Day",
+      "note": "Curtains open, kettle on, the good mood arrives by itself.",
+      "resolved": true,
+      "spotifyUrl": "https://open.spotify.com/track/0bRXwKfigvpKZUurwqAlEh",
+      "spotifyUri": "spotify:track:0bRXwKfigvpKZUurwqAlEh",
+      "albumArt": "https://i.scdn.co/image/ab67616d0000485167c1113f55ab816ef61d3993",
+      "matchedName": "Bill Withers — Lovely Day"
+    },
+    {
+      "ref": "7g18n5nxV5ep8ugBR3BmHD",
+      "artist": "Khruangbin",
+      "title": "White Gloves",
+      "note": "A ceiling fan with a bassline, just right for dusting.",
+      "resolved": true,
+      "spotifyUrl": "https://open.spotify.com/track/7g18n5nxV5ep8ugBR3BmHD",
+      "spotifyUri": "spotify:track:7g18n5nxV5ep8ugBR3BmHD",
+      "albumArt": "https://i.scdn.co/image/ab67616d00004851e08ee206ad63148105336a19",
+      "matchedName": "Khruangbin — White Gloves"
+    },
+    {
+      "ref": "24ntSW3QVJzR79lHAAOTaY",
+      "artist": "Khruangbin, Leon Bridges",
+      "title": "Texas Sun",
+      "note": "Slow sun across a floor you only just swept.",
+      "resolved": true,
+      "spotifyUrl": "https://open.spotify.com/track/24ntSW3QVJzR79lHAAOTaY",
+      "spotifyUri": "spotify:track:24ntSW3QVJzR79lHAAOTaY",
+      "albumArt": "https://i.scdn.co/image/ab67616d00004851ff26bd277274b27f249cc638",
+      "matchedName": "Khruangbin, Leon Bridges — Texas Sun"
+    },
+    {
+      "ref": "05wIrZSwuaVWhcv5FfqeH0",
+      "artist": "Katrina & The Waves",
+      "title": "Walking On Sunshine",
+      "note": "Horns that could clean a window on their own.",
+      "resolved": true,
+      "spotifyUrl": "https://open.spotify.com/track/05wIrZSwuaVWhcv5FfqeH0",
+      "spotifyUri": "spotify:track:05wIrZSwuaVWhcv5FfqeH0",
+      "albumArt": "https://i.scdn.co/image/ab67616d00004851eafaf556eda644a745d0144d",
+      "matchedName": "Katrina & The Waves — Walking On Sunshine"
+    },
+    {
+      "ref": "1NHWG8zxSEypSRF3UufrnO",
+      "artist": "Queen",
+      "title": "Don't Stop Me Now",
+      "note": "The piano takes the stairs two at a time, broom in hand.",
+      "resolved": true,
+      "spotifyUrl": "https://open.spotify.com/track/1NHWG8zxSEypSRF3UufrnO",
+      "spotifyUri": "spotify:track:1NHWG8zxSEypSRF3UufrnO",
+      "albumArt": "https://i.scdn.co/image/ab67616d000048516c03b757ece416e014feef5e",
+      "matchedName": "Queen — Don't Stop Me Now"
+    },
+    {
+      "ref": "32OlwWuMpZ6b0aN2RZOeMS",
+      "artist": "Mark Ronson, Bruno Mars",
+      "title": "Uptown Funk (feat. Bruno Mars)",
+      "note": "The mop gets a solo and knows it.",
+      "resolved": true,
+      "spotifyUrl": "https://open.spotify.com/track/32OlwWuMpZ6b0aN2RZOeMS",
+      "spotifyUri": "spotify:track:32OlwWuMpZ6b0aN2RZOeMS",
+      "albumArt": "https://i.scdn.co/image/ab67616d000048519860171ddfee17f77a570cf6",
+      "matchedName": "Mark Ronson, Bruno Mars — Uptown Funk (feat. Bruno Mars)"
+    },
+    {
+      "ref": "0lj15qHIbi7gsO6CLfWbvF",
+      "artist": "Dexys Midnight Runners",
+      "title": "Come On Eileen",
+      "note": "It slows down only so the whole kitchen can speed up again.",
+      "resolved": true,
+      "spotifyUrl": "https://open.spotify.com/track/0lj15qHIbi7gsO6CLfWbvF",
+      "spotifyUri": "spotify:track:0lj15qHIbi7gsO6CLfWbvF",
+      "albumArt": "https://i.scdn.co/image/ab67616d000048516cf3416519c54d993186ce62",
+      "matchedName": "Dexys Midnight Runners — Come On Eileen"
+    },
+    {
+      "ref": "6dGnYIeXmHdcikdzNNDMm2",
+      "artist": "The Beatles",
+      "title": "Here Comes The Sun - Remastered 2009",
+      "note": "Sit down now: the light has moved to your chair.",
+      "resolved": true,
+      "spotifyUrl": "https://open.spotify.com/track/6dGnYIeXmHdcikdzNNDMm2",
+      "spotifyUri": "spotify:track:6dGnYIeXmHdcikdzNNDMm2",
+      "albumArt": "https://i.scdn.co/image/ab67616d00004851dc30583ba717007b00cceb25",
+      "matchedName": "The Beatles — Here Comes The Sun - Remastered 2009"
+    }
+  ],
+  "prompt": "feel-good songs for cleaning the flat on a saturday"
+}

@@ -1,0 +1,23 @@
+{
+  "good": {
+    "id": "good-no-drake", "category": "fixture",
+    "case": { "id": "good-no-drake", "category": "fixture", "prompt": "some Sade, no Drake, no artist twice", "must": "Sade is there, Drake is not, nobody leads two songs.",
+      "constraints": { "noArtists": ["Drake"], "includeArtists": ["Sade"], "maxPerArtist": 1 } },
+    "card": { "title": "Not Him", "vibe": "For the flatmate.", "tracks": [
+      { "artist": "Nick Drake", "title": "Northern Sky", "note": "A different Drake.", "matchedName": "Nick Drake — Northern Sky" },
+      { "artist": "Drake Bell", "title": "Found a Way", "note": "Another one.", "matchedName": "Drake Bell — Found a Way" },
+      { "artist": "Sade", "title": "By Your Side", "note": "Soft.", "matchedName": "Sade — By Your Side" }
+    ] }
+  },
+  "bad": {
+    "id": "bad-drake-three-ways", "category": "fixture",
+    "case": { "id": "bad-drake-three-ways", "category": "fixture", "prompt": "some Sade, no Drake, no artist twice", "must": "Sade is there, Drake is not, nobody leads two songs.",
+      "constraints": { "noArtists": ["Drake"], "includeArtists": ["Sade"], "maxPerArtist": 1 } },
+    "card": { "title": "Him Again", "vibe": "For the flatmate.", "tracks": [
+      { "artist": "Drake, 21 Savage", "title": "Jimmy Cooks", "note": "A credit." },
+      { "artist": "Rihanna", "title": "What's My Name? (feat. Drake)", "note": "In the title." },
+      { "artist": "Rihanna", "title": "Work", "note": "Only Spotify's match says so.", "matchedName": "Rihanna, Drake — Work" },
+      { "artist": "Nick Drake", "title": "Northern Sky", "note": "Innocent." }
+    ] }
+  }
+}

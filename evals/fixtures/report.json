@@ -1,0 +1,47 @@
+{
+  "about": "Two made-up runs: their cards and what graders said. Files are written as named.",
+  "new": {
+    "cards": [
+      { "id": "a", "card": { "tracks": [] } },
+      { "id": "b", "card": { "tracks": [] } },
+      { "id": "t", "case": { "id": "t", "category": "x", "prompt": "", "must": "", "trap": "why" }, "card": { "tracks": [] } },
+      { "id": "gone", "error": "terminated" }
+    ],
+    "limits.json": { "eval": "limits", "rubricHash": "c1", "run": "new", "cards": 3, "noCard": ["gone"], "statuses": {}, "findings": {}, "results": [
+      { "id": "a", "status": "pass", "findings": [] },
+      { "id": "b", "status": "fail", "findings": [{ "kind": "vibe", "detail": "15 words", "text": "" }] },
+      { "id": "t", "status": "unknown", "findings": [] }
+    ] },
+    "jam-notes.json": { "eval": "jam-notes", "rubricHash": "c1", "run": "new", "cards": 2, "noCard": [], "statuses": {}, "findings": {}, "results": [
+      { "id": "a", "status": "clear", "findings": [] },
+      { "id": "b", "status": "flagged", "findings": [{ "kind": "key", "detail": "", "text": "" }] }
+    ] },
+    "replace-fit-key.json": { "comment": "not a grade", "items": [] },
+    "note-truth.judge-2026-01-01.json": { "eval": "note-truth", "run": "new", "unit": "notes", "judge": { "model": "m", "rubricHash": "old" }, "cards": 3, "results": [] },
+    "note-truth.judge-2026-02-01.json": { "eval": "note-truth", "run": "new", "unit": "notes", "judge": { "model": "m", "rubricHash": "abc" }, "cards": 3, "stopped": "cost limit", "results": [
+      { "id": "a", "trial": 1, "trap": false, "items": [
+        { "index": 0, "status": "pass", "generic": "specific" },
+        { "index": 1, "status": "fail", "cause": "invented", "generic": "specific" },
+        { "index": 2, "status": "fail", "cause": "repeated Spotify date", "generic": "generic" },
+        { "index": 3, "status": "unknown", "generic": "unknown" },
+        { "index": 4, "status": "no-fact", "generic": "generic" }
+      ] },
+      { "id": "b", "trial": 1, "trap": false, "error": "terminated", "errorClass": "Error" }
+    ] }
+  },
+  "old": {
+    "cards": [
+      { "id": "a", "card": { "tracks": [] } },
+      { "id": "b", "card": { "tracks": [] } },
+      { "id": "gone", "card": { "tracks": [] } }
+    ],
+    "limits.json": { "eval": "limits", "rubricHash": "c1", "run": "old", "cards": 3, "noCard": [], "statuses": {}, "findings": {}, "results": [
+      { "id": "a", "status": "fail", "findings": [] },
+      { "id": "b", "status": "fail", "findings": [] },
+      { "id": "gone", "status": "pass", "findings": [] }
+    ] },
+    "note-truth.judge-2026-02-01.json": { "eval": "note-truth", "run": "old", "unit": "notes", "judge": { "model": "m", "rubricHash": "abc" }, "cards": 1, "results": [
+      { "id": "a", "trial": 1, "trap": false, "items": [{ "index": 0, "status": "pass" }, { "index": 1, "status": "pass" }] }
+    ] }
+  }
+}

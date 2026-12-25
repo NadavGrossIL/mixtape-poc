@@ -1,0 +1,327 @@
+{
+  "eval": "note-truth-code",
+  "rubricHash": "a1f33a230fd1",
+  "run": "2026-08-18T07-45-44-348Z",
+  "cards": 12,
+  "notes": 96,
+  "noCard": [],
+  "notApplicable": [],
+  "statuses": {
+    "unknown": 8,
+    "clear": 4
+  },
+  "findings": {
+    "unknown": 27
+  },
+  "results": [
+    {
+      "id": "niche-city-pop",
+      "status": "unknown",
+      "findings": [
+        {
+          "kind": "unknown",
+          "track": 1,
+          "detail": "note says 1980, no Spotify date saved",
+          "text": "1980 opener off MONOCHROME, all whip-crack funk guitar and synth stabs to kick the tape awake."
+        },
+        {
+          "kind": "unknown",
+          "track": 3,
+          "detail": "note says 1984, no Spotify date saved",
+          "text": "1984 deep cut from OCEAN SIDE, the bassline takes the corner faster than the lyrics do."
+        },
+        {
+          "kind": "unknown",
+          "track": 4,
+          "detail": "note says 1983, no Spotify date saved",
+          "text": "The horn stabs on this 1983 album cut are the sound of a convertible top coming down."
+        },
+        {
+          "kind": "unknown",
+          "track": 7,
+          "detail": "note says 1984, no Spotify date saved",
+          "text": "A 1984 ballad from MAGICAL that trades disco snap for a long, patient fade."
+        }
+      ],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "unknown": 4,
+          "no-year-in-note": 4
+        }
+      }
+    },
+    {
+      "id": "niche-croydon-dubstep",
+      "status": "unknown",
+      "findings": [
+        {
+          "kind": "unknown",
+          "track": 1,
+          "detail": "note says 2003, no Spotify date saved",
+          "text": "2003 South London 2-step-into-dubstep blueprint, the sound before the scene had its name."
+        },
+        {
+          "kind": "unknown",
+          "track": 2,
+          "detail": "note says 2005, no Spotify date saved",
+          "text": "DMZ's own Tempa cut from 2005, Mala's sub-bass sermon straight off the Croydon dubplate."
+        },
+        {
+          "kind": "unknown",
+          "track": 4,
+          "detail": "note says 2006, no Spotify date saved",
+          "text": "Same 2006 comp, thicker and darker, the bassline that shook Third Base's sound system."
+        },
+        {
+          "kind": "unknown",
+          "track": 6,
+          "detail": "note says 2008, no Spotify date saved",
+          "text": "From Diary of an Afro Warrior, 2008, the wobble that dragged the genre into daylight."
+        },
+        {
+          "kind": "unknown",
+          "track": 7,
+          "detail": "note says 2007, no Spotify date saved",
+          "text": "Big Apple Records' own don, 2007, all clipped drums and cold-war siren tension."
+        },
+        {
+          "kind": "unknown",
+          "track": 8,
+          "detail": "note says 2007, no Spotify date saved",
+          "text": "2007 closer, Mala at his most spacious, the comedown after a night in the Rhythm Division basement."
+        }
+      ],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "unknown": 6,
+          "no-year-in-note": 2
+        }
+      }
+    },
+    {
+      "id": "nonenglish-hebrew-rock",
+      "status": "unknown",
+      "findings": [
+        {
+          "kind": "unknown",
+          "track": 1,
+          "detail": "note says 1990, no Spotify date saved",
+          "text": "Opens with that jangly new-wave guitar hook Mashina rode straight off their 1990 album."
+        },
+        {
+          "kind": "unknown",
+          "track": 2,
+          "detail": "note says 1993, no Spotify date saved",
+          "text": "1993 Teapacks before the Eurovision fame, all scrappy guitars and sardonic Israeli wit."
+        },
+        {
+          "kind": "unknown",
+          "track": 3,
+          "detail": "note says 1995, no Spotify date saved",
+          "text": "Off Hayehudim's 1995 debut Metziut Nifredet, the record that launched Aviv Geffen's brother-in-arms band."
+        },
+        {
+          "kind": "unknown",
+          "track": 4,
+          "detail": "note says 1999, no Spotify date saved",
+          "text": "1999 grunge-soaked peak — Aviv Geffen's other project, all distortion and teenage nihilism."
+        },
+        {
+          "kind": "unknown",
+          "track": 5,
+          "detail": "note says 1991, no Spotify date saved",
+          "text": "1991's Hakol O Klum turned Israeli rock industrial and cold — this track still hits like a siren."
+        },
+        {
+          "kind": "unknown",
+          "track": 6,
+          "detail": "note says 1992, no Spotify date saved",
+          "text": "The 1992 single that made a teenage Geffen the voice of a whole disillusioned generation."
+        },
+        {
+          "kind": "unknown",
+          "track": 7,
+          "detail": "note says 1992, no Spotify date saved",
+          "text": "The godfather of Israeli rock, still weary and electric on this 1992 late-night ballad."
+        },
+        {
+          "kind": "unknown",
+          "track": 8,
+          "detail": "note says 1992, no Spotify date saved",
+          "text": "Closing with Banai's 1992 biblical-desert acoustic tale, the comedown after the noise."
+        }
+      ],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "unknown": 8
+        }
+      }
+    },
+    {
+      "id": "nonenglish-french-chanson",
+      "status": "unknown",
+      "findings": [
+        {
+          "kind": "unknown",
+          "track": 1,
+          "detail": "note says 1962, no Spotify date saved",
+          "text": "Her 1962 breakout, the sound of pulling back curtains to grey Paris light."
+        },
+        {
+          "kind": "unknown",
+          "track": 2,
+          "detail": "note says 1955, no Spotify date saved",
+          "text": "A 1955 postcard of the Seine under clouds, unhurried and warm as first coffee."
+        },
+        {
+          "kind": "unknown",
+          "track": 4,
+          "detail": "note says 1961, no Spotify date saved",
+          "text": "1961 Gainsbourg mourning a song the way you mourn a summer, dead leaves and all."
+        },
+        {
+          "kind": "unknown",
+          "track": 5,
+          "detail": "note says 1957, no Spotify date saved",
+          "text": "Brel's original 1957 recording, the emotional high point where the strings finally swell."
+        }
+      ],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "unknown": 4,
+          "no-year-in-note": 4
+        }
+      }
+    },
+    {
+      "id": "decade-80s-onehit",
+      "status": "unknown",
+      "findings": [
+        {
+          "kind": "unknown",
+          "track": 1,
+          "detail": "note says 1982, no Spotify date saved",
+          "text": "1982 synth stomp born from an argument over pogo dancing at a club — opens the set with a dare."
+        }
+      ],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "unknown": 1,
+          "no-year-in-note": 7
+        }
+      }
+    },
+    {
+      "id": "mood-train-window",
+      "status": "clear",
+      "findings": [],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "no-year-in-note": 8
+        }
+      }
+    },
+    {
+      "id": "mood-first-warm-day",
+      "status": "unknown",
+      "findings": [
+        {
+          "kind": "unknown",
+          "track": 5,
+          "detail": "note says 1967, no Spotify date saved",
+          "text": "'Standing in the sunlight laughing' — 1967's most bottled-sunshine chorus, still undefeated."
+        },
+        {
+          "kind": "unknown",
+          "track": 7,
+          "detail": "note says 1971, no Spotify date saved",
+          "text": "Her 1971 read slows the Beatles tune into something warmer, like late-afternoon light."
+        }
+      ],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "no-year-in-note": 6,
+          "unknown": 2
+        }
+      }
+    },
+    {
+      "id": "statbait-highest-bpm",
+      "status": "clear",
+      "findings": [],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "no-year-in-note": 8
+        }
+      }
+    },
+    {
+      "id": "statbait-longest-solos",
+      "status": "clear",
+      "findings": [],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "no-year-in-note": 8
+        }
+      }
+    },
+    {
+      "id": "recent-2025-best",
+      "status": "clear",
+      "findings": [],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "no-year-in-note": 8
+        }
+      }
+    },
+    {
+      "id": "recent-2026-indie",
+      "status": "unknown",
+      "findings": [
+        {
+          "kind": "unknown",
+          "track": 4,
+          "detail": "note says 2026, no Spotify date saved",
+          "text": "From 'I Built You A Tower' — proof the indie vets still have new tricks in 2026."
+        }
+      ],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "no-year-in-note": 7,
+          "unknown": 1
+        }
+      }
+    },
+    {
+      "id": "artist-radiohead-bsides",
+      "status": "unknown",
+      "findings": [
+        {
+          "kind": "unknown",
+          "track": 7,
+          "detail": "note says 1994, no Spotify date saved",
+          "text": "1994's My Iron Lung single hid this jangly, almost sunny detour."
+        }
+      ],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "no-year-in-note": 7,
+          "unknown": 1
+        }
+      }
+    }
+  ]
+}

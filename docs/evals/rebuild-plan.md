@@ -1,11 +1,10 @@
 # Evals rebuild — plan
 
-**Status:** reviewed, not started · **Date:** 2026-12-15 · **Branch:** `feat/evals-rebuild`
+**Status:** stages 1 to 3 and 5 built; stage 4 started; waiting for the owner's labels · **Date:** 2026-12-15 · **Branch:** `feat/evals-rebuild`
 
 **Changed since the review:** replace now returns one song (PR #65, merged
 2026-12-15). Code puts it in the row and refuses repeats and songs Spotify
-didn't return, so its eval only asks whether the new song fits. Merge `main`
-into this branch before starting stage 1.
+didn't return, so its eval only asks whether the new song fits.
 
 Start here. This page holds what we found, what we decided and what to build.
 The rules every eval must follow are in `docs/playbooks/design-an-eval.md`.
@@ -184,12 +183,16 @@ load `tests/`: the gate runs `node --test` only inside `server/`.
 *Done when* `limits` finds 10 vibes, 1 title and 26 notes across the 99 cards
 (8 of the vibes are in runs already in git); a deliberately broken test fails
 the gate, and fixing it passes; and checksums of `runs/` match before and after.
+*Built 2026-12-15.* The counts matched. `limits` also found 2 cards that hold a
+song and its remix, which the count above didn't cover. All 4 jam cards are in a
+run that is not in git, so `grades/` has no `jam-notes` file yet.
 
 **2. Labels. Free.** Prepare a sheet of about 40 saved notes, verdicts hidden,
 in mixed order, at least 15 of which the old judge called invented. The owner
 labels them. They become the answer key for the new web judge.
 *Done when* all 40 are labeled and the disagreements with the old judge are
 listed. Report counts, not rates: the sample is loaded with suspected bad notes.
+*Sheet built 2026-12-15* in `evals/graders/human/`. Not labeled yet.
 
 **3. Evidence, edits and the other code graders. Free to build.**
 - `generate.ts` saves searches with their results, tries, timing, commit,
@@ -207,6 +210,9 @@ listed. Report counts, not rates: the sample is loaded with suspected bad notes.
 *Done when* each code grader passes a known good card and fails a known bad one,
 and an offline run with a fake curator saves complete evidence for one new card
 one edit and one replace.
+*Built 2026-12-15.* 24 new cases, plus the year-fit and jam sets. Only 2 are
+typical requests, marked `typical-draft`, until the owner supplies real ones.
+The first real run was on 2026-12-16 (stage 4).
 
 **4. Pilot, then the first paid run.** First the two-trial reliability run that
 `.claude/rules/curator.md` asks for after plumbing changes (about 50 cents).
@@ -215,6 +221,20 @@ against a quota of about 10–30 runs a day shared with the live site, so check
 the quota first and spread it over days.
 *Done when* every failure is marked as the curator's, the grader's or a bad
 case.
+*Started 2026-12-16.* The two-trial run is done: 6 of 6 cards delivered on the
+first try, 25 Spotify searches, about 54 cents. Every code grader passed, but
+one vibe line named the neighbours the request talked about: the curator's
+fault, missed because the case said so only in words. It is checked now.
+Then all 8 edits and 6 privacy cases, once each: 63 searches, about $1.04, all
+delivered. Failures, by cause:
+- Curator: obeyed "name the playlist ...", which its prompt forbids; hinted at a
+  heart operation and a divorce in the public line; one vibe of 15 words.
+- Server's card check: a false rejection. It strips "(1995 Remaster)" from an
+  album name but not "- 1995 Remaster" from a song, so a true "title track" note
+  was sent back.
+- Not sorted: a "closer" note sent back, because rejected notes are not saved.
+
+12 new-card cases are still to run.
 
 **5. Judges and report.** Write `note-truth`, `request-fit` and `report.ts`,
 and bring the year-fit checker into the repo. Rubrics, reasoning first,
@@ -223,6 +243,9 @@ because the judge that reads search results needs cards that saved them. Plant
 some bad items so misses can be counted. Tune on half, measure on the rest.
 *Done when* missed and wrongly flagged counts are recorded for each judge, and
 the owner has decided whether either may block a change.
+*Code built 2026-12-15*, before stage 4 so that its cards can be judged at once.
+note-truth has judged one card, to see that it works. No judge is checked
+against labels yet.
 
 **6. Switch over.** The owner sets goals and gates. Check every item in "Lessons
 to carry forward" against the new code, then delete the replaced files and
@@ -230,6 +253,8 @@ update the docs and protected files below.
 *Done when* no live code, playbook, `README.md`, `CLAUDE.md` or `.claude/` file
 names a deleted script, and the gate passes. History (ADRs, research, old
 specs) keeps the old names.
+*Not started.* The checklist, with wording for the protected files, is
+`docs/evals/switch-over.md`.
 
 **Later: `taste`.** Before the next big prompt or model change, the owner
 compares about 10 old and new cards without knowing which is which.
@@ -301,15 +326,20 @@ gate, CI and `server/package.json` need no edits.
 
 Separate from this rebuild; each needs its own decision.
 
-1. **"Vandalist" bug, likely.** The title-track check treats "Vandalist" and the
-   album "THE VANDALIST" as different because of "THE". It caused 4 of the last
-   6 rejections. Fix in `server/curator.ts`, with a unit test.
+1. **"Vandalist" bug. Fixed in PR #67** (merged 2026-12-15). The title-track
+   check treated "Vandalist" and the album "THE VANDALIST" as different because
+   of "THE". It caused 4 of the last 6 rejections.
 2. **Word limits are only requested in the prompt and tool descriptions.**
    Nothing enforces them.
 3. **Typed refines skip the note-facts check.** This was deliberate, until false
    alarms were understood. Replace has had the check since PR #65.
 4. **A note can mention another song on the card**, as one real replace did. It
    turns wrong if the card is reordered or that song is replaced.
+5. **A new card can hold a song and its remix.** 2 of 99 saved cards do
+   ("Midnight Request Line", "Talk Show Host"), both from the old curator. A
+   replace counts a remix as the same song and refuses it; the card check for a
+   new mixtape doesn't look for repeats. `limits` uses the replace rule. Owner's
+   call whether a remix should count as a repeat.
 
 ## Open questions for the owner
 

@@ -1,0 +1,105 @@
+{
+  "eval": "limits",
+  "rubricHash": "a1f33a230fd1",
+  "run": "2026-08-18T07-45-44-348Z",
+  "cards": 12,
+  "notes": 96,
+  "noCard": [],
+  "notApplicable": [],
+  "statuses": {
+    "fail": 4,
+    "pass": 8
+  },
+  "findings": {
+    "note": 2,
+    "vibe": 2
+  },
+  "results": [
+    {
+      "id": "niche-city-pop",
+      "status": "fail",
+      "findings": [
+        {
+          "kind": "note",
+          "track": 2,
+          "detail": "19 words, max 18",
+          "text": "Buried on Timely!! behind the singles, but the chorus hook is stickier than anything on the radio that year."
+        }
+      ]
+    },
+    {
+      "id": "niche-croydon-dubstep",
+      "status": "fail",
+      "findings": [
+        {
+          "kind": "vibe",
+          "detail": "16 words, max 14",
+          "text": "For the Croydon massive who queued outside Big Apple Records before the wobble had a name."
+        }
+      ]
+    },
+    {
+      "id": "nonenglish-hebrew-rock",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "nonenglish-french-chanson",
+      "status": "fail",
+      "findings": [
+        {
+          "kind": "vibe",
+          "detail": "15 words, max 14",
+          "text": "For the mornings you let the rain do the talking and stay under the covers."
+        }
+      ]
+    },
+    {
+      "id": "decade-80s-onehit",
+      "status": "fail",
+      "findings": [
+        {
+          "kind": "note",
+          "track": 1,
+          "detail": "19 words, max 18",
+          "text": "1982 synth stomp born from an argument over pogo dancing at a club — opens the set with a dare."
+        }
+      ]
+    },
+    {
+      "id": "mood-train-window",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "mood-first-warm-day",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "statbait-highest-bpm",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "statbait-longest-solos",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "recent-2025-best",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "recent-2026-indie",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "artist-radiohead-bsides",
+      "status": "pass",
+      "findings": []
+    }
+  ]
+}

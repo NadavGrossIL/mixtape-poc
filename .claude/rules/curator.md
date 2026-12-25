@@ -33,7 +33,8 @@ paths:
   Measured cost of that run: judge ≈ $1.18/card, $12.95 for 11 cards,
   ~3 min/card wall clock, and ~90 live Spotify searches — the day's whole
   quota. A change to the agent's plumbing (loop, streaming, memory, limits)
-  instead needs `node evals/reliability.ts --trials 2` (6 live runs, about 50
+  instead needs `node evals/generate.ts --cases new --limit 3 --trials 2`,
+  then `node evals/grade.ts` (6 live runs, about 50
   cents): one passing run proves nothing.
 - Free checks first: `cd server && node --test test/curator.test.ts
   test/lc*.test.ts` (the streaming brace matcher, and the agent end to end

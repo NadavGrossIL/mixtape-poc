@@ -13,7 +13,7 @@
 // Guests are capped four ways: per kind per guest cookie (the allowance a
 // visitor feels), per IP and all guests together (what stops minting fresh
 // cookies, and what actually bounds the Anthropic bill and Spotify's shared
-// search quota — see the comment over `runLimits` in index.ts). Connected
+// search quota — see the comment over `runLimitsFrom` below). Connected
 // accounts keep one total per account; they are the allowlisted friends.
 //
 // Which kind a run is comes from the client (`kind` on /api/adjust/stream).
@@ -35,6 +35,36 @@ export interface RunLimits {
   perAccount: number;
   perIp: number;
   allGuests: number;
+}
+
+// The live limits: these defaults, unless the environment overrides one (unset,
+// empty, zero or not a number all mean the default). A guest gets an allowance
+// per kind of run; guests are cheap to mint, so the per-IP and all-guests
+// totals are what bound the bill; the account cap is per allowlisted friend.
+// GUEST_DAILY_CAP (one shared allowance) is no longer read.
+//
+// The all-guests default is sized to Spotify's daily SEARCH quota, not to the
+// Anthropic bill: a run costs 8-30 searches against a few hundred a day, so a
+// higher ceiling here doesn't serve more people, it just trips the breaker
+// (spotify.ts) and takes the app down for everyone until it clears.
+// That 8-30 is now a bound and not an estimate: one budget object per request
+// is shared by the curator loop and track resolution (searchBudget.ts,
+// REQUEST_SEARCH_BUDGET in index.ts), so the number these caps are sized
+// against is the number actually enforced. It used to be an assumption the
+// resolution half never read — worst case ~44.
+export function runLimitsFrom(env: Record<string, string | undefined>): RunLimits {
+  return {
+    guest: {
+      mixtape: Number(env.GUEST_MIXTAPE_DAILY_CAP) || 2,
+      refine: Number(env.GUEST_REFINE_DAILY_CAP) || 2,
+      replace: Number(env.GUEST_REPLACE_DAILY_CAP) || 5,
+    },
+    perAccount: Number(env.DAILY_GENERATIONS_PER_USER) || 25,
+    // two guests' full allowance: people sharing one network (an office, a
+    // phone carrier's NAT) shouldn't refuse each other on the first visit
+    perIp: Number(env.GUEST_IP_DAILY_CAP) || 20,
+    allGuests: Number(env.GUEST_TOTAL_DAILY_CAP) || 12,
+  };
 }
 
 const ALL_GUESTS = "guests:all";

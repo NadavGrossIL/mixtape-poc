@@ -37,7 +37,7 @@ Go through every rule. Each one you can answer "no" to becomes a finding.
 
 Verdict rule: `fail` when there is at least one `high` finding, otherwise `pass`. `pass` may still carry `medium` and `low` findings.
 
-Use `Read`, `Grep`, and `Glob` only to check context around a hunk (an existing test, an import, a route). The diff is in the prompt; you have no shell. Every finding must cite a file and a line that appear in the diff.
+Use `Read`, `Grep`, and `Glob` only to check context around a hunk (an existing test, an import, a route). Every finding must cite a file and a line that appear in the diff you collected.
 
 ## Do not
 

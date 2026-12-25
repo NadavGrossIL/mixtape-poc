@@ -16,7 +16,7 @@ import { makeMetrics } from "./metrics.ts";
 import { healthBody, publicHealthBody } from "./health.ts";
 import { signUser, verifyUser, newAnonId, isAnon, SESSION_MAX_AGE_MS } from "./session.ts";
 import { today } from "./caps.ts";
-import { guestTotal, makeRunCaps, refundsRun, type Refund, type RunKind } from "./runCaps.ts";
+import { guestTotal, makeRunCaps, refundsRun, runLimitsFrom, type Refund, type RunKind } from "./runCaps.ts";
 import { makePressCaps } from "./pressCaps.ts";
 import { makeSearchBudget } from "./searchBudget.ts";
 import { originAllowed, allowedOriginsFromUrls, isRemoteUrl } from "./httpOrigin.ts";
@@ -699,34 +699,10 @@ async function requireOwner(req: Request, res: Response): Promise<boolean> {
 
 // ── daily caps ───────────────────────────────────────────────
 
-// The reasoning and the counting live in runCaps.ts (pure, tested); this is
-// just the env wiring. A guest gets an allowance per kind of run (a new
-// mixtape, a typed refine, a one-song replace); guests are cheap to mint, so
-// the per-IP and all-guests totals are what bound the bill; the account cap
-// is per allowlisted friend. GUEST_DAILY_CAP (one shared allowance) is no
-// longer read.
-// The all-guests default is sized to Spotify's daily SEARCH quota, not to the
-// Anthropic bill: a run costs 8-30 searches against a few hundred a day, so a
-// higher ceiling here doesn't serve more people, it just trips the breaker
-// (spotify.ts) and takes the app down for everyone until it clears.
-// That 8-30 is now a bound and not an estimate: one budget object per request
-// is shared by the curator loop and track resolution (searchBudget.ts,
-// REQUEST_SEARCH_BUDGET below), so the number these caps are sized against is
-// the number actually enforced. It used to be an assumption the resolution
-// half never read — worst case ~44.
-const runLimits = {
-  guest: {
-    mixtape: Number(process.env.GUEST_MIXTAPE_DAILY_CAP) || 2,
-    refine: Number(process.env.GUEST_REFINE_DAILY_CAP) || 2,
-    replace: Number(process.env.GUEST_REPLACE_DAILY_CAP) || 5,
-  },
-  perAccount: Number(process.env.DAILY_GENERATIONS_PER_USER) || 25,
-  // two guests' full allowance: people sharing one network (an office, a
-  // phone carrier's NAT) shouldn't refuse each other on the first visit
-  perIp: Number(process.env.GUEST_IP_DAILY_CAP) || 20,
-  allGuests: Number(process.env.GUEST_TOTAL_DAILY_CAP) || 12,
-};
-
+// The limits, the reasoning and the counting all live in runCaps.ts (pure,
+// tested, and ask tier: a wrong number there spends money). This only hands it
+// the environment.
+const runLimits = runLimitsFrom(process.env);
 const runCaps = makeRunCaps(runLimits);
 
 // Spotify searches one request may spend, across BOTH halves of it. 30 because

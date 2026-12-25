@@ -2,6 +2,7 @@
 paths:
   - "server/spotify.ts"
   - "server/caps.ts"
+  - "server/runCaps.ts"
 ---
 
 # Spotify, 2026 dev-mode surface
@@ -25,5 +26,6 @@ paths:
   the process-wide breaker (`quotaBlockedUntil`) and fails the run. Do not
   add backoff to a quota 429. Quota counts requests, not items — always
   `limit=10`.
-- Caps in `caps.ts` are sized to that quota, not to the Anthropic bill
-  (`GUEST_TOTAL_DAILY_CAP` ≈ 12 in public mode — README → Sharing).
+- The daily caps on curator runs (`runCaps.ts`, limits set in `index.ts`) are
+  sized to that quota, not to the Anthropic bill (`GUEST_TOTAL_DAILY_CAP`
+  defaults to 12 — README → Sharing). `caps.ts` backs only the press cap.

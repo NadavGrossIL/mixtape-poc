@@ -45,7 +45,7 @@ paths:
 - `SEARCH_BUDGET` (20) and `SEARCH_CONCURRENCY` (2) exist because of the
   Spotify quota, not taste — `.claude/rules/spotify.md`. The 20 is only the
   agent's share of a request-scoped allowance of 30
-  (`REQUEST_SEARCH_BUDGET` in `index.ts`, built by `server/searchBudget.ts`)
+  (`REQUEST_SEARCH_BUDGET` in `sharedRun.ts`, built by `server/searchBudget.ts`)
   that the agent and track resolution spend from together
   (`server/lc/searchStep.ts`): both halves count against it. Cache hits
   are free to both.

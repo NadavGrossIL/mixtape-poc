@@ -1,14 +1,17 @@
 // The small decisions made around every model call of the LangChain curator.
 // Pure, so they are tested without a model.
 
-// ── 1. the last round ──────────────────────────────────────────
+// ── 1. the closing rounds ──────────────────────────────────────────
 //
 // The run has a round limit. The hand-written loop this replaced FORCED the delivery tool
 // on its last round (tool_choice), so a run cannot end without a card. Newer
-// Claude models reject forced tool choice, so here the last round does the
-// next best thing: every other tool is taken away, and the model is told why.
-// It can still answer in plain words — on the last round that ends the run
-// with an error — but it can no longer spend its last round on one more search.
+// Claude models reject forced tool choice, so here the last TWO rounds do
+// the next best thing: every other tool is taken away, and the model is told
+// why. It can still answer in plain words, and on the last round that ends the
+// run with an error. One closing round was not enough: a run that searched for
+// seven rounds answered the eighth in words and the visitor got no mixtape
+// (evals run 2026-12-25). With two, words or a rejected card on the first
+// still leave a round to deliver in.
 
 // `what` is the thing to deliver: a full card, or one song (a replace).
 function lastRoundNote(toolName: string, what = "full card you can build"): string {
@@ -19,17 +22,32 @@ function lastRoundNote(toolName: string, what = "full card you can build"): stri
   );
 }
 
+// The round before it. Its own words, because it is not the last one.
+function closingRoundNote(toolName: string, what = "full card you can build"): string {
+  return (
+    `\n\nSearching is over. ${toolName} is the only tool left: ` +
+    `call it now with the best ${what} from the search results ` +
+    `you already have. Do not answer in plain text.`
+  );
+}
+
 // `request` is LangChain's ModelRequest; only the two fields used are typed.
-function lastRoundRequest<T extends { tools: readonly any[]; systemMessage: any }>(
-  request: T,
-  toolName: string,
-  what?: string
-): T {
+type RoundRequest = { tools: readonly any[]; systemMessage: any };
+
+function deliveryOnly<T extends RoundRequest>(request: T, toolName: string, note: string): T {
   return {
     ...request,
     tools: request.tools.filter((t) => t?.name === toolName),
-    systemMessage: request.systemMessage.concat(lastRoundNote(toolName, what)),
+    systemMessage: request.systemMessage.concat(note),
   };
+}
+
+function lastRoundRequest<T extends RoundRequest>(request: T, toolName: string, what?: string): T {
+  return deliveryOnly(request, toolName, lastRoundNote(toolName, what));
+}
+
+function closingRoundRequest<T extends RoundRequest>(request: T, toolName: string, what?: string): T {
+  return deliveryOnly(request, toolName, closingRoundNote(toolName, what));
 }
 
 // ── 2. "our side, not yours" ───────────────────────────────────
@@ -108,4 +126,4 @@ function deliverNudge(toolName: string): string {
   return `Record the final result now by calling ${toolName}.`;
 }
 
-export { deliverNudge, deliveryAlone, lastRoundNote, lastRoundRequest, modelFailure };
+export { closingRoundRequest, deliverNudge, deliveryAlone, lastRoundNote, lastRoundRequest, modelFailure };

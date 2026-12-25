@@ -20,7 +20,7 @@
 //   cardDiff.ts    adjust: old card vs new card → only the changed rows
 //   replaceSong.ts replace: what the model is told, and is it the same song?
 //   searchStep.ts  one search: cache is free, two budgets, two at a time
-//   modelCall.ts   the last round, marking Anthropic failures, a delivery
+//   modelCall.ts   the closing rounds, marking Anthropic failures, a delivery
 //                  mixed with searches, an answer in plain words
 //   threads.ts     who owns which memory thread, and how many are kept
 //   runLog.ts      the one log line per run: rounds, searches, tokens, time
@@ -62,7 +62,7 @@ import { adjustMessage, diffCards, isEmptyDiff, sameTrack } from "./cardDiff.ts"
 import { replaceMessage, replacementGap } from "./replaceSong.ts";
 import { makeSearchStep } from "./searchStep.ts";
 import type { SearchObservation, SearchTiming } from "./searchStep.ts";
-import { deliverNudge, deliveryAlone, lastRoundRequest, modelFailure } from "./modelCall.ts";
+import { closingRoundRequest, deliverNudge, deliveryAlone, lastRoundRequest, modelFailure } from "./modelCall.ts";
 import { makeThreadBook } from "./threads.ts";
 import { runSummary, tokensOf } from "./runLog.ts";
 
@@ -94,6 +94,10 @@ const LESSON: NodeJS.ProcessEnv = import.meta.main ? process.env : {};
 // hitting each wall looks like.
 const SEARCH_LIMIT = Number(LESSON.LC_SEARCH_LIMIT) || SEARCH_BUDGET;
 const ROUND_LIMIT = Number(LESSON.LC_ROUND_LIMIT) || 8;
+// From this round on only the delivery tool is offered (modelCall.ts, part 1):
+// two rounds to deliver in. The floor of 2 is for small practice limits, so
+// LC_ROUND_LIMIT=2 still leaves a round to search in.
+const CLOSING_ROUND = Math.max(2, ROUND_LIMIT - 1);
 
 // How many adjusts one thread is continued for. Each adjust replays the whole
 // thread — every search result since the card was made — so the bill for an
@@ -168,7 +172,7 @@ type Delivery<T> = {
   // the model's answer to a delivery the check refused
   sentBack: (problem: string) => string;
   accepted: string;
-  // the last-round note's words for it (modelCall.ts); its own when absent
+  // the closing-round notes' words for it (modelCall.ts); its own when absent
   lastRound?: string;
 };
 
@@ -367,7 +371,6 @@ function makeAgent<T>(run: Run<T>) {
         wrapModelCall: async (request, handler) => {
           // The call about to be made is round number run.rounds + 1.
           const n = run.rounds + 1;
-          const last = n >= ROUND_LIMIT;
           // Watched for the browser's trace: from just before the request
           // leaves to the whole answer being back — the model's thinking AND
           // its writing (the card streams inside the delivering round), plus
@@ -377,9 +380,16 @@ function makeAgent<T>(run: Run<T>) {
           observe(() => run.onModelCall?.(n));
           let response;
           try {
-            // Last round: only the delivery tool is left, and the model is
-            // told so (modelCall.ts). Not forced.
-            response = await handler(last ? lastRoundRequest(request, deliver, run.delivery.lastRound) : request);
+            // The last two rounds: only the delivery tool is left, and the
+            // model is told so (modelCall.ts). Not forced.
+            const what = run.delivery.lastRound;
+            response = await handler(
+              n >= ROUND_LIMIT
+                ? lastRoundRequest(request, deliver, what)
+                : n >= CLOSING_ROUND
+                  ? closingRoundRequest(request, deliver, what)
+                  : request
+            );
           } catch (err) {
             // An Anthropic failure (dead key, no credit, overloaded) is marked
             // here so index.ts can tell the visitor "our side, not yours".
@@ -424,9 +434,13 @@ function makeAgent<T>(run: Run<T>) {
             run.tokensIn += used.in;
             run.tokensOut += used.out;
             const calls = ((state.messages.at(-1) as any)?.tool_calls ?? []) as { name: string }[];
+            // Why it stopped, for words and for anything cut off: "max_tokens"
+            // is an answer that ran out of room, not a choice.
+            const stop = (state.messages.at(-1) as any)?.additional_kwargs?.stop_reason ?? "no stop reason";
             console.log(
               `[curator-lc] round ${run.rounds}: ` +
-                (calls.map((c) => `tool:${c.name}`).join(",") || "text only")
+                (calls.map((c) => `tool:${c.name}`).join(",") || "text only") +
+                (calls.length === 0 || stop === "max_tokens" ? ` (${stop})` : "")
             );
             // Plain words instead of a tool call would end the run with no
             // card. As the hand-written loop did: say "deliver now" and go on. Not after

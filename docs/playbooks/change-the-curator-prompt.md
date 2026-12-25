@@ -11,7 +11,7 @@ demands (`d69f4bb`), and it silently drops constraints it can't compile
 (ADR 0001). Changing `MODEL` counts as a prompt change.
 
 The agent that runs the prompt is `server/lc/curator-lc.ts` (LangChain). A
-change there to what the model is sent — a tool, a message, the last-round
+change there to what the model is sent — a tool, a message, a closing-round
 note — counts as a prompt change as well.
 
 Mark the spec `touches_prompt: true`. Evals run **once** after review and a

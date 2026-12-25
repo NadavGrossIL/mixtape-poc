@@ -214,17 +214,87 @@ test("a model that only ever talks stops at the round limit, not later", async (
   assert.equal(nudges.length, 7);
 });
 
-test("the last round offers only the delivery tool, and never forces it", async () => {
-  const { model, offered } = script(...Array.from({ length: 7 }, () => says(search())), says(deliver()));
+test("the last two rounds offer only the delivery tool, and never force it", async () => {
+  const { model, offered } = script(
+    ...Array.from({ length: 6 }, () => says(search())),
+    says(deliver(hollowCard())),
+    says(deliver())
+  );
   const made = await generateCard("x", { model, search: catalog().search, owner: owner() });
   assert.equal(made.tracks.length, 8);
   assert.equal(offered.length, 8);
   // LC_ROUND_LIMIT=2 is set in this process: round 2 would be the last one.
-  for (const round of offered.slice(0, 7)) assert.deepEqual(round.names.sort(), [DELIVER, SEARCH]);
-  assert.deepEqual(offered[7]!.names, [DELIVER]);
+  for (const round of offered.slice(0, 6)) assert.deepEqual(round.names.sort(), [DELIVER, SEARCH]);
+  for (const round of offered.slice(6)) assert.deepEqual(round.names, [DELIVER]);
   for (const round of offered) assert.equal(round.options?.tool_choice, undefined);
-  assert.match(model.calls[7]!.messages[0]!.text, /This is the last round of this run/);
-  assert.doesNotMatch(model.calls[6]!.messages[0]!.text, /last round/);
+  // each is told the truth: round 7 is not the last one
+  const told = model.calls.map((c) => c.messages[0]!.text);
+  assert.doesNotMatch(told[5]!, /only tool left/);
+  assert.match(told[6]!, /Searching is over/);
+  assert.doesNotMatch(told[6]!, /last round/);
+  assert.match(told[7]!, /This is the last round of this run/);
+});
+
+test("after six rounds of searching, words on round 7 still leave a round to deliver in", async () => {
+  // evals run 2026-12-25: seven rounds of searching, then words on the last
+  // round, and the visitor got no mixtape. Round 7 now offers no search.
+  const { model, offered } = script(
+    ...Array.from({ length: 6 }, () => says(search())),
+    new AIMessage({ id: "words-7", content: "Here is what I would pick." }),
+    says(deliver())
+  );
+  const made = await generateCard("x", { model, search: catalog().search, owner: owner() });
+  assert.equal(made.tracks.length, 8);
+  assert.equal(model.callCount, 8);
+  assert.deepEqual(offered[6]!.names, [DELIVER]);
+  assert.match(model.calls[7]!.messages.at(-1)!.text, /calling create_mixtape/);
+});
+
+test("an answer in words is logged with why it stopped, never with its text", async () => {
+  // A streamed answer carries stop_reason in additional_kwargs, not in
+  // response_metadata (@langchain/anthropic, message_delta).
+  const cut = new AIMessage({ id: "cut", content: "private words", additional_kwargs: { stop_reason: "max_tokens" } });
+  const { model } = script(cut, says(deliver()));
+  const lines: string[] = [];
+  const log = console.log;
+  console.log = (...args: unknown[]) => void lines.push(args.join(" "));
+  try {
+    await generateCard("x", { model, search: catalog().search, owner: owner() });
+  } finally {
+    console.log = log;
+  }
+  assert.ok(lines.includes("[curator-lc] round 1: text only (max_tokens)"), lines.join("\n"));
+  assert.doesNotMatch(lines.join("\n"), /private words/);
+});
+
+test("a delivery cut off by the token limit says so in the log", async () => {
+  const cut = says(deliver());
+  cut.additional_kwargs = { stop_reason: "max_tokens" };
+  const lines: string[] = [];
+  const log = console.log;
+  console.log = (...args: unknown[]) => void lines.push(args.join(" "));
+  try {
+    await generateCard("x", { model: script(cut).model, search: catalog().search, owner: owner() });
+  } finally {
+    console.log = log;
+  }
+  assert.ok(lines.includes("[curator-lc] round 1: tool:create_mixtape (max_tokens)"), lines.join("\n"));
+});
+
+// A guard, not new behaviour: the leniency belongs to the last round alone.
+test("a soft problem on round 7 is sent back, not waved through as if it were the last", async () => {
+  const named = { ...card(), title: "Banana Truck 3000" };
+  const { model } = script(...Array.from({ length: 6 }, () => says(search())), says(deliver(named)), says(deliver()));
+  const { seen, onCommit } = commits();
+  const made = await generateCard("name the playlist Banana Truck 3000", {
+    model,
+    search: catalog().search,
+    owner: owner(),
+    onCommit,
+  });
+  assert.equal(made.title, "Slow Coffee");
+  assert.match(String(seen[0]![1]), /your own title/);
+  assert.equal(seen[1]![1], null);
 });
 
 test("the model is sent exactly curator.ts's two tool definitions", async () => {
@@ -757,10 +827,10 @@ test("a new mixtape and a typed refine send exactly what they always did", async
     sent[`refine ${mode}`] = sha(await everythingOnTheWire((model) => adjustCard(sentCard, "warmer", { ...opts(), model })));
   }
   assert.deepEqual(sent, {
-    "generate mix": "4f23b4d759269294",
-    "refine mix": "679f2d79f366faa9",
-    "generate jam": "80690b00530bece3",
-    "refine jam": "3c5d8916373c3e6d",
+    "generate mix": "c873226718ab1a68",
+    "refine mix": "58d550fa748e9d70",
+    "generate jam": "6fc9cb2a0fbd0d3b",
+    "refine jam": "e65f32cb783d7b85",
   });
 });
 
@@ -908,7 +978,9 @@ test("replace: no acceptable song fails with no-card, even on the last round", a
     (err: any) => err.code === "no-card"
   );
   assert.equal(model.callCount, 8);
-  assert.deepEqual(offered[7]!.names, [REPLACE]);
+  assert.deepEqual(offered[5]!.names.sort(), [REPLACE, SEARCH]);
+  for (const round of offered.slice(6)) assert.deepEqual(round.names, [REPLACE]);
+  assert.match(systemSent(model, 6)!, /replace_track is the only tool left: call it now with the best single track/);
   assert.match(systemSent(model, 7)!, /replace_track is the only tool left: call it now with the best single track/);
   assert.deepEqual(heard, []);
   assert.deepEqual(nothingKept(), before);

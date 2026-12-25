@@ -20,6 +20,7 @@ function setup({ cached = [] as string[], loop = 20, request = 30, maxCached = u
     ...budgets,
     concurrency: 2,
     onFatal: (err) => fatal.push(err),
+    signal: new AbortController().signal, // a run that is never ended
     maxCached,
     now,
   });
@@ -178,6 +179,7 @@ test("the observer is told the wait for a slot and the call apart", async () => 
     request: makeSearchBudget(30),
     concurrency: 1,
     onFatal: () => {},
+    signal: new AbortController().signal,
     now: () => t,
   });
   const watch = (q: string) => (_o: unknown, timing: unknown) => void timings.push({ q, timing });
@@ -195,4 +197,45 @@ test("the observer is told the wait for a slot and the call apart", async () => 
     { q: "b", timing: { waitMs: 100, callMs: 100 } },
     { q: "c", timing: { waitMs: 200 } },
   ]);
+});
+
+// ── an ended run starts nothing more ──
+
+test("once the run is aborted, a queued search never starts, spends or is observed — and still settles", async () => {
+  const run = new AbortController();
+  const loop = makeSearchBudget(20);
+  const request = makeSearchBudget(30);
+  const started: string[] = [];
+  const gates: (() => void)[] = [];
+  const seen: string[] = [];
+  const step = makeSearchStep({
+    // "e" is cached: a cache read is not a search worth making for a dead run either
+    isCached: (q) => q === "e",
+    search: (q) => {
+      started.push(q);
+      return new Promise((go) => gates.push(() => go([{ ref: q }])));
+    },
+    loop,
+    request,
+    concurrency: 2,
+    onFatal: () => {},
+    signal: run.signal,
+  });
+  const all = Promise.allSettled(["a", "b", "c", "d", "e"].map((q) => step(q, () => void seen.push(q))));
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(started, ["a", "b"], "two are out, three wait");
+  const why = new Error("the visitor left");
+  run.abort(why);
+  // each search that starts opens a gate; open them until none is left
+  while (gates.length) {
+    gates.shift()!();
+    await new Promise((r) => setImmediate(r));
+  }
+  const ends = await all;
+  assert.deepEqual(started, ["a", "b"], "nothing queued started after the abort");
+  assert.equal(loop.spent(), 2);
+  assert.equal(request.spent(), 2);
+  assert.deepEqual(seen, ["a", "b"], "the two in flight finished; the queued ones told nobody");
+  assert.deepEqual(ends.map((e) => e.status), ["fulfilled", "fulfilled", "rejected", "rejected", "rejected"]);
+  for (const e of ends.slice(2)) assert.equal((e as PromiseRejectedResult).reason, why);
 });

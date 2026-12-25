@@ -295,6 +295,55 @@ test("a visitor who leaves mid-search: the run stops and its thread is deleted",
   assert.deepEqual(threadsInMemory(), before);
 });
 
+test("a run that ends starts none of its queued searches — the visitor leaving, or a fatal error", async () => {
+  const quota = Object.assign(new Error("Spotify quota exceeded"), { quotaExceeded: true });
+  const { makeSearchBudget } = await import("../searchBudget.ts");
+  const loose: unknown[] = [];
+  const onLoose = (err: unknown) => void loose.push(err);
+  process.on("unhandledRejection", onLoose);
+  try {
+    for (const how of ["visitor", "fatal"] as const) {
+      const leaving = new AbortController();
+      const started: string[] = [];
+      const answered: string[] = [];
+      const budget = makeSearchBudget(30);
+      const eight = Array.from({ length: 8 }, (_, i) => search(`${how} ${i + 1}`));
+      let asked = 0;
+      let allAsked = () => {};
+      const queued = new Promise<void>((go) => (allAsked = go));
+      const run = generateCard("x", {
+        model: script(says(...eight), says(deliver())).model,
+        owner: owner(),
+        signal: leaving.signal,
+        budget,
+        onSearch: () => ++asked === 8 && allAsked(),
+        onSearched: (_id, o) => void answered.push(o.outcome),
+        // The first search ends the run, once all eight are asked for: two
+        // are out, six wait. The other one out comes back a little later.
+        search: async (query) => {
+          started.push(query);
+          const first = started.length === 1;
+          await queued;
+          if (first && how === "visitor") leaving.abort();
+          if (first && how === "fatal") throw quota;
+          await new Promise((r) => setTimeout(r, 10));
+          return { tracks: { items: [] } };
+        },
+      });
+      await assert.rejects(run, (err) => how === "visitor" || err === quota);
+      // Longer than all eight would take, two at a time (4 × 10 ms).
+      await new Promise((r) => setTimeout(r, 100));
+      assert.equal(asked, 8, how);
+      assert.equal(started.length, 2, `${how}: searches started, of 8 asked for`);
+      assert.equal(budget.spent(), 2, `${how}: searches charged`);
+      assert.deepEqual(answered.sort(), how === "visitor" ? ["results", "results"] : ["quota", "results"], how);
+    }
+    assert.deepEqual(loose, [], "every queued search settled where someone was listening");
+  } finally {
+    process.off("unhandledRejection", onLoose);
+  }
+});
+
 test("a failed adjust deletes the thread it ran on; the next adjust starts fresh", async () => {
   const me = owner();
   const made = await generateCard("x", { model: script(says(deliver())).model, search: catalog().search, owner: me });

@@ -4,7 +4,14 @@
 
 import test from "node:test";
 import assert from "node:assert";
-import { guestTotal, makeRunCaps, refundsRun, type RunKind, type RunLimits } from "../runCaps.ts";
+import {
+  guestTotal,
+  makeRunCaps,
+  refundsRun,
+  runLimitsFrom,
+  type RunKind,
+  type RunLimits,
+} from "../runCaps.ts";
 import type { RunFailureCode } from "../failureCode.ts";
 
 const DAY = "2026-11-23";
@@ -286,4 +293,39 @@ test("refund ceiling: a refund that gives nothing back does not use one up", () 
   const y = caps.count("anon:a", "1.1.1.1", DAY, "replace");
   assert.strictEqual(x(), true);
   assert.strictEqual(y(), true);
+});
+
+const DEFAULTS: RunLimits = {
+  guest: { mixtape: 2, refine: 2, replace: 5 },
+  perAccount: 25,
+  perIp: 20,
+  allGuests: 12,
+};
+
+test("the live limits, with nothing set in the environment", () => {
+  assert.deepStrictEqual(runLimitsFrom({}), DEFAULTS);
+});
+
+test("each limit is overridden by its own environment variable", () => {
+  assert.deepStrictEqual(
+    runLimitsFrom({
+      GUEST_MIXTAPE_DAILY_CAP: "31",
+      GUEST_REFINE_DAILY_CAP: "32",
+      GUEST_REPLACE_DAILY_CAP: "33",
+      DAILY_GENERATIONS_PER_USER: "34",
+      GUEST_IP_DAILY_CAP: "35",
+      GUEST_TOTAL_DAILY_CAP: "36",
+    }),
+    { guest: { mixtape: 31, refine: 32, replace: 33 }, perAccount: 34, perIp: 35, allGuests: 36 }
+  );
+});
+
+test("an empty, zero or unreadable override falls back to the default", () => {
+  for (const bad of ["", "0", "lots"]) {
+    assert.deepStrictEqual(
+      runLimitsFrom({ GUEST_MIXTAPE_DAILY_CAP: bad, GUEST_TOTAL_DAILY_CAP: bad }),
+      DEFAULTS,
+      `for ${JSON.stringify(bad)}`
+    );
+  }
 });

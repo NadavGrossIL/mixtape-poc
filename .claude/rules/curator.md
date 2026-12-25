@@ -7,12 +7,11 @@ paths:
 
 # The curator: server/curator.ts (rules) + server/lc/ (the agent)
 
-- Since 2026-11-21 the only curator is the LangChain/LangGraph agent in
-  `server/lc/curator-lc.ts`. `server/curator.ts` no longer calls a model: it
-  holds the rules the agent runs — `SYSTEM`, the two tool definitions
-  (`SEARCH_TOOL`, `CURATOR_TOOL`), the fences, the card check, the limits. The
-  hand-written Anthropic SDK loop, `adjust_mixtape` and `ADJUST_SYSTEM` are
-  gone (git history, before PR #24).
+- The only curator is the LangChain/LangGraph agent in
+  `server/lc/curator-lc.ts`. `server/curator.ts` calls no model: it holds the
+  rules the agent runs — `SYSTEM`, `replaceSystemFor` (the one-song replace's
+  own prompt), the three tool definitions (`SEARCH_TOOL`, `CURATOR_TOOL`,
+  `REPLACE_TOOL`), the fences, the card check, the limits.
 - What the model reads about its tools is defined ONCE, in `curator.ts`. The
   LangChain tools pass those definitions through untouched
   (`extras.providerToolDefinition`), so `strict` and `eager_input_streaming`
@@ -45,12 +44,11 @@ paths:
   loads. On a deployed host tracing is forced off unless
   `LANGSMITH_TRACE_VISITORS=1`.
 - `SEARCH_BUDGET` (20) and `SEARCH_CONCURRENCY` (2) exist because of the
-  Spotify quota, not taste — `.claude/rules/spotify.md`. Since 2026-09-01 the
-  20 is only the agent's SHARE of a request-scoped allowance of 30
+  Spotify quota, not taste — `.claude/rules/spotify.md`. The 20 is only the
+  agent's share of a request-scoped allowance of 30
   (`REQUEST_SEARCH_BUDGET` in `sharedRun.ts`, built by `server/searchBudget.ts`)
   that the agent and track resolution spend from together
-  (`server/lc/searchStep.ts`). Resolution used to be uncounted, which is how a
-  worst-case run reached ~44 searches against a documented 8-20 and could trip
-  the quota breaker for everyone. Cache hits are still free to both.
+  (`server/lc/searchStep.ts`): both halves count against it. Cache hits
+  are free to both.
 - `server/lc/first-agent.ts`, `card-agent.ts`, `press-agent.ts` are lesson
   files. Leave them; never wire them into the app.

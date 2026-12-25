@@ -16,7 +16,7 @@ import { makeMetrics } from "./metrics.ts";
 import { healthBody, publicHealthBody } from "./health.ts";
 import { signUser, verifyUser, newAnonId, isAnon, SESSION_MAX_AGE_MS } from "./session.ts";
 import { today } from "./caps.ts";
-import { guestTotal, makeRunCaps, refundsRun, type Refund, type RunKind } from "./runCaps.ts";
+import { guestTotal, makeRunCaps, refundsRun, runLimitsFrom, type Refund, type RunKind } from "./runCaps.ts";
 import { makePressCaps } from "./pressCaps.ts";
 import { makeSearchBudget } from "./searchBudget.ts";
 import { originAllowed, allowedOriginsFromUrls, isRemoteUrl } from "./httpOrigin.ts";
@@ -26,7 +26,7 @@ import { replacePosition } from "./replacePosition.ts";
 import { REQUEST_SEARCH_BUDGET, mergeAdjust, resolveChanges } from "./sharedRun.ts";
 import { adjustMode, generateMode, jamAllowed, jamEnabled, jamInviteToken, JAM_COOKIE, MIN_INVITE } from "./jamMode.ts";
 import { playlistDescription, cleanVibe } from "./playlistDescription.ts";
-import { makeLatest, makeVouches } from "./latest.ts";
+import { makeLatest } from "./latest.ts";
 import {
   makeShares,
   toShareCard,
@@ -36,7 +36,7 @@ import {
   PLAYLIST_ID_RE,
   SET_ID_RE,
 } from "./shares.ts";
-import { makeTrustedCards, parentFor, pressedCard, sharedSet } from "./trustedCards.ts";
+import { hasCardSongs, makeTrustedCards, parentFor, pressedCard, sharedSet } from "./trustedCards.ts";
 import { makeGateThrottle } from "./gateThrottle.ts";
 import { drain } from "./drain.ts";
 import { makeOutageTracker } from "./outage.ts";
@@ -115,12 +115,10 @@ logbook.subscribe(tapTokens);
 // "fresh off the press" — the newest public presses, for the front page
 // (latest.ts). Same DATA_DIR story as the counters.
 const latest = makeLatest({ dir: process.env.DATA_DIR || import.meta.dirname });
-// ...and only for cards the curator wrote here (latest.ts says why). The key
-// is the title and vibe exactly as the press would write them.
-const curatedCards = makeVouches();
-// The share page, /m/<id> (shares.ts): the curator's own copy of each card,
-// by the same key, and the pressed ones on disk. Only these are ever shown
-// there — never a card a browser sent.
+// The curator's own copy of each card (trustedCards.ts), keyed by the title
+// and vibe exactly as the press would write them. The shelf lists, and the
+// share page /m/<id> (shares.ts) shows, only what matches one of these —
+// never a card a browser sent.
 const trustedCards = makeTrustedCards();
 const shares = makeShares({ dir: process.env.DATA_DIR || import.meta.dirname });
 function shelfKey(title: unknown, vibe: unknown): string {
@@ -699,34 +697,10 @@ async function requireOwner(req: Request, res: Response): Promise<boolean> {
 
 // ── daily caps ───────────────────────────────────────────────
 
-// The reasoning and the counting live in runCaps.ts (pure, tested); this is
-// just the env wiring. A guest gets an allowance per kind of run (a new
-// mixtape, a typed refine, a one-song replace); guests are cheap to mint, so
-// the per-IP and all-guests totals are what bound the bill; the account cap
-// is per allowlisted friend. GUEST_DAILY_CAP (one shared allowance) is no
-// longer read.
-// The all-guests default is sized to Spotify's daily SEARCH quota, not to the
-// Anthropic bill: a run costs 8-30 searches against a few hundred a day, so a
-// higher ceiling here doesn't serve more people, it just trips the breaker
-// (spotify.ts) and takes the app down for everyone until it clears.
-// That 8-30 is now a bound and not an estimate: one budget object per request
-// is shared by the curator loop and track resolution (searchBudget.ts,
-// REQUEST_SEARCH_BUDGET in sharedRun.ts), so the number these caps are sized against is
-// the number actually enforced. It used to be an assumption the resolution
-// half never read — worst case ~44.
-const runLimits = {
-  guest: {
-    mixtape: Number(process.env.GUEST_MIXTAPE_DAILY_CAP) || 2,
-    refine: Number(process.env.GUEST_REFINE_DAILY_CAP) || 2,
-    replace: Number(process.env.GUEST_REPLACE_DAILY_CAP) || 5,
-  },
-  perAccount: Number(process.env.DAILY_GENERATIONS_PER_USER) || 25,
-  // two guests' full allowance: people sharing one network (an office, a
-  // phone carrier's NAT) shouldn't refuse each other on the first visit
-  perIp: Number(process.env.GUEST_IP_DAILY_CAP) || 20,
-  allGuests: Number(process.env.GUEST_TOTAL_DAILY_CAP) || 12,
-};
-
+// The limits, the reasoning and the counting all live in runCaps.ts (pure,
+// tested, and ask tier: a wrong number there spends money). This only hands it
+// the environment.
+const runLimits = runLimitsFrom(process.env);
 const runCaps = makeRunCaps(runLimits);
 
 // Body-field caps, all with the same reasoning as the 32kb limit above: the
@@ -1278,7 +1252,6 @@ app.post("/api/generate/stream", sameOriginOnly, async (req, res) => {
       `[generate/stream] done: "${card.title}" — ${verified}/${card.tracks.length} verified on Spotify`
     );
     metrics.count("generated");
-    curatedCards.add(shelfKey(card.title, card.vibe));
     trustedCards.add(shelfKey(card.title, card.vibe), toShareCard(card));
     // beside the card, never on it: the card is wire-checked, trusted and
     // shared (wire.ts, trustedCards.ts)
@@ -1464,17 +1437,10 @@ app.post("/api/adjust/stream", sameOriginOnly, async (req, res) => {
       return res.end();
     }
     const merged = mergeAdjust(card, diff, position, resolved);
-    // Vouch for the result only if its words are the server's: either the
-    // card that came in was one this server curated, or the curator wrote
-    // both the title and the vibe just now. The card arrives from the
-    // browser, and the curator is told to keep an unchanged title and vibe —
-    // vouching unconditionally let anyone put their own text on the public
-    // shelf for the price of one adjust (security pass 2026-11-22).
-    if (curatedCards.has(shelfKey(card.title, card.vibe)) || (diff.title != null && diff.vibe != null)) {
-      curatedCards.add(shelfKey(merged.title, merged.vibe));
-    }
-    // The share page's copy is built from the trusted parent plus the tracks
+    // The trusted copy is built from the trusted parent plus the tracks
     // rewritten just now — not from the tracks the browser sent (shares.ts).
+    // No trusted parent, no copy: otherwise one adjust could buy anyone's own
+    // text a place on the public shelf (security pass 2026-11-22).
     // The parent is the version the browser holds, which after an undo is
     // not the newest (trustedCards.ts); it is kept as the undo target.
     const parent = parentFor(trustedCards.versions(shelfKey(card.title, card.vibe)), card);
@@ -1598,15 +1564,17 @@ app.post("/api/playlist", sameOriginOnly, async (req, res) => {
     usage.record(user, isAnon(user) ? "guest" : spotify.getDisplayName(user), "save");
     metrics.count("pressed");
     // Only what the public playlist itself shows: its name, its vibe line,
-    // its link — and only for a card the curator wrote here. A failure here
+    // its link — and only for a card the curator wrote here, with the songs
+    // it chose (latest.ts says why). A failure here
     // must not fail a press that already happened.
     try {
-      if (curatedCards.has(shelfKey(title, req.body?.vibe))) {
+      const versions = trustedCards.versions(shelfKey(title, req.body?.vibe));
+      if (hasCardSongs(versions, uris)) {
         latest.record({ id, title: name, vibe: cleanVibe(req.body?.vibe) });
         // its share page, when the curator's copy lists exactly these tracks
         // any kept version these uris fit, the body's optional `card` (the
         // one on screen) tried first — same reason as POST /api/share
-        const shared = pressedCard(trustedCards.versions(shelfKey(title, req.body?.vibe)), uris, req.body?.card);
+        const shared = pressedCard(versions, uris, req.body?.card);
         if (shared) shares.record(id, { ...shared, title: name });
         else console.log(`[shares] ${id} has no page — no curator copy matches these tracks`);
       } else {

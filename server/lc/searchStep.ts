@@ -7,7 +7,8 @@
 //   - a live search must fit the run's own cap (20) AND the request-wide
 //     allowance shared with track resolution (searchBudget.ts);
 //   - at most two searches leave at once (the model asks for nine in one go);
-//   - a spent daily quota ends the run instead of inviting made-up tracks.
+//   - a spent daily quota ends the run instead of inviting made-up tracks;
+//   - a run that has ended (`signal`) starts no search that was still waiting.
 // These were the hand-written loop's rules, line for line. LangChain's ready-made
 // toolCallLimitMiddleware could not do it: it counts every call, cached or
 // not, and knows nothing about the allowance resolution spends from later.
@@ -73,6 +74,7 @@ function makeSearchStep({
   request,
   concurrency,
   onFatal,
+  signal,
   maxCached = MAX_CACHED_SEARCHES,
   now = Date.now,
 }: {
@@ -85,6 +87,11 @@ function makeSearchStep({
   // stop. (LangChain turns anything a tool throws into a message for the
   // model, so throwing alone would not stop it.)
   onFatal: (err: unknown) => void;
+  // Aborted when the run is over, for whatever reason. Required, not optional:
+  // LangChain abandons its tool calls on an abort but cannot recall one that is
+  // waiting here, so without this the queue would go on spending Spotify quota
+  // for nobody.
+  signal: AbortSignal;
   maxCached?: number; // this run's cap on cache hits
   now?: () => number; // for the observer's timing only
 }): (query: string, observe?: SearchObserver) => Promise<string> {
@@ -93,6 +100,10 @@ function makeSearchStep({
   return (query, observe) => {
     const called = now();
     return limit(async () => {
+      // Inside the limiter, so the place is freed and the next one waiting
+      // comes here too: the whole queue settles. It rejects rather than
+      // answers, because there is no model left to tell.
+      signal.throwIfAborted();
       const slot = now();
       let callMs: number | undefined;
       const tell = (o: SearchObservation) => {

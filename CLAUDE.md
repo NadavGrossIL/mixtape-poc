@@ -44,7 +44,10 @@ file is a map. The reasoning lives next to the code as comments; read those.
   rate-limits `/gate` guessing; `drain.ts` is the bounded wait the SIGTERM
   handler in `index.ts` uses so a Railway redeploy lets in-flight SSE runs
   finish, inert until `RAILWAY_DEPLOYMENT_DRAINING_SECONDS` ≥ 30 on the
-  service; `outage.ts` classifies an Anthropic auth/billing failure so
+  service; `heartbeat.ts` writes an SSE comment (`: ping`) every 15 s on the
+  generate and adjust streams until the response closes, so a proxy does not
+  take a quiet run for idle; it bypasses `sseSend`, so the runs book never
+  records it, and every stream reader must skip comments; `outage.ts` classifies an Anthropic auth/billing failure so
   `/healthz` goes 503 for it and the visitor is told "our side, not yours".
   Session cookies carry a signed issued-at and expire (`SESSION_MAX_AGE_MS` in
   `session.ts`); the `Set-Cookie` `Max-Age` in `index.ts` is derived from it.
@@ -72,6 +75,10 @@ file is a map. The reasoning lives next to the code as comments; read those.
   typecheck if the two ever differ. Tokens in `src/styles/tokens.css` (all
   CSS under `src/styles/`, one file per surface, layered via `index.css`).
   Dev proxy in `vite.config.ts`; served from Express when built.
+  `e2e/` (2026-12-25) holds the Playwright browser tests, `npm run test:e2e`:
+  not in the gate or CI, on their own port (5199), and every `/api` and
+  `/auth` call must be answered by the test or aborted — Vite proxies them to
+  8888, where a real server would start a paid run.
 - `evals/` — truthfulness (`generate` → `judge` → `aggregate`, plus
   `grounding`) grades the liner notes, `reliability` (pass^k), year fit
   (`fit.ts` over `fit-prompts.json`, 2026-11-22: is each track from the era
@@ -100,6 +107,7 @@ npm run typecheck                    # server; client: cd client && npm run type
 node evals/selftest.ts               # harness logic, no keys, no cost
 cd client && npm run build           # tsc -b && vite build
 npm run gate                         # all of the above, cheapest first, stops at first failure
+cd client && npm run test:e2e        # browser tests, not in the gate; once: npx playwright install chromium --only-shell
 ```
 
 CI (`.github/workflows/ci.yml`) runs `npm run gate` and nothing else. Evals

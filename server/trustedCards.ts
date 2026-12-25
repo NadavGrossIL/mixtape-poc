@@ -30,7 +30,7 @@
 // Bounded: TRUSTED_MAX keys (oldest key evicted; 500 is days of traffic
 // at the app's caps), VERSIONS_PER_CARD versions each — a few KB per version.
 
-import { cardForPress, shareSetDecision, toShareCard, verifiedUris, SET_GONE, type ShareCard, type ShareTrack } from "./shares.ts";
+import { cardForPress, cardInOrder, shareSetDecision, toShareCard, verifiedUris, SET_GONE, type ShareCard, type ShareTrack } from "./shares.ts";
 
 export const TRUSTED_MAX = 500;
 // One level of undo needs two (the card and its parent); three is slack for
@@ -93,19 +93,20 @@ function candidates(versions: readonly ShareCard[], sent: unknown): ShareCard[] 
 }
 
 // POST /api/playlist's share page: the first version whose verified tracks
-// are exactly the pressed uris (cardForPress).
+// are the pressed uris, listed in the pressed order. Any order counts, as on
+// the shelf (hasCardSongs): a visitor who dragged a song before saving used to
+// get a page with a title and no songs (seen live 2026-12-25).
 export function pressedCard(versions: readonly ShareCard[], uris: readonly string[], sent?: unknown): ShareCard | null {
   for (const v of candidates(versions, sent)) {
-    const card = cardForPress(v, uris);
+    const card = cardForPress(v, uris) ?? cardInOrder(v, uris);
     if (card) return card;
   }
   return null;
 }
 
 // The shelf's rule (latest.ts): is this save one of the curator's cards — the
-// same verified songs, each as many times, in any order? Looser than
-// pressedCard on order alone: dragging songs around is a feature, and the
-// shelf shows no track list that could disagree with the playlist.
+// same verified songs, each as many times, in any order? Dragging songs
+// around is a feature, not another card.
 export function hasCardSongs(versions: readonly ShareCard[], uris: readonly string[]): boolean {
   const songs = (list: readonly string[]) => [...list].sort().join("\n");
   return versions.some((v) => songs(verifiedUris(v)) === songs(uris));

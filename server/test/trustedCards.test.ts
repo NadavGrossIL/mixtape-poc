@@ -196,3 +196,37 @@ test("the card before and after a refine both count", () => {
   assert.ok(hasCardSongs(t.versions(KEY), uris(A)));
   assert.ok(hasCardSongs(t.versions(KEY), uris(B)));
 });
+
+// ── the share page of a saved mixtape: any order of the card's own songs ──
+
+test("a reordered save gets its page, listing the songs in the visitor's order", () => {
+  const t = makeTrustedCards();
+  generate(t, A);
+  const dragged = { ...A, tracks: [A.tracks[1]!, A.tracks[0]!, A.tracks[2]!] };
+  for (const sent of [undefined, dragged]) {
+    const page = pressedCard(t.versions(KEY), uris(dragged), sent)!;
+    assert.deepEqual(page.tracks.map((x) => x.title), ["Song 2", "Song 1", "Song 3"]);
+    assert.deepEqual(page.tracks.map((x) => x.note), ["note 2", "note 1", "note 3"], "each note stays with its song");
+  }
+  // the stored copy keeps the curator's order
+  assert.deepEqual(t.get(KEY)!.tracks.map((x) => x.title), ["Song 1", "Song 2", "Song 3"]);
+});
+
+test("a reordered save still gets no page for any other set of songs", () => {
+  const t = makeTrustedCards();
+  generate(t, A);
+  const [a, b, c] = uris(A) as [string, string, string];
+  assert.equal(pressedCard(t.versions(KEY), [b, a, uri(93)]), null, "one swapped");
+  assert.equal(pressedCard(t.versions(KEY), [c, a]), null, "one missing");
+  assert.equal(pressedCard(t.versions(KEY), [c, b, a, uri(94)]), null, "one added");
+  assert.equal(pressedCard(t.versions(KEY), [b, b, a]), null, "one doubled");
+});
+
+test("a reordered save after a notes-only refine shows the notes that were on screen", () => {
+  const t = makeTrustedCards();
+  generate(t, A);
+  refine(t, A, wire([track(1, { note: "new note" }), track(2), track(3)]), [0]);
+  // undone back to A, then dragged: both versions hold these songs
+  const dragged = { ...A, tracks: [...A.tracks].reverse() };
+  assert.equal(pressedCard(t.versions(KEY), uris(dragged), dragged)!.tracks[2]!.note, "note 1");
+});

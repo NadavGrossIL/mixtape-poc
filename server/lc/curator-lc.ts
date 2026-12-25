@@ -225,6 +225,9 @@ type Run<T> = {
   // the error here, and pull the plug with `stop`.
   fatal?: unknown;
   stop: AbortController;
+  // Aborted when the run is over: `stop`, the deadline or the caller. The
+  // agent and the search queue both listen to this one.
+  signal: AbortSignal;
 };
 
 // What one model call came back with, as far as it is known there:
@@ -261,6 +264,7 @@ function searchTool<T>(run: Run<T>) {
       run.fatal = err;
       run.stop.abort();
     },
+    signal: run.signal,
   });
   return tool(
     ({ query }) => {
@@ -478,6 +482,10 @@ async function runAgent<T>(
   // What kind of run this is, for its log line.
   about: { kind: "generate" | "adjust" | "replace"; remembered?: boolean }
 ): Promise<T> {
+  // Three ways a run is stopped: our deadline, the caller (the visitor left),
+  // or a fatal failure inside a tool. Kept apart as facts — see the catch.
+  const deadline = AbortSignal.timeout(RUN_DEADLINE_MS);
+  const stop = new AbortController();
   const run: Run<T> = {
     seams: { model, search },
     delivery,
@@ -497,7 +505,8 @@ async function runAgent<T>(
     tokensIn: 0,
     tokensOut: 0,
     liveSearches: makeSearchBudget(SEARCH_LIMIT),
-    stop: new AbortController(),
+    stop,
+    signal: AbortSignal.any([deadline, stop.signal, ...(signal ? [signal] : [])]),
   };
   const started = Date.now();
   // The run's one log line, whatever way it ends (runLog.ts).
@@ -513,9 +522,6 @@ async function runAgent<T>(
         ms: Date.now() - started,
       })
     );
-  // Three ways a run is stopped: our deadline, the caller (the visitor left),
-  // or a fatal failure inside a tool. Kept apart as facts — see the catch.
-  const deadline = AbortSignal.timeout(RUN_DEADLINE_MS);
   const reader = makeCardStream(delivery.tool.name, (i, t) => onItem?.(i, t));
   try {
     // stream, not invoke: with streamMode "messages" every small piece the
@@ -532,7 +538,7 @@ async function runAgent<T>(
         // so the default would cut a run at round 5. ROUND_LIMIT is the real
         // limit; this only has to stay out of its way.
         recursionLimit: ROUND_LIMIT * 10,
-        signal: AbortSignal.any([deadline, run.stop.signal, ...(signal ? [signal] : [])]),
+        signal: run.signal,
       }
     );
     for await (const [piece] of stream) {

@@ -64,6 +64,9 @@ page that makes its visitors' browsers send requests here.
 - The shelf lists a save, and its share page shows songs, only when they are the
   ones on the curator's card, in any order (`hasCardSongs` and `pressedCard` in
   `server/trustedCards.ts`).
+- The curator's last 500 cards are kept on the server's disk, saved or not, so a
+  restart doesn't lose them. They hold what a share page shows, never the prompt
+  or whose card it is, and none is public until it is saved or shared.
 
 **The model**
 - Untrusted text goes inside the named fences in `server/curator.ts`, and the

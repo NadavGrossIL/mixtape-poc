@@ -17,6 +17,7 @@ server/.latest.json*
 server/.search-cache.json*
 server/.runs.json*
 server/shares/
+server/cards/
 
 # Same reasoning for env files: `.env`, `.env.local`, `.env.production` and any
 # editor/tool sidecar. The example file is the one thing that must stay tracked.

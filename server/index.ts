@@ -119,8 +119,9 @@ const latest = makeLatest({ dir: process.env.DATA_DIR || import.meta.dirname });
 // The curator's own copy of each card (trustedCards.ts), keyed by the title
 // and vibe exactly as the press would write them. The shelf lists, and the
 // share page /m/<id> (shares.ts) shows, only what matches one of these —
-// never a card a browser sent.
-const trustedCards = makeTrustedCards();
+// never a card a browser sent. On disk too, so a card made before a redeploy
+// can still be saved after it.
+const trustedCards = makeTrustedCards(undefined, undefined, process.env.DATA_DIR || import.meta.dirname);
 const shares = makeShares({ dir: process.env.DATA_DIR || import.meta.dirname });
 function shelfKey(title: unknown, vibe: unknown): string {
   return `${spotify.sanitizePlaylistName(title)}\n${cleanVibe(vibe)}`;

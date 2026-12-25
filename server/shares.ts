@@ -20,9 +20,9 @@
 //     the pressed order (pressedCard, trustedCards.ts), so the page lists
 //     what is actually in the playlist.
 //
-// Anything that misses — a card made before a redeploy (the trusted map is
-// in memory), a hand-written press — just gets no page of its own; the shelf
-// entry (title + vibe + Spotify link) is the fallback, and past that a 404.
+// Anything that misses — a hand-written press, a card older than the last
+// TRUSTED_MAX — just gets no page of its own; the shelf entry (title + vibe +
+// Spotify link) is the fallback, and past that a 404.
 //
 // Never the prompt, the seed playlist, the thread id or who pressed it: the
 // same line latest.ts and playlistDescription.ts draw. Only fields the public

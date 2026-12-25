@@ -455,6 +455,14 @@ const CLOSER_RE = /\b(?:closes|closer|closing\s+(?:cut|track|song|number))\b/i;
 // prepend (opener claims keep checking).
 const EDITION_RE = /[(\[][^)\]]*\b(Deluxe|Expanded|Remaster(ed)?|Edition|Bonus|Anniversary)\b[^)\]]*[)\]]/i;
 
+// The same thing after a dash, where Spotify puts it on a song: "We Are Family -
+// 1995 Remaster". Every word of the tail has to be on the list and one has to
+// name an edition, so "- Live / 1995 Remaster", "- Part 2" and a bare "- 1979"
+// stay part of the name. Narrower than replaceSong.ts's VERSION on purpose:
+// there a live take is the same song, here it is not the title track.
+const EDITION_TAIL_RE =
+  /\s[-–—]\s+(?=.*\b(?:remaster(?:ed)?|deluxe|expanded|anniversary|edition)\b)(?:(?:remaster(?:ed)?|deluxe|expanded|anniversary|edition|version|digital|digitally|super|special|the|\d{4}|\d{1,3}(?:st|nd|rd|th))(?:\s+|$))+$/i;
+
 // The closed set of words that make an opener/closer keyword an ALBUM claim —
 // not "single", "compilation", "release" or "disc". A trailing "s" is
 // tolerated ("records", "album's").
@@ -747,14 +755,15 @@ function noteGroundingReason(
     }
 
     // 4. "Title track" vs the shown album. Normalized (suffixes stripped) so a
-    // "(Remastered)" album name can't fake a mismatch, and without a leading
-    // "The" ("Vandalist" IS the title track of "THE VANDALIST"); album_type
-    // catches the single whose "album" IS the track.
+    // "(Remastered)" album name or a "- 1995 Remaster" song can't fake a
+    // mismatch, and without a leading "The" ("Vandalist" IS the title track of
+    // "THE VANDALIST"); album_type catches the single whose "album" IS the
+    // track.
     if (/title track/i.test(note)) {
       const albumName = String(item?.album?.name ?? "");
-      const bare = (name: string) => normalize(stripSuffixes(name)).replace(/^the /, "");
+      const bare = (name: string) => normalize(stripSuffixes(name.replace(EDITION_TAIL_RE, ""))).replace(/^the /, "");
       const normAlbum = bare(albumName);
-      const normTitle = bare(item?.name ?? "");
+      const normTitle = bare(String(item?.name ?? ""));
       if ((item?.album?.album_type ?? null) === "single") {
         return `track ${i + 1}'s note calls it a "title track", but the search result you cited shows its release is a single, not an album — ${fix}`;
       }

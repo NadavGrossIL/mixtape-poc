@@ -628,6 +628,40 @@ test("grounding: 'title track' ignores a leading 'The', on either side", () => {
   assert.match(String(check("Me Park", "Theme Park")), /title track/);
 });
 
+// Sent back on 2026-12-16 with a true note: Spotify brackets the edition on the
+// album and puts it after a dash on the song.
+test("grounding: 'title track' ignores an edition after a dash, on either side", () => {
+  const check = (name: string, album: string) =>
+    noteGroundingReason(gInput([gTrack("x", "The title track, all swagger and strut")]), () => ({
+      name,
+      duration_ms: 200000,
+      album: { name: album, release_date: "1979-01-01", album_type: "album" },
+    }));
+  for (const [name, album] of [
+    ["We Are Family - 1995 Remaster", "We Are Family (1995 Remaster)"],
+    ["Heroes - 2017 Remaster", "Heroes"],
+    ["Abbey Road - Remastered 2009", "Abbey Road (Remastered)"],
+    ["Harvest - Remastered Version", "Harvest"],
+    ["Blue", "Blue - 40th Anniversary Deluxe Edition"],
+    ["The Vandalist – Remastered", "Vandalist"],
+  ] as const) {
+    assert.strictEqual(check(name, album), null, `${name} | ${album}`);
+  }
+  for (const [name, album] of [
+    // another song off the same remaster
+    ["Lost in Music - 1995 Remaster", "We Are Family (1995 Remaster)"],
+    // a take or a mix is not an edition, even a remastered one
+    ["We Are Family - Live", "We Are Family"],
+    ["We Are Family - Live / 1995 Remaster", "We Are Family"],
+    ["We Are Family - Sure Is Pure Remix", "We Are Family"],
+    // a tail that is part of the name
+    ["Blue - Part 2", "Blue"],
+    ["Blue - 1979", "Blue"],
+  ] as const) {
+    assert.match(String(check(name, album)), /title track/, `${name} | ${album}`);
+  }
+});
+
 test("grounding: year rules — equal, off-by-one, and named-in-title all pass", () => {
   // faithfully repeating the shown year (the judge-definition floor)
   assert.strictEqual(

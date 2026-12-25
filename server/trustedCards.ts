@@ -29,7 +29,20 @@
 //
 // Bounded: TRUSTED_MAX keys (oldest key evicted; 500 is days of traffic
 // at the app's caps), VERSIONS_PER_CARD versions each — a few KB per version.
+//
+// Kept on disk too, when given a `dir` (2026-12-25). Every merge to main
+// restarts the server, and in memory alone a card made before the restart and
+// saved after it was a stranger's card: no shelf spot, a dead share page. One
+// file per key under <dir>/cards/, so a card writes one small file, read back
+// once at start. Same DATA_DIR story as metrics.ts. A file holds what a share
+// page shows (toShareCard), never the prompt, the thread or whose it is, and
+// goes when its key is evicted. The disk is the server's own, but what is read
+// back is still parsed like any outside value.
 
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { errorMessage } from "./errors.ts";
 import { cardForPress, cardInOrder, shareSetDecision, toShareCard, verifiedUris, SET_GONE, type ShareCard, type ShareTrack } from "./shares.ts";
 
 export const TRUSTED_MAX = 500;
@@ -37,9 +50,63 @@ export const TRUSTED_MAX = 500;
 // a refine whose title change moved it to another key and back.
 export const VERSIONS_PER_CARD = 3;
 
-export function makeTrustedCards(max: number = TRUSTED_MAX, perKey: number = VERSIONS_PER_CARD) {
+// The key is a title and a vibe, so it is hashed before it is a path.
+const fileName = (key: string) => `${crypto.createHash("sha256").update(key).digest("hex")}.json`;
+
+// One file's key and versions; null when it isn't a card file under its own
+// name (half-written, hand-edited, renamed).
+function readCards(folder: string, name: string): { key: string; list: ShareCard[] } | null {
+  try {
+    const raw = JSON.parse(fs.readFileSync(path.join(folder, name), "utf8"));
+    if (typeof raw?.key !== "string" || fileName(raw.key) !== name || !Array.isArray(raw.versions)) return null;
+    const list = raw.versions.map(toShareCard).filter((c: ShareCard | null) => c !== null);
+    return list.length ? { key: raw.key, list } : null;
+  } catch {
+    return null;
+  }
+}
+
+// `dir` unset: in memory only.
+export function makeTrustedCards(max: number = TRUSTED_MAX, perKey: number = VERSIONS_PER_CARD, dir?: string) {
   // oldest first, in both maps
   const cards = new Map<string, ShareCard[]>();
+  const folder = dir === undefined ? null : path.join(dir, "cards");
+  let warned = false;
+
+  // A disk that fails must not fail the run that made the card.
+  function onDisk(work: (folder: string) => void): void {
+    if (!folder) return;
+    try {
+      work(folder);
+    } catch (err) {
+      if (warned) return;
+      warned = true;
+      console.warn(`[cards] can't use ${folder}: ${errorMessage(err)} — cards won't survive a restart`);
+    }
+  }
+
+  function evict(): void {
+    while (cards.size > max) {
+      const oldest = cards.keys().next().value as string;
+      cards.delete(oldest);
+      onDisk((f) => fs.rmSync(path.join(f, fileName(oldest)), { force: true }));
+    }
+  }
+
+  onDisk((f) => {
+    fs.mkdirSync(f, { recursive: true, mode: 0o700 });
+    const found = fs
+      .readdirSync(f)
+      .filter((name) => name.endsWith(".json"))
+      .map((name) => ({ name, at: fs.statSync(path.join(f, name)).mtimeMs }))
+      .sort((a, b) => a.at - b.at);
+    for (const { name } of found) {
+      const read = readCards(f, name);
+      if (read) cards.set(read.key, read.list.slice(-perKey));
+    }
+  });
+  evict();
+
   return {
     // `parent`: the stored version this one was refined from, when it is on
     // the same key — kept, and moved up to sit just behind its child.
@@ -51,7 +118,12 @@ export function makeTrustedCards(max: number = TRUSTED_MAX, perKey: number = VER
       const list = [...kept, ...up, card].slice(-perKey);
       cards.delete(key); // re-adding moves the key to the newest end
       cards.set(key, list);
-      while (cards.size > max) cards.delete(cards.keys().next().value as string);
+      onDisk((f) => {
+        const file = path.join(f, fileName(key));
+        fs.writeFileSync(`${file}.tmp`, JSON.stringify({ key, versions: list }), { mode: 0o600 });
+        fs.renameSync(`${file}.tmp`, file);
+      });
+      evict();
     },
     // the newest version
     get: (key: string): ShareCard | undefined => cards.get(key)?.at(-1),

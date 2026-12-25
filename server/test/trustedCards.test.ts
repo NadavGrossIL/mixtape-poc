@@ -4,6 +4,9 @@
 // curator-written version and never puts its own words on the page.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { toShareCard, adjustedShareCard, type ShareCard } from "../shares.ts";
 import { hasCardSongs, makeTrustedCards, matchingVersion, parentFor, pressedCard, sharedSet } from "../trustedCards.ts";
 
@@ -229,4 +232,88 @@ test("a reordered save after a notes-only refine shows the notes that were on sc
   // undone back to A, then dragged: both versions hold these songs
   const dragged = { ...A, tracks: [...A.tracks].reverse() };
   assert.equal(pressedCard(t.versions(KEY), uris(dragged), dragged)!.tracks[2]!.note, "note 1");
+});
+
+// ── a restart between making a card and saving it (seen live 2026-12-25) ──
+// Every merge redeploys, so a second store on the same folder is the restart.
+
+const tmpDir = (t: { after: (fn: () => void) => void }) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mixtape-cards-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  return dir;
+};
+const onDisk = (dir: string, max?: number) => makeTrustedCards(max, undefined, dir);
+const files = (dir: string) => fs.readdirSync(path.join(dir, "cards"));
+
+test("a card made before a restart still gets its shelf spot and share page after it", (t) => {
+  const dir = tmpDir(t);
+  generate(onDisk(dir), A);
+  const after = onDisk(dir).versions(KEY);
+  const dragged = [uri(2), uri(1), uri(3)];
+  assert.equal(hasCardSongs(after, dragged), true);
+  assert.deepEqual(pressedCard(after, dragged)!.tracks.map((x) => x.note), ["note 2", "note 1", "note 3"]);
+  assert.equal(hasCardSongs(after, [uri(2), uri(1), uri(9)]), false, "other songs still don't");
+});
+
+test("undo and refine still work on versions read back after a restart", (t) => {
+  const dir = tmpDir(t);
+  const before = onDisk(dir);
+  generate(before, A);
+  refine(before, A, B, [1]);
+  const after = onDisk(dir);
+  assert.deepEqual(after.versions(KEY), before.versions(KEY), "same versions, newest first");
+  refine(after, A, C, [0]); // undone to A, then refined
+  const again = onDisk(dir).versions(KEY);
+  assert.ok(pressedCard(again, uris(C)));
+  assert.ok(pressedCard(again, uris(A)), "the undo target was kept");
+});
+
+test("the card limit holds on disk, and the oldest card goes first after a restart", (t) => {
+  const dir = tmpDir(t);
+  const first = onDisk(dir, 2);
+  for (const k of ["a", "b", "c"]) first.add(k, toShareCard(A));
+  assert.equal(files(dir).length, 2, "an evicted card's file goes too");
+  // set the ages apart: a fast disk can stamp two writes alike
+  const age = (key: string, s: number) => {
+    const f = files(dir).find((n) => JSON.parse(fs.readFileSync(path.join(dir, "cards", n), "utf8")).key === key)!;
+    fs.utimesSync(path.join(dir, "cards", f), s, s);
+  };
+  age("b", 2000);
+  age("c", 1000);
+  const second = onDisk(dir, 2);
+  second.add("d", toShareCard(A));
+  assert.equal(second.versions("c").length, 0, "the older file was evicted");
+  assert.equal(second.versions("b").length, 1);
+  assert.equal(files(dir).length, 2);
+});
+
+test("a broken card file is skipped, never a crash or a card", (t) => {
+  const dir = tmpDir(t);
+  const s = onDisk(dir);
+  generate(s, A);
+  const good = files(dir)[0]!;
+  const text = fs.readFileSync(path.join(dir, "cards", good), "utf8");
+  fs.writeFileSync(path.join(dir, "cards", "half.json"), text.slice(0, 40));
+  fs.writeFileSync(path.join(dir, "cards", "null.json"), "null");
+  fs.writeFileSync(path.join(dir, "cards", "renamed.json"), text.replace("Rain Tape", "Other"));
+  const after = onDisk(dir);
+  assert.equal(after.versions(KEY).length, 1);
+  assert.equal(after.versions("Other\nwet streets").length, 0, "the name must match the key inside");
+});
+
+test("a disk that can't be written keeps cards in memory", (t) => {
+  const dir = tmpDir(t);
+  fs.writeFileSync(path.join(dir, "cards"), "a file where the folder should be");
+  t.mock.method(console, "warn", () => {});
+  const s = onDisk(dir);
+  generate(s, A);
+  assert.ok(pressedCard(s.versions(KEY), uris(A)));
+});
+
+test("card files are private to the server and hold no prompt or thread", { skip: process.platform === "win32" }, (t) => {
+  const dir = tmpDir(t);
+  generate(onDisk(dir), A);
+  const f = path.join(dir, "cards", files(dir)[0]!);
+  assert.equal(fs.statSync(f).mode & 0o777, 0o600);
+  assert.doesNotMatch(fs.readFileSync(f, "utf8"), /prompt|threadId|t-1/);
 });

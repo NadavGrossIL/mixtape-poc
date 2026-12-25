@@ -18,8 +18,8 @@
 // hand-written curl could put any text on every visitor's home page, or a real
 // card's title on a playlist of other songs. The press still happens; it just
 // isn't advertised. The check is hasCardSongs in trustedCards.ts, against the
-// curator's own copy, which is in memory: a card made before a redeploy and
-// pressed after it just skips the shelf.
+// curator's own copy, which is kept on disk, so a redeploy between making a
+// card and pressing it doesn't cost it the shelf.
 //
 // The owner can hide an entry (an ugly Claude title) without touching the
 // playlist itself — deleting or privatizing a pressed playlist revokes it

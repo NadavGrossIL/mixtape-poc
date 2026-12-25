@@ -141,6 +141,11 @@ are not in CI — they cost money (`docs/playbooks/change-the-curator-prompt.md`
 
 ## Read before touching
 
+- A feature or visitor-facing copy → `docs/product.md`; anything on screen →
+  `docs/design.md`; a route, a cap, visitor data or a model tool →
+  `docs/security.md` (the threat model, including what is accepted on purpose).
+  A change that makes a line there untrue updates it in the same commit;
+  `server/test/principlesDocs.test.ts` catches what code can check
 - Any route → `docs/playbooks/add-a-server-route.md`
 - `evals/prompts.json` → `docs/playbooks/add-an-eval-case.md`
 - `server/curator.ts`, `server/lc/curator-lc.ts`, `server/lc/cardDiff.ts`,

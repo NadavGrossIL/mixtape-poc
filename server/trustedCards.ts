@@ -27,10 +27,10 @@
 // refine v1 → v3 — if v2 and v3 were the two kept, undoing v3 would fail.
 // So add() moves the parent a version was built from to just behind it.
 //
-// Bounded: TRUSTED_MAX keys (oldest key evicted, like makeVouches in
-// latest.ts), VERSIONS_PER_CARD versions each — a few KB per version.
+// Bounded: TRUSTED_MAX keys (oldest key evicted; 500 is days of traffic
+// at the app's caps), VERSIONS_PER_CARD versions each — a few KB per version.
 
-import { cardForPress, shareSetDecision, toShareCard, SET_GONE, type ShareCard, type ShareTrack } from "./shares.ts";
+import { cardForPress, shareSetDecision, toShareCard, verifiedUris, SET_GONE, type ShareCard, type ShareTrack } from "./shares.ts";
 
 export const TRUSTED_MAX = 500;
 // One level of undo needs two (the card and its parent); three is slack for
@@ -100,6 +100,15 @@ export function pressedCard(versions: readonly ShareCard[], uris: readonly strin
     if (card) return card;
   }
   return null;
+}
+
+// The shelf's rule (latest.ts): is this save one of the curator's cards — the
+// same verified songs, each as many times, in any order? Looser than
+// pressedCard on order alone: dragging songs around is a feature, and the
+// shelf shows no track list that could disagree with the playlist.
+export function hasCardSongs(versions: readonly ShareCard[], uris: readonly string[]): boolean {
+  const songs = (list: readonly string[]) => [...list].sort().join("\n");
+  return versions.some((v) => songs(verifiedUris(v)) === songs(uris));
 }
 
 // POST /api/share's decision: the first version the uris fit; a 400 (a mix

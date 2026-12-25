@@ -208,7 +208,7 @@ export function shareSetDecision(
   return { card, id: setShareId(canonical) };
 }
 
-const verifiedUris = (card: ShareCard) =>
+export const verifiedUris = (card: ShareCard) =>
   card.tracks.filter((t) => t.resolved && t.spotifyUri).map((t) => t.spotifyUri as string);
 
 // The card's verified tracks in the order the visitor has them on screen. A

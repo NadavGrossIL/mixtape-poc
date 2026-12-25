@@ -53,3 +53,11 @@ test("a last event cut off by a dropped connection is not heard, however complet
   // all but the blank line that would end it
   assert.deepEqual(await heard(whole, 'event: done\ndata: {"card":{}}\n'), [["track", { n: 1 }]]);
 });
+
+test("a comment line (the server's heartbeat) is not an event", async () => {
+  assert.deepEqual(await heard(": ping\n\n"), []);
+  assert.deepEqual(await heard('event: a\ndata: {"n":1}\n\n', ": ping\n\n", 'event: b\ndata: {"n":2}\n\n'), [
+    ["a", { n: 1 }],
+    ["b", { n: 2 }],
+  ]);
+});

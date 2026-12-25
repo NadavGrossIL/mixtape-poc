@@ -39,6 +39,7 @@ import {
 import { makeTrustedCards, parentFor, pressedCard, sharedSet } from "./trustedCards.ts";
 import { makeGateThrottle } from "./gateThrottle.ts";
 import { drain } from "./drain.ts";
+import { startHeartbeat } from "./heartbeat.ts";
 import { makeOutageTracker } from "./outage.ts";
 import { errorMessage, errorStatus, isQuotaError, messageOf } from "./errors.ts";
 import { makeRunTrace } from "./runTrace.ts";
@@ -942,6 +943,7 @@ function sseSend(res: Response, event: string, data?: unknown) {
 // connection, which ends the replay at once.
 async function mockStream(res: Response, speed: number, events: mockRuns.Recorded[], label: string) {
   sseInit(res);
+  startHeartbeat(res); // as on a real run's stream
   const abort = new AbortController();
   res.on("close", () => {
     if (!res.writableEnded) abort.abort();
@@ -1185,6 +1187,7 @@ app.post("/api/generate/stream", sameOriginOnly, async (req, res) => {
   usage.record(user, isAnon(user) ? "guest" : spotify.getDisplayName(user), "generation");
   metrics.count("prompts");
   sseInit(res);
+  startHeartbeat(res);
   const run = watchRun(res, "new", prompt || `in the spirit of ${seedName || "a playlist"}`);
   // The facts for the browser's trace of this run (runTrace.ts). The server's
   // clock; `at` is ms since this stream started.
@@ -1415,6 +1418,7 @@ app.post("/api/adjust/stream", sameOriginOnly, async (req, res) => {
   usage.record(user, isAnon(user) ? "guest" : spotify.getDisplayName(user), "adjust");
   metrics.count("adjusts");
   sseInit(res);
+  startHeartbeat(res);
   const run = watchRun(res, "refine", adjustment);
   // Same trace as /api/generate/stream; its `tracks` are the changed rows.
   const trace = makeRunTrace();

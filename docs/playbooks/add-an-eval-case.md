@@ -1,5 +1,9 @@
 # Playbook — add an eval case
 
+Adding a new eval, grader or judge, or deciding whether to trust a score?
+Read `docs/playbooks/design-an-eval.md` first. This page covers only adding a
+case to an eval that already exists.
+
 A case is one entry in `evals/prompts.json`: `{ "id", "category", "prompt" }`.
 `id` is `<category-prefix>-<slug>` (`niche-city-pop`, `statbait-highest-bpm`);
 categories in use: `app-example`, `mainstream-safe`, `deep-niche`,
@@ -7,8 +11,10 @@ categories in use: `app-example`, `mainstream-safe`, `deep-niche`,
 `recent-music`, `artist-specific`. Add to an existing category unless the
 case is a new *kind* of lie to catch — that is what categories split rates by.
 
-Deterministic checks are not eval cases: a fixture + assert in
-`evals/selftest.ts` / `evals/test-fixtures/` (ADR 0003).
+Deterministic checks are not eval cases: a fixture + assert (ADR 0003). New
+ones go in `evals/tests/` / `evals/fixtures/`, which `evals/selftest.ts` runs.
+The older scripts' checks stay in `selftest.ts` itself, with
+`evals/test-fixtures/`, until stage 6 of `docs/evals/rebuild-plan.md`.
 
 1. Append the entry. Check it parses:
    `node -e 'JSON.parse(require("fs").readFileSync("evals/prompts.json","utf8"))'`

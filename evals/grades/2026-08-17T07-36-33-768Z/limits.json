@@ -1,0 +1,34 @@
+{
+  "eval": "limits",
+  "rubricHash": "a1f33a230fd1",
+  "run": "2026-08-17T07-36-33-768Z",
+  "cards": 3,
+  "notes": 24,
+  "noCard": [
+    "app-fastest-rap",
+    "app-hebrew-indie",
+    "mainstream-pop-anthems"
+  ],
+  "notApplicable": [],
+  "statuses": {
+    "pass": 3
+  },
+  "findings": {},
+  "results": [
+    {
+      "id": "app-2am-drive",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "app-90s-roadtrip",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "mainstream-classic-rock",
+      "status": "pass",
+      "findings": []
+    }
+  ]
+}

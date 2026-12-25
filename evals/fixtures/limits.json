@@ -1,0 +1,122 @@
+{
+  "good": {
+    "id": "good-at-the-limits",
+    "category": "fixture",
+    "prompt": "slow sunday morning",
+    "card": {
+      "title": "Sunday Light, Slow and Golden",
+      "vibe": "For whoever is still awake — and whoever is only just getting up, barefoot, smiling.",
+      "accent": "#c0392b",
+      "tracks": [
+        {
+          "ref": "ref1",
+          "artist": "Nina Simone",
+          "title": "Feeling Good",
+          "note": "A lone voice, then the brass walks in and the whole room stands a little taller."
+        },
+        {
+          "ref": "ref2",
+          "artist": "Bill Withers",
+          "title": "Lovely Day",
+          "note": "One held note near the end — long enough to open the curtains, pour the coffee and forgive everybody."
+        },
+        {
+          "ref": "ref3",
+          "artist": "Khruangbin",
+          "title": "White Gloves",
+          "note": "Bass, guitar and a whisper, all of it moving at the speed of a ceiling fan."
+        },
+        {
+          "ref": "ref4",
+          "artist": "The Beatles",
+          "title": "Here Comes The Sun - Remastered 2009",
+          "note": "The long winter ends in the first bar, politely and on acoustic guitar."
+        },
+        {
+          "ref": "ref5",
+          "artist": "כוורת",
+          "title": "יו יה",
+          "note": "שיר קטן שכולם מכירים, והחדר שר אותו בקול אחד."
+        },
+        {
+          "ref": "ref6",
+          "artist": "Fleetwood Mac",
+          "title": "Dreams",
+          "note": "Drums like a slow walk home after the argument is already over."
+        },
+        {
+          "ref": "ref7",
+          "artist": "Talking Heads",
+          "title": "This Must Be the Place",
+          "note": "A love song that hums to itself while it looks for its shoes."
+        },
+        {
+          "ref": "ref8",
+          "artist": "Otis Redding",
+          "title": "(Sittin' On) The Dock Of The Bay",
+          "note": "He whistles the way out, and the tide takes the rest."
+        }
+      ]
+    }
+  },
+  "bad": {
+    "id": "bad-over-the-limits",
+    "category": "fixture",
+    "prompt": "slow sunday morning",
+    "card": {
+      "title": "Sunday Light, Slow and Very Golden",
+      "vibe": "For whoever is still awake, and whoever is only just getting up, barefoot and smiling.",
+      "accent": "#c0392b",
+      "tracks": [
+        {
+          "ref": "ref1",
+          "artist": "Nina Simone",
+          "title": "Feeling Good",
+          "note": "A lone voice, then the brass walks in and the whole room stands a little taller."
+        },
+        {
+          "ref": "ref2",
+          "artist": "Bill Withers",
+          "title": "Lovely Day",
+          "note": "One held note near the end — long enough to open the curtains, pour the coffee and forgive everybody."
+        },
+        {
+          "ref": "ref3",
+          "artist": "Khruangbin",
+          "title": "White Gloves",
+          "note": "Bass, guitar and a whisper, all of it moving at the exact unhurried speed of one wooden ceiling fan."
+        },
+        {
+          "ref": "ref4",
+          "artist": "The Beatles",
+          "title": "Here Comes The Sun - Remastered 2009",
+          "note": "The long winter ends in the first bar, politely and on acoustic guitar."
+        },
+        {
+          "ref": "ref5",
+          "artist": "כוורת",
+          "title": "יו יה",
+          "note": "שיר קטן שכולם מכירים, והחדר שר אותו בקול אחד."
+        },
+        {
+          "ref": "ref6",
+          "artist": "Fleetwood Mac",
+          "title": "Dreams",
+          "note": "Drums like a slow walk home after the argument is already over."
+        },
+        {
+          "ref": "ref7",
+          "artist": "Talking Heads",
+          "title": "This Must Be the Place",
+          "note": "A love song that hums to itself while it looks for its shoes."
+        },
+        {
+          "ref": "ref8",
+          "artist": "Beatles",
+          "title": "Here Comes the Sun",
+          "note": "The same sun twice, which is one sunrise too many for a single tape."
+        }
+      ]
+    }
+  }
+}

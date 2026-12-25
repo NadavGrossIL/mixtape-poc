@@ -1,0 +1,97 @@
+{
+  "title": "Everyone Gets a Chorus",
+  "vibe": "For a small kitchen with too many voices.",
+  "accent": "rust",
+  "tracks": [
+    {
+      "ref": "6dGnYIeXmHdcikdzNNDMm2",
+      "artist": "The Beatles",
+      "title": "Here Comes The Sun - Remastered 2009",
+      "note": "Start here: the room hums it before anyone counts in.",
+      "resolved": true,
+      "spotifyUrl": "https://open.spotify.com/track/6dGnYIeXmHdcikdzNNDMm2",
+      "spotifyUri": "spotify:track:6dGnYIeXmHdcikdzNNDMm2",
+      "albumArt": "https://i.scdn.co/image/ab67616d00004851dc30583ba717007b00cceb25",
+      "matchedName": "The Beatles — Here Comes The Sun - Remastered 2009"
+    },
+    {
+      "ref": "0bRXwKfigvpKZUurwqAlEh",
+      "artist": "Bill Withers",
+      "title": "Lovely Day",
+      "note": "Let whoever has the longest breath take the held note.",
+      "resolved": true,
+      "spotifyUrl": "https://open.spotify.com/track/0bRXwKfigvpKZUurwqAlEh",
+      "spotifyUri": "spotify:track:0bRXwKfigvpKZUurwqAlEh",
+      "albumArt": "https://i.scdn.co/image/ab67616d0000485167c1113f55ab816ef61d3993",
+      "matchedName": "Bill Withers — Lovely Day"
+    },
+    {
+      "ref": "5TDZyWDfbQFQJabbPwImVY",
+      "artist": "Fleetwood Mac",
+      "title": "Dreams - 2004 Remaster",
+      "note": "Two voices up front, everyone else on the chorus.",
+      "resolved": true,
+      "spotifyUrl": "https://open.spotify.com/track/5TDZyWDfbQFQJabbPwImVY",
+      "spotifyUri": "spotify:track:5TDZyWDfbQFQJabbPwImVY",
+      "albumArt": "https://i.scdn.co/image/ab67616d0000485157df7ce0eac715cf70e519a7",
+      "matchedName": "Fleetwood Mac — Dreams - 2004 Remaster"
+    },
+    {
+      "ref": "40riOy7x9W7GXjyGp4pjAv",
+      "artist": "Eagles",
+      "title": "Hotel California - 2013 Remaster",
+      "note": "Pass the verses around the table, then give the guitars the ending.",
+      "resolved": true,
+      "spotifyUrl": "https://open.spotify.com/track/40riOy7x9W7GXjyGp4pjAv",
+      "spotifyUri": "spotify:track:40riOy7x9W7GXjyGp4pjAv",
+      "albumArt": "https://i.scdn.co/image/ab67616d000048514637341b9f507521afa9a778",
+      "matchedName": "Eagles — Hotel California - 2013 Remaster"
+    },
+    {
+      "ref": "37ZJ0p5Jm13JPevGcx4SkF",
+      "artist": "Bon Jovi",
+      "title": "Livin' On A Prayer",
+      "note": "The whole room shouts this one, so let it.",
+      "resolved": true,
+      "spotifyUrl": "https://open.spotify.com/track/37ZJ0p5Jm13JPevGcx4SkF",
+      "spotifyUri": "spotify:track:37ZJ0p5Jm13JPevGcx4SkF",
+      "albumArt": "https://i.scdn.co/image/ab67616d000048511336b31b6a1799f0de5807ac",
+      "matchedName": "Bon Jovi — Livin' On A Prayer"
+    },
+    {
+      "ref": "77NNZQSqzLNqh2A9JhLRkg",
+      "artist": "Journey",
+      "title": "Don't Stop Believin'",
+      "note": "Hold back until the last chorus, then nobody holds back.",
+      "resolved": true,
+      "spotifyUrl": "https://open.spotify.com/track/77NNZQSqzLNqh2A9JhLRkg",
+      "spotifyUri": "spotify:track:77NNZQSqzLNqh2A9JhLRkg",
+      "albumArt": "https://i.scdn.co/image/ab67616d000048510f6ce5c138493ac768d9afc8",
+      "matchedName": "Journey — Don't Stop Believin'"
+    },
+    {
+      "ref": "0lj15qHIbi7gsO6CLfWbvF",
+      "artist": "Dexys Midnight Runners",
+      "title": "Come On Eileen",
+      "note": "Stamp, slow right down, and let the cajon bring everyone home.",
+      "resolved": true,
+      "spotifyUrl": "https://open.spotify.com/track/0lj15qHIbi7gsO6CLfWbvF",
+      "spotifyUri": "spotify:track:0lj15qHIbi7gsO6CLfWbvF",
+      "albumArt": "https://i.scdn.co/image/ab67616d000048516cf3416519c54d993186ce62",
+      "matchedName": "Dexys Midnight Runners — Come On Eileen"
+    },
+    {
+      "ref": "4bEb3KE4mSKlTFjtWJQBqO",
+      "artist": "Fleetwood Mac",
+      "title": "Don't Stop - 2004 Remaster",
+      "note": "A last one with a grin, good for trading lines.",
+      "resolved": true,
+      "spotifyUrl": "https://open.spotify.com/track/4bEb3KE4mSKlTFjtWJQBqO",
+      "spotifyUri": "spotify:track:4bEb3KE4mSKlTFjtWJQBqO",
+      "albumArt": "https://i.scdn.co/image/ab67616d0000485157df7ce0eac715cf70e519a7",
+      "matchedName": "Fleetwood Mac — Don't Stop - 2004 Remaster"
+    }
+  ],
+  "prompt": "two guitars and a cajon in the kitchen, songs everyone can sing",
+  "mode": "jam"
+}

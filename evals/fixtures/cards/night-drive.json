@@ -1,0 +1,96 @@
+{
+  "title": "Last Exit, Lights Low",
+  "vibe": "For the one still awake at the wheel.",
+  "accent": "cobalt",
+  "tracks": [
+    {
+      "ref": "5M4yti0QxgqJieUYaEXcpw",
+      "artist": "Tame Impala",
+      "title": "Eventually",
+      "note": "The drums fall down the stairs and land on their feet.",
+      "resolved": true,
+      "spotifyUrl": "https://open.spotify.com/track/5M4yti0QxgqJieUYaEXcpw",
+      "spotifyUri": "spotify:track:5M4yti0QxgqJieUYaEXcpw",
+      "albumArt": "https://i.scdn.co/image/ab67616d000048519e1cfc756886ac782e363d79",
+      "matchedName": "Tame Impala — Eventually"
+    },
+    {
+      "ref": "6mB9A9YLbY4jxpKX5EYAnT",
+      "artist": "The Midnight",
+      "title": "Sunset",
+      "note": "Neon on a wet windscreen, wipers keeping time.",
+      "resolved": true,
+      "spotifyUrl": "https://open.spotify.com/track/6mB9A9YLbY4jxpKX5EYAnT",
+      "spotifyUri": "spotify:track:6mB9A9YLbY4jxpKX5EYAnT",
+      "albumArt": "https://i.scdn.co/image/ab67616d0000485166f27b0ef0b92099a1927721",
+      "matchedName": "The Midnight — Sunset"
+    },
+    {
+      "ref": "5EvSpCCDpZOJvFwr4ZWSk0",
+      "artist": "Khruangbin",
+      "title": "Maria También",
+      "note": "A bassline that leans into every bend.",
+      "resolved": true,
+      "spotifyUrl": "https://open.spotify.com/track/5EvSpCCDpZOJvFwr4ZWSk0",
+      "spotifyUri": "spotify:track:5EvSpCCDpZOJvFwr4ZWSk0",
+      "albumArt": "https://i.scdn.co/image/ab67616d00004851f8bfa2a86764fc18a80d382e",
+      "matchedName": "Khruangbin — Maria También"
+    },
+    {
+      "ref": "75IQVo8hqI1iwVZyvkN2VT",
+      "artist": "Men I Trust",
+      "title": "Show Me How",
+      "note": "Half whispered, like the passenger fell asleep mid-sentence.",
+      "resolved": true,
+      "spotifyUrl": "https://open.spotify.com/track/75IQVo8hqI1iwVZyvkN2VT",
+      "spotifyUri": "spotify:track:75IQVo8hqI1iwVZyvkN2VT",
+      "albumArt": "https://i.scdn.co/image/ab67616d00004851deeb617204bc14f4ee87b057",
+      "matchedName": "Men I Trust — Show Me How"
+    },
+    {
+      "ref": "6K4t31amVTZDgR3sKmwUJJ",
+      "artist": "Tame Impala",
+      "title": "The Less I Know The Better",
+      "note": "The bass struts ahead and the streetlights try to keep up.",
+      "resolved": true,
+      "spotifyUrl": "https://open.spotify.com/track/6K4t31amVTZDgR3sKmwUJJ",
+      "spotifyUri": "spotify:track:6K4t31amVTZDgR3sKmwUJJ",
+      "albumArt": "https://i.scdn.co/image/ab67616d000048519e1cfc756886ac782e363d79",
+      "matchedName": "Tame Impala — The Less I Know The Better"
+    },
+    {
+      "ref": "6GyFP1nfCDB8lbD2bG0Hq9",
+      "artist": "M83",
+      "title": "Midnight City",
+      "note": "Every window in the city switched on at once.",
+      "resolved": true,
+      "spotifyUrl": "https://open.spotify.com/track/6GyFP1nfCDB8lbD2bG0Hq9",
+      "spotifyUri": "spotify:track:6GyFP1nfCDB8lbD2bG0Hq9",
+      "albumArt": "https://i.scdn.co/image/ab67616d0000485162100064780b1d919a95fcf4",
+      "matchedName": "M83 — Midnight City"
+    },
+    {
+      "ref": "4V0x90QcMh4ZxwHzEWOdtK",
+      "artist": "Washed Out",
+      "title": "Feel It All Around",
+      "note": "Warm haze on the glass, nobody reaching for the dial.",
+      "resolved": true,
+      "spotifyUrl": "https://open.spotify.com/track/4V0x90QcMh4ZxwHzEWOdtK",
+      "spotifyUri": "spotify:track:4V0x90QcMh4ZxwHzEWOdtK",
+      "albumArt": "https://i.scdn.co/image/ab67616d00004851cd4896d5151581d35aa1e5c0",
+      "matchedName": "Washed Out — Feel It All Around"
+    },
+    {
+      "ref": "5jxixAiTHXl3UiYd2tSvHY",
+      "artist": "Beach House",
+      "title": "Levitation",
+      "note": "The engine is off and the car still feels like it floats.",
+      "resolved": true,
+      "spotifyUrl": "https://open.spotify.com/track/5jxixAiTHXl3UiYd2tSvHY",
+      "spotifyUri": "spotify:track:5jxixAiTHXl3UiYd2tSvHY",
+      "albumArt": "https://i.scdn.co/image/ab67616d00004851ecc440130810121a55b8aa68",
+      "matchedName": "Beach House — Levitation"
+    }
+  ],
+  "prompt": "songs that sound like driving home at 2am"
+}

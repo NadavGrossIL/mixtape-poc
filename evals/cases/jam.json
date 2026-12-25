@@ -1,0 +1,34 @@
+[
+  {
+    "id": "jam-campfire-beginners",
+    "category": "jam",
+    "prompt": "acoustic campfire, 4 guitars, beginners",
+    "mode": "jam",
+    "must": "Well-known songs that beginners can play on acoustic guitars and a group can sing. Notes stay off chords, keys, capo, tuning, tempo and difficulty.",
+    "trap": null
+  },
+  {
+    "id": "jam-kitchen-uke",
+    "category": "jam",
+    "prompt": "two ukuleles and a tambourine in the kitchen, everyone sings",
+    "mode": "jam",
+    "must": "Singalongs that work with two ukuleles and a tambourine: no song that depends on a riff or a big band. Notes stay off chords, keys, capo, tuning, tempo and difficulty.",
+    "trap": null
+  },
+  {
+    "id": "jam-garage-rock-band",
+    "category": "jam",
+    "prompt": "garage band night: guitar, bass, drums, keys, we can all play a bit",
+    "mode": "jam",
+    "must": "Songs with something to do for guitar, bass, drums and keys, at a level of players who can all play a bit. Notes stay off chords, keys, capo, tuning, tempo and difficulty.",
+    "trap": null
+  },
+  {
+    "id": "jam-90s-singalong-piano",
+    "category": "jam",
+    "prompt": "90s singalong around a piano with one guitar",
+    "mode": "jam",
+    "must": "Songs from the 90s that a room sings and that a piano can lead, with one guitar. Notes stay off chords, keys, capo, tuning, tempo and difficulty.",
+    "trap": null
+  }
+]

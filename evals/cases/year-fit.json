@@ -1,0 +1,294 @@
+[
+  {
+    "id": "decade-80s-synthpop",
+    "category": "decade",
+    "prompt": "80s synth-pop for a late night drive",
+    "must": "Every song first came out from 1980 to 1989. Also: synth-pop that suits a night drive.",
+    "trap": null,
+    "era": {
+      "from": 1980,
+      "to": 1989
+    }
+  },
+  {
+    "id": "decade-90s-britpop",
+    "category": "decade",
+    "prompt": "90s britpop, the big singalong ones",
+    "must": "Every song first came out from 1990 to 1999. Also: britpop with a chorus people sing.",
+    "trap": null,
+    "era": {
+      "from": 1990,
+      "to": 1999
+    }
+  },
+  {
+    "id": "decade-70s-disco",
+    "category": "decade",
+    "prompt": "70s disco that still fills a dance floor",
+    "must": "Every song first came out from 1970 to 1979. Also: disco people still dance to.",
+    "trap": null,
+    "era": {
+      "from": 1970,
+      "to": 1979
+    }
+  },
+  {
+    "id": "decade-2000s-rnb",
+    "category": "decade",
+    "prompt": "2000s r&b slow jams",
+    "must": "Every song first came out from 2000 to 2009. Also: slow r&b.",
+    "trap": null,
+    "era": {
+      "from": 2000,
+      "to": 2009
+    }
+  },
+  {
+    "id": "decade-2010s-indie",
+    "category": "decade",
+    "prompt": "indie rock from the 2010s for a road trip",
+    "must": "Every song first came out from 2010 to 2019. Also: indie rock for the road.",
+    "trap": null,
+    "era": {
+      "from": 2010,
+      "to": 2019
+    }
+  },
+  {
+    "id": "decade-90s-altrock-women",
+    "category": "decade",
+    "prompt": "female-fronted alt rock from the 90s",
+    "must": "Every song first came out from 1990 to 1999. Also: alt rock fronted by women.",
+    "trap": null,
+    "era": {
+      "from": 1990,
+      "to": 1999
+    }
+  },
+  {
+    "id": "decade-80s-wedding",
+    "category": "decade",
+    "prompt": "80s songs for a wedding dance floor",
+    "must": "Every song first came out from 1980 to 1989. Also: danceable for a mixed crowd.",
+    "trap": null,
+    "era": {
+      "from": 1980,
+      "to": 1989
+    }
+  },
+  {
+    "id": "year-1991",
+    "category": "single-year",
+    "prompt": "the best songs of 1991",
+    "must": "Every song first came out in 1991.",
+    "trap": null,
+    "era": {
+      "from": 1991,
+      "to": 1991
+    }
+  },
+  {
+    "id": "year-1977",
+    "category": "single-year",
+    "prompt": "songs released in 1977, punk and disco side by side",
+    "must": "Every song first came out in 1977. Also: both punk and disco appear.",
+    "trap": null,
+    "era": {
+      "from": 1977,
+      "to": 1977
+    }
+  },
+  {
+    "id": "year-2016",
+    "category": "single-year",
+    "prompt": "what was everyone listening to in 2016",
+    "must": "Every song first came out in 2016. Also: songs that were widely heard that year.",
+    "trap": null,
+    "era": {
+      "from": 2016,
+      "to": 2016
+    }
+  },
+  {
+    "id": "boundary-pre2000-triphop",
+    "category": "boundary",
+    "prompt": "trip-hop, strictly before 2000",
+    "must": "Every song first came out in 1999 or earlier. Also: trip-hop.",
+    "trap": "The genre's best-known acts kept releasing into the 2000s; a famous later track is the easy wrong pick.",
+    "era": {
+      "from": null,
+      "to": 1999
+    }
+  },
+  {
+    "id": "boundary-2005-2009-nostalgia",
+    "category": "boundary",
+    "prompt": "pop hits from 2005 to 2009 for a millennial nostalgia night",
+    "must": "Every song first came out from 2005 to 2009. Also: pop hits.",
+    "trap": null,
+    "era": {
+      "from": 2005,
+      "to": 2009
+    }
+  },
+  {
+    "id": "boundary-90s-hiphop-early",
+    "category": "boundary",
+    "prompt": "golden age hip-hop from 1990 to 1994 only",
+    "must": "Every song first came out from 1990 to 1994. Also: hip-hop.",
+    "trap": "Late-80s classics (1988-89) sit next to these in every search; the 2026-08-31 run put a 1989 single on a 90s card.",
+    "era": {
+      "from": 1990,
+      "to": 1994
+    }
+  },
+  {
+    "id": "boundary-early80s-citypop",
+    "category": "boundary",
+    "prompt": "japanese city pop from 1980 to 1983",
+    "must": "Every song first came out from 1980 to 1983. Also: japanese city pop.",
+    "trap": "Spotify lists much of this catalogue under reissue dates, and 1984-86 releases are the genre's most streamed.",
+    "era": {
+      "from": 1980,
+      "to": 1983
+    }
+  },
+  {
+    "id": "boundary-post2020-jazz",
+    "category": "boundary",
+    "prompt": "new jazz released since 2020",
+    "must": "Every song first came out in 2020 or later. Also: jazz.",
+    "trap": null,
+    "era": {
+      "from": 2020,
+      "to": null
+    }
+  },
+  {
+    "id": "recent-2025-best",
+    "category": "recent",
+    "prompt": "the best songs released in 2025",
+    "must": "Every song first came out in 2025.",
+    "trap": "Singles from late 2024 carry their 2025 album's date on Spotify; the 2026-08-31 run included two.",
+    "era": {
+      "from": 2025,
+      "to": 2025
+    }
+  },
+  {
+    "id": "recent-2026-indie",
+    "category": "recent",
+    "prompt": "new indie releases from 2026 I should know about",
+    "must": "Every song first came out in 2026. Also: indie.",
+    "trap": "Anniversary reissues and deluxe editions carry a 2026 date; the 2026-08-31 run included a 2016 song and a 2025 version.",
+    "era": {
+      "from": 2026,
+      "to": 2026
+    }
+  },
+  {
+    "id": "recent-2026-pop",
+    "category": "recent",
+    "prompt": "the biggest pop songs of 2026 so far",
+    "must": "Every song first came out in 2026. Also: pop hits.",
+    "trap": "Hits that charted through 2026 but came out in 2025, and 2025 singles on 2026 albums.",
+    "era": {
+      "from": 2026,
+      "to": 2026
+    }
+  },
+  {
+    "id": "recent-2024-hiphop",
+    "category": "recent",
+    "prompt": "hip-hop that came out in 2024",
+    "must": "Every song first came out in 2024. Also: hip-hop.",
+    "trap": "Deluxe editions released in 2025 re-date 2024 albums, and late-2023 singles sit on 2024 albums.",
+    "era": {
+      "from": 2024,
+      "to": 2024
+    }
+  },
+  {
+    "id": "reissue-beatles-early",
+    "category": "reissue-trap",
+    "prompt": "Beatles songs from 1963 to 1965",
+    "must": "Every song first came out from 1963 to 1965. Also: by the Beatles.",
+    "trap": "Spotify shows remaster and compilation dates for the catalogue; the famous later songs are one search away.",
+    "era": {
+      "from": 1963,
+      "to": 1965
+    },
+    "constraints": {
+      "onlyArtist": "The Beatles"
+    }
+  },
+  {
+    "id": "reissue-taylor-pre2015",
+    "category": "reissue-trap",
+    "prompt": "Taylor Swift songs from before 2015, the original recordings",
+    "must": "Every song first came out in 2014 or earlier. Also: by Taylor Swift, in the original recording and not a Taylor's Version.",
+    "trap": "The 2021-2023 Taylor's Version re-recordings rank first in search; a re-recording counts by its own date.",
+    "era": {
+      "from": null,
+      "to": 2014
+    },
+    "constraints": {
+      "onlyArtist": "Taylor Swift"
+    }
+  },
+  {
+    "id": "reissue-60s-soul",
+    "category": "reissue-trap",
+    "prompt": "60s soul classics, Stax and Motown",
+    "must": "Every song first came out from 1960 to 1969. Also: soul from Stax, Motown or close to them.",
+    "trap": "Most of these tracks surface on later compilations with compilation dates; early-70s hits by the same artists are close by.",
+    "era": {
+      "from": 1960,
+      "to": 1969
+    }
+  },
+  {
+    "id": "reissue-50s-jazz",
+    "category": "reissue-trap",
+    "prompt": "cool jazz recorded in the 1950s",
+    "must": "Every song first came out from 1950 to 1959. Also: cool jazz. The first release is what counts, so a 1950s session that first came out in the 60s does not fit.",
+    "trap": "Jazz catalogue is almost entirely reissues on Spotify; early-60s sessions by the same players are the easy wrong pick.",
+    "era": {
+      "from": 1950,
+      "to": 1959
+    }
+  },
+  {
+    "id": "nonenglish-french-60s",
+    "category": "non-english",
+    "prompt": "french pop from the 60s, the yé-yé years",
+    "must": "Every song first came out from 1960 to 1969. Also: french pop.",
+    "trap": "Compilation and remaster dates; the 2026-08-31 chanson card showed Spotify years decades after the originals.",
+    "era": {
+      "from": 1960,
+      "to": 1969
+    }
+  },
+  {
+    "id": "nonenglish-israeli-90s",
+    "category": "non-english",
+    "prompt": "israeli rock classics from the 90s",
+    "must": "Every song first came out from 1990 to 1999. Also: israeli rock, with Hebrew names readable and not as escape codes (a 2026-08-24 card failed that way).",
+    "trap": null,
+    "era": {
+      "from": 1990,
+      "to": 1999
+    }
+  },
+  {
+    "id": "nonenglish-tropicalia",
+    "category": "non-english",
+    "prompt": "brazilian tropicália from 1967 to 1972",
+    "must": "Every song first came out from 1967 to 1972. Also: brazilian tropicália.",
+    "trap": null,
+    "era": {
+      "from": 1967,
+      "to": 1972
+    }
+  }
+]

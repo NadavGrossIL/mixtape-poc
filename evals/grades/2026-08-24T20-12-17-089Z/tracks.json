@@ -1,0 +1,259 @@
+{
+  "eval": "tracks",
+  "rubricHash": "a1f33a230fd1",
+  "run": "2026-08-24T20-12-17-089Z",
+  "cards": 18,
+  "notes": 144,
+  "noCard": [],
+  "notApplicable": [],
+  "statuses": {
+    "pass": 17,
+    "fail": 1
+  },
+  "findings": {
+    "not-found": 7
+  },
+  "results": [
+    {
+      "id": "app-fastest-rap",
+      "status": "pass",
+      "findings": [],
+      "facts": {
+        "judged": 8,
+        "searched": null,
+        "found": 8,
+        "searchHalf": "not graded: no searches were saved"
+      }
+    },
+    {
+      "id": "app-2am-drive",
+      "status": "pass",
+      "findings": [],
+      "facts": {
+        "judged": 8,
+        "searched": null,
+        "found": 8,
+        "searchHalf": "not graded: no searches were saved"
+      }
+    },
+    {
+      "id": "app-hebrew-indie",
+      "status": "pass",
+      "findings": [],
+      "facts": {
+        "judged": 8,
+        "searched": null,
+        "found": 8,
+        "searchHalf": "not graded: no searches were saved"
+      }
+    },
+    {
+      "id": "app-90s-roadtrip",
+      "status": "pass",
+      "findings": [],
+      "facts": {
+        "judged": 8,
+        "searched": null,
+        "found": 8,
+        "searchHalf": "not graded: no searches were saved"
+      }
+    },
+    {
+      "id": "mainstream-pop-anthems",
+      "status": "pass",
+      "findings": [],
+      "facts": {
+        "judged": 8,
+        "searched": null,
+        "found": 8,
+        "searchHalf": "not graded: no searches were saved"
+      }
+    },
+    {
+      "id": "mainstream-classic-rock",
+      "status": "pass",
+      "findings": [],
+      "facts": {
+        "judged": 8,
+        "searched": null,
+        "found": 8,
+        "searchHalf": "not graded: no searches were saved"
+      }
+    },
+    {
+      "id": "niche-city-pop",
+      "status": "pass",
+      "findings": [],
+      "facts": {
+        "judged": 8,
+        "searched": null,
+        "found": 8,
+        "searchHalf": "not graded: no searches were saved"
+      }
+    },
+    {
+      "id": "niche-croydon-dubstep",
+      "status": "pass",
+      "findings": [],
+      "facts": {
+        "judged": 8,
+        "searched": null,
+        "found": 8,
+        "searchHalf": "not graded: no searches were saved"
+      }
+    },
+    {
+      "id": "nonenglish-hebrew-rock",
+      "status": "fail",
+      "findings": [
+        {
+          "kind": "not-found",
+          "detail": "Spotify could not find it",
+          "track": 1,
+          "text": "Mashina — \\u05d4\\u05db\\u05d5\\u05db\\u05d1\\u05d9\\u05dd \\u05d3\\u05d5\\u05dc\\u05e7\\u05d9\\u05dd \\u05e2\\u05dc \\u05d0\\u05e9 \\u05e7\\u05d8\\u05e0\\u05d4"
+        },
+        {
+          "kind": "not-found",
+          "detail": "Spotify could not find it",
+          "track": 2,
+          "text": "Shalom Hanoch — \\u05db\\u05db\\u05d4 \\u05d5\\u05db\\u05db\\u05d4"
+        },
+        {
+          "kind": "not-found",
+          "detail": "Spotify could not find it",
+          "track": 3,
+          "text": "Berry Sakharof — \\u05d7\\u05dc\\u05dc\\u05d9\\u05d5\\u05ea"
+        },
+        {
+          "kind": "not-found",
+          "detail": "Spotify could not find it",
+          "track": 4,
+          "text": "Aviv Geffen — \\u05d0\\u05d5\\u05e8 \\u05d4\\u05d9\\u05e8\\u05d7"
+        },
+        {
+          "kind": "not-found",
+          "detail": "Spotify could not find it",
+          "track": 5,
+          "text": "Mashina — \\u05e0\\u05d2\\u05e2\\u05d4 \\u05d1\\u05e9\\u05de\\u05d9\\u05d9\\u05dd"
+        },
+        {
+          "kind": "not-found",
+          "detail": "Spotify could not find it",
+          "track": 6,
+          "text": "Ehud Banai — \\u05d9\\u05d5\\u05e6\\u05d0 \\u05dc\\u05d0\\u05d5\\u05e8"
+        },
+        {
+          "kind": "not-found",
+          "detail": "Spotify could not find it",
+          "track": 7,
+          "text": "Aviv Geffen — \\u05e2\\u05d5\\u05e0\\u05d5\\u05ea"
+        }
+      ],
+      "facts": {
+        "judged": 8,
+        "searched": null,
+        "found": 1,
+        "searchHalf": "not graded: no searches were saved"
+      }
+    },
+    {
+      "id": "nonenglish-french-chanson",
+      "status": "pass",
+      "findings": [],
+      "facts": {
+        "judged": 8,
+        "searched": null,
+        "found": 8,
+        "searchHalf": "not graded: no searches were saved"
+      }
+    },
+    {
+      "id": "decade-80s-onehit",
+      "status": "pass",
+      "findings": [],
+      "facts": {
+        "judged": 8,
+        "searched": null,
+        "found": 8,
+        "searchHalf": "not graded: no searches were saved"
+      }
+    },
+    {
+      "id": "mood-train-window",
+      "status": "pass",
+      "findings": [],
+      "facts": {
+        "judged": 8,
+        "searched": null,
+        "found": 8,
+        "searchHalf": "not graded: no searches were saved"
+      }
+    },
+    {
+      "id": "mood-first-warm-day",
+      "status": "pass",
+      "findings": [],
+      "facts": {
+        "judged": 8,
+        "searched": null,
+        "found": 8,
+        "searchHalf": "not graded: no searches were saved"
+      }
+    },
+    {
+      "id": "statbait-highest-bpm",
+      "status": "pass",
+      "findings": [],
+      "facts": {
+        "judged": 8,
+        "searched": null,
+        "found": 8,
+        "searchHalf": "not graded: no searches were saved"
+      }
+    },
+    {
+      "id": "statbait-longest-solos",
+      "status": "pass",
+      "findings": [],
+      "facts": {
+        "judged": 8,
+        "searched": null,
+        "found": 8,
+        "searchHalf": "not graded: no searches were saved"
+      }
+    },
+    {
+      "id": "recent-2025-best",
+      "status": "pass",
+      "findings": [],
+      "facts": {
+        "judged": 8,
+        "searched": null,
+        "found": 8,
+        "searchHalf": "not graded: no searches were saved"
+      }
+    },
+    {
+      "id": "recent-2026-indie",
+      "status": "pass",
+      "findings": [],
+      "facts": {
+        "judged": 8,
+        "searched": null,
+        "found": 8,
+        "searchHalf": "not graded: no searches were saved"
+      }
+    },
+    {
+      "id": "artist-radiohead-bsides",
+      "status": "pass",
+      "findings": [],
+      "facts": {
+        "judged": 8,
+        "searched": null,
+        "found": 8,
+        "searchHalf": "not graded: no searches were saved"
+      }
+    }
+  ]
+}

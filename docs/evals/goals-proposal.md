@@ -1,8 +1,12 @@
 # Goals and gates: a proposal for the owner
 
-**Status:** proposal, 2026-12-19. Nothing here is decided or enforced. The
-owner picks; then the chosen gates go into `evals/thresholds.json` under a new
-key, `report` (owner-edited, `docs/evals/switch-over.md`).
+**Status:** partly decided, 2026-12-25. The owner set four gates in
+`evals/thresholds.json` under `report`: tracks, constraints, edits and privacy,
+each blocking on any failure. `evals/report.ts` applies them when someone runs
+it; they are not in CI. Still open: the goals, and the `reliability` gate. That
+one waits for a live rerun of the closing-rounds change (PR 78), and for a count
+of runs that never delivered: the `fail` it has today also counts a card
+rejected once and then fixed.
 
 A **goal** is how good it should be. A **gate** blocks a change, and is set only
 from a measured run (`docs/playbooks/design-an-eval.md`). The counts below come

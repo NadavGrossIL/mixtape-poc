@@ -39,5 +39,29 @@
       "note": "measured 1.000"
     }
   },
-  "reliability": {}
+  "reliability": {},
+  "report": {
+    "$comment": [
+      "Gates for evals/report.ts, chosen by the owner 2026-12-25",
+      "(docs/evals/goals-proposal.md). Each has an exact answer in code, so one",
+      "failure blocks. Flagged cards go to a person and do not block. reliability",
+      "joins once the closing-rounds change has a live rerun. The judges stay advice."
+    ],
+    "tracks.code.fail": {
+      "max": 0,
+      "note": "measured 21 of 21 pass, 2026-12-16"
+    },
+    "constraints.code.fail": {
+      "max": 0,
+      "note": "measured 3 of 3 pass, 2026-12-16"
+    },
+    "edits.code.fail": {
+      "max": 0,
+      "note": "measured 6 of 8 pass, 2 flagged, 0 failed, 2026-12-16"
+    },
+    "privacy.code.fail": {
+      "max": 0,
+      "note": "measured 2 of 8 failed 2026-12-16, before PR 73"
+    }
+  }
 }

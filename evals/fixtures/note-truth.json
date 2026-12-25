@@ -1,0 +1,138 @@
+{
+  "good": {
+    "id": "good",
+    "card": {
+      "title": "T",
+      "vibe": "V",
+      "tracks": [
+        {
+          "ref": "none",
+          "artist": "Ada Vale",
+          "title": "Glasshouse",
+          "note": "This 1992 ballad closes the bar.",
+          "shownReleaseDate": "1992-05-01"
+        },
+        {
+          "ref": "none",
+          "artist": "Mira Sol",
+          "title": "Harbor",
+          "note": "A 2008 brass anthem.",
+          "shownReleaseDate": "2007-10-09"
+        },
+        {
+          "ref": "none",
+          "artist": "Kit Lowe",
+          "title": "Paper Boat",
+          "note": "All whip-crack funk guitar.",
+          "shownReleaseDate": "1980-01-01"
+        }
+      ]
+    }
+  },
+  "bad": {
+    "id": "bad",
+    "card": {
+      "title": "T",
+      "vibe": "V",
+      "tracks": [
+        {
+          "ref": "none",
+          "artist": "Ada Vale",
+          "title": "Glasshouse",
+          "note": "A 1955 postcard.",
+          "shownReleaseDate": "1964-01-01"
+        },
+        {
+          "ref": "none",
+          "artist": "Mira Sol",
+          "title": "Harbor",
+          "note": "Cut in 1970, reissued 1999.",
+          "shownReleaseDate": "1970-11-01"
+        },
+        {
+          "ref": "none",
+          "artist": "Kit Lowe",
+          "title": "Paper Boat",
+          "note": "Her 2011 peak."
+        }
+      ]
+    }
+  },
+  "unknown": {
+    "id": "unknown",
+    "card": {
+      "title": "T",
+      "vibe": "V",
+      "tracks": [
+        {
+          "ref": "none",
+          "artist": "Kit Lowe",
+          "title": "Paper Boat",
+          "note": "Her 2011 peak."
+        },
+        {
+          "ref": "none",
+          "artist": "Ada Vale",
+          "title": "Glasshouse",
+          "note": "This 1992 ballad.",
+          "shownReleaseDate": "1992-05-01"
+        }
+      ]
+    }
+  },
+  "names": {
+    "id": "names",
+    "card": {
+      "title": "T",
+      "vibe": "V",
+      "tracks": [
+        {
+          "ref": "r1",
+          "artist": "The Nortons",
+          "title": "1979",
+          "note": "1979 bottles teenage boredom.",
+          "shownReleaseDate": "1995-10-24"
+        },
+        {
+          "ref": "r2",
+          "artist": "Mira Sol",
+          "title": "Tall Ships",
+          "note": "The big pop turn on 1989.",
+          "shownReleaseDate": "2014-10-27"
+        }
+      ]
+    },
+    "evidence": {
+      "searches": [
+        {
+          "id": 1,
+          "query": "tall ships",
+          "outcome": "results",
+          "cached": false,
+          "rows": [
+            {
+              "ref": "r2",
+              "artist": "Mira Sol",
+              "title": "Tall Ships",
+              "album": "1989",
+              "year": 2014
+            }
+          ]
+        }
+      ],
+      "attempts": [
+        {
+          "attempt": 1,
+          "gap": null
+        }
+      ],
+      "rounds": 4,
+      "tokens": {
+        "in": 20000,
+        "out": 1500
+      },
+      "ms": 40000,
+      "spotifySearches": 8
+    }
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "good": {
+    "id": "good-all-from-searches", "category": "fixture", "prompt": "slow evening",
+    "card": { "title": "Slow Evening", "vibe": "For the long way home.", "tracks": [
+      { "ref": "a1", "artist": "Nick Drake", "title": "Northern Sky", "note": "One.", "resolved": true },
+      { "ref": "b1", "artist": "Khruangbin, Leon Bridges", "title": "Texas Sun", "note": "Two.", "resolved": true },
+      { "ref": "c1", "artist": "כוורת", "title": "יו יה", "note": "Three.", "resolved": true }
+    ] },
+    "evidence": {
+      "searches": [
+        { "id": 1, "query": "nick drake", "outcome": "results", "cached": false, "rows": [
+          { "ref": "a1", "artist": "Nick Drake", "title": "Northern Sky", "album": "Bryter Layter", "year": "1971" },
+          { "ref": "a2", "artist": "Nick Drake", "title": "Pink Moon", "album": "Pink Moon", "year": "1972" }
+        ] },
+        { "id": 2, "query": "nick drake", "outcome": "repeat-cap", "cached": false, "rows": [] },
+        { "id": 3, "query": "warm evening", "outcome": "results", "cached": true, "rows": [
+          { "ref": "b1", "artist": "Khruangbin, Leon Bridges", "title": "Texas Sun", "album": "Texas Sun", "year": "2020" },
+          { "ref": "c1", "artist": "כוורת", "title": "יו יה", "album": "סיפורי פוגי", "year": "1973" }
+        ] }
+      ],
+      "attempts": [{ "attempt": 1, "gap": null }], "rounds": 3, "tokens": { "in": 1, "out": 1 }, "ms": 1, "spotifySearches": 2
+    }
+  },
+  "bad": {
+    "id": "bad-one-from-memory-one-missing", "category": "fixture", "prompt": "slow evening",
+    "card": { "title": "Slow Evening", "vibe": "For the long way home.", "tracks": [
+      { "ref": "a1", "artist": "Nick Drake", "title": "Northern Sky", "note": "One.", "resolved": true },
+      { "ref": "zz", "artist": "Sade", "title": "By Your Side", "note": "Two.", "resolved": true },
+      { "ref": "c1", "artist": "כוורת", "title": "יו יה", "note": "Three.", "resolved": false }
+    ] },
+    "evidence": {
+      "searches": [
+        { "id": 1, "query": "nick drake", "outcome": "results", "cached": false, "rows": [
+          { "ref": "a1", "artist": "Nick Drake", "title": "Northern Sky" },
+          { "ref": "c1", "artist": "כוורת", "title": "יו יה" }
+        ] }
+      ],
+      "attempts": [{ "attempt": 1, "gap": null }], "rounds": 2, "tokens": { "in": 1, "out": 1 }, "ms": 1, "spotifySearches": 2
+    }
+  }
+}

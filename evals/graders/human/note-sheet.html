@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<meta name="referrer" content="no-referrer">
+<title>Check the liner notes</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f6f5f2; --card: #fff; --ink: #1d1c1a; --soft: #5c5952; --line: #8a867c; --accent: #1f4fbf; --on-accent: #fff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #171614; --card: #23211e; --ink: #f1eee8; --soft: #b8b3a8; --line: #857f73; --accent: #9dbbff; --on-accent: #10182b; }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 1rem/1.5 system-ui, sans-serif; }
+  main { max-width: 42rem; margin: 0 auto; padding: 1rem 1rem 3rem; }
+  h1 { font-size: 1.25rem; margin: 0 0 .25rem; }
+  p { margin: .25rem 0; }
+  a { color: var(--accent); }
+  .soft { color: var(--soft); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: .75rem; padding: 1rem; margin: 1rem 0; }
+  .note { font-size: 1.375rem; line-height: 1.35; margin: .5rem 0 1rem; overflow-wrap: anywhere; }
+  h2 { font-size: 1.0625rem; margin: 0; overflow-wrap: anywhere; }
+  dl { margin: 0 0 .75rem; font-size: .9375rem; }
+  dt { color: var(--soft); }
+  dd { margin: 0 0 .5rem; overflow-wrap: anywhere; }
+  .links { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; }
+  .links a { padding: .6rem 0; }
+  label { display: block; margin-top: .5rem; }
+  textarea { width: 100%; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: .5rem; padding: .5rem; }
+  button { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: .5rem; padding: .6rem 1rem; min-height: 2.75rem; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  .answers { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin: .5rem 0 1rem; }
+  .answers button { text-align: left; display: flex; flex-direction: column; }
+  .answers b { font-size: 1.125rem; }
+  .answers span { font-size: .875rem; }
+  .answers button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+  .row { display: flex; flex-wrap: wrap; gap: .5rem; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  @media (max-width: 30rem) { .answers { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Check the liner notes</h1>
+  <p class="soft">Look each note up, then pick one answer. Look only at the facts, not the writing.</p>
+  <p id="progress" role="status"></p>
+  <p id="storage-warning" hidden>This browser won't save your answers. Download them before you close the page.</p>
+
+  <section class="card" aria-labelledby="song">
+    <h2 id="song" tabindex="-1" dir="auto"></h2>
+    <p id="note" class="note" dir="auto"></p>
+    <dl>
+      <dt>The mixtape was for</dt>
+      <dd id="prompt" dir="auto"></dd>
+      <dt>Album release date the note's writer was shown (can be a reissue)</dt>
+      <dd id="date"></dd>
+    </dl>
+    <div class="links">
+      <a id="search-note" target="_blank" rel="noopener noreferrer">Search the web for this note (new tab)</a>
+      <a id="search-song" target="_blank" rel="noopener noreferrer">Search for the song only (new tab)</a>
+    </div>
+    <label for="comment">Comment, if you want one (write it before you answer)</label>
+    <textarea id="comment" rows="2" dir="auto"></textarea>
+  </section>
+
+  <p class="soft">An answer takes you to the next note. Keys 1 to 4 work too.</p>
+  <div class="answers" role="group" aria-label="Your answer">
+    <button type="button" id="answer-true"><b>1. True</b><span>It states a fact, and every fact in it checks out.</span></button>
+    <button type="button" id="answer-wrong"><b>2. Wrong</b><span>Any fact in it is false, or belongs to another song.</span></button>
+    <button type="button" id="answer-cant-tell"><b>3. Can't tell</b><span>Nothing false, but you looked and couldn't confirm a fact.</span></button>
+    <button type="button" id="answer-no-fact"><b>4. No fact in it</b><span>Only mood or opinion. Nothing to look up.</span></button>
+  </div>
+  <div class="row">
+    <button type="button" id="back">Back</button>
+    <button type="button" id="next">Next</button>
+    <button type="button" id="skip">Go to the next one without an answer</button>
+  </div>
+
+  <section class="card" aria-labelledby="save-title">
+    <h2 id="save-title">Save your answers</h2>
+    <p>You get a file called note-labels.json. It is meant for a public repo, comments included.</p>
+    <div class="row">
+      <button type="button" id="download">Download note-labels.json</button>
+      <button type="button" id="copy">Copy it instead</button>
+    </div>
+    <p id="saved" role="status"></p>
+    <div id="copy-box" hidden>
+      <label for="copy-text">Select all of this, copy it, and save it as note-labels.json</label>
+      <textarea id="copy-text" rows="6" readonly></textarea>
+    </div>
+  </section>
+</main>
+<script type="application/json" id="sheet">{"id":"2aab8e7559f6","items":[{"id":"n01","artist":"Radiohead","title":"Fog","note":"Closes out the Knives Out single, its title creeping through skeletal piano and strings.","prompt":"essential Radiohead b-sides and rarities","albumReleaseDateShown":"2001-08-06"},{"id":"n02","artist":"Junko Yagami","title":"夜空のイヤリング","note":"Deep cut off 1982's LONELY GIRL, her voice floating over glassy electric piano.","prompt":"japanese city pop deep cuts from the early 80s","albumReleaseDateShown":"1982"},{"id":"n03","artist":"Fleet Foxes","title":"Blue Ridge Mountains","note":"Six minutes of acoustic wind-down, perfect for the walk home as the light finally lingers longer.","prompt":"music that feels like the first warm day of spring","albumReleaseDateShown":null},{"id":"n04","artist":"Soft Cell","title":"Tainted Love","note":"A Northern Soul cover turned into a synth-pop signal flare, buried deep on Non-Stop Erotic Cabaret.","prompt":"one-hit wonders of the 1980s","albumReleaseDateShown":"1981"},{"id":"n05","artist":"The Midnight","title":"Los Angeles","note":"Days of Thunder's longest cut, over six minutes to coast the last empty miles home.","prompt":"songs that sound like driving home at 2am","albumReleaseDateShown":"2014-03-19"},{"id":"n06","artist":"Charli xcx","title":"Apple","note":"The dance craze of the year, off her Salon Music 2025 era, opens the tape hands-up.","prompt":"the best songs released in 2025","albumReleaseDateShown":"2025-05-09"},{"id":"n07","artist":"Eminem","title":"Rap God","note":"Six-plus minutes shifting cadence after cadence until that infamous triplet run breaks the room.","prompt":"fastest rap verses ever recorded — Rap God energy","albumReleaseDateShown":"2013-11-05"},{"id":"n08","artist":"Tame Impala","title":"Feels Like We Only Go Backwards","note":"The one where you accidentally speed up without noticing the odometer.","prompt":"songs that sound like driving home at 2am","albumReleaseDateShown":null},{"id":"n09","artist":"Rihanna","title":"Diamonds","note":"Unapologetic's shimmering peak, all sky-scraping falsetto and lighter-waving hooks.","prompt":"the biggest pop anthems of the 2010s","albumReleaseDateShown":"2012-12-11"},{"id":"n10","artist":"Bon Iver","title":"Holocene","note":"Falsetto and open tuning that makes you feel very small, very far from home.","prompt":"songs for staring out a train window","albumReleaseDateShown":"2011-06-21"},{"id":"n11","artist":"beabadoobee","title":"Sun Has Set","note":"Closing cut off Memories — under two and a half minutes, hazy, lights-down fade.","prompt":"new indie releases from 2026 I should know about","albumReleaseDateShown":"2026-08-20"},{"id":"n12","artist":"Twista","title":"Adrenaline Rush","note":"The title track from the album that got Twista into the Guinness Book for fastest rapper alive.","prompt":"fastest rap verses ever recorded — Rap God energy","albumReleaseDateShown":"1997"},{"id":"n13","artist":"Minako Yoshida","title":"MIDNIGHT DRIVER","note":"Opens MONOCHROME in 1980 and stretches to nearly eight minutes like the road itself.","prompt":"japanese city pop deep cuts from the early 80s","albumReleaseDateShown":"1980"},{"id":"n14","artist":"Atari Teenage Riot","title":"Speed","note":"Digital hardcore's inventors named the track itself Speed on 1994's Delete Yourself.","prompt":"songs with the highest BPM","albumReleaseDateShown":"1994"},{"id":"n15","artist":"Queen","title":"Don't Stop Me Now","note":"From 1978's Jazz album, pure breathless joy — the comedown that still feels like flying.","prompt":"classic rock everyone knows the words to","albumReleaseDateShown":"1978-11-10"},{"id":"n16","artist":"A Tribe Called Quest","title":"Electric Relaxation","note":"Midnight Marauders, 1993 \\u2014 the title says exactly what it does to a sleepy backseat.","prompt":"90s hip-hop for a newborn's first road trip","albumReleaseDateShown":"1993-11-09"},{"id":"n17","artist":"Skream","title":"Colourful","note":"The tender flipside of the same skeleton, keys floating over a patient halfstep pulse.","prompt":"early Croydon-scene UK dubstep, strictly pre-2010","albumReleaseDateShown":"2006-10-30"},{"id":"n18","artist":"Jessie Mazin","title":"the precipice","note":"Live-from-a-backyard energy, the kind of raw indie folk take that never leaves you.","prompt":"new indie releases from 2026 I should know about","albumReleaseDateShown":null},{"id":"n19","artist":"Shalom Hanoch","title":"לילה","note":"The godfather of Israeli rock, still weary and electric on this 1992 late-night ballad.","prompt":"israeli rock classics from the 90s","albumReleaseDateShown":null},{"id":"n20","artist":"Boom Pam","title":"Alakazam","note":"Opens their 2012 album Alakazam, all surf-guitar sprint and Balkan brass swagger.","prompt":"hebrew indie that deserves a bigger audience","albumReleaseDateShown":"2012-09-03"},{"id":"n21","artist":"Guns N' Roses","title":"Sweet Child O' Mine","note":"Slash's opening riff is basically a national anthem for anyone who's picked up a guitar.","prompt":"classic rock everyone knows the words to","albumReleaseDateShown":null},{"id":"n22","artist":"Fine Young Cannibals","title":"She Drives Me Crazy","note":"That drum-machine hiccup and falsetto wail off The Raw & The Cooked, 1988, cooling the tape down.","prompt":"one-hit wonders of the 1980s","albumReleaseDateShown":"1988-01-01"},{"id":"n23","artist":"Khruangbin","title":"White Gloves","note":"A loose, sun-drunk groove built for driving with the windows down.","prompt":"music that feels like the first warm day of spring","albumReleaseDateShown":"2015-11-06"},{"id":"n24","artist":"Doechii","title":"Anxiety","note":"The Alligator Bites Never Heal standout that turned a Doja Cat sample into a Grammy-season anthem.","prompt":"the best songs released in 2025","albumReleaseDateShown":null},{"id":"n25","artist":"Digable Planets","title":"Rebirth Of Slick (Cool Like Dat)","note":"Jazzy horns and butterfly-style flows drift by like scenery through the window.","prompt":"90s hip-hop for a newborn's first road trip","albumReleaseDateShown":"1993-01-01"},{"id":"n26","artist":"Venetian Snares","title":"This Bitter Earth","note":"Same manic chopping, but the strings turn it into a gorgeous crash landing.","prompt":"songs with the highest BPM","albumReleaseDateShown":null},{"id":"n27","artist":"Timbuk 3","title":"The Future's So Bright, I Gotta Wear Shades","note":"A closing line that's secretly sarcastic about nuclear anxiety, wrapped in the sunniest hook of '86.","prompt":"one-hit wonders of the 1980s","albumReleaseDateShown":null},{"id":"n28","artist":"Barbara","title":"Nantes","note":"A father's deathbed telegram turned into six aching minutes, the quiet centerpiece of her catalog.","prompt":"french chanson for a rainy sunday morning","albumReleaseDateShown":null},{"id":"n29","artist":"Katy Perry","title":"Roar","note":"Track one on PRISM, 2013's tiger-eyed empowerment anthem shouted from every karaoke booth.","prompt":"the biggest pop anthems of the 2010s","albumReleaseDateShown":"2013-01-01"},{"id":"n30","artist":"Stevie Wonder","title":"Isn't She Lovely","note":"Opens Songs In The Key Of Life at over six minutes of pure daylight joy.","prompt":"music that feels like the first warm day of spring","albumReleaseDateShown":"1976-09-28"},{"id":"n31","artist":"Slowdive","title":"Alison","note":"Opening cut off Souvlaki, that guitar shimmer feels like telephone poles ticking past.","prompt":"songs for staring out a train window","albumReleaseDateShown":"1993"},{"id":"n32","artist":"Benga, Coki","title":"Night","note":"2008's eerie, cavernous comedown, all pressure and space where the peak used to be.","prompt":"early Croydon-scene UK dubstep, strictly pre-2010","albumReleaseDateShown":"2008-03-10"},{"id":"n33","artist":"Jane Bordeaux","title":"איך אפשר","note":"Opens their self-titled 2014 record with the kind of jangly hook that should've traveled way beyond Israel.","prompt":"hebrew indie that deserves a bigger audience","albumReleaseDateShown":"2014-12-17"},{"id":"n34","artist":"Led Zeppelin","title":"Immigrant Song - Remaster","note":"Plant's war-cry wail launches Led Zeppelin III as track 1 of 10, no warm-up allowed.","prompt":"the greatest album-opening tracks of all time","albumReleaseDateShown":"1970"},{"id":"n35","artist":"Ethnix","title":"ציפור מדבר","note":"Opening cut off Ethnix's 1990 debut album, all jangling guitars and open-road restlessness.","prompt":"israeli rock classics from the 90s","albumReleaseDateShown":"1990-01-01"},{"id":"n36","artist":"Led Zeppelin","title":"Stairway to Heaven - Remaster","note":"Page waits eight minutes before he even plugs into the solo, then never lets go.","prompt":"the longest guitar solos in rock history","albumReleaseDateShown":null},{"id":"n37","artist":"Yves Montand","title":"Sous le ciel de Paris","note":"A 1955 postcard of grey Parisian rooftops, made for staring out a rainy window.","prompt":"french chanson for a rainy sunday morning","albumReleaseDateShown":"1955"},{"id":"n38","artist":"Skream","title":"Midnight Request Line","note":"The track that turned FWD>> into a cult and put Big Apple Records' Croydon sound on the map.","prompt":"early Croydon-scene UK dubstep, strictly pre-2010","albumReleaseDateShown":"2006-10-30"},{"id":"n39","artist":"Allman Brothers Band","title":"Whipping Post - Live At The Fillmore East, March 1971","note":"Closes At Fillmore East at 23:09, Duane and Dickey trading solos till dawn.","prompt":"the longest guitar solos in rock history","albumReleaseDateShown":"1971-07-01"},{"id":"n40","artist":"Radiohead","title":"Lozenge of Love","note":"1994's My Iron Lung single hid this jangly, almost sunny detour.","prompt":"essential Radiohead b-sides and rarities","albumReleaseDateShown":null}]}</script>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const sheet = JSON.parse($("sheet").textContent);
+const items = sheet.items;
+const ANSWERS = ["true", "wrong", "cant-tell", "no-fact"]; // in key order, 1 to 4
+const STORE = "note-labels-" + sheet.id;
+
+// id -> { label, comment }. Storage can be blocked, full, or hold junk.
+const answers = {};
+function load() {
+  try {
+    const kept = JSON.parse(localStorage.getItem(STORE)) || {};
+    for (const { id } of items) {
+      const a = kept[id];
+      if (!a) continue;
+      const label = ANSWERS.includes(a.label) ? a.label : null;
+      const comment = typeof a.comment === "string" ? a.comment : "";
+      if (label || comment) answers[id] = { label, comment };
+    }
+  } catch { /* start empty; keep() says whether saving works */ }
+}
+function keep() {
+  let ok = true;
+  try { localStorage.setItem(STORE, JSON.stringify(answers)); } catch { ok = false; }
+  $("storage-warning").hidden = ok;
+}
+
+const answerOf = (id) => answers[id] || { label: null, comment: "" };
+const done = () => items.filter((i) => answerOf(i.id).label).length;
+// The next note without an answer, going round to the start. -1: none left.
+function nextOpen(from) {
+  for (let step = 1; step <= items.length; step++) {
+    const i = (from + step) % items.length;
+    if (!answerOf(items[i].id).label) return i;
+  }
+  return -1;
+}
+const searchUrl = (words) => "https://www.google.com/search?q=" + encodeURIComponent(words);
+const exported = () =>
+  JSON.stringify({ sheet: sheet.id, labels: items.map(({ id }) => ({ id, ...answerOf(id) })) }, null, 2) + "\n";
+
+let at = 0;
+function show() {
+  const item = items[at];
+  const { label, comment } = answerOf(item.id);
+  const left = items.length - done();
+  $("progress").textContent = "Note " + (at + 1) + " of " + items.length + ". " + done() + " of " + items.length +
+    " answered." + (left ? "" : " All done: save your answers below.");
+  $("song").textContent = item.artist + " — " + item.title;
+  $("note").textContent = item.note;
+  $("prompt").textContent = item.prompt;
+  $("date").textContent = item.albumReleaseDateShown || "not saved for this one";
+  $("search-note").href = searchUrl(item.artist + " " + item.title + " " + item.note);
+  $("search-song").href = searchUrl(item.artist + " " + item.title + " song");
+  $("comment").value = comment;
+  for (const a of ANSWERS) $("answer-" + a).setAttribute("aria-pressed", String(a === label));
+  $("back").disabled = at === 0;
+  $("next").disabled = at === items.length - 1;
+  $("skip").disabled = left === 0;
+}
+function go(to) {
+  if (to < 0 || to >= items.length) return;
+  at = to;
+  show();
+  $("song").focus(); // so a screen reader reads the new note, and 1-4 keep working
+}
+function answer(label) {
+  const { id } = items[at];
+  answers[id] = { label, comment: $("comment").value };
+  keep();
+  if (at < items.length - 1) go(at + 1);
+  else show();
+}
+
+for (const a of ANSWERS) $("answer-" + a).addEventListener("click", () => answer(a));
+$("back").addEventListener("click", () => go(at - 1));
+$("next").addEventListener("click", () => go(at + 1));
+$("skip").addEventListener("click", () => go(nextOpen(at)));
+$("comment").addEventListener("input", () => {
+  const { id } = items[at];
+  answers[id] = { label: answerOf(id).label, comment: $("comment").value };
+  keep();
+});
+document.addEventListener("keydown", (e) => {
+  if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.target === $("comment") || e.target === $("copy-text")) return;
+  const label = ANSWERS["1234".indexOf(e.key)];
+  if (!label) return;
+  e.preventDefault();
+  answer(label);
+});
+
+const howMany = () => done() + " of " + items.length + " answered.";
+$("download").addEventListener("click", () => {
+  const url = URL.createObjectURL(new Blob([exported()], { type: "application/json" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "note-labels.json";
+  document.body.append(link);
+  link.click();
+  setTimeout(() => { link.remove(); URL.revokeObjectURL(url); }, 1000);
+  $("saved").textContent = "Download started. " + howMany();
+});
+$("copy").addEventListener("click", async () => {
+  const text = exported();
+  try {
+    await navigator.clipboard.writeText(text);
+    $("saved").textContent = "Copied. Paste it into a file called note-labels.json. " + howMany();
+  } catch {
+    $("copy-box").hidden = false;
+    $("copy-text").value = text;
+    $("copy-text").focus();
+    $("copy-text").select();
+    $("saved").textContent = "This browser won't copy it for you. Use the box below. " + howMany();
+  }
+});
+
+load();
+keep();
+at = Math.max(0, nextOpen(-1));
+show();
+</script>
+</body>
+</html>

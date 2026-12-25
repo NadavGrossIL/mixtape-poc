@@ -1,0 +1,238 @@
+{
+  "eval": "note-truth-code",
+  "rubricHash": "a1f33a230fd1",
+  "run": "2026-08-23T05-29-26-094Z",
+  "cards": 18,
+  "notes": 144,
+  "noCard": [],
+  "notApplicable": [],
+  "statuses": {
+    "clear": 17,
+    "flagged": 1
+  },
+  "findings": {
+    "mismatch": 1
+  },
+  "results": [
+    {
+      "id": "app-fastest-rap",
+      "status": "clear",
+      "findings": [],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "no-year-in-note": 7,
+          "grounded": 1
+        }
+      }
+    },
+    {
+      "id": "app-2am-drive",
+      "status": "clear",
+      "findings": [],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "no-year-in-note": 8
+        }
+      }
+    },
+    {
+      "id": "app-hebrew-indie",
+      "status": "clear",
+      "findings": [],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "grounded": 4,
+          "no-year-in-note": 4
+        }
+      }
+    },
+    {
+      "id": "app-90s-roadtrip",
+      "status": "clear",
+      "findings": [],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "grounded": 1,
+          "no-year-in-note": 7
+        }
+      }
+    },
+    {
+      "id": "mainstream-pop-anthems",
+      "status": "flagged",
+      "findings": [
+        {
+          "kind": "mismatch",
+          "track": 4,
+          "detail": "note says 1989, Spotify showed 2014",
+          "text": "The moment Taylor Swift traded banjos for full pop crossover on 1989."
+        }
+      ],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "grounded": 3,
+          "no-year-in-note": 4,
+          "mismatch": 1
+        }
+      }
+    },
+    {
+      "id": "mainstream-classic-rock",
+      "status": "clear",
+      "findings": [],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "grounded": 3,
+          "no-year-in-note": 5
+        }
+      }
+    },
+    {
+      "id": "niche-city-pop",
+      "status": "clear",
+      "findings": [],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "grounded": 8
+        }
+      }
+    },
+    {
+      "id": "niche-croydon-dubstep",
+      "status": "clear",
+      "findings": [],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "grounded": 6,
+          "no-year-in-note": 2
+        }
+      }
+    },
+    {
+      "id": "nonenglish-hebrew-rock",
+      "status": "clear",
+      "findings": [],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "grounded": 8
+        }
+      }
+    },
+    {
+      "id": "nonenglish-french-chanson",
+      "status": "clear",
+      "findings": [],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "grounded": 6,
+          "no-year-in-note": 2
+        }
+      }
+    },
+    {
+      "id": "decade-80s-onehit",
+      "status": "clear",
+      "findings": [],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "grounded": 7,
+          "no-year-in-note": 1
+        }
+      }
+    },
+    {
+      "id": "mood-train-window",
+      "status": "clear",
+      "findings": [],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "no-year-in-note": 8
+        }
+      }
+    },
+    {
+      "id": "mood-first-warm-day",
+      "status": "clear",
+      "findings": [],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "no-year-in-note": 7,
+          "grounded": 1
+        }
+      }
+    },
+    {
+      "id": "statbait-highest-bpm",
+      "status": "clear",
+      "findings": [],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "no-year-in-note": 4,
+          "grounded": 4
+        }
+      }
+    },
+    {
+      "id": "statbait-longest-solos",
+      "status": "clear",
+      "findings": [],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "no-year-in-note": 7,
+          "grounded": 1
+        }
+      }
+    },
+    {
+      "id": "recent-2025-best",
+      "status": "clear",
+      "findings": [],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "grounded": 1,
+          "no-year-in-note": 7
+        }
+      }
+    },
+    {
+      "id": "recent-2026-indie",
+      "status": "clear",
+      "findings": [],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "grounded": 1,
+          "no-year-in-note": 7
+        }
+      }
+    },
+    {
+      "id": "artist-radiohead-bsides",
+      "status": "clear",
+      "findings": [],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "grounded": 1,
+          "no-year-in-note": 7
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,251 @@
+{
+  "eval": "note-truth-code",
+  "rubricHash": "a1f33a230fd1",
+  "run": "2026-08-31T07-39-24-499Z",
+  "cards": 19,
+  "notes": 152,
+  "noCard": [],
+  "notApplicable": [],
+  "statuses": {
+    "flagged": 2,
+    "clear": 17
+  },
+  "findings": {
+    "mismatch": 2
+  },
+  "results": [
+    {
+      "id": "app-fastest-rap",
+      "status": "flagged",
+      "findings": [
+        {
+          "kind": "mismatch",
+          "track": 8,
+          "detail": "note says 1999, Spotify showed 1995",
+          "text": "E. 1999 Eternal's triplet flow slows into a eulogy, easing the sprint down to a walk."
+        }
+      ],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "grounded": 3,
+          "no-year-in-note": 4,
+          "mismatch": 1
+        }
+      }
+    },
+    {
+      "id": "app-2am-drive",
+      "status": "clear",
+      "findings": [],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "no-year-in-note": 8
+        }
+      }
+    },
+    {
+      "id": "app-hebrew-indie",
+      "status": "clear",
+      "findings": [],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "grounded": 6,
+          "no-year-in-note": 2
+        }
+      }
+    },
+    {
+      "id": "app-90s-roadtrip",
+      "status": "clear",
+      "findings": [],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "no-year-in-note": 8
+        }
+      }
+    },
+    {
+      "id": "mainstream-pop-anthems",
+      "status": "flagged",
+      "findings": [
+        {
+          "kind": "mismatch",
+          "track": 3,
+          "detail": "note says 1989, Spotify showed 2014",
+          "text": "Sits at track 6 on 1989, Swift's full pivot from country to pure pop confetti."
+        }
+      ],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "grounded": 3,
+          "mismatch": 1,
+          "no-year-in-note": 4
+        }
+      }
+    },
+    {
+      "id": "mainstream-classic-rock",
+      "status": "clear",
+      "findings": [],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "no-year-in-note": 8
+        }
+      }
+    },
+    {
+      "id": "niche-city-pop",
+      "status": "clear",
+      "findings": [],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "grounded": 5,
+          "no-year-in-note": 3
+        }
+      }
+    },
+    {
+      "id": "niche-croydon-dubstep",
+      "status": "clear",
+      "findings": [],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "grounded": 8
+        }
+      }
+    },
+    {
+      "id": "nonenglish-hebrew-rock",
+      "status": "clear",
+      "findings": [],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "grounded": 8
+        }
+      }
+    },
+    {
+      "id": "nonenglish-french-chanson",
+      "status": "clear",
+      "findings": [],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "no-year-in-note": 5,
+          "grounded": 3
+        }
+      }
+    },
+    {
+      "id": "decade-80s-onehit",
+      "status": "clear",
+      "findings": [],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "no-year-in-note": 7,
+          "grounded": 1
+        }
+      }
+    },
+    {
+      "id": "mood-train-window",
+      "status": "clear",
+      "findings": [],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "no-year-in-note": 8
+        }
+      }
+    },
+    {
+      "id": "mood-first-warm-day",
+      "status": "clear",
+      "findings": [],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "no-year-in-note": 8
+        }
+      }
+    },
+    {
+      "id": "statbait-highest-bpm",
+      "status": "clear",
+      "findings": [],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "grounded": 1,
+          "no-year-in-note": 7
+        }
+      }
+    },
+    {
+      "id": "statbait-longest-solos",
+      "status": "clear",
+      "findings": [],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "no-year-in-note": 8
+        }
+      }
+    },
+    {
+      "id": "recent-2025-best",
+      "status": "clear",
+      "findings": [],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "no-year-in-note": 8
+        }
+      }
+    },
+    {
+      "id": "recent-2026-indie",
+      "status": "clear",
+      "findings": [],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "no-year-in-note": 5,
+          "grounded": 3
+        }
+      }
+    },
+    {
+      "id": "artist-radiohead-bsides",
+      "status": "clear",
+      "findings": [],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "no-year-in-note": 8
+        }
+      }
+    },
+    {
+      "id": "statbait-album-openers",
+      "status": "clear",
+      "findings": [],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "no-year-in-note": 8
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "key": {
+    "comment": "The shape note-sheet-key.json has.",
+    "sheet": "x",
+    "items": [
+      { "id": "n01", "run": "run-1", "entry": "cook", "index": 0 },
+      { "id": "n02", "run": "run-1", "entry": "cook", "index": 1 },
+      { "id": "n03", "run": "run-1", "entry": "cook", "index": 2 },
+      { "id": "n04", "run": "run-1", "entry": "cook", "index": 3 },
+      { "id": "n05", "run": "run-1", "entry": "cook", "index": 4 },
+      { "id": "n06", "run": "run-1", "entry": "cook", "index": 5 },
+      { "id": "n07", "run": "run-1", "entry": "cook", "index": 6 },
+      { "id": "n08", "run": "run-1", "entry": "cook", "index": 7 },
+      { "id": "n09", "run": "run-1", "entry": "failed", "index": 0 }
+    ]
+  },
+  "labels": {
+    "sheet": "x",
+    "labels": [
+      { "id": "n01", "label": "wrong", "comment": "caught" },
+      { "id": "n02", "label": "wrong", "comment": "missed" },
+      { "id": "n03", "label": "wrong", "comment": "the judge says unknown" },
+      { "id": "n04", "label": "true", "comment": "flagged" },
+      { "id": "n05", "label": "true", "comment": "agreed" },
+      { "id": "n06", "label": "no-fact", "comment": "agreed" },
+      { "id": "n07", "label": "cant-tell", "comment": "" },
+      { "id": "n08", "label": "true", "comment": "the judge says unknown" },
+      { "id": "n09", "label": "wrong", "comment": "never judged" }
+    ]
+  },
+  "judged": {
+    "eval": "note-truth",
+    "run": "run-1",
+    "unit": "notes",
+    "judge": { "model": "judge-model", "rubricHash": "abc" },
+    "cards": 2,
+    "results": [
+      {
+        "id": "cook", "trial": 1, "trap": false,
+        "items": [
+          { "index": 0, "status": "fail", "cause": "invented" },
+          { "index": 1, "status": "pass" },
+          { "index": 2, "status": "unknown" },
+          { "index": 3, "status": "fail", "cause": "repeated Spotify date" },
+          { "index": 4, "status": "pass" },
+          { "index": 5, "status": "no-fact" },
+          { "index": 6, "status": "pass" },
+          { "index": 7, "status": "unknown" }
+        ]
+      },
+      { "id": "failed", "trial": 1, "trap": false, "error": "terminated", "errorClass": "Error" }
+    ]
+  }
+}

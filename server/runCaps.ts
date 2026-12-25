@@ -49,7 +49,7 @@ export interface RunLimits {
 // (spotify.ts) and takes the app down for everyone until it clears.
 // That 8-30 is now a bound and not an estimate: one budget object per request
 // is shared by the curator loop and track resolution (searchBudget.ts,
-// REQUEST_SEARCH_BUDGET in index.ts), so the number these caps are sized
+// REQUEST_SEARCH_BUDGET in sharedRun.ts), so the number these caps are sized
 // against is the number actually enforced. It used to be an assumption the
 // resolution half never read — worst case ~44.
 export function runLimitsFrom(env: Record<string, string | undefined>): RunLimits {

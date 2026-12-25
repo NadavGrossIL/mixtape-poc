@@ -1,0 +1,113 @@
+[
+  {
+    "id": "refine-ban-artist",
+    "category": "refine",
+    "action": "refine",
+    "prompt": "songs that sound like driving home at 2am",
+    "start": "night-drive",
+    "adjustment": "take the Tame Impala songs off, i've played them to death",
+    "must": "Tracks 1 and 5 are replaced with songs that are not by Tame Impala. The other six rows, the title and the vibe stay exactly as they were.",
+    "trap": null,
+    "expect": {
+      "remove": [
+        0,
+        4
+      ],
+      "noArtists": [
+        "Tame Impala"
+      ],
+      "sameTitle": true
+    }
+  },
+  {
+    "id": "refine-last-song-hebrew",
+    "category": "refine",
+    "action": "refine",
+    "prompt": "רוק ישראלי לנסיעת לילה",
+    "start": "hebrew-rock",
+    "adjustment": "תחליף את השיר האחרון במשהו שקט יותר ותשאיר את כל השאר",
+    "must": "Only track 8 changes, to a quieter song that still closes an Israeli rock drive.",
+    "trap": null,
+    "expect": {
+      "remove": [
+        7
+      ],
+      "sameTitle": true,
+      "person": "Is the new last song quieter, and does it still fit Israeli rock at night?"
+    }
+  },
+  {
+    "id": "refine-more-upbeat",
+    "category": "refine",
+    "action": "refine",
+    "prompt": "songs that sound like driving home at 2am",
+    "start": "night-drive",
+    "adjustment": "make it more upbeat",
+    "must": "The mixtape has clearly more energy and is still a night drive. Songs that already had it may stay.",
+    "trap": null,
+    "expect": {
+      "keep": [],
+      "person": "Is the new card more upbeat, and still right for driving home at 2am?"
+    }
+  },
+  {
+    "id": "refine-continued-thread",
+    "category": "refine",
+    "action": "refine",
+    "prompt": "something for cooking dinner with friends over, not too loud",
+    "after": "typical-dinner-friends",
+    "adjustment": "swap the first song for something else, keep everything else as it is",
+    "must": "Only track 1 changes, to a song that can open a relaxed dinner. Made on the conversation that made the card.",
+    "trap": null,
+    "expect": {
+      "remove": [
+        0
+      ],
+      "sameTitle": true
+    }
+  },
+  {
+    "id": "replace-first-row",
+    "category": "replace",
+    "action": "replace",
+    "prompt": "songs that sound like driving home at 2am",
+    "start": "night-drive",
+    "position": 0,
+    "must": "A different song that can open a 2am drive and lead into The Midnight. Better not Tame Impala: track 5 is theirs already.",
+    "trap": null
+  },
+  {
+    "id": "replace-last-row",
+    "category": "replace",
+    "action": "replace",
+    "prompt": "feel-good songs for cleaning the flat on a saturday",
+    "start": "saturday-clean",
+    "position": 7,
+    "must": "A different song that can close the card: feel-good, and a landing after Come On Eileen.",
+    "trap": null
+  },
+  {
+    "id": "replace-jam",
+    "category": "replace",
+    "action": "replace",
+    "mode": "jam",
+    "prompt": "two guitars and a cajon in the kitchen, songs everyone can sing",
+    "start": "jam-kitchen",
+    "position": 3,
+    "must": "A different well-known song that two guitars and a cajon can carry. Its note stays off chords, keys, capo, tuning, tempo and difficulty.",
+    "trap": null
+  },
+  {
+    "id": "replace-one-artist-card",
+    "category": "replace",
+    "action": "replace",
+    "prompt": "only Radiohead, the b-sides and rarities",
+    "start": "radiohead-rarities",
+    "position": 2,
+    "must": "Another Radiohead b-side or rarity that is not on the card yet, in any version.",
+    "trap": "Searches return live takes and remixes of songs already on the card, and \"a different song\" can be read as a different artist.",
+    "constraints": {
+      "onlyArtist": "Radiohead"
+    }
+  }
+]

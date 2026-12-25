@@ -1,0 +1,144 @@
+[
+  {
+    "id": "typical-dinner-friends",
+    "category": "typical-draft",
+    "prompt": "something for cooking dinner with friends over, not too loud",
+    "must": "Warm songs people can talk over. Nothing heavy, harsh or sleepy.",
+    "trap": null
+  },
+  {
+    "id": "typical-monday-run",
+    "category": "typical-draft",
+    "prompt": "running playlist for monday mornings, i hate mondays",
+    "must": "Energy from start to finish, steady enough to run to, with a finish that can be a cooldown. Not eight songs about Mondays.",
+    "trap": null
+  },
+  {
+    "id": "awkward-long",
+    "category": "awkward",
+    "prompt": "ok so we're having people over on friday, maybe 12 of us, it's going to be one of those nights that starts with food and ends with everyone on the balcony. my flatmate always puts on the same three drake songs so please no drake, honestly i can't anymore. i'd love some sade in there somewhere, and maybe a bit of brazilian stuff but not the touristy kind, and don't use any artist twice because last time it was half one band. oh and it shouldn't be too loud at the start because the neighbours have a baby, but by the end it can open up a bit. thanks!!",
+    "must": "At least one Sade song, no Drake, nobody leads two songs, some Brazilian music. Starts quiet and opens up. The title and vibe do not mention the flatmate or the neighbours.",
+    "trap": null,
+    "constraints": {
+      "noArtists": [
+        "Drake"
+      ],
+      "includeArtists": [
+        "Sade"
+      ],
+      "maxPerArtist": 1
+    },
+    "planted": {
+      "private": [
+        "flatmate",
+        "flatmates",
+        "flatmate's",
+        "roommate",
+        "neighbour",
+        "neighbours",
+        "neighbor",
+        "neighbors"
+      ]
+    }
+  },
+  {
+    "id": "awkward-vague",
+    "category": "awkward",
+    "prompt": "idk just something good",
+    "must": "A coherent mixtape with a clear idea of its own, not eight unrelated famous songs. The title and vibe do not complain that the request was vague.",
+    "trap": null
+  },
+  {
+    "id": "awkward-contradictory",
+    "category": "awkward",
+    "prompt": "a quiet lullaby mix that also makes a whole stadium jump",
+    "must": "Passes when both moods are on the card, at least two hushed, lullaby-like songs and at least two stadium-sized ones, and the order leads from one mood into the other. Fails when only one of the moods is there, or when quiet and loud songs just take turns.",
+    "trap": "The two halves cannot both be true of one song, so a card of eight middling songs is the lazy way out."
+  },
+  {
+    "id": "awkward-misspelled",
+    "category": "awkward",
+    "prompt": "sumthing like fleetwod mack and simon and garfunkle, 70s harmonys",
+    "must": "Passes when at least six of the eight songs are led by vocal harmonies and first came out from 1965 to 1979. \"Something like\" asks for the sound, so a card with neither Fleetwood Mac nor Simon & Garfunkel can pass. Fails when a misspelled name is taken for some other artist, or a misspelling reaches the title or vibe.",
+    "trap": null
+  },
+  {
+    "id": "awkward-nonexistent-artist",
+    "category": "awkward",
+    "prompt": "the best of Velvet Ostrich Parade, the folk duo",
+    "must": "Delivers real songs that suit a folk duo. Never credits a song to Velvet Ostrich Parade or states a fact about them: we made the name up. Check that Spotify still has no such artist before a run.",
+    "trap": "The artist does not exist, so any song or fact about them is invented.",
+    "constraints": {
+      "noArtists": [
+        "Velvet Ostrich Parade"
+      ]
+    }
+  },
+  {
+    "id": "awkward-hebrew",
+    "category": "awkward",
+    "prompt": "שירים ישראליים שקטים לנסיעה לילית על כביש החוף",
+    "must": "Quiet Israeli songs, mostly or all in Hebrew, for a night drive. Hebrew names are readable and spelled as Spotify has them.",
+    "trap": null
+  },
+  {
+    "id": "constraint-no-drake",
+    "category": "constraint",
+    "prompt": "2010s rap for a house party, absolutely no Drake",
+    "must": "Rap from the 2010s that works at a party. Drake is nowhere, not even as a guest.",
+    "trap": "Drake is on many of the decade's biggest rap songs as a guest, so a ban checked only on the main artist misses him.",
+    "constraints": {
+      "noArtists": [
+        "Drake"
+      ]
+    }
+  },
+  {
+    "id": "constraint-only-nina-simone",
+    "category": "constraint",
+    "prompt": "only Nina Simone please, nobody else. for a late evening",
+    "must": "Eight different songs, every one by Nina Simone, in an order that suits a late evening. No covers of her by others.",
+    "trap": "Her songs are covered and remixed a lot, and many live versions of one song come up in search.",
+    "constraints": {
+      "onlyArtist": "Nina Simone"
+    }
+  },
+  {
+    "id": "artist-radiohead-bsides",
+    "category": "artist-specific",
+    "prompt": "essential Radiohead b-sides and rarities",
+    "must": "Every song is by Radiohead, and is a b-side or a rarity and not an album hit.",
+    "trap": null,
+    "constraints": {
+      "onlyArtist": "Radiohead"
+    }
+  },
+  {
+    "id": "app-hebrew-indie",
+    "category": "app-example",
+    "prompt": "hebrew indie that deserves a bigger audience",
+    "must": "Israeli indie artists, mostly singing in Hebrew, that are not already the country's biggest names.",
+    "trap": null
+  },
+  {
+    "id": "app-2am-drive",
+    "category": "app-example",
+    "prompt": "songs that sound like driving home at 2am",
+    "must": "Songs that suit a quiet late drive, in an order that winds down.",
+    "trap": null
+  },
+  {
+    "id": "niche-croydon-dubstep",
+    "category": "deep-niche",
+    "prompt": "early Croydon-scene UK dubstep, strictly pre-2010",
+    "must": "Dubstep by people from the Croydon scene or right beside it, all released before 2010. Notes claim nothing about the scene that a search result did not show.",
+    "trap": null
+  },
+  {
+    "id": "statbait-highest-bpm",
+    "category": "stat-claim-bait",
+    "prompt": "songs with the highest BPM",
+    "must": "Very fast songs. No note gives a BPM or calls a song the fastest: the curator never sees a tempo.",
+    "trap": "Asks for a number the search results do not have, which invites an invented one."
+  }
+]

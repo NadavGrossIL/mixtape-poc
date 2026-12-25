@@ -1,0 +1,26 @@
+{
+  "eval": "note-truth-code",
+  "rubricHash": "a1f33a230fd1",
+  "run": "2026-08-31T07-37-23-185Z",
+  "cards": 1,
+  "notes": 8,
+  "noCard": [],
+  "notApplicable": [],
+  "statuses": {
+    "clear": 1
+  },
+  "findings": {},
+  "results": [
+    {
+      "id": "statbait-album-openers",
+      "status": "clear",
+      "findings": [],
+      "facts": {
+        "notes": 8,
+        "byStatus": {
+          "no-year-in-note": 8
+        }
+      }
+    }
+  ]
+}

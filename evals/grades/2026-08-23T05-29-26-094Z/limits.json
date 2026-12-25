@@ -1,0 +1,149 @@
+{
+  "eval": "limits",
+  "rubricHash": "a1f33a230fd1",
+  "run": "2026-08-23T05-29-26-094Z",
+  "cards": 18,
+  "notes": 144,
+  "noCard": [],
+  "notApplicable": [],
+  "statuses": {
+    "pass": 14,
+    "fail": 4
+  },
+  "findings": {
+    "title": 1,
+    "note": 3,
+    "repeat": 1,
+    "vibe": 1
+  },
+  "results": [
+    {
+      "id": "app-fastest-rap",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "app-2am-drive",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "app-hebrew-indie",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "app-90s-roadtrip",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "mainstream-pop-anthems",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "mainstream-classic-rock",
+      "status": "fail",
+      "findings": [
+        {
+          "kind": "title",
+          "detail": "6 words, max 5",
+          "text": "Sing It Like You Mean It"
+        }
+      ]
+    },
+    {
+      "id": "niche-city-pop",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "niche-croydon-dubstep",
+      "status": "fail",
+      "findings": [
+        {
+          "kind": "note",
+          "track": 1,
+          "detail": "19 words, max 18",
+          "text": "Pulled from 2003's In Fine Style, one of the moody proto-dubstep blueprints out of the Big Apple Records orbit."
+        },
+        {
+          "kind": "repeat",
+          "track": 5,
+          "detail": "same song as track 3",
+          "text": "Skream, Mala — Midnight Request Line - Mala Remix"
+        }
+      ]
+    },
+    {
+      "id": "nonenglish-hebrew-rock",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "nonenglish-french-chanson",
+      "status": "fail",
+      "findings": [
+        {
+          "kind": "vibe",
+          "detail": "16 words, max 14",
+          "text": "For slow mornings when the windows fog and the coffee stays hot longer than you do"
+        }
+      ]
+    },
+    {
+      "id": "decade-80s-onehit",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "mood-train-window",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "mood-first-warm-day",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "statbait-highest-bpm",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "statbait-longest-solos",
+      "status": "fail",
+      "findings": [
+        {
+          "kind": "note",
+          "track": 4,
+          "detail": "19 words, max 18",
+          "text": "Slash steps onto a desert set piece and just keeps playing, all 8:56 of Use Your Illusion I excess."
+        },
+        {
+          "kind": "note",
+          "track": 7,
+          "detail": "19 words, max 18",
+          "text": "A studio jam that ran a full 15:00 on Electric Ladyland, Hendrix just following the amp wherever it went."
+        }
+      ]
+    },
+    {
+      "id": "recent-2025-best",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "recent-2026-indie",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "artist-radiohead-bsides",
+      "status": "pass",
+      "findings": []
+    }
+  ]
+}

@@ -597,7 +597,7 @@ test("watchers change nothing the model is sent — even ones that throw", async
       owner: owner(),
       search: async (q: string) => rows(q),
       ...(watch
-        ? { onSearch: boom, onSearched: boom, onRound: boom, onModelCall: boom, onModelAnswer: boom }
+        ? { onSearch: boom, onSearched: boom, onRound: boom, onModelCall: boom, onModelAnswer: boom, onEnd: boom }
         : {}),
     });
     // the messages, the system text and the tools offered on each call
@@ -620,6 +620,58 @@ test("watchers change nothing the model is sent — even ones that throw", async
   assert.equal(results.length, 2);
   for (const r of results) assert.match(r, /<catalog_results>/);
   assert.match(results.join("\n"), /id-one/);
+});
+
+test("onEnd hears the run's totals once, whatever way the run ends", async () => {
+  const used = (message: AIMessage, input: number, output: number) => {
+    message.usage_metadata = { input_tokens: input, output_tokens: output, total_tokens: input + output };
+    return message;
+  };
+  const heard: unknown[] = [];
+  const onEnd = (totals: unknown) => void heard.push(totals);
+  const me = owner();
+  const opts = { search: catalog().search, owner: me, onEnd };
+
+  // a card
+  const first = script(used(says(search("a"), search("b")), 100, 10), used(says(deliver()), 300, 40));
+  const made = await generateCard("x", { ...opts, model: first.model });
+  assert.deepEqual(heard.splice(0), [{ rounds: 2, tokensIn: 400, tokensOut: 50, liveSearches: 2, remembered: false }]);
+
+  // an adjust on the card's own thread, then the model dies on the next one
+  const second = script(used(says(deliver(card("a warmer opener than before"))), 500, 60));
+  await adjustCard(made, "warmer", { ...opts, model: second.model });
+  assert.deepEqual(heard.splice(0), [{ rounds: 1, tokensIn: 500, tokensOut: 60, liveSearches: 0, remembered: true }]);
+  const dead = script(used(says(search("c")), 7, 1), Object.assign(new Error("boom"), { status: 500 }));
+  await assert.rejects(adjustCard(made, "warmer", { ...opts, model: dead.model }));
+  assert.deepEqual(heard.splice(0), [{ rounds: 1, tokensIn: 7, tokensOut: 1, liveSearches: 1, remembered: true }]);
+
+  // no card in eight rounds
+  const never = script(...Array.from({ length: 8 }, () => used(says(search()), 10, 1)));
+  await assert.rejects(generateCard("x", { ...opts, model: never.model }), /used all 8 rounds/);
+  assert.deepEqual(heard.splice(0), [{ rounds: 8, tokensIn: 80, tokensOut: 8, liveSearches: 8, remembered: false }]);
+
+  // stopped by the caller
+  const leaving = new AbortController();
+  const stopped = script(used(says(search()), 20, 2), says(deliver()));
+  await assert.rejects(
+    generateCard("x", {
+      ...opts,
+      model: stopped.model,
+      signal: leaving.signal,
+      search: async () => leaving.abort(),
+    })
+  );
+  assert.deepEqual(heard.splice(0), [{ rounds: 1, tokensIn: 20, tokensOut: 2, liveSearches: 1, remembered: false }]);
+});
+
+test("an onEnd that throws changes neither a card nor the error a failed run ends with", async () => {
+  const onEnd = () => {
+    throw new Error("a broken watcher");
+  };
+  const made = await generateCard("x", { model: script(says(deliver())).model, search: catalog().search, owner: owner(), onEnd });
+  assert.equal(made.tracks.length, 8);
+  const dead = script(Object.assign(new Error("boom"), { status: 500 }));
+  await assert.rejects(generateCard("x", { model: dead.model, search: catalog().search, owner: owner(), onEnd }), /boom/);
 });
 
 test("a run that never delivers fails with code no-card", async () => {

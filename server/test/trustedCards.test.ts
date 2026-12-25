@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { toShareCard, adjustedShareCard, type ShareCard } from "../shares.ts";
-import { makeTrustedCards, matchingVersion, parentFor, pressedCard, sharedSet } from "../trustedCards.ts";
+import { hasCardSongs, makeTrustedCards, matchingVersion, parentFor, pressedCard, sharedSet } from "../trustedCards.ts";
 
 const uri = (n: number) => `spotify:track:${String(n).padStart(22, "a")}`;
 const track = (n: number, extra: Record<string, unknown> = {}) => ({
@@ -160,4 +160,39 @@ test("bounded: keys oldest-evicted, versions per key capped, duplicates kept onc
   // a parent equal to its child is not doubled
   t.add("a", v(3), t.get("a"));
   assert.equal(t.versions("a").length, 2);
+});
+
+// ── the shelf: "fresh off the press" lists a save only for the card's songs ──
+
+test("a save with other songs under a curated title is not the card's", () => {
+  const t = makeTrustedCards();
+  generate(t, A);
+  const real = uris(A);
+  assert.ok(hasCardSongs(t.versions(KEY), real));
+  assert.ok(!hasCardSongs(t.versions(KEY), [uri(91), uri(92), uri(93)]), "all swapped");
+  assert.ok(!hasCardSongs(t.versions(KEY), [real[0]!, real[1]!, uri(93)]), "one swapped");
+  assert.ok(!hasCardSongs(t.versions(KEY), [...real, uri(94)]), "one added");
+  assert.ok(!hasCardSongs(t.versions(KEY), real.slice(1)), "one missing");
+  assert.ok(!hasCardSongs(t.versions(KEY), [real[0]!, real[0]!, real[1]!]), "one doubled");
+  assert.ok(!hasCardSongs(t.versions("Forged\ntitle"), real), "a card this server never wrote");
+});
+
+test("dragging songs into another order still counts as the card's", () => {
+  const t = makeTrustedCards();
+  generate(t, A);
+  assert.ok(hasCardSongs(t.versions(KEY), uris(A).reverse()));
+});
+
+test("an unverified song is left out of the comparison, as it is of the playlist", () => {
+  const t = makeTrustedCards();
+  t.add(KEY, toShareCard(wire([track(1), track(2, { resolved: false, spotifyUri: null }), track(3)])));
+  assert.ok(hasCardSongs(t.versions(KEY), [uri(1), uri(3)]));
+});
+
+test("the card before and after a refine both count", () => {
+  const t = makeTrustedCards();
+  generate(t, A);
+  refine(t, A, B, [1]);
+  assert.ok(hasCardSongs(t.versions(KEY), uris(A)));
+  assert.ok(hasCardSongs(t.versions(KEY), uris(B)));
 });

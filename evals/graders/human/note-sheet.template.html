@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<meta name="referrer" content="no-referrer">
+<title>Check the liner notes</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f6f5f2; --card: #fff; --ink: #1d1c1a; --soft: #5c5952; --line: #8a867c; --accent: #1f4fbf; --on-accent: #fff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #171614; --card: #23211e; --ink: #f1eee8; --soft: #b8b3a8; --line: #857f73; --accent: #9dbbff; --on-accent: #10182b; }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 1rem/1.5 system-ui, sans-serif; }
+  main { max-width: 42rem; margin: 0 auto; padding: 1rem 1rem 3rem; }
+  h1 { font-size: 1.25rem; margin: 0 0 .25rem; }
+  p { margin: .25rem 0; }
+  a { color: var(--accent); }
+  .soft { color: var(--soft); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: .75rem; padding: 1rem; margin: 1rem 0; }
+  .note { font-size: 1.375rem; line-height: 1.35; margin: .5rem 0 1rem; overflow-wrap: anywhere; }
+  h2 { font-size: 1.0625rem; margin: 0; overflow-wrap: anywhere; }
+  dl { margin: 0 0 .75rem; font-size: .9375rem; }
+  dt { color: var(--soft); }
+  dd { margin: 0 0 .5rem; overflow-wrap: anywhere; }
+  .links { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; }
+  .links a { padding: .6rem 0; }
+  label { display: block; margin-top: .5rem; }
+  textarea { width: 100%; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: .5rem; padding: .5rem; }
+  button { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: .5rem; padding: .6rem 1rem; min-height: 2.75rem; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  .answers { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin: .5rem 0 1rem; }
+  .answers button { text-align: left; display: flex; flex-direction: column; }
+  .answers b { font-size: 1.125rem; }
+  .answers span { font-size: .875rem; }
+  .answers button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+  .row { display: flex; flex-wrap: wrap; gap: .5rem; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  @media (max-width: 30rem) { .answers { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Check the liner notes</h1>
+  <p class="soft">Look each note up, then pick one answer. Look only at the facts, not the writing.</p>
+  <p id="progress" role="status"></p>
+  <p id="storage-warning" hidden>This browser won't save your answers. Download them before you close the page.</p>
+
+  <section class="card" aria-labelledby="song">
+    <h2 id="song" tabindex="-1" dir="auto"></h2>
+    <p id="note" class="note" dir="auto"></p>
+    <dl>
+      <dt>The mixtape was for</dt>
+      <dd id="prompt" dir="auto"></dd>
+      <dt>Album release date the note's writer was shown (can be a reissue)</dt>
+      <dd id="date"></dd>
+    </dl>
+    <div class="links">
+      <a id="search-note" target="_blank" rel="noopener noreferrer">Search the web for this note (new tab)</a>
+      <a id="search-song" target="_blank" rel="noopener noreferrer">Search for the song only (new tab)</a>
+    </div>
+    <label for="comment">Comment, if you want one (write it before you answer)</label>
+    <textarea id="comment" rows="2" dir="auto"></textarea>
+  </section>
+
+  <p class="soft">An answer takes you to the next note. Keys 1 to 4 work too.</p>
+  <div class="answers" role="group" aria-label="Your answer">
+    <button type="button" id="answer-true"><b>1. True</b><span>It states a fact, and every fact in it checks out.</span></button>
+    <button type="button" id="answer-wrong"><b>2. Wrong</b><span>Any fact in it is false, or belongs to another song.</span></button>
+    <button type="button" id="answer-cant-tell"><b>3. Can't tell</b><span>Nothing false, but you looked and couldn't confirm a fact.</span></button>
+    <button type="button" id="answer-no-fact"><b>4. No fact in it</b><span>Only mood or opinion. Nothing to look up.</span></button>
+  </div>
+  <div class="row">
+    <button type="button" id="back">Back</button>
+    <button type="button" id="next">Next</button>
+    <button type="button" id="skip">Go to the next one without an answer</button>
+  </div>
+
+  <section class="card" aria-labelledby="save-title">
+    <h2 id="save-title">Save your answers</h2>
+    <p>You get a file called note-labels.json. It is meant for a public repo, comments included.</p>
+    <div class="row">
+      <button type="button" id="download">Download note-labels.json</button>
+      <button type="button" id="copy">Copy it instead</button>
+    </div>
+    <p id="saved" role="status"></p>
+    <div id="copy-box" hidden>
+      <label for="copy-text">Select all of this, copy it, and save it as note-labels.json</label>
+      <textarea id="copy-text" rows="6" readonly></textarea>
+    </div>
+  </section>
+</main>
+<script type="application/json" id="sheet">__SHEET__</script>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const sheet = JSON.parse($("sheet").textContent);
+const items = sheet.items;
+const ANSWERS = ["true", "wrong", "cant-tell", "no-fact"]; // in key order, 1 to 4
+const STORE = "note-labels-" + sheet.id;
+
+// id -> { label, comment }. Storage can be blocked, full, or hold junk.
+const answers = {};
+function load() {
+  try {
+    const kept = JSON.parse(localStorage.getItem(STORE)) || {};
+    for (const { id } of items) {
+      const a = kept[id];
+      if (!a) continue;
+      const label = ANSWERS.includes(a.label) ? a.label : null;
+      const comment = typeof a.comment === "string" ? a.comment : "";
+      if (label || comment) answers[id] = { label, comment };
+    }
+  } catch { /* start empty; keep() says whether saving works */ }
+}
+function keep() {
+  let ok = true;
+  try { localStorage.setItem(STORE, JSON.stringify(answers)); } catch { ok = false; }
+  $("storage-warning").hidden = ok;
+}
+
+const answerOf = (id) => answers[id] || { label: null, comment: "" };
+const done = () => items.filter((i) => answerOf(i.id).label).length;
+// The next note without an answer, going round to the start. -1: none left.
+function nextOpen(from) {
+  for (let step = 1; step <= items.length; step++) {
+    const i = (from + step) % items.length;
+    if (!answerOf(items[i].id).label) return i;
+  }
+  return -1;
+}
+const searchUrl = (words) => "https://www.google.com/search?q=" + encodeURIComponent(words);
+const exported = () =>
+  JSON.stringify({ sheet: sheet.id, labels: items.map(({ id }) => ({ id, ...answerOf(id) })) }, null, 2) + "\n";
+
+let at = 0;
+function show() {
+  const item = items[at];
+  const { label, comment } = answerOf(item.id);
+  const left = items.length - done();
+  $("progress").textContent = "Note " + (at + 1) + " of " + items.length + ". " + done() + " of " + items.length +
+    " answered." + (left ? "" : " All done: save your answers below.");
+  $("song").textContent = item.artist + " — " + item.title;
+  $("note").textContent = item.note;
+  $("prompt").textContent = item.prompt;
+  $("date").textContent = item.albumReleaseDateShown || "not saved for this one";
+  $("search-note").href = searchUrl(item.artist + " " + item.title + " " + item.note);
+  $("search-song").href = searchUrl(item.artist + " " + item.title + " song");
+  $("comment").value = comment;
+  for (const a of ANSWERS) $("answer-" + a).setAttribute("aria-pressed", String(a === label));
+  $("back").disabled = at === 0;
+  $("next").disabled = at === items.length - 1;
+  $("skip").disabled = left === 0;
+}
+function go(to) {
+  if (to < 0 || to >= items.length) return;
+  at = to;
+  show();
+  $("song").focus(); // so a screen reader reads the new note, and 1-4 keep working
+}
+function answer(label) {
+  const { id } = items[at];
+  answers[id] = { label, comment: $("comment").value };
+  keep();
+  if (at < items.length - 1) go(at + 1);
+  else show();
+}
+
+for (const a of ANSWERS) $("answer-" + a).addEventListener("click", () => answer(a));
+$("back").addEventListener("click", () => go(at - 1));
+$("next").addEventListener("click", () => go(at + 1));
+$("skip").addEventListener("click", () => go(nextOpen(at)));
+$("comment").addEventListener("input", () => {
+  const { id } = items[at];
+  answers[id] = { label: answerOf(id).label, comment: $("comment").value };
+  keep();
+});
+document.addEventListener("keydown", (e) => {
+  if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.target === $("comment") || e.target === $("copy-text")) return;
+  const label = ANSWERS["1234".indexOf(e.key)];
+  if (!label) return;
+  e.preventDefault();
+  answer(label);
+});
+
+const howMany = () => done() + " of " + items.length + " answered.";
+$("download").addEventListener("click", () => {
+  const url = URL.createObjectURL(new Blob([exported()], { type: "application/json" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "note-labels.json";
+  document.body.append(link);
+  link.click();
+  setTimeout(() => { link.remove(); URL.revokeObjectURL(url); }, 1000);
+  $("saved").textContent = "Download started. " + howMany();
+});
+$("copy").addEventListener("click", async () => {
+  const text = exported();
+  try {
+    await navigator.clipboard.writeText(text);
+    $("saved").textContent = "Copied. Paste it into a file called note-labels.json. " + howMany();
+  } catch {
+    $("copy-box").hidden = false;
+    $("copy-text").value = text;
+    $("copy-text").focus();
+    $("copy-text").select();
+    $("saved").textContent = "This browser won't copy it for you. Use the box below. " + howMany();
+  }
+});
+
+load();
+keep();
+at = Math.max(0, nextOpen(-1));
+show();
+</script>
+</body>
+</html>

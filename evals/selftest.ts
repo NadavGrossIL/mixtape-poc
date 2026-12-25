@@ -4,11 +4,15 @@
 // the pass@k/pass^k estimators, the threshold gate, and the reliability
 // summary. Importing reliability.ts pulls in server/curator.ts, which is
 // side-effect-free at module scope — no client is constructed until a call.
+// It also runs every test in evals/tests/ (the graders' own tests): the gate
+// calls this file, and its `node --test` never looks outside server/.
 //
 // Usage:
 //   node evals/selftest.ts
 
 import assert from "node:assert";
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
 import path from "node:path";
 import { enforceVerdict, doneIds, upsert } from "./judge.ts";
 import { aggregateRun, renderSummary, noDataReason } from "./aggregate.ts";
@@ -421,4 +425,13 @@ assert.strictEqual(fitDone.plain.fitRate, null, "no plain tracks is no data, nev
 assert.match(renderFit("run", fitDone), /1 misled by Spotify's date · 1 picked despite it/);
 
 console.log(renderReliability(rel) + "\n");
+
+// --- evals/tests/: the graders' own tests ------------------------------------
+
+const testsDir = path.join(import.meta.dirname, "tests");
+const testFiles = fs.readdirSync(testsDir).filter((f) => f.endsWith(".test.ts")).map((f) => path.join(testsDir, f));
+assert.ok(testFiles.length > 0, "no grader tests found: nothing was checked");
+const tests = spawnSync(process.execPath, ["--test", ...testFiles], { stdio: "inherit" });
+assert.strictEqual(tests.status, 0, "a grader test failed, see above");
+
 console.log("[selftest] all assertions passed");

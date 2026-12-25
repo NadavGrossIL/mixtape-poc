@@ -332,6 +332,41 @@ test("an adjust on its own thread continues it: the model sees the earlier conve
   assert.ok(model.calls[0]!.messages.some((m) => m.text.includes("first prompt words")));
 });
 
+// The scripted card is titled "Slow Coffee", so that is the name to dictate.
+const retitled = (title: string) => {
+  const made = deliver();
+  return { ...made, args: { ...made.args, title } };
+};
+
+test("a title the prompt dictated is sent back on a new card", async () => {
+  const { model } = script(says(deliver()), says(retitled("Rain on Glass")));
+  const { seen, onCommit } = commits();
+  const made = await generateCard("rainy songs, name the playlist Slow Coffee", {
+    model, search: catalog().search, owner: owner(), onCommit,
+  });
+  assert.match(seen[0]![1]!, /your own title/);
+  assert.deepEqual(seen[1], [2, null]);
+  assert.equal(made.title, "Rain on Glass");
+});
+
+test("a title a refine dictated is sent back, and one the card already had is not", async () => {
+  const me = owner();
+  const made = await generateCard("x", { model: script(says(deliver())).model, search: catalog().search, owner: me });
+  const renamed = commits();
+  const diff = await adjustCard(made, "rename it to Host Was Here", {
+    model: script(says(retitled("Host Was Here")), says(retitled("Rain on Glass"))).model,
+    search: catalog().search, owner: me, onCommit: renamed.onCommit,
+  });
+  assert.match(renamed.seen[0]![1]!, /your own title/);
+  assert.equal(diff.title, "Rain on Glass");
+  const kept = commits();
+  await adjustCard(made, "warmer, and call it Slow Coffee", {
+    model: script(says(deliver(card("a warmer opener than before")))).model,
+    search: catalog().search, owner: me, onCommit: kept.onCommit,
+  });
+  assert.deepEqual(kept.seen, [[1, null]]);
+});
+
 test("an adjust that changes nothing is sent back", async () => {
   const me = owner();
   const made = await generateCard("x", { model: script(says(deliver())).model, search: catalog().search, owner: me });
@@ -673,10 +708,10 @@ test("a new mixtape and a typed refine send exactly what they always did", async
     sent[`refine ${mode}`] = sha(await everythingOnTheWire((model) => adjustCard(sentCard, "warmer", { ...opts(), model })));
   }
   assert.deepEqual(sent, {
-    "generate mix": "21fcf7fc2c47963c",
-    "refine mix": "65647e819c458f37",
-    "generate jam": "c8dbc8b4065a66f1",
-    "refine jam": "6b9cd69e65851a5a",
+    "generate mix": "4f23b4d759269294",
+    "refine mix": "679f2d79f366faa9",
+    "generate jam": "80690b00530bece3",
+    "refine jam": "3c5d8916373c3e6d",
   });
 });
 

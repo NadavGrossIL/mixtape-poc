@@ -1,10 +1,11 @@
-// Around each model call of the LangChain curator: the last round must leave
+// Around each model call of the LangChain curator: the closing rounds must leave
 // only the delivery tool (and say so), and an Anthropic failure must come out
 // in the shape outage.ts classifies — or a dead key reads as "try again".
 
 import test from "node:test";
 import assert from "node:assert";
 import {
+  closingRoundRequest,
   deliverNudge,
   deliveryAlone,
   lastRoundNote,
@@ -47,6 +48,15 @@ test("last round: nothing is forced and nothing else changes", () => {
   assert.equal(last.toolChoice, undefined, "tool choice is never forced");
   assert.equal(last.messages, before.messages);
   assert.equal(before.tools.length, 2, "the original request is not edited");
+});
+
+test("closing round: only the delivery tool is left, and it is not called the last round", () => {
+  const closing = closingRoundRequest(request(), "create_mixtape") as any;
+  assert.deepEqual(closing.tools, [{ name: "create_mixtape" }]);
+  assert.equal(closing.toolChoice, undefined, "tool choice is never forced");
+  assert.ok(closing.systemMessage.text.startsWith("SYSTEM"));
+  assert.match(closing.systemMessage.text, /create_mixtape is the only tool left: call it now with the best full card you can build/);
+  assert.doesNotMatch(closing.systemMessage.text, /last round/);
 });
 
 // What @langchain/anthropic throws: its own SDK's error, with a status, and

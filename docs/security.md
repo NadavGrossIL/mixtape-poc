@@ -61,8 +61,9 @@ page that makes its visitors' browsers send requests here.
 **Our public pages**
 - The shelf and share pages show only words this server's curator wrote, never a
   card as a browser sent it (`server/shares.ts`, `server/latest.ts`).
-- The shelf lists a save only when its songs are the ones on the curator's card,
-  in any order (`hasCardSongs` in `server/trustedCards.ts`).
+- The shelf lists a save, and its share page shows songs, only when they are the
+  ones on the curator's card, in any order (`hasCardSongs` and `pressedCard` in
+  `server/trustedCards.ts`).
 
 **The model**
 - Untrusted text goes inside the named fences in `server/curator.ts`, and the

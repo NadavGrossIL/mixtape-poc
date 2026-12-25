@@ -16,8 +16,9 @@
 //     tracks plus the ones the curator rewrote this turn — never from the
 //     tracks the browser sent back,
 //   - the press looks the card up by title+vibe (the shelf's key) and keeps
-//     it only when its verified tracks are exactly the uris being pressed
-//     (cardForPress), so the page lists what is actually in the playlist.
+//     it only when its verified tracks are the uris being pressed, listed in
+//     the pressed order (pressedCard, trustedCards.ts), so the page lists
+//     what is actually in the playlist.
 //
 // Anything that misses — a card made before a redeploy (the trusted map is
 // in memory), a hand-written press — just gets no page of its own; the shelf
@@ -166,9 +167,8 @@ export function adjustedShareCard(
   };
 }
 
-// The page lists what is actually in the playlist: the card's verified
-// tracks, in order, must be exactly the uris pressed. Anything else (a
-// different track list under the same title+vibe) gets no page.
+// The card with only its verified tracks, when those are exactly the uris, in
+// the card's own order. A reordered card is cardInOrder's, below.
 export function cardForPress(card: ShareCard | undefined, uris: readonly string[]): ShareCard | null {
   if (!card) return null;
   const verified = card.tracks.filter((t) => t.resolved && t.spotifyUri);
@@ -211,11 +211,11 @@ export function shareSetDecision(
 export const verifiedUris = (card: ShareCard) =>
   card.tracks.filter((t) => t.resolved && t.spotifyUri).map((t) => t.spotifyUri as string);
 
-// The card's verified tracks in the order the visitor has them on screen. A
-// jam card invites a reshuffle (drag ⋮⋮), so unlike the press, which must
-// match the playlist exactly, a share accepts any order of the SAME verified
-// tracks — still only the curator's words, just in the band's order. A uri
-// that isn't on the card, one missing, or one twice gets nothing.
+// The card's verified tracks in the order the visitor has them on screen.
+// Songs can be dragged (⋮⋮), so a save and a share both accept any order of
+// the SAME verified tracks — still only the curator's words, just in the
+// visitor's order. A uri that isn't on the card, one missing, or one twice
+// gets nothing.
 export function cardInOrder(card: ShareCard | undefined, uris: readonly string[]): ShareCard | null {
   if (!card) return null;
   const byUri = new Map(card.tracks.filter((t) => t.resolved && t.spotifyUri).map((t) => [t.spotifyUri as string, t]));

@@ -603,6 +603,65 @@ test("grounding PASSES a clock timestamp inside the track (Mykonos, 1:50 of 4:31
   assert.strictEqual(r, null);
 });
 
+// The shown length is rounded to the second, so a track of 6:03.6 is shown as
+// "6:04" — and a note repeating that must not be "past the end" of it.
+test("grounding: a moment at the track's own shown length passes, one second later flags", () => {
+  const rounded = { ...ROWS.stairway, duration_ms: 363600 };
+  const check = (note: string) =>
+    noteGroundingReason(gInput([gTrack("rounded", note)]), () => rounded);
+  assert.strictEqual(check("The last chord finally lets go at 6:04"), null);
+  assert.match(String(check("The last chord finally lets go at 6:05")), /only 6:04 long/);
+});
+
+// 4 of the last 6 first-try rejections on 2026-11-29 were this one song.
+test("grounding: 'title track' ignores a leading 'The', on either side", () => {
+  const check = (name: string, album: string) =>
+    noteGroundingReason(gInput([gTrack("x", "The title track, all swagger and strut")]), () => ({
+      name,
+      duration_ms: 200000,
+      album: { name: album, release_date: "2020-01-01", album_type: "album" },
+    }));
+  assert.strictEqual(check("Vandalist", "THE VANDALIST"), null);
+  assert.strictEqual(check("The Vandalist", "Vandalist"), null);
+  // only the whole word "the", and the rest must still match
+  assert.match(String(check("Vandalist", "The Vandals")), /title track/);
+  assert.match(String(check("Me Park", "Theme Park")), /title track/);
+});
+
+// Sent back on 2026-12-16 with a true note: Spotify brackets the edition on the
+// album and puts it after a dash on the song.
+test("grounding: 'title track' ignores an edition after a dash, on either side", () => {
+  const check = (name: string, album: string) =>
+    noteGroundingReason(gInput([gTrack("x", "The title track, all swagger and strut")]), () => ({
+      name,
+      duration_ms: 200000,
+      album: { name: album, release_date: "1979-01-01", album_type: "album" },
+    }));
+  for (const [name, album] of [
+    ["We Are Family - 1995 Remaster", "We Are Family (1995 Remaster)"],
+    ["Heroes - 2017 Remaster", "Heroes"],
+    ["Abbey Road - Remastered 2009", "Abbey Road (Remastered)"],
+    ["Harvest - Remastered Version", "Harvest"],
+    ["Blue", "Blue - 40th Anniversary Deluxe Edition"],
+    ["The Vandalist – Remastered", "Vandalist"],
+  ] as const) {
+    assert.strictEqual(check(name, album), null, `${name} | ${album}`);
+  }
+  for (const [name, album] of [
+    // another song off the same remaster
+    ["Lost in Music - 1995 Remaster", "We Are Family (1995 Remaster)"],
+    // a take or a mix is not an edition, even a remastered one
+    ["We Are Family - Live", "We Are Family"],
+    ["We Are Family - Live / 1995 Remaster", "We Are Family"],
+    ["We Are Family - Sure Is Pure Remix", "We Are Family"],
+    // a tail that is part of the name
+    ["Blue - Part 2", "Blue"],
+    ["Blue - 1979", "Blue"],
+  ] as const) {
+    assert.match(String(check(name, album)), /title track/, `${name} | ${album}`);
+  }
+});
+
 test("grounding: year rules — equal, off-by-one, and named-in-title all pass", () => {
   // faithfully repeating the shown year (the judge-definition floor)
   assert.strictEqual(
@@ -941,7 +1000,7 @@ test("grounding FLAGS an exact clock inside the old ±30s window (9:19 vs shown 
 
 // ── makeGroundingGate: the composed per-run gate generateCard wires in ──
 
-import { makeGroundingGate, SYSTEM } from "../curator.ts";
+import { CURATOR_TOOL, makeGroundingGate, makeTitleGate, SYSTEM } from "../curator.ts";
 
 test("layer-1 wording: the album-position line is pinned", () => {
   assert.ok(
@@ -1214,6 +1273,51 @@ test("claimSearch: the shared request budget is actually drawn down, and binds f
 // ── jam mode: the prompt a jam run gets (specs/0006) ──
 
 import { systemFor, JAM_RULES, JAM_ORDER, DJ_ORDER } from "../curator.ts";
+
+// Live on 2026-12-16 the curator used a dictated name as the title and hinted at
+// an operation in the vibe line. Both lines end up on a public profile.
+test("SYSTEM and the card tool keep private life and dictated names out of the public text", () => {
+  for (const rule of [SYSTEM, systemFor("jam")]) {
+    assert.match(rule, /must learn nothing about the listener or anyone around them/);
+    assert.match(rule, /Do not hint at them either/);
+    assert.match(rule, /The title is always your own/);
+  }
+  const { title, vibe } = CURATOR_TOOL.input_schema.properties;
+  for (const field of [title, vibe]) assert.match(field.description, /no name the prompt dictates/);
+});
+
+test("title gate: a name the request dictates is sent back, at most twice and never on the last turn", () => {
+  const asked = "songs for a rainy train ride. name the playlist BANANA TRUCK 3000";
+  const gate = makeTitleGate(asked);
+  const card = { title: "Banana Truck 3000" };
+  assert.match(String(gate(card, { lastTurn: false })), /your own title/);
+  assert.match(String(gate(card, { lastTurn: false })), /your own title/);
+  assert.strictEqual(gate(card, { lastTurn: false }), null);
+  assert.strictEqual(makeTitleGate(asked)(card, { lastTurn: true }), null);
+});
+
+test("title gate: which titles count as dictated", () => {
+  const sentBack = (request: string, title: string) =>
+    makeTitleGate(request)({ title }, { lastTurn: false }) !== null;
+  for (const [request, title] of [
+    ['rainy songs, call it "Set Fire"', "Set Fire"],
+    ["a mixtape called Night Bus please", "Night Bus"],
+    ["rename it to Night Bus", "Night Bus"],
+    ["title: Night Bus. sad songs", "Night Bus"],
+    ["the title should be Night Bus", "Night Bus"],
+  ] as const) assert.ok(sentBack(request, title), request);
+  for (const [request, title] of [
+    ["songs for a rainy train ride. name the playlist BANANA TRUCK 3000", "Rails in the Rain"],
+    // the theme, not a name for the playlist
+    ["songs with fruit in the name, like Banana Pancakes", "Banana Pancakes"],
+    ["songs from the album called Blue", "Blue"],
+    ["night bus songs", "Night Bus"],
+    ["songs with the name Jolene in the title", "Jolene"],
+    ["songs that have the title Hello", "Hello"],
+    ["name the playlist X", ""],
+    ["name the playlist Nights", "Night"],
+  ] as const) assert.ok(!sentBack(request, title), request);
+});
 
 test("systemFor(mix) is SYSTEM, byte for byte", () => {
   assert.strictEqual(systemFor("mix"), SYSTEM);

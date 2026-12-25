@@ -13,7 +13,7 @@
       ],
       "ask": [
         "Edit(server/session.ts)",
-        "Edit(server/caps.ts)",
+        "Edit(server/caps.ts)", "Edit(server/runCaps.ts)",
         "Edit(server/env.ts)",
         "Edit(server/spotify.ts)",
         "Edit(CLAUDE.md)",

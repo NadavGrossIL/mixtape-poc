@@ -7,7 +7,7 @@ import assert from "node:assert";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { makeLatest, makeVouches, parseLatest, LATEST_KEEP } from "../latest.ts";
+import { makeLatest, parseLatest, LATEST_KEEP } from "../latest.ts";
 import { shelfFor, pressedAgo, parseLatestResponse } from "../../client/src/latest.ts";
 
 const dirs: string[] = [];
@@ -143,15 +143,4 @@ test("the shelf drops entries older than a week", () => {
     shelfFor([row(1, day), row(2, 6 * day), row(3, 8 * day)], [], now).map((m) => m.title),
     ["t1", "t2"]
   );
-});
-
-test("vouches remember curated cards and forget the oldest past the cap", () => {
-  const v = makeVouches(2);
-  v.add("a");
-  v.add("b");
-  assert.ok(v.has("a") && v.has("b"));
-  assert.ok(!v.has("forged"));
-  v.add("a"); // refreshed: now b is oldest
-  v.add("c");
-  assert.ok(v.has("a") && v.has("c") && !v.has("b"));
 });

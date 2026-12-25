@@ -21,7 +21,11 @@
   border-color: var(--accent-soft); /* hover speaks the focus ring's language */
 }
 
-.composer:focus-within {
+/* the ring also holds while the seed picker is open: the picker is part of
+   composing, and its paste field taking focus used to blink the ring off,
+   so the prompt box's frame changed on every open and close */
+.composer:focus-within,
+.composer:has(.seed-entry[aria-expanded="true"]) {
   outline: 2px solid var(--accent-soft);
   outline-offset: 0;
   border-color: transparent;
@@ -41,7 +45,7 @@
    live (the +) instead of floating as a sibling of the example chips */
 .seed-entry {
   font-family: "Space Mono", monospace;
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm); /* 13px, 2026-11-30 item 13 (was 12px) */
   background: transparent;
   color: var(--ink-dim);
   border: none;
@@ -53,8 +57,18 @@
   transition: color 0.15s ease;
 }
 
-.seed-entry:hover {
+.seed-entry:hover,
+.seed-entry[aria-expanded="true"] {
   color: var(--ink);
+}
+
+.seed-entry-mark {
+  display: inline-block;
+  color: var(--accent-soft);
+}
+
+.seed-entry[aria-expanded="true"] .seed-entry-mark {
+  transform: rotate(45deg);
 }
 
 .prompt-input {
@@ -78,8 +92,9 @@
 }
 
 .prompt-input::placeholder {
-  /* the most-read text in the box — one full step above the caption floor */
-  color: var(--ink-dim);
+  /* warmer and dimmer than typed text (2026-11-29): at --ink-dim an empty
+     box read as one already typed into. 4.1:1 on --shell-raised. */
+  color: var(--ink-placeholder, var(--ink-dim));
 }
 
 .prompt-wrap {
@@ -141,9 +156,31 @@
 }
 
 /* ── inline seed picker panel (opened from the composer-bar trigger) ── */
-.seed-panel {
+/* the drawer: grid rows 0fr→1fr folds its real height open and shut, so the
+   chips under it slide instead of jumping (SeedPanel's usePresence keeps it
+   mounted while it closes). The motion lives in the reduced-motion block. */
+.seed-drawer {
+  display: grid;
+  grid-template-rows: 0fr;
   width: 100%;
   max-width: 560px;
+  opacity: 0;
+  pointer-events: none; /* not clickable while folding shut */
+}
+
+.seed-drawer[data-shown] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.seed-drawer-clip {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.seed-panel {
+  width: 100%;
   margin-top: 10px;
   border: 1px solid var(--line);
   border-radius: 4px;
@@ -238,11 +275,13 @@
 
 /* em-dash-flanked heading over each alternate way in — track-listing style.
    One tier above the faint captions: headings must outrank what they organize */
+/* 13px at full --ink (5.46:1 on the wall) since 2026-11-30 (inspector plan
+   item 13): at 11px --ink-dim it vanished on a shared screen */
 .section-note {
   font-family: "Space Mono", monospace;
-  font-size: var(--fs-2xs);
-  letter-spacing: 2px;
-  color: var(--ink-dim);
+  font-size: var(--fs-sm);
+  letter-spacing: 1.5px;
+  color: var(--ink);
   text-align: center;
 }
 
@@ -374,7 +413,9 @@
   font-family: "Space Mono", monospace;
   font-size: var(--fs-sm); /* control tier: chips must out-size the labels around them */
   background: transparent;
-  color: var(--ink-dim);
+  /* full --ink (5.46:1), 2026-11-30 item 13: thin 13px mono at --ink-dim
+     read faint on a shared screen */
+  color: var(--ink);
   border: 1px dashed var(--line);
   border-radius: 999px;
   padding: 7px 14px;
@@ -414,8 +455,32 @@
   .chip:nth-child(4) {
     animation-delay: 0.21s;
   }
+  /* 280ms = EXIT_MS in SeedPanel.tsx */
+  .seed-drawer {
+    transition:
+      grid-template-rows 0.28s cubic-bezier(0.2, 0.8, 0.2, 1),
+      opacity 0.2s ease;
+  }
   .seed-panel {
-    animation: seed-open 0.22s ease;
+    transform: translateY(-8px) scale(0.98);
+    transform-origin: top center;
+    transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .seed-drawer[data-shown] .seed-panel {
+    transform: none;
+  }
+  /* the first frame of an opening drawer starts from the closed pose */
+  @starting-style {
+    .seed-drawer[data-shown] {
+      grid-template-rows: 0fr;
+      opacity: 0;
+    }
+    .seed-drawer[data-shown] .seed-panel {
+      transform: translateY(-8px) scale(0.98);
+    }
+  }
+  .seed-entry-mark {
+    transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   .seed-token {
     animation: seed-dock 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -455,4 +520,42 @@
     flex: 1 1 100%;
     order: -1;
   }
+}
+
+/* ── a laptop's run: the composer steps out (2026-11-29) ──
+   While the sleeve's wait shows, STOP is in the run panel's status row and
+   the prompt is printed on the sleeve, so the composer is hidden — not
+   unmounted: App keeps one instance, which comes back on home or moves
+   into the halted panel. (Before, it was tucked into the header's band as
+   a line of the prompt and a STOP alone at the top-left of the page, far
+   from the status it controlled.) A jam run has no sleeve: its composer
+   stays, with its own STOP. */
+@media (min-width: 1120px) {
+  .app:has(.loading--sleeve:not(.loading--halted)) .composer,
+  .app:has(.loading--sleeve:not(.loading--halted)) .input-hint {
+    display: none;
+  }
+}
+
+/* the run is over (`done` arrived) while the card is put down: STOP is gone
+   and the bar says so in words (2026-11-29, S2) */
+.composer-done {
+  font-family: "Space Grotesk", sans-serif;
+  font-size: var(--fs-base, 14px);
+  color: var(--ink-dim);
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 10px;
+}
+
+/* the Mixtape · Jam toggle says what it switches (R4) */
+.mode-toggle {
+  align-items: center;
+}
+.mode-toggle-label {
+  font-family: "Space Grotesk", sans-serif;
+  font-size: var(--fs-base, 14px);
+  color: var(--ink-faint);
+  margin-right: 4px;
 }

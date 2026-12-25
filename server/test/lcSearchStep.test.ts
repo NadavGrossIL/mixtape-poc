@@ -7,7 +7,7 @@ import assert from "node:assert";
 import { makeLimiter, makeSearchStep } from "../lc/searchStep.ts";
 import { makeSearchBudget } from "../searchBudget.ts";
 
-function setup({ cached = [] as string[], loop = 20, request = 30, maxCached = undefined as number | undefined, search = async (q: string) => [{ ref: q }] } = {}) {
+function setup({ cached = [] as string[], loop = 20, request = 30, maxCached = undefined as number | undefined, search = async (q: string) => [{ ref: q }], now = undefined as (() => number) | undefined } = {}) {
   const calls: string[] = [];
   const fatal: unknown[] = [];
   const budgets = { loop: makeSearchBudget(loop), request: makeSearchBudget(request) };
@@ -20,7 +20,9 @@ function setup({ cached = [] as string[], loop = 20, request = 30, maxCached = u
     ...budgets,
     concurrency: 2,
     onFatal: (err) => fatal.push(err),
+    signal: new AbortController().signal, // a run that is never ended
     maxCached,
+    now,
   });
   return { step, calls, fatal, ...budgets };
 }
@@ -116,4 +118,124 @@ test("cached searches are capped per run, so a prompt can't loop the model on fr
   assert.equal(s.loop.spent(), 0, "the cap on repeats never touches the Spotify budgets");
   // a live search still goes through
   assert.match(await s.step("fresh"), /<catalog_results>/);
+});
+
+// ── observation (the browser's trace of a run) ──
+
+test("an observer is told which path each search took", async () => {
+  const quota = Object.assign(new Error("quota"), { quotaExceeded: true });
+  const seen: unknown[] = [];
+  const watch = (o: unknown) => void seen.push(o);
+  const fresh = setup({ cached: ["old"], loop: 2, maxCached: 1 });
+  await fresh.step("old", watch); // cached, answered
+  await fresh.step("old", watch); // cached, over the repeat cap
+  await fresh.step("new", watch); // live, answered
+  await fresh.step("newer", watch); // live, answered
+  await fresh.step("newest", watch); // live, over the run's cap
+  const broken = setup({ search: async () => Promise.reject(new Error("502")) });
+  await broken.step("x", watch);
+  const gone = setup({ search: async () => Promise.reject(quota) });
+  await assert.rejects(gone.step("y", watch));
+  assert.deepEqual(seen, [
+    { outcome: "results", cached: true, found: [{ ref: "old" }] },
+    { outcome: "repeat-cap", cached: true },
+    { outcome: "results", cached: false, found: [{ ref: "new" }] },
+    { outcome: "results", cached: false, found: [{ ref: "newer" }] },
+    { outcome: "budget", cached: false },
+    { outcome: "failed", cached: false },
+    { outcome: "quota", cached: false },
+  ]);
+});
+
+test("observing a search changes nothing the model gets back — even an observer that throws", async () => {
+  const paths = (s: ReturnType<typeof setup>, observe?: (o: unknown, timing: unknown) => void) =>
+    Promise.all(["a", "b", "c", "a"].map((q) => s.step(q, observe)));
+  // the watched runs also move the clock the timing is read from
+  let t = 0;
+  const ticking = () => (t += 37);
+  const timings: unknown[] = [];
+  const plain = await paths(setup({ cached: ["a"], loop: 1, maxCached: 1 }));
+  const watched = await paths(setup({ cached: ["a"], loop: 1, maxCached: 1, now: ticking }), (_o, timing) => void timings.push(timing));
+  const throwing = await paths(setup({ cached: ["a"], loop: 1, maxCached: 1, now: ticking }), () => {
+    throw new Error("a broken watcher");
+  });
+  assert.deepEqual(watched, plain);
+  assert.deepEqual(throwing, plain);
+  assert.equal(timings.length, 4, "not vacuous: every path was timed");
+  const failing = (observe?: (o: unknown, timing: unknown) => void) =>
+    setup({ search: async () => Promise.reject(new Error("502")), now: ticking }).step("x", observe);
+  assert.equal(await failing(() => { throw new Error("no"); }), await failing());
+});
+
+test("the observer is told the wait for a slot and the call apart", async () => {
+  let t = 0;
+  const timings: { q: string; timing: unknown }[] = [];
+  const gates: (() => void)[] = [];
+  const step = makeSearchStep({
+    isCached: () => false,
+    // each search answers when the test opens its gate, 100 ms of clock later
+    search: (q) => new Promise((go) => gates.push(() => ((t += 100), go([{ ref: q }])))),
+    loop: makeSearchBudget(2),
+    request: makeSearchBudget(30),
+    concurrency: 1,
+    onFatal: () => {},
+    signal: new AbortController().signal,
+    now: () => t,
+  });
+  const watch = (q: string) => (_o: unknown, timing: unknown) => void timings.push({ q, timing });
+  const a = step("a", watch("a"));
+  const b = step("b", watch("b")); // waits for a's slot
+  const c = step("c", watch("c")); // waits, then over the run's cap: no call
+  await new Promise((r) => setImmediate(r));
+  gates.shift()!();
+  await a;
+  await new Promise((r) => setImmediate(r));
+  gates.shift()!();
+  await Promise.all([b, c]);
+  assert.deepEqual(timings, [
+    { q: "a", timing: { waitMs: 0, callMs: 100 } },
+    { q: "b", timing: { waitMs: 100, callMs: 100 } },
+    { q: "c", timing: { waitMs: 200 } },
+  ]);
+});
+
+// ── an ended run starts nothing more ──
+
+test("once the run is aborted, a queued search never starts, spends or is observed — and still settles", async () => {
+  const run = new AbortController();
+  const loop = makeSearchBudget(20);
+  const request = makeSearchBudget(30);
+  const started: string[] = [];
+  const gates: (() => void)[] = [];
+  const seen: string[] = [];
+  const step = makeSearchStep({
+    // "e" is cached: a cache read is not a search worth making for a dead run either
+    isCached: (q) => q === "e",
+    search: (q) => {
+      started.push(q);
+      return new Promise((go) => gates.push(() => go([{ ref: q }])));
+    },
+    loop,
+    request,
+    concurrency: 2,
+    onFatal: () => {},
+    signal: run.signal,
+  });
+  const all = Promise.allSettled(["a", "b", "c", "d", "e"].map((q) => step(q, () => void seen.push(q))));
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(started, ["a", "b"], "two are out, three wait");
+  const why = new Error("the visitor left");
+  run.abort(why);
+  // each search that starts opens a gate; open them until none is left
+  while (gates.length) {
+    gates.shift()!();
+    await new Promise((r) => setImmediate(r));
+  }
+  const ends = await all;
+  assert.deepEqual(started, ["a", "b"], "nothing queued started after the abort");
+  assert.equal(loop.spent(), 2);
+  assert.equal(request.spent(), 2);
+  assert.deepEqual(seen, ["a", "b"], "the two in flight finished; the queued ones told nobody");
+  assert.deepEqual(ends.map((e) => e.status), ["fulfilled", "fulfilled", "rejected", "rejected", "rejected"]);
+  for (const e of ends.slice(2)) assert.equal((e as PromiseRejectedResult).reason, why);
 });

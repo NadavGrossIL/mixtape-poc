@@ -1,0 +1,1301 @@
+/* The owner's runs page (/runs, runs/RunsPage.tsx). Self-contained: only the
+   runs/ components use these classes, all prefixed rd- / rw- (the fleet) /
+   rx- (one run) / ra- (the verdict) / rf- rs- (the lower panels).
+
+   The page is the clay wall; every chart sits on cream paper, the card's
+   own stock, so it can use dark ink and the wall's terracotta as its two
+   marks: ink is the model, terracotta is Spotify. Identity is also the
+   lane (model above, search below), so neither ever rests on hue alone.
+
+   Imported by RunsPage.tsx, not index.css (another surface owns that file);
+   the layer statement repeats index.css's so this file can never reorder
+   the cascade, whichever loads first. */
+
+@layer tokens, base, primitives, components;
+
+@layer components {
+  .rd {
+    --rd-ink: var(--paper-ink);
+    --rd-dim: var(--paper-dim);
+    --rd-line: var(--paper-line);
+    --rd-spot: var(--shell); /* 5.07:1 on paper */
+    --rd-alert: var(--shell-raised); /* text that must stand out on paper */
+    --rd-grid: color-mix(in srgb, var(--paper-line) 85%, var(--paper-dim));
+    /* the check's texture, and the only texture on the page (Stage 3, item
+       14: hatching used to mean the check, a timeout and an errored round) */
+    --rd-dots: radial-gradient(circle, var(--rd-spot) 1.1px, transparent 1.4px) 0 0 / 4px 4px;
+    min-height: 100vh;
+    background:
+      linear-gradient(to bottom, var(--shell-top), transparent 22px),
+      var(--shell);
+    color: var(--ink);
+    font-family: "Space Grotesk", sans-serif;
+    font-size: var(--fs-base);
+    padding: 24px 32px 64px;
+    position: relative;
+    z-index: 0;
+  }
+
+  .rd::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background-image: var(--grain);
+    opacity: 0.05;
+    pointer-events: none;
+    z-index: -1;
+  }
+
+  .rd > * {
+    max-width: 1440px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  .rd-skip {
+    position: absolute;
+    left: 16px;
+    top: -60px;
+    padding: 8px 12px;
+    background: var(--accent);
+    color: var(--accent-label);
+    border-radius: 4px;
+    z-index: 10;
+  }
+  .rd-skip:focus {
+    top: 12px;
+  }
+
+  /* ── masthead, on the wall ── */
+  .rd-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .rd-brand {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+  }
+  .rd-home {
+    font-family: "Archivo Black", sans-serif;
+    font-size: 18px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--ink-dim);
+    text-decoration: none;
+  }
+  .rd-home:hover {
+    color: var(--ink);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .rd-slash {
+    font-family: "Archivo Black", sans-serif;
+    font-size: 22px;
+    color: var(--line);
+  }
+  .rd-title {
+    margin: 0;
+    font-family: "Archivo Black", sans-serif;
+    font-size: 34px;
+    line-height: 1;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--ink);
+  }
+  .rd-live {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: "Space Mono", monospace;
+    font-size: var(--fs-base);
+    color: var(--ink-dim);
+  }
+  .rd-live-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    border: 1.5px solid var(--ink-faint);
+  }
+  .rd-live-dot[data-on="true"] {
+    background: var(--ink);
+    border-color: var(--ink);
+    animation: rd-pulse 1.6s ease-in-out infinite;
+  }
+  .rd-live-sep {
+    color: var(--line);
+  }
+  .rd-stale {
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  @keyframes rd-pulse {
+    0%,
+    100% {
+      box-shadow: 0 0 0 0 rgba(253, 250, 246, 0.55);
+    }
+    50% {
+      box-shadow: 0 0 0 5px rgba(253, 250, 246, 0);
+    }
+  }
+
+  /* ── controls, on the wall ── */
+  .rd-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 16px;
+    margin-top: 18px;
+    margin-bottom: 18px;
+  }
+  .rd-seg {
+    display: inline-flex;
+    padding: 3px;
+    gap: 2px;
+    background: var(--shell-raised);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+  }
+  .rd-seg-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 36px;
+    padding: 6px 14px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--ink-dim);
+    font: 500 var(--fs-base) / 1 "Space Grotesk", sans-serif;
+    cursor: pointer;
+  }
+  .rd-seg-btn:hover {
+    color: var(--ink);
+  }
+  .rd-seg-btn[aria-checked="true"] {
+    background: var(--accent);
+    color: var(--accent-label);
+    font-weight: 700;
+  }
+
+  /* ── paper ── */
+  .rd-sheet {
+    background: var(--paper);
+    color: var(--rd-ink);
+    border-radius: 6px;
+    box-shadow:
+      0 1px 0 rgba(36, 20, 7, 0.12),
+      0 14px 30px -20px rgba(40, 12, 0, 0.6);
+  }
+  .rd-sheet :focus-visible {
+    outline: 2px solid var(--rd-ink);
+    outline-offset: 2px;
+  }
+  .rd-dim {
+    color: var(--rd-dim);
+  }
+  .rd-num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .rd-main {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .rd-panel-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px 20px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+  }
+  .rd-panel-title {
+    margin: 0;
+    font-family: "Archivo Black", sans-serif;
+    font-size: 17px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+  .rd-panel-sub {
+    margin: 4px 0 0;
+    font-size: var(--fs-base);
+    color: var(--rd-dim);
+    line-height: 1.4;
+  }
+  .rd-sub-title {
+    margin: 18px 0 8px;
+    font-family: "Space Mono", monospace;
+    font-size: var(--fs-sm);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--rd-dim);
+  }
+
+  /* ── KPI tiles ── */
+  .rd-kpis {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .rd-kpi {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 16px 18px 14px;
+    min-width: 0;
+  }
+  .rd-kpi-label {
+    margin: 0;
+    font-family: "Space Mono", monospace;
+    font-size: var(--fs-sm);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--rd-dim);
+  }
+  .rd-kpi-value {
+    margin: 0;
+    font-family: "Space Grotesk", sans-serif;
+    font-size: 42px;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    color: var(--rd-ink);
+  }
+  .rd-kpi-unit {
+    margin-left: 7px;
+    font-size: var(--fs-base);
+    font-weight: 500;
+    letter-spacing: 0;
+    color: var(--rd-dim);
+  }
+  .rd-kpi-sub {
+    margin: 0;
+    font-size: var(--fs-base);
+    line-height: 1.4;
+  }
+  .rd-kpi-n {
+    margin: auto 0 0;
+    padding-top: 6px;
+    border-top: 1px solid var(--rd-line);
+    font-family: "Space Mono", monospace;
+    font-size: var(--fs-sm);
+    color: var(--rd-dim);
+  }
+  .rd-small-n {
+    color: var(--rd-alert);
+    font-weight: 700;
+  }
+
+
+  /* ── fleet: waterfall + detail ── */
+  .rd-fleet {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 456px;
+    gap: 20px;
+    align-items: start;
+  }
+
+  .rw {
+    position: relative;
+    padding: 18px 20px 14px;
+    min-width: 0;
+  }
+  .rw-tools {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .rd-chips {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .rd-chip {
+    min-height: 32px;
+    padding: 4px 11px;
+    border: 1px solid var(--rd-grid);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--rd-ink);
+    font: 500 var(--fs-sm) / 1 "Space Grotesk", sans-serif;
+    cursor: pointer;
+  }
+  .rd-chip:hover:not(:disabled) {
+    background: var(--paper-hover);
+  }
+  /* selected wins over hover (panel round 5: a hovered selected chip went
+     paper-on-paper — the hover rule out-specified this one) */
+  .rd-chip[aria-checked="true"],
+  .rd-chip[aria-checked="true"]:hover:not(:disabled),
+  .rd-chip[aria-pressed="true"],
+  .rd-chip[aria-pressed="true"]:hover:not(:disabled) {
+    background: var(--rd-ink);
+    border-color: var(--rd-ink);
+    color: var(--paper);
+  }
+  .rd-chip:disabled {
+    color: var(--rd-dim);
+    opacity: 0.6;
+    cursor: default;
+  }
+  .rd-chip-n {
+    font-family: "Space Mono", monospace;
+    font-size: var(--fs-sm);
+    margin-left: 2px;
+  }
+  .rd-sort {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: var(--fs-sm);
+    color: var(--rd-dim);
+  }
+  .rd-sort select {
+    min-height: 32px;
+    padding: 4px 8px;
+    border: 1px solid var(--rd-grid);
+    border-radius: 4px;
+    background: var(--paper);
+    color: var(--rd-ink);
+    font: 500 var(--fs-sm) "Space Grotesk", sans-serif;
+  }
+
+  .rw-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    margin: 0 0 10px;
+    padding: 0;
+    list-style: none;
+    font-size: var(--fs-sm);
+    color: var(--rd-dim);
+  }
+  .rw-legend li {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+  }
+  /* a lane's marks sit close together; a gap opens before the next lane */
+  .rw-legend {
+    column-gap: 8px;
+  }
+  .rw-legend li[data-group-start]:not(:first-child) {
+    margin-left: 8px;
+  }
+
+  /* one swatch per mark, drawn like the mark itself (data-key = legendOf) */
+  .rw-key {
+    position: relative;
+    display: inline-block;
+    flex: none;
+    width: 15px;
+    height: 10px;
+    border-radius: 2px;
+    box-sizing: border-box;
+  }
+  .rw-key[data-key="call-done"] {
+    background: var(--rd-ink);
+  }
+  .rw-key[data-key="call-live"] {
+    background: color-mix(in srgb, var(--rd-ink) 38%, transparent);
+    box-shadow: inset -2px 0 0 var(--rd-ink);
+  }
+  .rw-key[data-key="call-cut"] {
+    background: color-mix(in srgb, var(--rd-ink) 38%, transparent);
+    border-radius: 2px 0 0 2px;
+  }
+  .rw-key[data-key="call-error"] {
+    border: 2px solid var(--rd-ink);
+  }
+  .rw-key[data-key="call-noanswer"] {
+    border: 1.5px dashed var(--rd-ink);
+  }
+  .rw-key[data-key="search"] {
+    height: 5px;
+    background: var(--rd-spot);
+  }
+  .rw-key[data-key="cached"] {
+    height: 6px;
+    border: 1.5px solid var(--rd-spot);
+  }
+  .rw-key[data-key="refused"] {
+    width: 3px;
+    height: 11px;
+    margin: 0 6px;
+    border-radius: 0;
+    background: var(--rd-dim);
+  }
+  .rw-key[data-key="check"] {
+    background: var(--rd-dots);
+    box-shadow: inset 0 0 0 1px var(--rd-spot);
+  }
+  /* the axis break: two slanted strokes, the same in the key and the row */
+  .rw-key[data-key="over"],
+  .rw-break {
+    background: linear-gradient(
+      110deg,
+      transparent 0 26%,
+      var(--rd-ink) 26% 40%,
+      transparent 40% 60%,
+      var(--rd-ink) 60% 74%,
+      transparent 74%
+    );
+  }
+  .rw-key[data-key="over"] {
+    width: 12px;
+    height: 16px;
+    border-radius: 0;
+  }
+  /* status shapes, drawn so they share one size: ring, disc, cross, square */
+  .rw-glyph {
+    position: relative;
+    display: inline-block;
+    flex: none;
+    width: 12px;
+    height: 12px;
+    vertical-align: -1px;
+  }
+  .rw-glyph::before,
+  .rw-glyph::after {
+    content: "";
+    position: absolute;
+    inset: 2px;
+  }
+  .rw-glyph[data-status="running"]::before {
+    border: 1.5px solid var(--rd-ink);
+    border-radius: 50%;
+  }
+  .rw-glyph[data-status="done"]::before {
+    inset: 3px;
+    background: var(--rd-ink);
+    border-radius: 50%;
+  }
+  .rw-glyph[data-status="stopped"]::before {
+    inset: 3px;
+    background: var(--rd-dim);
+  }
+  .rw-glyph[data-status="failed"]::before,
+  .rw-glyph[data-status="interrupted"]::before,
+  .rw-glyph[data-status="failed"]::after,
+  .rw-glyph[data-status="interrupted"]::after {
+    inset: 5px 0;
+    height: 2px;
+    background: var(--rd-alert);
+    transform: rotate(45deg);
+  }
+  .rw-glyph[data-status="failed"]::after,
+  .rw-glyph[data-status="interrupted"]::after {
+    transform: rotate(-45deg);
+  }
+
+  .rw-grid {
+    display: grid;
+    grid-template-columns: 86px 48px minmax(0, 190px) minmax(0, 1fr) 62px 164px;
+    column-gap: 12px;
+    align-items: center;
+  }
+  .rw-axis {
+    height: 24px;
+    padding: 0 8px;
+    border-bottom: 1px solid var(--rd-grid);
+    font-family: "Space Mono", monospace;
+    font-size: var(--fs-sm);
+    color: var(--rd-dim);
+  }
+  .rw-col-head {
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .rw-ticks {
+    position: relative;
+    height: 100%;
+  }
+  .rw-tick {
+    position: absolute;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    white-space: nowrap;
+    font-family: "Space Mono", monospace;
+    font-size: var(--fs-sm);
+    color: var(--rd-dim);
+    font-variant-numeric: tabular-nums;
+  }
+  .rw-tick:first-child {
+    transform: translate(0, -50%);
+  }
+  /* the last tick ("60 s") centres on the edge: the strip reserved past
+     60 s for the axis break gives its unit room */
+  .rw-tick:last-of-type {
+    transform: translate(-100%, -50%);
+  }
+  .rw-ticks .rw-tick:last-of-type {
+    transform: translate(-50%, -50%);
+  }
+
+  .rw-rows {
+    margin: 0;
+    padding: 4px 0 0;
+    list-style: none;
+  }
+  .rw-row {
+    width: 100%;
+    height: 28px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .rw-row:hover {
+    background: var(--paper-hover);
+  }
+  .rw-row[aria-pressed="true"] {
+    background: #efdfc4;
+    box-shadow: inset 3px 0 0 var(--rd-ink);
+  }
+  /* dim text on the selected row's darker paper falls under AA (about
+     4.2:1), so it takes the ink there (edit pass, 2026-11-30) */
+  .rw-row[aria-pressed="true"] .rw-start,
+  .rw-row[aria-pressed="true"] .rw-result[data-status="stopped"] {
+    color: var(--rd-ink);
+  }
+  .rw .rw-row:focus-visible {
+    outline: 2px solid var(--rd-ink);
+    outline-offset: -2px;
+  }
+  .rw-kind {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: var(--fs-base);
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .rw-start {
+    font-family: "Space Mono", monospace;
+    font-size: var(--fs-sm);
+    color: var(--rd-dim);
+    font-variant-numeric: tabular-nums;
+  }
+  .rw-plot,
+  .rw-ticks {
+    margin-right: 14px;
+  }
+  .rw-plot {
+    position: relative;
+    height: 100%;
+    background-image: linear-gradient(to right, var(--rd-line) 1px, transparent 1px);
+    background-size: calc(100% / 6) 100%;
+    box-shadow: inset -1px 0 0 var(--rd-line);
+  }
+  .rw-call {
+    position: absolute;
+    top: 6px;
+    height: 10px;
+    min-width: 2px;
+    background: var(--rd-ink);
+    border-radius: 2px;
+  }
+  /* one shape per state (runsData callMarkOf); the key draws the same */
+  .rw-call[data-mark="live"] {
+    background: color-mix(in srgb, var(--rd-ink) 38%, transparent);
+    border-radius: 2px 0 0 2px;
+    box-shadow: inset -2px 0 0 var(--rd-ink);
+  }
+  .rw-call[data-mark="cut"] {
+    background: color-mix(in srgb, var(--rd-ink) 38%, transparent);
+    border-radius: 2px 0 0 2px;
+  }
+  .rw-call[data-mark="error"] {
+    box-sizing: border-box;
+    min-width: 6px;
+    background: transparent;
+    border: 2px solid var(--rd-ink);
+  }
+  .rw-call[data-mark="noanswer"] {
+    box-sizing: border-box;
+    min-width: 6px;
+    background: transparent;
+    border: 1.5px dashed var(--rd-ink);
+  }
+  .rw-search {
+    position: absolute;
+    top: 19px;
+    height: 5px;
+    min-width: 2px;
+    background: var(--rd-spot);
+    border-radius: 1px;
+  }
+  .rw-search[data-mark="cached"] {
+    min-width: 5px;
+    background: var(--paper);
+    border: 1.5px solid var(--rd-spot);
+  }
+  /* a search turned down: a grey upright tick, not a bar (it took no time,
+     and in greyscale a bar would read as a live search) */
+  .rw-search[data-mark="refused"] {
+    top: 16px;
+    height: 11px;
+    width: 3px !important;
+    min-width: 3px;
+    margin-left: -1px;
+    border-radius: 0;
+    background: var(--rd-dim);
+  }
+  .rw-check {
+    position: absolute;
+    top: 6px;
+    height: 10px;
+    min-width: 3px;
+    background: var(--rd-dots);
+    box-shadow: inset 0 0 0 1px var(--rd-spot);
+    border-radius: 2px;
+  }
+  .rw-now {
+    position: absolute;
+    top: 3px;
+    bottom: 3px;
+    width: 2px;
+    margin-left: -1px;
+    background: var(--rd-ink);
+  }
+  .rw-end {
+    position: absolute;
+    top: 11px;
+    transform: translate(3px, -50%);
+    font-size: 13px;
+    line-height: 1;
+    font-weight: 700;
+  }
+  .rw-end-fail {
+    color: var(--rd-alert);
+  }
+  .rw-end-stop {
+    color: var(--rd-dim);
+    font-size: 13px;
+  }
+  /* a run past the axis: the break sits in a strip reserved past 60 s, so
+     it never covers a mark inside the axis (Stage 3, item 15) */
+  .rw-break {
+    position: absolute;
+    left: 100%;
+    top: 3px;
+    bottom: 3px;
+    width: 12px;
+    margin-left: 1px;
+  }
+  .rw-prompt {
+    position: absolute;
+    top: 50%;
+    right: 4px;
+    transform: translateY(-50%);
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: var(--fs-sm);
+    color: var(--rd-dim);
+  }
+  .rw-num {
+    text-align: right;
+  }
+  /* a hollow round: the number in ink on the paper inside it */
+  .rx-call:is([data-mark="error"], [data-mark="noanswer"]) .rx-call-n {
+    color: var(--rd-ink);
+  }
+  .rw-took {
+    font-family: "Space Mono", monospace;
+    font-size: var(--fs-base);
+  }
+  .rw-took[data-over] {
+    font-weight: 700;
+  }
+  .rw-result {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-family: "Space Mono", monospace;
+    font-size: var(--fs-sm);
+    color: var(--rd-dim);
+  }
+  .rw-result[data-status="done"] {
+    color: var(--rd-ink);
+  }
+  /* a failure in words, not its code (edit pass): proportional type fits them */
+  .rw-result[data-status="failed"],
+  .rw-result[data-status="interrupted"] {
+    font-family: "Space Grotesk", sans-serif;
+    color: var(--rd-alert);
+    font-weight: 700;
+  }
+  .rw-result[data-status="running"] {
+    color: var(--rd-ink);
+    font-style: italic;
+  }
+  .rw-none {
+    margin: 24px 8px;
+    font-size: var(--fs-base);
+    color: var(--rd-dim);
+  }
+
+  /* ── one run ── */
+  .rx {
+    position: sticky;
+    top: 16px;
+    max-height: calc(100vh - 32px);
+    overflow: auto;
+    padding: 18px 20px 20px;
+  }
+  .rx-empty {
+    margin: 0;
+    color: var(--rd-dim);
+  }
+  .rx-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .rx-eyebrow {
+    margin: 0 0 4px;
+    font-family: "Space Mono", monospace;
+    font-size: var(--fs-sm);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--rd-dim);
+  }
+  .rx-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font-size: 20px;
+    font-weight: 700;
+  }
+  .rx-meta {
+    margin: 4px 0 0;
+    font-family: "Space Mono", monospace;
+    font-size: var(--fs-sm);
+    color: var(--rd-dim);
+  }
+  .rx-close {
+    width: 36px;
+    height: 36px;
+    flex: none;
+    border: 1px solid var(--rd-grid);
+    border-radius: 4px;
+    background: transparent;
+    color: var(--rd-ink);
+    font-size: 14px;
+    cursor: pointer;
+  }
+  .rx-close:hover {
+    background: var(--paper-hover);
+  }
+  .rx-prompt {
+    margin: 14px 0;
+    padding: 2px 0 2px 12px;
+    border-left: 3px solid var(--rd-spot);
+    font-family: "Fraunces", Georgia, serif;
+    font-style: italic;
+    font-size: 17px;
+    line-height: 1.4;
+  }
+  .rx-cause {
+    margin: 0 0 14px;
+    padding: 10px 12px;
+    border-left: 3px solid var(--rd-alert);
+    background: color-mix(in srgb, var(--rd-spot) 9%, var(--paper));
+    font-size: var(--fs-base);
+    line-height: 1.4;
+  }
+  .rx-cause p {
+    margin: 0;
+  }
+  .rx-cause-code .rx-cause-glyph {
+    margin-right: 6px;
+  }
+  .rx-cause-code {
+    font-weight: 700;
+    color: var(--rd-alert);
+    margin-bottom: 2px !important;
+  }
+  .rx-cause-code span {
+    font-weight: 400;
+    color: var(--rd-dim);
+  }
+
+  .rx-trace {
+    margin: 0 0 14px;
+  }
+  .rx-lane,
+  .rx-axis {
+    display: grid;
+    grid-template-columns: 56px minmax(0, 1fr);
+    align-items: center;
+    column-gap: 8px;
+  }
+  .rx-lane {
+    height: 26px;
+  }
+  .rx-lane-search {
+    height: 24px;
+  }
+  .rx-lane-label {
+    font-size: var(--fs-sm);
+    color: var(--rd-dim);
+  }
+  .rx-lane-plot {
+    position: relative;
+    height: 100%;
+    border-bottom: 1px solid var(--rd-line);
+  }
+  .rx-call {
+    top: 4px;
+    height: 17px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .rx-call-n {
+    font-family: "Space Mono", monospace;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--paper);
+  }
+  .rx-call:is([data-mark="live"], [data-mark="cut"]) .rx-call-n {
+    color: var(--rd-ink);
+  }
+  .rx-search {
+    height: 8px;
+  }
+  .rx-check {
+    top: 4px;
+    height: 17px;
+  }
+  .rx-axis {
+    height: 22px;
+  }
+  .rx-axis-ticks {
+    position: relative;
+    height: 100%;
+  }
+  .rx-pad {
+    padding-left: 14px !important;
+  }
+
+  .rx-facts {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+    margin: 0 0 6px;
+    padding: 12px 0;
+    border-top: 1px solid var(--rd-line);
+    border-bottom: 1px solid var(--rd-line);
+  }
+  .rx-facts dt {
+    font-family: "Space Mono", monospace;
+    font-size: var(--fs-sm);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--rd-dim);
+  }
+  .rx-facts dd {
+    margin: 2px 0 0;
+    font-size: 18px;
+    font-weight: 700;
+  }
+  .rx-facts .rx-fact-sub,
+  .rx-fact-sub {
+    font-size: var(--fs-sm);
+    font-weight: 400;
+    color: var(--rd-dim);
+    line-height: 1.35;
+  }
+
+  .rx-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--fs-base);
+  }
+  .rx-cap {
+    padding: 14px 0 6px;
+    text-align: left;
+    font-family: "Space Mono", monospace;
+    font-size: var(--fs-sm);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--rd-dim);
+  }
+  .rx-table th {
+    padding: 4px 6px 4px 0;
+    text-align: left;
+    font-family: "Space Mono", monospace;
+    font-size: var(--fs-sm);
+    font-weight: 400;
+    color: var(--rd-dim);
+    border-bottom: 1px solid var(--rd-grid);
+  }
+  .rx-table th.rd-num {
+    text-align: right;
+  }
+  .rx-table td {
+    padding: 5px 6px 5px 0;
+    border-bottom: 1px solid var(--rd-line);
+    vertical-align: top;
+  }
+  .rx-table td.rd-num {
+    font-family: "Space Mono", monospace;
+    font-size: var(--fs-sm);
+    white-space: nowrap;
+  }
+  .rx-q {
+    width: 46%;
+    overflow-wrap: anywhere;
+  }
+  .rx-scroll {
+    max-height: 320px;
+    overflow: auto;
+  }
+
+  /* ── lower panels ── */
+  .rd-lower {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+    align-items: start;
+  }
+
+  /* ── "Should I act?": the first thing on the page ── */
+  .ra {
+    padding: 14px 18px;
+  }
+  .ra-quiet {
+    margin: 0;
+    font-size: var(--fs-base);
+    font-weight: 600;
+    color: var(--rd-ink);
+  }
+  .ra-title {
+    margin: 0 0 8px;
+    font-family: "Archivo Black", sans-serif;
+    font-size: 17px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--rd-ink);
+  }
+  .ra-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+  }
+  .ra-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+    padding: 8px 0;
+    border-top: 1px solid var(--rd-line);
+  }
+  .ra-line {
+    margin: 0;
+    font-size: var(--fs-base);
+    font-weight: 600;
+    color: var(--rd-ink);
+  }
+  .ra-note {
+    font-weight: 400;
+    color: var(--rd-dim);
+  }
+  .ra-show {
+    flex: none;
+  }
+  .rw-focus {
+    color: var(--rd-ink);
+    font-weight: 600;
+  }
+  .rw-focus-clear {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    color: var(--rd-ink);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+  }
+  .rf,
+  .rs {
+    padding: 18px 20px 20px;
+    min-width: 0;
+  }
+
+  .rf-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .rf-line {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 96px 28px;
+    gap: 10px;
+    align-items: center;
+  }
+  .rf-code {
+    font-size: var(--fs-base);
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--rd-ink);
+  }
+  .rf-bar {
+    height: 8px;
+    border-radius: 2px;
+    background: var(--rd-line);
+    overflow: hidden;
+  }
+  .rf-bar > span {
+    display: block;
+    height: 100%;
+    background: var(--rd-ink);
+    border-radius: 0 2px 2px 0;
+  }
+  .rf-n {
+    text-align: right;
+    font-family: "Space Mono", monospace;
+    font-size: var(--fs-base);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .rf-cause {
+    margin: 3px 0 0;
+    font-size: var(--fs-base);
+    line-height: 1.4;
+  }
+  .rf-refused {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .rf-refused li {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr);
+    gap: 10px;
+    align-items: baseline;
+  }
+  .rf-refused .rf-cause {
+    margin: 0;
+  }
+  .rf-refused .rf-n {
+    text-align: left;
+  }
+
+  .rs-hero {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--rd-line);
+  }
+  .rs-facts {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin: 12px 0 0;
+  }
+  .rs-facts dt {
+    font-family: "Space Mono", monospace;
+    font-size: var(--fs-sm);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--rd-dim);
+  }
+  .rs-facts dd {
+    margin: 2px 0 0;
+    font-size: 18px;
+    font-weight: 700;
+  }
+  .rs-facts dd.rx-fact-sub {
+    font-size: var(--fs-sm);
+    font-weight: 400;
+  }
+  .rs-facts dd .rd-dim {
+    font-size: var(--fs-sm);
+    font-weight: 400;
+  }
+
+  /* ── notices: not the owner, empty, unavailable ── */
+  .rd-notice {
+    display: flex;
+    justify-content: center;
+    padding-top: 9vh;
+  }
+  .rd-notice-sheet {
+    max-width: 580px;
+    padding: 32px 36px;
+  }
+  .rd-notice-title {
+    margin: 0 0 12px;
+    font-family: "Archivo Black", sans-serif;
+    font-size: 24px;
+    line-height: 1.15;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+  .rd-notice-sheet p {
+    margin: 0 0 12px;
+    font-size: 16px;
+    line-height: 1.5;
+  }
+  .rd-notice-sheet code {
+    font-family: "Space Mono", monospace;
+    font-size: 14px;
+  }
+  .rd-notice-cta {
+    margin-top: 8px;
+  }
+  .rd-empty-list {
+    margin: 0 0 16px;
+    padding-left: 18px;
+    font-size: 16px;
+    line-height: 1.5;
+  }
+  .rd-empty-list li {
+    margin-bottom: 6px;
+  }
+  .rd-loading {
+    font-family: "Space Mono", monospace;
+    color: var(--ink-dim);
+  }
+
+  /* ── narrower screens ── */
+  @media (max-width: 1280px) {
+    .rd-fleet {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .rx {
+      position: static;
+      max-height: none;
+    }
+  }
+
+  @media (max-width: 720px) {
+    .rd {
+      padding: 18px 16px 48px;
+    }
+    .rd-title {
+      font-size: 28px;
+    }
+    .rd-seg {
+      flex-wrap: wrap;
+    }
+    .ra-item {
+      flex-wrap: wrap;
+    }
+    .rd-kpis,
+    .rd-lower {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .rw,
+    .rx,
+    .rf,
+    .rs {
+      padding: 14px 12px;
+    }
+    .rw-grid {
+      grid-template-columns: 74px minmax(0, 1fr) 54px;
+      column-gap: 8px;
+    }
+    .rw-start,
+    .rw-prompt-col,
+    .rw-axis .rw-col-head:nth-child(3),
+    .rw-result,
+    .rw-axis .rw-col-head:nth-child(2),
+    .rw-axis .rw-col-head:last-child,
+    .rw-prompt {
+      display: none;
+    }
+    .rx-facts {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .rd-live-dot[data-on="true"] {
+      animation: none;
+    }
+  }
+}
+
+/* the prompt in its own column (2026-11-30, panel round 4): it used to
+   float over the plot's empty right side and sat on long runs' bars */
+.rw-prompt-col {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--fs-sm);
+  color: var(--rd-dim);
+  text-align: left;
+}
+
+.rw-gloss {
+  margin: 4px 0 10px;
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  color: var(--rd-dim);
+}
+
+.rd-kpi-second {
+  margin: 2px 0 8px;
+  font-size: var(--fs-base);
+  color: var(--rd-ink, var(--paper-ink));
+}
+.rd-kpi-second strong {
+  font-size: 20px;
+}
+.rw-row[aria-pressed="true"] .rw-prompt-col {
+  color: var(--rd-ink, var(--paper-ink));
+}
+
+/* the status glyph on its filter chip keys the rows' glyphs (Stage 3, item 14) */
+.rd-chip .rw-glyph {
+  margin-right: 5px;
+}
+.rd-chip[aria-checked="true"] .rw-glyph[data-status="done"]::before,
+.rd-chip[aria-checked="true"] .rw-glyph[data-status="stopped"]::before {
+  background: var(--paper);
+}
+.rd-chip[aria-checked="true"] .rw-glyph[data-status="running"]::before {
+  border-color: var(--paper);
+}
+.rd-chip[aria-checked="true"] .rw-glyph:is([data-status="failed"])::before,
+.rd-chip[aria-checked="true"] .rw-glyph:is([data-status="failed"])::after {
+  background: var(--paper);
+}

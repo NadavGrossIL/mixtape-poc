@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
+import useFlash from "../hooks/useFlash";
 import SpotifyMark from "./SpotifyMark";
 import { followSpotifyLink } from "../spotifyLink";
 import ShareButton from "./ShareButton";
@@ -6,6 +7,8 @@ import { trackListText } from "../card";
 import { bringIntoView } from "../bringIntoView";
 import { type MixCard } from "../types";
 import { track } from "../analytics";
+import Notice from "./Notice";
+import { savedNotice } from "../messages";
 
 // What replaces the save button once the playlist exists: OPEN IN SPOTIFY,
 // the share button (ShareButton.tsx), and the editable-copy details with "copy song list".
@@ -30,7 +33,7 @@ export default function PressedPanel({
   // restored already saved, currentCard.ts): no scroll, no focus move
   arrived?: boolean;
 }) {
-  const [copied, setCopied] = useState<"tracks" | null>(null);
+  const [copied, flashCopied] = useFlash();
   const pressedRef = useRef<HTMLDivElement | null>(null);
   const pressedOpenRef = useRef<HTMLAnchorElement | null>(null);
 
@@ -54,12 +57,11 @@ export default function PressedPanel({
   }, []);
 
   // Clipboard feedback is the button's own label for a beat, not a toast.
-  const copyText = async (text: string, what: "tracks") => {
+  const copyText = async (text: string) => {
     try {
       await navigator.clipboard.writeText(text);
-      setCopied(what);
+      flashCopied();
       announce("Song list copied.");
-      setTimeout(() => setCopied((c) => (c === what ? null : c)), 1800);
     } catch {
       announce("Couldn't copy — select it by hand.");
     }
@@ -86,11 +88,10 @@ export default function PressedPanel({
         <SpotifyMark />
         OPEN IN SPOTIFY
       </a>
-      <div className="save-note pressed-note">
-        {savedToLibrary
-          ? "Saved — it’s in your Spotify library."
-          : "Your playlist is ready. Open it and tap + to add it to your library."}
-      </div>
+      {/* what happened, in the one message style (2026-11-29, panel round 3
+          L2: it was a plain "✓ Saved…" line, a style of its own). Announced
+          by useSave; it never takes focus — OPEN IN SPOTIFY has it. */}
+      <Notice {...savedNotice(savedToLibrary)} className="pressed-note" />
       {/* share sits right under open, as a full-width button: it was a
           small ghost button and people didn't find it. It sends the
           mixtape's own page (/m/<id>), not the Spotify link. */}
@@ -99,7 +100,8 @@ export default function PressedPanel({
         spotifyUrl={playlistUrl}
         where="pressed"
         className="btn-share pressed-share"
-        label={card.mode === "jam" ? "Share the set" : "SHARE THIS MIXTAPE"}
+        // capitals like every other press button (L4, 2026-11-29)
+        label={card.mode === "jam" ? "SHARE THE SET" : "SHARE THIS MIXTAPE"}
         ariaLabel={card.mode === "jam" ? "Share this set" : "Share this mixtape"}
         announce={announce}
       />
@@ -118,9 +120,9 @@ export default function PressedPanel({
         <button
           type="button"
           className="btn-ghost"
-          onClick={() => copyText(trackListText(card.tracks), "tracks")}
+          onClick={() => copyText(trackListText(card.tracks))}
         >
-          {copied === "tracks" ? "copied ✓" : "copy song list"}
+          {copied ? "copied ✓" : "copy song list"}
         </button>
       </details>
     </div>

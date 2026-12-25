@@ -1,12 +1,17 @@
 /* The owner's server-log panel (dev, or ?debug). Self-contained: only
    LogConsole.tsx uses these classes. Layer: components. */
 
-/* closed state: a small tab, out of the way of the card */
+/* closed state: a small tab at the very end of the page, in flow
+   (2026-11-29, panel round 3 L5). It floated fixed at the bottom-right
+   corner and sat on the phone's sticky Save button, and on a laptop over
+   the record's search list. In flow it is under everything, so it can
+   never cover a control. It renders only in dev or behind ?debug (debug.ts
+   SHOW_LOGS), never in the production build's plain URL. */
 .logs-tab {
-  position: fixed;
-  right: 12px;
-  bottom: 12px;
-  z-index: 40;
+  position: relative;
+  z-index: 1;
+  margin: 40px auto calc(16px + env(safe-area-inset-bottom));
+  width: fit-content;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -136,6 +141,13 @@
 .logs-btn:hover {
   border-color: var(--line);
   color: var(--ink);
+}
+
+/* a link dressed as the header's other controls */
+.logs-link {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
 }
 
 .logs-btn.is-on {

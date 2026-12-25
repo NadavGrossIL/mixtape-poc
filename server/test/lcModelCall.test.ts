@@ -35,6 +35,12 @@ test("last round: the model is told, after the unchanged system prompt", () => {
   assert.match(last.systemMessage.text, /create_mixtape is the only tool left/);
 });
 
+test("last round: a one-song run is asked for one song, not a full card", () => {
+  const note = lastRoundNote("replace_track", "single track you can pick");
+  assert.match(note, /replace_track is the only tool left: call it now with the best single track you can pick from/);
+  assert.doesNotMatch(note, /card/);
+});
+
 test("last round: nothing is forced and nothing else changes", () => {
   const before = request();
   const last = lastRoundRequest(before, "create_mixtape");

@@ -81,6 +81,9 @@ export async function readSSE<E extends [string, unknown]>(
           dataLines.push(value.startsWith(" ") ? value.slice(1) : value);
         }
       }
+      // per spec, a block with no data is no event: this is how a comment line
+      // (": ping", server/heartbeat.ts) stays unheard. sseSend always sends data.
+      if (dataLines.length === 0) continue;
       const data = dataLines.join("\n");
       let parsed: unknown = null;
       try {

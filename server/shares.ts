@@ -9,13 +9,16 @@
 // client sends is the sender's word. Hosting it at mixtape's own URL, with a
 // preview card in WhatsApp, would be a free defacement/phishing page. So:
 //
-//   - the generate route records the card it just curated (makeTrustedCards),
+//   - the generate route records the card it just curated (makeTrustedCards,
+//     trustedCards.ts — which keeps the last few versions of each card, so
+//     a browser that undoes a refine is still holding a trusted one),
 //   - the adjust route records the result built from the TRUSTED parent's
 //     tracks plus the ones the curator rewrote this turn — never from the
 //     tracks the browser sent back,
 //   - the press looks the card up by title+vibe (the shelf's key) and keeps
-//     it only when its verified tracks are exactly the uris being pressed
-//     (cardForPress), so the page lists what is actually in the playlist.
+//     it only when its verified tracks are the uris being pressed, listed in
+//     the pressed order (pressedCard, trustedCards.ts), so the page lists
+//     what is actually in the playlist.
 //
 // Anything that misses — a card made before a redeploy (the trusted map is
 // in memory), a hand-written press — just gets no page of its own; the shelf
@@ -144,14 +147,28 @@ export function adjustedShareCard(
   const { mode: _browsers, ...rest } = next;
   return {
     ...rest,
-    tracks: next.tracks.map((t, i) => (changed.has(i) ? t : parent.tracks[i]!)),
+    // An unchanged row is the parent's track with the same face as the row
+    // on screen, not the parent's track at that position: the trusted parent
+    // may be matched to a reshuffled card (trustedCards.ts matchingVersion),
+    // and copying by position then lost one song and doubled another
+    // (review 2026-11-29). Each parent track is used once; a row with no
+    // match falls back to the parent's track at that position, as before.
+    tracks: (() => {
+      const face = (t: ShareTrack) => JSON.stringify([t.artist, t.title, t.note, t.spotifyUri]);
+      const left = parent.tracks.map((t, i) => ({ t, i, f: face(t) }));
+      return next.tracks.map((t, i) => {
+        if (changed.has(i)) return t;
+        const at = left.findIndex((x) => x.f === face(t));
+        if (at < 0) return parent.tracks[i]!;
+        return left.splice(at, 1)[0]!.t;
+      });
+    })(),
     ...(parent.mode === "jam" ? { mode: "jam" as const } : {}),
   };
 }
 
-// The page lists what is actually in the playlist: the card's verified
-// tracks, in order, must be exactly the uris pressed. Anything else (a
-// different track list under the same title+vibe) gets no page.
+// The card with only its verified tracks, when those are exactly the uris, in
+// the card's own order. A reordered card is cardInOrder's, below.
 export function cardForPress(card: ShareCard | undefined, uris: readonly string[]): ShareCard | null {
   if (!card) return null;
   const verified = card.tracks.filter((t) => t.resolved && t.spotifyUri);
@@ -191,14 +208,14 @@ export function shareSetDecision(
   return { card, id: setShareId(canonical) };
 }
 
-const verifiedUris = (card: ShareCard) =>
+export const verifiedUris = (card: ShareCard) =>
   card.tracks.filter((t) => t.resolved && t.spotifyUri).map((t) => t.spotifyUri as string);
 
-// The card's verified tracks in the order the visitor has them on screen. A
-// jam card invites a reshuffle (drag ⋮⋮), so unlike the press, which must
-// match the playlist exactly, a share accepts any order of the SAME verified
-// tracks — still only the curator's words, just in the band's order. A uri
-// that isn't on the card, one missing, or one twice gets nothing.
+// The card's verified tracks in the order the visitor has them on screen.
+// Songs can be dragged (⋮⋮), so a save and a share both accept any order of
+// the SAME verified tracks — still only the curator's words, just in the
+// visitor's order. A uri that isn't on the card, one missing, or one twice
+// gets nothing.
 export function cardInOrder(card: ShareCard | undefined, uris: readonly string[]): ShareCard | null {
   if (!card) return null;
   const byUri = new Map(card.tracks.filter((t) => t.resolved && t.spotifyUri).map((t) => [t.spotifyUri as string, t]));
@@ -212,22 +229,8 @@ export function cardInOrder(card: ShareCard | undefined, uris: readonly string[]
   return { ...card, tracks };
 }
 
-// The curator's cards by the shelf key (title + vibe as pressed), in memory
-// and bounded like makeVouches in latest.ts: 500 cards of a few KB each.
-export const TRUSTED_MAX = 500;
-
-export function makeTrustedCards(max: number = TRUSTED_MAX) {
-  const cards = new Map<string, ShareCard>();
-  return {
-    add(key: string, card: ShareCard | null): void {
-      if (!card) return;
-      cards.delete(key); // re-adding moves it to the newest end
-      cards.set(key, card);
-      while (cards.size > max) cards.delete(cards.keys().next().value as string);
-    },
-    get: (key: string): ShareCard | undefined => cards.get(key),
-  };
-}
+// The curator's cards by the shelf key, a few versions each so an undone
+// refine is still recognised: trustedCards.ts.
 
 export function makeShares({ dir }: { dir: string }) {
   const folder = path.join(dir, "shares");

@@ -30,15 +30,21 @@ export default function SharedMixtape({ id }: { id: string }) {
 
   const [state, setState] = useState<"loading" | "missing" | Shared>("loading");
   useEffect(() => {
+    // an answer for an id no longer shown is dropped, title and event too
+    let ignore = false;
     fetch(`/api/mixtape/${id}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((d: { mixtape?: Shared } | null) => {
+        if (ignore) return;
         if (!d?.mixtape) return setState("missing");
         setState(d.mixtape);
         document.title = `${d.mixtape.title} — a Mixtape`;
         track("shared_page_viewed", { tracks: d.mixtape.tracks.length });
       })
-      .catch(() => setState("missing"));
+      .catch(() => !ignore && setState("missing"));
+    return () => {
+      ignore = true;
+    };
   }, [id]);
 
   const [announce, setAnnounce] = useState("");

@@ -1,13 +1,21 @@
 import { type ReactNode } from "react";
 import SpotifyMark from "./SpotifyMark";
 
-// The save button in its sticky dock, and the notes under it: not on
-// Spotify yet, no login needed, and how many unverified songs stay off.
-// Presentational: the save run lives in useSave.
+// The save button in its sticky dock, and the one line under it that says
+// what the button makes. Presentational: the save run lives in useSave.
+//
+// 2026-11-29 (design spec §G): the note under the button said "not on
+// Spotify yet — no login needed: we make the playlist, you tap + in Spotify
+// to keep it" in every state, and a second note repeated that unverified
+// songs stay off — which the card's own legend and the button's "SAVE 7 OF 8"
+// already say. Now one line: what the press makes, for a guest or a
+// connected account. It stays up while a refine or the save runs — it is
+// still true, and blanking it left a hole under the button (panel round 3,
+// L1); `note: "none"` takes it out (a save notice stands in its place).
 //
 // On a jam card the button says both things the press does — save, and the
 // share page it makes — and `extra` (the share-without-saving button) sits
-// right under the dock. A mixtape passes neither and renders as it always did.
+// right under the dock. A mixtape passes neither.
 export default function SaveDock({
   saving,
   stage,
@@ -18,6 +26,7 @@ export default function SaveDock({
   onSave,
   jam = false,
   extra,
+  note = "shown",
 }: {
   saving: boolean;
   stage: string | null;
@@ -28,8 +37,17 @@ export default function SaveDock({
   onSave: () => void;
   jam?: boolean;
   extra?: ReactNode;
+  note?: "shown" | "none";
 }) {
   const unverified = total - verified;
+  // null until /auth/status answers: a restored card is on screen before it,
+  // and a connected visitor mustn't be told about a public playlist
+  const line =
+    loggedIn === true
+      ? "Saves straight to your Spotify library."
+      : loggedIn === false
+        ? "Makes a public playlist — tap + in Spotify to keep it."
+        : "";
   return (
     <>
       {/* the dock: a strip the button rides in, so rows scroll under
@@ -47,35 +65,20 @@ export default function SaveDock({
           {saving
             ? stage || "SAVING…"
             : jam
-              ? unverified === 0
-                ? "Save to Spotify & share"
-                : `Save ${verified} of ${total} to Spotify & share`
+              ? // capitals like every other press button (L4, 2026-11-29)
+                unverified === 0
+                ? "SAVE TO SPOTIFY & SHARE"
+                : `SAVE ${verified} OF ${total} TO SPOTIFY & SHARE`
               : unverified === 0
-                ? "SAVE AS A SPOTIFY PLAYLIST"
+                ? // one name for the action: Save → Saving → Saved to Spotify;
+                  // the line under it says "public playlist" (2026-11-29)
+                  "SAVE TO SPOTIFY"
                 : `SAVE ${verified} OF ${total} SONGS TO SPOTIFY`}
         </button>
       </div>
+      {/* under the button it explains, before a jam card's share button */}
+      {note !== "none" && <div className="save-note save-idle">{line}</div>}
       {extra}
-      {/* what a stranger wonders at this button: is it on Spotify
-          already (no — a card looked like a finished playlist to
-          the person who built the app), will it ask for my login.
-          Answered here, with the honest number of taps left. */}
-      <div className="save-note">
-        <b>not on Spotify yet</b>
-        {/* false, not null: a restored card is on screen before /auth/status
-            answers, and a connected visitor mustn't be told "no login" */}
-        {loggedIn === false &&
-          " — no login needed: we make the playlist, you tap + in Spotify to keep it"}
-      </div>
-      {unverified > 0 && (
-        <div className="save-note">
-          {unverified} unverified song
-          {unverified === 1 ? "" : "s"} — Spotify couldn’t
-          confirm {unverified === 1 ? "it exists" : "they exist"},
-          so {unverified === 1 ? "it’ll" : "they’ll"} be left off
-          the playlist
-        </div>
-      )}
     </>
   );
 }

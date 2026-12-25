@@ -10,7 +10,6 @@ import {
   toShareCard,
   adjustedShareCard,
   cardForPress,
-  makeTrustedCards,
   makeShares,
   withShareMeta,
   shareMeta,
@@ -73,6 +72,17 @@ test("a refine's copy takes unchanged tracks from the trusted parent, not the br
   assert.equal(adjustedShareCard(parent, card([track(1)]), new Set()), null);
 });
 
+test("a refine of a reshuffled card keeps the reshuffle: no song lost, none doubled", () => {
+  const parent = toShareCard(card())!; // [1, 2, 3]
+  // the screen showed [2, 1, 3]; the curator replaced row 0
+  const sentBack = card([track(9), track(1), track(3)]);
+  const next = adjustedShareCard(parent, sentBack, new Set([0]))!;
+  assert.deepEqual(
+    next.tracks.map((t) => t.title),
+    ["Song 9", "Song 1", "Song 3"],
+  );
+});
+
 test("cardForPress needs the verified tracks to be exactly the pressed uris", () => {
   const s = toShareCard(card([track(1), track(2, { resolved: false, spotifyUri: null }), track(3)]))!;
   const pressed = cardForPress(s, [uri(1), uri(3)])!;
@@ -80,17 +90,6 @@ test("cardForPress needs the verified tracks to be exactly the pressed uris", ()
   assert.equal(cardForPress(s, [uri(3), uri(1)]), null);
   assert.equal(cardForPress(s, [uri(1)]), null);
   assert.equal(cardForPress(undefined, [uri(1)]), null);
-});
-
-test("trusted cards are bounded, newest kept", () => {
-  const t = makeTrustedCards(2);
-  const s = toShareCard(card())!;
-  t.add("a", s);
-  t.add("b", s);
-  t.add("a", s); // refreshed
-  t.add("c", s);
-  t.add("d", null); // ignored
-  assert.ok(t.get("a") && t.get("c") && !t.get("b") && !t.get("d"));
 });
 
 test("shares persist per playlist and refuse ids that aren't Spotify's", () => {

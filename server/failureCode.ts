@@ -1,0 +1,85 @@
+// One stable, machine-readable cause per failure, sent as `code` beside the
+// human line the routes already send (`message` on a stream's `error` event,
+// `error` in a refused JSON response). The browser picks its one cause and
+// one action from the code instead of matching on prose (design panel
+// 2026-11-29, A5). Additive: no existing field changes.
+//
+// Pure: it reads the error's shape (errors.ts) and the outage verdict
+// (outage.ts) the route already computed. ADR 0003: thin route, pure module.
+
+import { errorStatus, isQuotaError } from "./errors.ts";
+import type { Classified } from "./outage.ts";
+import type { Phase } from "./runTrace.ts";
+
+// The stream's `error` event on /api/generate/stream and /api/adjust/stream.
+//   quota            Spotify's daily quota for the app is used up (breaker open)
+//   curator-offline  Anthropic refused the key or the account has no credit
+//   curator-busy     Anthropic is rate-limiting or overloaded
+//   deadline         the run went past its time limit
+//   no-card          the curator ended without a card the check accepted
+//   seed-unreadable  the "in the spirit of" playlist could not be read
+//   spotify-auth     Spotify said 401: the account the request read with is
+//                    not connected — the app's host account, or a connected
+//                    visitor's own when it reads their seed playlist
+//   failed           anything else
+type RunFailureCode =
+  | "quota"
+  | "curator-offline"
+  | "curator-busy"
+  | "deadline"
+  | "no-card"
+  | "seed-unreadable"
+  | "spotify-auth"
+  | "failed";
+
+function codeProp(err: unknown): unknown {
+  return typeof err === "object" && err !== null && "code" in err ? (err as { code: unknown }).code : undefined;
+}
+
+// `upstream` is outages.note's verdict for this error; `phase` is where the
+// run was when it failed.
+function runFailureCode(err: unknown, upstream: Classified, phase: Phase): RunFailureCode {
+  if (isQuotaError(err)) return "quota";
+  if (upstream.kind === "anthropic-auth" || upstream.kind === "anthropic-billing") return "curator-offline";
+  if (upstream.kind === "anthropic-busy") return "curator-busy";
+  // set where the run ends (lc/curator-lc.ts); other errors' `code`s
+  // (ECONNRESET and the like) are not ours and fall through
+  const code = codeProp(err);
+  if (code === "deadline") return "deadline";
+  if (code === "no-card") return "no-card";
+  if (errorStatus(err) === 401) return "spotify-auth";
+  if (phase === "seed") return "seed-unreadable";
+  return "failed";
+}
+
+// /api/playlist's failure. `quota` and `spotify-auth` are the two the route
+// already words on their own; everything else is one generic line.
+type SaveFailureCode = "quota" | "spotify-auth" | "save-failed";
+
+function saveFailureCode(err: unknown): SaveFailureCode {
+  if (isQuotaError(err)) return "quota";
+  if (errorStatus(err) === 401) return "spotify-auth";
+  return "save-failed";
+}
+
+// Whether a failed save left a playlist behind, from what the route saw:
+// the last progress step spotify.ts createPlaylist announced, and whether it
+// returned at all.
+//   none       Spotify never confirmed a playlist: the create request failed
+//   discarded  a playlist was created in the Mixtape account, adding the songs
+//              failed, and spotify.ts then tried to delete it (unfollow). That
+//              cleanup's result is only logged — createPlaylist does not report
+//              it, nor the playlist's id or link — so it cannot be confirmed
+//              here. It was never followed into the visitor's library.
+//   exists     createPlaylist returned: the playlist is there, with its link
+//              (and the route says whether it was already followed in)
+type PlaylistLeft = "none" | "discarded" | "exists";
+
+function playlistLeft(lastStep: string | null, created: boolean): PlaylistLeft {
+  if (created) return "exists";
+  // "adding" is announced only after Spotify answered the create request
+  return lastStep === "adding" ? "discarded" : "none";
+}
+
+export type { RunFailureCode, SaveFailureCode, PlaylistLeft };
+export { runFailureCode, saveFailureCode, playlistLeft };

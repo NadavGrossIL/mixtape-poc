@@ -86,3 +86,27 @@
     animation: tapeflow 3.2s linear infinite;
   }
 }
+
+/* a laptop's run (and its halted screen): the deck at its compact size and
+   without its tape, as on the card screen it hands over to (shell.css); its
+   reels still turn while the tape is being made */
+@media (min-width: 1120px) {
+  .app:has(.loading--sleeve) .deck {
+    height: 1em;
+  }
+  .app:has(.loading--sleeve) .deck-tape,
+  .app:has(.loading--sleeve) .deck-tape-flow {
+    display: none;
+  }
+}
+
+/* the line under the tagline (SiteHeader; base rule in shell.css), raised
+   2026-11-30 (inspector plan item 13): 12px mono at --ink-dim read faint on
+   a shared screen. 14px in the card's sans at full --ink, 5.46:1 on the
+   wall, the panel's reading floor. */
+.tagline-sub {
+  font-family: "Space Grotesk", sans-serif;
+  font-size: var(--fs-base);
+  line-height: 1.5;
+  color: var(--ink);
+}

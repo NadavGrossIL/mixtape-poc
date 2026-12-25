@@ -14,8 +14,8 @@ cd "$(dirname "$0")/.."
 
 # What is in the tier, and why:
 #
-#   server/{session,caps,env,spotify}.ts — identity, caps, tokens. A wrong
-#     line here spends money or leaks a credential.
+#   server/{session,caps,runCaps,env,spotify}.ts — identity, caps, tokens. A
+#     wrong line here spends money or leaks a credential.
 #   scripts/**  — `npm run gate` is the ONE command the factory's Bash
 #     allowlist admits, and it runs scripts/gate.sh, which is otherwise free
 #     tier. An agent with acceptEdits could append a line to gate.sh and get
@@ -35,7 +35,7 @@ cd "$(dirname "$0")/.."
 # (never tier, human-edited) still list the narrow set. This check is the
 # deterministic half, and it is the half that actually catches a Bash
 # redirect.
-ASK_TIER='^(server/(session|caps|env|spotify)\.ts|scripts/.*|factory\.config\.json|([^/]+/)*package\.json)$'
+ASK_TIER='^(server/(session|caps|runCaps|env|spotify)\.ts|scripts/.*|factory\.config\.json|([^/]+/)*package\.json)$'
 
 if [ "${FACTORY_ASK_OK:-}" = "1" ]; then
   echo "== ask-tier check skipped by a human (FACTORY_ASK_OK=1)"

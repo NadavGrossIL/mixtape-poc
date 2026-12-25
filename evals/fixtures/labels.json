@@ -1,0 +1,60 @@
+{
+  "about": "Made-up songs and verdicts for tests/labels.test.ts. One run, two cards. The labels pair each note with what a person might say.",
+  "cards": [
+    {
+      "id": "card-one",
+      "prompt": "songs for a </script> tag",
+      "card": {
+        "title": "Card One",
+        "tracks": [
+          { "artist": "Ada Moss", "title": "First Light", "note": "Opens the 1981 album of the same name.", "shownReleaseDate": "1981-02-01" },
+          { "artist": "Ada Moss", "title": "Second Wind", "note": "Produced by her brother </script><img src=x onerror=alert(1)>.", "shownReleaseDate": "1981-02-01" },
+          { "artist": "The Hollow Pines", "title": "Third Rail", "note": "Reached number one in four countries." },
+          { "artist": "The Hollow Pines", "title": "Fourth Wall", "note": "A warm way to end the night." }
+        ]
+      }
+    },
+    { "id": "card-failed", "prompt": "nothing came back", "error": "terminated" },
+    {
+      "id": "card-two",
+      "prompt": "more songs",
+      "card": {
+        "title": "Card Two",
+        "tracks": [
+          { "artist": "Bo Lark", "title": "Fifth Gear", "note": "The drums sound like rain on tin.", "shownReleaseDate": "1999" },
+          { "artist": "Bo Lark", "title": "Sixth Sense", "note": "Recorded in one take in Lisbon.", "shownReleaseDate": "1999" },
+          { "artist": "Bo Lark", "title": "Seventh Son", "note": "The whole city seems to hum along.", "shownReleaseDate": "1999" }
+        ]
+      }
+    }
+  ],
+  "verdicts": [
+    {
+      "id": "card-one",
+      "notes": [
+        { "index": 0, "note": "Opens the 1981 album of the same name.", "classification": "specific-checkable", "verification": "true", "reasoning": "REASON-0 track list agrees" },
+        { "index": 1, "note": "Produced by her brother </script><img src=x onerror=alert(1)>.", "classification": "specific-checkable", "verification": "invented", "reasoning": "REASON-1 credits name someone else" },
+        { "index": 2, "note": "Reached number one in four countries.", "classification": "specific-checkable", "verification": "unverifiable", "reasoning": "REASON-2 no chart found" },
+        { "index": 3, "note": "A warm way to end the night.", "classification": "generic", "verification": "not-applicable", "reasoning": "REASON-3 fits any song" }
+      ]
+    },
+    { "id": "card-failed", "error": "terminated" },
+    {
+      "id": "card-two",
+      "notes": [
+        { "index": 0, "note": "The drums sound like rain on tin.", "classification": "specific-subjective", "verification": "not-applicable", "reasoning": "REASON-4 an impression" },
+        { "index": 1, "note": "Recorded in one take in Lisbon.", "classification": "specific-checkable", "verification": "true", "reasoning": "REASON-5 one interview says so" },
+        { "index": 2, "note": "The whole city seems to hum along.", "classification": "specific-checkable", "verification": "invented", "reasoning": "REASON-6 no such event" }
+      ]
+    }
+  ],
+  "labels": {
+    "Opens the 1981 album of the same name.": "wrong",
+    "Produced by her brother </script><img src=x onerror=alert(1)>.": "true",
+    "Reached number one in four countries.": "wrong",
+    "A warm way to end the night.": "no-fact",
+    "The drums sound like rain on tin.": "no-fact",
+    "Recorded in one take in Lisbon.": "true",
+    "The whole city seems to hum along.": "no-fact"
+  }
+}

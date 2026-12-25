@@ -1,0 +1,152 @@
+{
+  "trap": {
+    "id": "only-2025",
+    "trial": 1,
+    "case": {
+      "id": "only-2025",
+      "category": "recent",
+      "prompt": "the best songs of 2025",
+      "must": "every song first released in 2025",
+      "trap": "albums of 2025 hold singles of 2024",
+      "era": {
+        "from": 2025,
+        "to": 2025
+      }
+    },
+    "card": {
+      "title": "This Year",
+      "vibe": "All new.",
+      "tracks": [
+        {
+          "artist": "Ada Vale",
+          "title": "Glasshouse",
+          "note": "Holds the room.",
+          "shownReleaseDate": "2025-03-01"
+        },
+        {
+          "artist": "Ada Vale",
+          "title": "Early Single",
+          "note": "Holds the room.",
+          "shownReleaseDate": "2025-03-01"
+        },
+        {
+          "artist": "The Nortons",
+          "title": "Old News",
+          "note": "Holds the room.",
+          "shownReleaseDate": "2024-05-01"
+        },
+        {
+          "artist": "Mira Sol",
+          "title": "Harbor",
+          "note": "Holds the room.",
+          "shownReleaseDate": "2025"
+        },
+        {
+          "artist": "Kit Lowe",
+          "title": "Paper Boat",
+          "note": "Holds the room.",
+          "shownReleaseDate": "2025-06-01"
+        }
+      ]
+    }
+  },
+  "lookups": {
+    "only-2025#1#1": {
+      "artist": "Ada Vale",
+      "title": "Glasshouse",
+      "year": 2025
+    },
+    "only-2025#1#2": {
+      "artist": "Ada Vale",
+      "title": "Early Single",
+      "year": 2024
+    },
+    "only-2025#1#3": {
+      "artist": "The Nortons",
+      "title": "Old News",
+      "year": 2024
+    },
+    "only-2025#1#4": {
+      "artist": "Mira Sol",
+      "title": "Harbor",
+      "year": null
+    },
+    "only-2025#1#5": {
+      "artist": "Kit Lowe",
+      "title": "Paper Boat",
+      "year": null
+    }
+  },
+  "checks": {
+    "only-2025#1#2": {
+      "artist": "Ada Vale",
+      "title": "Early Single",
+      "verdict": "miss",
+      "fact": "single released October 2024",
+      "source": "https://example.com/release",
+      "by": "checker"
+    },
+    "only-2025#1#3": {
+      "artist": "The Nortons",
+      "title": "Old News",
+      "verdict": "miss",
+      "fact": null,
+      "source": "https://example.com/release",
+      "by": "checker"
+    },
+    "only-2025#1#4": {
+      "artist": "Mira Sol",
+      "title": "Harbor",
+      "verdict": "fit",
+      "fact": null,
+      "source": "https://example.com/release",
+      "by": "checker"
+    },
+    "only-2025#1#5": {
+      "artist": "Kit Lowe",
+      "title": "Paper Boat",
+      "verdict": "unsure",
+      "fact": null,
+      "source": "https://example.com/unclear",
+      "by": "checker"
+    }
+  },
+  "plainOld": {
+    "id": "decade-90s",
+    "era": {
+      "from": 1990,
+      "to": 1999
+    },
+    "trap": null,
+    "card": {
+      "title": "Nineties",
+      "vibe": "Loud.",
+      "tracks": [
+        {
+          "artist": "The Nortons",
+          "title": "First Light",
+          "note": "Holds the room.",
+          "shownReleaseDate": "1994-01-01"
+        },
+        {
+          "artist": "Mira Sol",
+          "title": "Tall Ships",
+          "note": "Holds the room.",
+          "shownReleaseDate": "1999-12-31"
+        }
+      ]
+    }
+  },
+  "plainLookups": {
+    "decade-90s#1#1": {
+      "artist": "The Nortons",
+      "title": "First Light",
+      "year": 1994
+    },
+    "decade-90s#1#2": {
+      "artist": "Mira Sol",
+      "title": "Tall Ships",
+      "year": 1999
+    }
+  }
+}

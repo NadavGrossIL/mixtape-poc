@@ -2,8 +2,10 @@
 
 The prompt is `SYSTEM` in `server/curator.ts`. Generate and adjust use the
 same one; the extra rules for an adjust are in the message built by
-`adjustMessage` in `server/lc/cardDiff.ts`. The two tool definitions the model
-sees (`SEARCH_TOOL`, `CURATOR_TOOL`) sit in `curator.ts` too — read the schema
+`adjustMessage` in `server/lc/cardDiff.ts`. Replacing one song has its own
+prompt, `replaceSystemFor` (it shares SYSTEM's note rules), its own message
+(`server/lc/replaceSong.ts`) and its own tool. The tool definitions the model
+sees (`SEARCH_TOOL`, `CURATOR_TOOL`, `REPLACE_TOOL`) sit in `curator.ts` too — read the schema
 next to any rule you add, because a strict schema can forbid what the prompt
 demands (`d69f4bb`), and it silently drops constraints it can't compile
 (ADR 0001). Changing `MODEL` counts as a prompt change.
@@ -30,6 +32,9 @@ human reads the result. Nothing loops on it.
    node evals/aggregate.ts    # exit 1 = a threshold breached
    node evals/grounding.ts    # were invented years copied from Spotify rows?
    ```
+   `generate.ts` stops before it could pass 100 live searches and exits 1. Finish
+   with `node evals/generate.ts --resume evals/runs/<ts>`, or raise
+   `--max-searches` when the day's quota is free.
 4. Contract check, k=3 on the cheap eval (plan §9):
    `node evals/reliability.ts --only app-fastest-rap --trials 3`
 5. Read `evals/runs/<ts>/summary.json` against `evals/thresholds.json`

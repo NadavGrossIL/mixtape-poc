@@ -10,10 +10,11 @@
 // It can still answer in plain words — on the last round that ends the run
 // with an error — but it can no longer spend its last round on one more search.
 
-function lastRoundNote(toolName: string): string {
+// `what` is the thing to deliver: a full card, or one song (a replace).
+function lastRoundNote(toolName: string, what = "full card you can build"): string {
   return (
     `\n\nThis is the last round of this run. ${toolName} is the only tool left: ` +
-    `call it now with the best full card you can build from the search results ` +
+    `call it now with the best ${what} from the search results ` +
     `you already have. Do not answer in plain text.`
   );
 }
@@ -21,12 +22,13 @@ function lastRoundNote(toolName: string): string {
 // `request` is LangChain's ModelRequest; only the two fields used are typed.
 function lastRoundRequest<T extends { tools: readonly any[]; systemMessage: any }>(
   request: T,
-  toolName: string
+  toolName: string,
+  what?: string
 ): T {
   return {
     ...request,
     tools: request.tools.filter((t) => t?.name === toolName),
-    systemMessage: request.systemMessage.concat(lastRoundNote(toolName)),
+    systemMessage: request.systemMessage.concat(lastRoundNote(toolName, what)),
   };
 }
 

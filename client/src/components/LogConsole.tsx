@@ -99,6 +99,10 @@ export default function LogConsole() {
   // The stream's gate said no — a non-owner on /?debug. Terminal, not a blip:
   // it stops the reconnect loop and swaps "reconnecting…" for the real reason.
   const [denied, setDenied] = useState(false);
+  // The stream's gate let this browser in at least once: the owner. The one
+  // way this panel knows it (2026-11-29, for its "Runs →" link); `denied`
+  // alone starts false, so a non-owner would see the link until the probe.
+  const [admitted, setAdmitted] = useState(false);
   const [problemsOnly, setProblemsOnly] = useState(false);
   // Cleared entries stay cleared: the badge counts problems newer than this.
   const [readSeq, setReadSeq] = useState(0);
@@ -123,7 +127,10 @@ export default function LogConsole() {
     const connect = () => {
       if (closed) return;
       source = new EventSource(`/api/logs/stream?since=${lastSeqRef.current}`);
-      source.addEventListener("open", () => setLive(true));
+      source.addEventListener("open", () => {
+        setLive(true);
+        setAdmitted(true);
+      });
       source.addEventListener("log", (e) => {
         // A frame can arrive truncated — a proxy cutting a write in half is
         // enough. An uncaught throw in here loses the line *and* every state
@@ -178,16 +185,24 @@ export default function LogConsole() {
 
   useEffect(() => {
     if (!open) return;
+    // a close and reopen before the first answers came back must not let
+    // the older answers land over the newer ones
+    let ignore = false;
     fetch("/api/usage")
       .then((r) => (r.ok ? r.json() : null))
-      .then((d: { users?: UsageRow[] } | null) =>
-        setUsers(d && Array.isArray(d.users) ? d.users : null)
-      )
-      .catch(() => setUsers(null));
+      .then((d: { users?: UsageRow[] } | null) => {
+        if (!ignore) setUsers(d && Array.isArray(d.users) ? d.users : null);
+      })
+      .catch(() => !ignore && setUsers(null));
     fetch("/api/metrics")
       .then((r) => (r.ok ? r.json() : null))
-      .then((d: Metrics | null) => setMetrics(d && Array.isArray(d.days) ? d : null))
-      .catch(() => setMetrics(null));
+      .then((d: Metrics | null) => {
+        if (!ignore) setMetrics(d && Array.isArray(d.days) ? d : null);
+      })
+      .catch(() => !ignore && setMetrics(null));
+    return () => {
+      ignore = true;
+    };
   }, [open]);
 
   const shown = useMemo(
@@ -202,11 +217,11 @@ export default function LogConsole() {
   }, [shown, open]);
 
   // Mark everything seen while the panel is open, so the badge only ever
-  // means "problems you haven't looked at".
-  useEffect(() => {
-    const last = entries[entries.length - 1];
-    if (open && last) setReadSeq(last.seq);
-  }, [open, entries]);
+  // means "problems you haven't looked at". Set during render (guarded, so
+  // it settles in one extra pass), not in an effect that would paint the
+  // stale badge first.
+  const last = entries[entries.length - 1];
+  if (open && last && last.seq > readSeq) setReadSeq(last.seq);
 
   const unseenProblems = entries.filter(
     (e) => e.level !== "info" && e.seq > readSeq
@@ -250,6 +265,13 @@ export default function LogConsole() {
           )}
         </span>
         <div className="logs-actions">
+          {/* the owner's every-run page (2026-11-29), once the stream's owner
+              gate has let this browser in; /runs checks again on its own */}
+          {admitted && !denied && (
+            <a className="logs-btn logs-link" href="/runs">
+              Runs →
+            </a>
+          )}
           <button
             className={`logs-btn ${problemsOnly ? "is-on" : ""}`}
             onClick={() => setProblemsOnly((v) => !v)}

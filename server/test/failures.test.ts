@@ -11,7 +11,7 @@ import { PRESS_REFUSAL } from "../pressCaps.ts";
 // Worded by messages.ts from the server's code; the quota wording is still a
 // signal for a server that sends no code.
 
-// the line the route's catch sends as an SSE `error` event (index.ts)
+// the line the route's catch sends as an SSE `error` event (routes/runs.ts)
 const QUOTA_LINE = "Spotify's daily limit for this app is used up — try again tomorrow.";
 
 test("the quota prefix matches the server's own line", () => {

@@ -6,7 +6,7 @@
 //
 // Observation only. A run never waits on this module and nothing here can
 // throw into one: the route hands every stream event it already sends to
-// `observe` (index.ts wraps sseSend), and every entry point below catches.
+// `observe` (routes/runs.ts wraps sendEvent), and every entry point below catches.
 // Nothing here is sent to the model.
 //
 // What it keeps is owner-only data — the visitor's prompt, the model's

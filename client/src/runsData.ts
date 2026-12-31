@@ -480,7 +480,7 @@ const CAUSES: Record<KnownCode, string> = {
   "spotify-auth": "Spotify answered 401: the reading account is not connected.",
   interrupted: "The server restarted while the run was going.",
   failed: "Something else broke; the server log has the detail.",
-  // refused before a run started (runCaps.ts, index.ts)
+  // refused before a run started (runCaps.ts, routes/runs.ts)
   "cap-mixtape": "A guest's daily new-mixtape allowance was used up.",
   "cap-refine": "A guest's daily refine allowance was used up.",
   "cap-replace": "A guest's daily replace allowance was used up.",

@@ -35,7 +35,7 @@ function sameTrack(a: Partial<TrackLike> | undefined, b: Partial<TrackLike> | un
 }
 
 // Old card vs new card → only what changed. Positions past the end of the old
-// card are ignored: index.ts writes each change into the listener's card by
+// card are ignored: sharedRun.ts writes each change into the listener's card by
 // index, so a change it has no row for must not reach it.
 function diffCards(before: CardLike, after: CardLike): AdjustDiff {
   const changes: AdjustDiff["changes"] = [];

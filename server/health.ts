@@ -23,7 +23,7 @@ interface HealthChecks {
   hostAccount: boolean;
   // Reported, never fatal: is SESSION_SECRET set, or did the signing key fall
   // through to APP_SECRET / SPOTIFY_CLIENT_SECRET / a per-boot random value
-  // (index.ts, SESSION_KEY)? The app works either way, which is exactly why
+  // (config.ts, sessionKey)? The app works either way, which is exactly why
   // nobody notices — the owner reads it here instead of grepping the log.
   sessionSecret: boolean;
 }
@@ -63,7 +63,7 @@ function healthBody(
 // monitor signal, so nothing a pinger relies on is lost — but the body is not
 // nothing to an attacker: `checks` enumerates which of our credentials are
 // configured, and `uptime` is worse than it looks. The daily caps are held in
-// memory (caps.ts) and reset on restart, so a low uptime is a public
+// memory (runCaps.ts, pressCaps.ts) and reset on restart, so a low uptime is a public
 // announcement that today's guest budget just went fresh — watch for a
 // redeploy, spend it again. `ip` is the same story from the other side — it
 // tells a stranger what our proxy topology looks like. Owner-only, all of

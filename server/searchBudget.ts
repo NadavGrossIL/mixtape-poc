@@ -5,7 +5,7 @@
 // resolution ran afterwards and searched again — up to 3 query strategies per
 // track across 8 tracks — outside any budget at all. A worst-case request
 // therefore spent ~44 searches against a documented assumption of 8-20
-// (index.ts, above generationLimits), and the daily caps are sized off that
+// (runLimitsFrom in runCaps.ts), and the daily caps are sized off that
 // assumption. Twelve worst-case guest generations would trip the process-wide
 // quota breaker in spotify.ts and take the app down for everyone.
 //

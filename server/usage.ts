@@ -1,5 +1,5 @@
 // Who has been using the app — visible to the owner only (the routes that
-// read this are locked to the owner's Spotify identity in index.ts).
+// read this are locked to the owner's Spotify identity, http/identity.ts).
 //
 // Persisted next to the tokens so a server restart doesn't forget; on the
 // ephemeral deploy disk it resets with each redeploy, same as the tokens —

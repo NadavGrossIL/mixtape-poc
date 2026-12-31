@@ -1,9 +1,9 @@
-// What a curator run does around the model, shared by the routes in index.ts
+// What a curator run does around the model, shared by routes/runs.ts
 // and evals/generate.ts, so the evals measure what a visitor gets and not a
 // copy that drifts. Pure apart from the lookup it is handed. Who may run,
 // streaming, metrics and which cards are trusted stay in the routes.
 //
-// index.ts imports this file directly, so it must never import
+// routes/runs.ts imports this file directly, so it must never import
 // lc/curator-lc.ts: LangChain may only load through curatorLoader.ts.
 
 import type { AdjustDiff } from "./curator.ts";

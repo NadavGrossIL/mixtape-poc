@@ -1,7 +1,7 @@
 // The curator agent, built on LangChain/LangGraph. Its front door is three
 // calls — generateCard(prompt, opts) → MixtapeCard,
 // adjustCard(card, adjustment, opts) → AdjustDiff and
-// replaceTrack(card, position, opts) → AdjustDiff — used by index.ts (through
+// replaceTrack(card, position, opts) → AdjustDiff — used by routes/runs.ts (through
 // ../curatorLoader.ts) and by the evals.
 //
 // What LangChain does here: the loop (model → tools → model …), the memory
@@ -204,7 +204,7 @@ type Run<T> = {
   budget: SearchBudget; // the request-wide search allowance
   onCommit?: (attempt: number, gap: string | null) => void;
   // Told each query as the model asks for it, before the search runs, so the
-  // waiting screen can show what the agent is doing (index.ts sends it on as
+  // waiting screen can show what the agent is doing (routes/runs.ts sends it on as
   // a "search" event). Nothing the model is sent changes.
   // `id` numbers this run's searches 1, 2, 3 … in the order the model asked
   // for them. onSearched is told what became of search `id` (searchStep.ts),
@@ -392,7 +392,7 @@ function makeAgent<T>(run: Run<T>) {
             );
           } catch (err) {
             // An Anthropic failure (dead key, no credit, overloaded) is marked
-            // here so index.ts can tell the visitor "our side, not yours".
+            // here so the route can tell the visitor "our side, not yours".
             run.fatal ??= modelFailure(err) ?? undefined;
             observe(() => run.onModelAnswer?.(n, { failed: true }));
             throw err;
@@ -587,7 +587,7 @@ async function runAgent<T>(
     // The real reason first: Spotify's quota or an Anthropic failure, not the
     // abort or the wrapper it surfaced as.
     if (run.fatal) throw run.fatal;
-    // A visitor who left wins over the deadline: index.ts recognises its own
+    // A visitor who left wins over the deadline: the route recognises its own
     // signal and stops quietly. A deadline alone becomes a named error.
     if (deadline.aborted && !signal?.aborted) {
       // `code`: which way the run ended, for the route's failure code
@@ -631,7 +631,7 @@ function toCard(card: CardInput, threadId: string): MixtapeCard {
 }
 
 // Make a card. `owner` is the visitor this card's memory thread belongs to
-// (index.ts passes the session identity).
+// (routes/runs.ts passes the session identity).
 // The returned card carries its `threadId`.
 async function generateCard(
   prompt: string,

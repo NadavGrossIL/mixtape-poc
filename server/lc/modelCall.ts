@@ -54,7 +54,7 @@ function closingRoundRequest<T extends RoundRequest>(request: T, toolName: strin
 //
 // outage.ts tells the visitor "our side" and turns /healthz red when the
 // Anthropic key is dead or the credit is gone. It needs to be told the error
-// came from Anthropic, and index.ts used to know by `instanceof APIError`.
+// came from Anthropic, and the route used to know by `instanceof APIError`.
 // That check is always false here: @langchain/anthropic ships its own, newer
 // copy of the Anthropic SDK, so its errors are a different class. LangChain
 // also glues a "Troubleshooting URL" paragraph onto some messages.

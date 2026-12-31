@@ -206,7 +206,7 @@ const SEARCH_TOOL = {
 //
 // This is now the LOOP's share, not the whole story: track resolution runs
 // after the loop and searches again (up to 3 strategies × 8 tracks), which is
-// why index.ts owns a request-scoped SearchBudget and hands the same object to
+// why routes/runs.ts owns a request-scoped SearchBudget and hands the same object to
 // both halves. The loop never spends more than SEARCH_BUDGET itself AND never
 // more than the request allowance has left, so resolution still sees what the
 // loop didn't use. Called without one — evals, tests — the loop makes a private

@@ -24,7 +24,7 @@
 //
 // The "no-external" bundle ships the recorder inside our own chunk, so
 // PostHog never injects a script from its CDN and script-src stays 'self';
-// connect-src in server/index.ts admits the ingestion host.
+// connect-src in server/http/security.ts admits the ingestion host.
 
 type Props = Record<string, string | number | boolean | null>;
 

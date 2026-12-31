@@ -27,7 +27,12 @@ function sourceUnder(dir: string, ext: RegExp): string {
 
 const STYLES = sourceUnder("client/src/styles", /\.css$/);
 const SOURCE = [sourceUnder("server", /\.ts$/), sourceUnder("client/src", /\.tsx?$/), STYLES].join("\n");
-const INDEX = read("server/index.ts");
+
+// The HTTP layer (server/app.ts, http/, routes/), one text per file.
+const HTTP = [
+  read("server/app.ts"),
+  ...["server/http", "server/routes"].flatMap((dir) => fs.readdirSync(path.join(ROOT, dir)).map((f) => read(path.join(dir, f)))),
+];
 
 for (const doc of DOCS) {
   const text = read(doc);
@@ -50,18 +55,21 @@ for (const doc of DOCS) {
 
 // ── security.md ──────────────────────────────────────────────
 
-// Each route's own text: from its app.get/app.post to the next one.
-const routes = INDEX.split(/^\s*(?=app\.(?:get|post|put|patch|delete)\()/m)
-  .slice(1)
-  .map((body) => {
-    const [, method, route] = body.match(/^app\.(\w+)\(\s*["'`]([^"'`]+)/) ?? [];
+// What a route does is tested for real in routes.test.ts. These read the source
+// instead, because they are about the route nobody has written a test for yet.
+//
+// Each route's own text: from its router.get/router.post to the next one.
+const routes = HTTP.flatMap((file) => file.split(/^\s*(?=(?:app|router)\.(?:get|post|put|patch|delete|all)\()/m).slice(1)).map(
+  (body) => {
+    const [, method, route] = body.match(/^\w+\.(\w+)\(\s*["'`]([^"'`]+)/) ?? [];
     assert.ok(method && route, `could not read this route: ${body.slice(0, 80)}`);
     return { name: `${method.toUpperCase()} ${route}`, method, route, body };
-  });
+  }
+);
 
 test("security.md: every state-changing /api route refuses other sites", () => {
   const writes = routes.filter((r) => r.method !== "get" && r.route.startsWith("/api/"));
-  assert.ok(writes.length > 0, "found no routes: this test no longer reads index.ts correctly");
+  assert.ok(writes.length > 0, "found no routes: this test no longer reads the route files correctly");
   for (const r of writes) assert.match(r.body.split("=>")[0]!, /sameOriginOnly/, `${r.name} lacks sameOriginOnly`);
 });
 
@@ -91,21 +99,10 @@ test("security.md: a route is owner-only or a known open one", () => {
   assert.deepEqual(open.sort(), OPEN_TO_STRANGERS, "review docs/security.md, then update this list");
 });
 
-test("security.md: guest routes that spend check a cap", () => {
-  const cap: Record<string, RegExp> = {
-    "POST /api/generate/stream": /capExceeded\(/,
-    "POST /api/adjust/stream": /capExceeded\(/,
-    "POST /api/playlist": /pressExceeded\(/,
-  };
-  for (const [name, check] of Object.entries(cap)) {
-    assert.match(routes.find((r) => r.name === name)?.body ?? "", check, `${name} no longer checks a cap`);
-  }
-});
-
 test("security.md: the shelf lists only a curated card's own songs", () => {
-  const save = routes.find((r) => r.name === "POST /api/playlist")!.body;
-  assert.match(save, /if \(hasCardSongs\(versions, uris\)\) \{\s*latest\.record\(/);
-  assert.equal(INDEX.match(/latest\.record\(/g)?.length, 1, "the shelf is written from one place");
+  const http = HTTP.join("\n");
+  assert.match(http, /if \(hasCardSongs\(versions, uris\)\) \{\s*latest\.record\(/);
+  assert.equal(http.match(/latest\.record\(/g)?.length, 1, "the shelf is written from one place");
 });
 
 test("security.md: the curator can only search and deliver", () => {

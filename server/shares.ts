@@ -191,7 +191,7 @@ export function setShareId(card: ShareCard): string {
   return out.padStart(43, "0").slice(0, 23);
 }
 
-// POST /api/share's decision (index.ts): the curator's own copy of this card,
+// POST /api/share's decision (routes/shared.ts): the curator's own copy of this card,
 // its verified tracks exactly the uris on screen, and a jam set — a mixtape
 // keeps save-then-share. The body's title and vibe are only the lookup key;
 // the page shows the trusted card, never them.

@@ -109,7 +109,7 @@ type TracingDecision = {
   log: string | null;
 };
 
-// Pure: reads `env`, changes nothing. `deployed` is index.ts's own DEPLOYED
+// Pure: reads `env`, changes nothing. `deployed` is config.ts's own DEPLOYED
 // fact, handed in — one rule for "is this host reachable", not two.
 //
 // "Set" means any non-empty value, not just "true". The library's checks are
@@ -184,5 +184,5 @@ function fromAnthropic(err: unknown): boolean {
   return typeof err === "object" && err !== null && "fromAnthropic" in err && err.fromAnthropic === true;
 }
 
-export type { Curator, Host, TracingDecision };
+export type { Curator, Host, RunWatchers, TracingDecision };
 export { loadCurator, fromAnthropic, tracingDecision, TRACING_VARS, TRACE_OPT_IN };

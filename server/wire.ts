@@ -5,7 +5,7 @@
 //
 // Every field and its optionality comes from the code that builds the card
 // (curator-lc.ts toCard, spotify.ts resolveTrack, the generate and adjust
-// routes in index.ts), so a card this server produced always parses. Loose
+// routes in routes/runs.ts), so a card this server produced always parses. Loose
 // where that code is loose, never tighter. Unknown fields are dropped on
 // parse (zod's default), so nothing a caller adds is echoed back.
 //
@@ -29,7 +29,7 @@ type Accent = (typeof ACCENTS)[number];
 // they land in a real <a href> / <img src>. Only Spotify's own hosts pass: a
 // `javascript:` link would otherwise ride a crafted card through a refine and
 // back into the page (security pass 2026-11-22). The art host matches the
-// CSP's img-src in index.ts.
+// CSP's img-src in http/security.ts.
 const spotifyLink = z.string().regex(/^https:\/\/open\.spotify\.com\//, "not a Spotify link");
 const spotifyArt = z.string().regex(/^https:\/\/[a-z0-9-]+\.scdn\.co\//, "not Spotify album art");
 
@@ -60,7 +60,7 @@ const WireCardSchema = z.object({
   // carry accent names that no longer exist, and the client already falls
   // back to ember for those.
   accent: z.string(),
-  // Count limits stay in index.ts (MAX_CARD_TRACKS, and the empty check),
+  // Count limits stay in routes/runs.ts (MAX_CARD_TRACKS, and the empty check),
   // with their own messages.
   tracks: z.array(WireTrackSchema),
   // the curator's memory thread for this card (curator-lc.ts)

@@ -1,4 +1,4 @@
-// The heartbeat on the run streams, kept out of index.ts so it is testable
+// The heartbeat on the run streams, kept out of the routes so it is testable
 // without a server or a real clock (ADR 0003, like drain.ts).
 //
 // Why it exists: while the model writes, a run's stream says nothing — up to
@@ -8,7 +8,7 @@
 //
 // It is an SSE COMMENT (a line that starts with ":"), not an event: readers
 // skip it, and it is written straight to the response rather than through
-// index.ts's sseSend, so the runs book never records it.
+// sendEvent (http/sse.ts), so the runs book never records it.
 
 const HEARTBEAT_MS = 15_000;
 const PING = ": ping\n\n";

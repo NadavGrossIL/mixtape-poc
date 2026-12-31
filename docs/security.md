@@ -105,7 +105,7 @@ Don't "fix" these without a new reason. Each is a decision, not an oversight.
 - **No PKCE on the Spotify login.** The server holds a client secret and a fixed
   redirect address, and `state` is checked against the browser that started it.
 - **Local development is permissive.** On a loopback address with no deployment
-  signals, owner checks are open. `DEPLOYED` in `server/index.ts` decides this.
+  signals, owner checks are open. `deployed` in `server/config.ts` decides this.
 
 ## Out of scope
 

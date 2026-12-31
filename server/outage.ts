@@ -7,14 +7,14 @@
 // "try the same prompt again", which cannot help. Two lessons, one module:
 //
 //  1. An Anthropic auth or billing failure is exactly what /healthz is for —
-//     "only what a human has to fix" (index.ts, the health comment) — so it
+//     "only what a human has to fix" (health.ts) — so it
 //     must turn the check red and page the owner, unlike Spotify's daily
 //     quota, which clears itself and stays out of the health check.
 //  2. The visitor should be told whose problem it is. "Our side, not yours"
 //     for a dead key; "busy, try in a minute" for a rate limit or an
 //     overloaded model. Neither is "try the same prompt again".
 //
-// Pure: takes the error's shape, not the SDK class (index.ts decides whether
+// Pure: takes the error's shape, not the SDK class (routes/runs.ts decides whether
 // the error came from the Anthropic client; Spotify errors carry `status`
 // too and must not be mistaken for it). ADR 0003: thin route, pure module.
 

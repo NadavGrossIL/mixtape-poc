@@ -1,16 +1,21 @@
-// Who has been using the app — visible to the owner only (the routes that
-// read this are locked to the owner's Spotify identity, http/identity.ts).
+// Who has been using the app, per person, for the owner's eyes only
+// (routes/owner.ts). metrics.ts has the counts without the people.
 //
-// Persisted next to the tokens so a server restart doesn't forget; on the
-// ephemeral deploy disk it resets with each redeploy, same as the tokens —
+// index.ts keeps the file beside the code, like the tokens, and not in
+// DATA_DIR: on the deployed host the names go with each redeploy, which is
 // good enough for "which of my friends actually use this".
 
-import fs from "node:fs";
 import path from "node:path";
+import { errorMessage } from "./errors.ts";
+import { readJson, writeJson } from "./jsonFile.ts";
 
-const USAGE_PATH = path.join(import.meta.dirname, ".usage.json");
-
-type UsageEvent = "login" | "generation" | "adjust" | "save";
+// The count each event adds to.
+const COUNT_OF = {
+  login: "logins",
+  generation: "generations",
+  adjust: "adjusts",
+  save: "saves",
+} as const;
 
 interface UsageRecord {
   name: string | null;
@@ -22,54 +27,63 @@ interface UsageRecord {
   saves: number;
 }
 
-function load(): Record<string, UsageRecord> {
-  try {
-    const parsed = JSON.parse(fs.readFileSync(USAGE_PATH, "utf8"));
-    return parsed && typeof parsed === "object" ? parsed : {};
-  } catch {
-    return {};
+function makeUsage({ dir, now = Date.now }: { dir: string; now?: () => number }) {
+  const file = path.join(dir, ".usage.json");
+  let people: Record<string, UsageRecord> | null = null;
+  let warned = false;
+
+  function load(): Record<string, UsageRecord> {
+    people ??= sanitize(readJson(file));
+    return people;
   }
+
+  // Written on every event: each one is a person doing something, so there is
+  // no burst to save up. It runs inside their request, so it never throws.
+  function record(id: string, name: string | null | undefined, event: keyof typeof COUNT_OF): void {
+    const all = load();
+    const at = now();
+    const person = (all[id] ??= { name: null, firstSeen: at, lastSeen: at, logins: 0, generations: 0, adjusts: 0, saves: 0 });
+    if (name) person.name = name;
+    person.lastSeen = at;
+    person[COUNT_OF[event]] += 1;
+    try {
+      writeJson(file, all);
+    } catch (err) {
+      if (!warned) {
+        warned = true;
+        console.warn(`[usage] can't write ${file}: ${errorMessage(err)} — counting in memory only`);
+      }
+    }
+  }
+
+  // Most recently active first.
+  function list(): ({ id: string } & UsageRecord)[] {
+    return Object.entries(load())
+      .map(([id, person]) => ({ id, ...person }))
+      .sort((a, b) => b.lastSeen - a.lastSeen);
+  }
+
+  return { record, list };
 }
 
-function save(records: Record<string, UsageRecord>) {
-  // temp-then-rename, like the token store — a corrupt file must read as
-  // "no history", never crash the server
-  const tmp = `${USAGE_PATH}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(records, null, 2), { mode: 0o600 });
-  // Not redundant with the mode above: that applies on create only, so a
-  // .tmp left by a crash under a wider umask is reused at its old mode.
-  fs.chmodSync(tmp, 0o600);
-  fs.renameSync(tmp, USAGE_PATH);
+// No file, or a hand-edited one, reads as "nobody yet", never as NaN counts.
+function sanitize(raw: unknown): Record<string, UsageRecord> {
+  const out: Record<string, UsageRecord> = {};
+  if (!raw || typeof raw !== "object") return out;
+  const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+  for (const [id, p] of Object.entries(raw)) {
+    if (!p || typeof p !== "object") continue;
+    out[id] = {
+      name: typeof p.name === "string" ? p.name : null,
+      firstSeen: num(p.firstSeen),
+      lastSeen: num(p.lastSeen),
+      logins: num(p.logins),
+      generations: num(p.generations),
+      adjusts: num(p.adjusts),
+      saves: num(p.saves),
+    };
+  }
+  return out;
 }
 
-// Events are human-initiated (a login, a generation) — synchronous writes at
-// this rate cost nothing and keep the module free of flush bookkeeping.
-function record(userId: string, name: string | null | undefined, event: UsageEvent) {
-  const records = load();
-  const entry: UsageRecord = records[userId] || {
-    name: null,
-    firstSeen: Date.now(),
-    lastSeen: 0,
-    logins: 0,
-    generations: 0,
-    adjusts: 0,
-    saves: 0,
-  };
-  if (name) entry.name = name;
-  entry.lastSeen = Date.now();
-  if (event === "login") entry.logins += 1;
-  if (event === "generation") entry.generations += 1;
-  if (event === "adjust") entry.adjusts += 1;
-  if (event === "save") entry.saves += 1;
-  records[userId] = entry;
-  save(records);
-}
-
-// Most recently active first.
-function list(): ({ id: string } & UsageRecord)[] {
-  return Object.entries(load())
-    .map(([id, r]) => ({ id, ...r }))
-    .sort((a, b) => b.lastSeen - a.lastSeen);
-}
-
-export { record, list };
+export { makeUsage };

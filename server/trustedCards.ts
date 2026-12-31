@@ -43,6 +43,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { errorMessage } from "./errors.ts";
+import { writeJson } from "./jsonFile.ts";
 import { cardForPress, cardInOrder, shareSetDecision, toShareCard, verifiedUris, SET_GONE, type ShareCard, type ShareTrack } from "./shares.ts";
 
 export const TRUSTED_MAX = 500;
@@ -118,11 +119,7 @@ export function makeTrustedCards(max: number = TRUSTED_MAX, perKey: number = VER
       const list = [...kept, ...up, card].slice(-perKey);
       cards.delete(key); // re-adding moves the key to the newest end
       cards.set(key, list);
-      onDisk((f) => {
-        const file = path.join(f, fileName(key));
-        fs.writeFileSync(`${file}.tmp`, JSON.stringify({ key, versions: list }), { mode: 0o600 });
-        fs.renameSync(`${file}.tmp`, file);
-      });
+      onDisk((f) => writeJson(path.join(f, fileName(key)), { key, versions: list }));
       evict();
     },
     // the newest version

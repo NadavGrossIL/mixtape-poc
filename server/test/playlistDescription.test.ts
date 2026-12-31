@@ -32,6 +32,12 @@ test("client-sent junk is tidied before it lands on a public profile", () => {
   assert.strictEqual(playlistDescription("ab\u202ecd\u200bef"), "Made with Mixtape — “ab cd ef”");
 });
 
+test("no character that hides or reverses text gets through", () => {
+  for (const c of "\u0000\u001f\u007f\u200b\u200c\u200e\u200f\u202a\u202e\u2066\u2069\ufeff") {
+    assert.strictEqual(vibeOf(playlistDescription(`ab${c}cd`)), "ab cd", JSON.stringify(c));
+  }
+});
+
 test("& and ' become characters Spotify's share previews don't double-escape", () => {
   assert.strictEqual(
     playlistDescription("Rock&roll for anyone who's ever sung along"),

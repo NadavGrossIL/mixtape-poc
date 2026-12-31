@@ -5,7 +5,7 @@ import { Router } from "express";
 import type { AppContext } from "../app.ts";
 import { asyncRoute } from "../http/errors.ts";
 import { cleanVibe } from "../playlistDescription.ts";
-import { PLAYLIST_ID_RE, SET_ID_RE } from "../shares.ts";
+import { PLAYLIST_ID_RE, SET_GONE, SET_ID_RE } from "../shares.ts";
 import { sanitizePlaylistName } from "../spotify.ts";
 import { parseTrackUris } from "../trackUris.ts";
 import { sharedSet } from "../trustedCards.ts";
@@ -37,7 +37,7 @@ export function sharedMixtape(id: string, { shares, latest }: Pick<AppContext, "
 }
 
 export function sharedRoutes(ctx: AppContext): Router {
-  const { who, sameOriginOnly, latest, shares, trustedCards } = ctx;
+  const { who, sameOriginOnly, metrics, latest, shares, trustedCards } = ctx;
   const { requireOwner } = who;
   const router = Router();
 
@@ -69,7 +69,12 @@ export function sharedRoutes(ctx: AppContext): Router {
     // two apart.
     const decision = sharedSet(trustedCards.versions(shelfKey(req.body.title, req.body?.vibe)), uris, req.body?.card);
     if ("error" in decision) return res.status(decision.status).json({ error: decision.error });
-    shares.record(decision.id, decision.card);
+    // taken down by the owner: the answer is the one for a set we don't know
+    if (shares.isHidden(decision.id)) return res.status(404).json({ error: SET_GONE });
+    if (!shares.record(decision.id, decision.card)) {
+      metrics.count("errors");
+      return res.status(500).json({ error: "The set's page could not be saved. Try again.", code: "share-failed" });
+    }
     console.log(`[shares] set shared → ${decision.id}`);
     res.json({ id: decision.id, url: `${req.protocol}://${req.get("host")}/m/${decision.id}` });
   });

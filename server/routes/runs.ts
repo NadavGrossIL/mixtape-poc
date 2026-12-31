@@ -20,7 +20,6 @@ import { adjustMode, generateMode } from "../jamMode.ts";
 import * as mockRuns from "../mockRuns.ts";
 import { replacePosition } from "../replacePosition.ts";
 import { refundsRun, type RunKind } from "../runCaps.ts";
-import { inRun } from "../runsBook.ts";
 import { makeRunTrace, type Phase } from "../runTrace.ts";
 import { makeSearchBudget, type SearchBudget } from "../searchBudget.ts";
 import { REQUEST_SEARCH_BUDGET, mergeAdjust, resolveChanges } from "../sharedRun.ts";
@@ -76,8 +75,8 @@ type Run = {
   enter(phase: Phase): void;
   // the curator's progress, sent on as it happens
   watchers: RunWatchers;
-  // runs the curator, so its token counts reach this run's record
-  curate<T>(call: () => Promise<T>): Promise<T>;
+  // waits for the curator's answer
+  curate<T>(answer: Promise<T>): Promise<T>;
   // spotify.resolveTracks' progress; `row` is the song's place on the card
   onCheck(row: (i: number) => number): (event: string, payload: { index: number }) => void;
 };
@@ -150,14 +149,16 @@ export function runRoutes(ctx: AppContext): Router {
         onRound: (n) => trace.round(n),
         onModelCall: (n) => send("round", trace.modelCall(n)),
         onModelAnswer: (n, a) => send("rounded", trace.modelAnswer(n, a)),
+        // the owner's record only: what a run cost is not the visitor's business
+        onEnd: (totals) => record.tokens(totals),
       },
-      async curate(call) {
-        const answer = await inRun(record, call);
+      async curate(answer) {
+        const result = await answer;
         // The model answered: whatever /healthz remembered about the key is
         // stale. Cleared before the check, so a Spotify failure after this
         // point doesn't keep blaming a key that just worked.
         outages.clear();
-        return answer;
+        return result;
       },
       onCheck: (row) => (event, payload) => {
         if (event === "resolving") trace.checking(payload.index);
@@ -280,7 +281,7 @@ export function runRoutes(ctx: AppContext): Router {
       );
       run.enter("curate");
       run.send("curating", { prompt });
-      const card = await run.curate(() =>
+      const card = await run.curate(
         agent.generateCard(prompt, {
           seed,
           signal: run.signal,
@@ -374,7 +375,7 @@ export function runRoutes(ctx: AppContext): Router {
         onChange: (_, c) => run.send("change", { index: c.index, artist: c.track.artist, title: c.track.title }),
         ...run.watchers,
       };
-      const diff = await run.curate(() =>
+      const diff = await run.curate(
         position === null ? agent.adjustCard(card, adjustment, opts) : agent.replaceTrack(card, position, opts)
       );
       run.send("adjusted", { count: diff.changes.length, rounds: run.trace.rounds() });
@@ -386,8 +387,8 @@ export function runRoutes(ctx: AppContext): Router {
       });
       run.signal.throwIfAborted();
       const merged = mergeAdjust(card, diff, position, resolved);
-      // The trusted copy is built from the trusted parent plus the rows
-      // rewritten just now, not from the rows the browser sent (shares.ts). No
+      // The trusted copy is built from the trusted parent plus what the curator
+      // wrote just now, not from the card the browser sent (shares.ts). No
       // trusted parent, no copy: otherwise one refine could buy anyone's own
       // text a place on the public shelf. The parent is the version the browser
       // holds, which after an undo is not the newest, and is kept as the undo
@@ -395,7 +396,7 @@ export function runRoutes(ctx: AppContext): Router {
       const parent = parentFor(trustedCards.versions(shelfKey(card.title, card.vibe)), card);
       trustedCards.add(
         shelfKey(merged.title, merged.vibe),
-        adjustedShareCard(parent, merged, new Set(diff.changes.map((c) => c.index))),
+        adjustedShareCard(parent, merged, new Set(diff.changes.map((c) => c.index)), diff),
         parent
       );
       return {

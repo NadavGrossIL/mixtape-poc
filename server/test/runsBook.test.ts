@@ -14,15 +14,11 @@ import {
   percentile,
   unionMs,
   splitOf,
-  parseRunSummary,
-  inRun,
-  tapTokens,
   windowStart,
   MAX_RUNS,
   MAX_PROMPT_CHARS,
   type RunRecord,
 } from "../runsBook.ts";
-import { runSummary } from "../lc/runLog.ts";
 
 const dirs: string[] = [];
 test.after(() => {
@@ -152,6 +148,7 @@ test("persists 0600; a run still running in the file comes back interrupted", ()
   const { book, file, reopen } = fresh();
   playNewRun(book.start("new", "kept"));
   book.start("new", "cut").event("round", { n: 1, at: 1200 });
+  book.refused("refine", "cap-refine");
   book.flush();
   assert.equal(fs.statSync(file).mode & 0o777, 0o600);
   const again = reopen().snapshot();
@@ -160,12 +157,15 @@ test("persists 0600; a run still running in the file comes back interrupted", ()
   assert.equal(again.recent[0]!.code, "interrupted");
   assert.equal(again.recent[0]!.durationMs, 1200);
   assert.equal(again.recent[1]!.status, "done");
+  assert.deepEqual(again.summary.all.refine.refusals, [{ code: "cap-refine", n: 1 }]);
 });
 
-test("a corrupt file reads as no history", () => {
+test("a corrupt file reads as no history, and is set aside", (t) => {
+  t.mock.method(console, "warn", () => {});
   const { file, reopen } = fresh();
   fs.writeFileSync(file, "{not json");
   assert.equal(reopen().snapshot().recent.length, 0);
+  assert.equal(fs.readFileSync(`${file}.bad`, "utf8"), "{not json");
   fs.writeFileSync(file, JSON.stringify({ runs: [{ id: 3 }, { id: "ok", startedAt: 5, status: "weird", calls: [{ n: "x" }] }] }));
   const r = reopen().snapshot().recent;
   assert.equal(r.length, 1);
@@ -196,65 +196,48 @@ test("the tiles' arithmetic: success excludes stops, time to card is done runs o
     { ...base, id: "e", kind: "new", startedAt: now - 2 * 3_600_000, status: "interrupted", code: "interrupted", durationMs: 1 },
     { ...base, id: "f", kind: "new", startedAt: now - 1000, status: "running" },
   ];
-  const hour = summarize(runs, [], { since: windowStart("hour", now), now, model: "claude-sonnet-5" });
+  const hour = summarize(runs, [], { since: windowStart("hour", now), now });
   assert.equal(hour.started, 5);
   assert.equal(hour.successRate, 2 / 3);
   assert.equal(hour.stopRate, 1 / 4);
   assert.equal(hour.timeToCard.n, 2);
   assert.equal(hour.timeToCard.p50, 25_000);
   assert.deepEqual(hour.failures, [{ code: "quota", n: 1, lastAt: now - 40_000 }]);
-  const all = summarize(runs, [{ at: now, kind: "new", code: "cap-mixtape" }], { since: 0, now, model: "claude-sonnet-5" });
+  const all = summarize(runs, [{ at: now, kind: "new", code: "cap-mixtape" }], { since: 0, now });
   assert.equal(all.failed, 2); // interrupted counts as a failure
   assert.deepEqual(all.refusals, [{ code: "cap-mixtape", n: 1 }]);
-  const newOnly = summarize(runs, [], { since: 0, now, kind: "refine", model: "claude-sonnet-5" });
+  const newOnly = summarize(runs, [], { since: 0, now, kind: "refine" });
   assert.equal(newOnly.started, 1);
   // buckets hold every run in the window
   assert.equal(hour.buckets.reduce((a, b) => a + b.done + b.failed + b.stopped + b.running, 0), 5);
 });
 
 test("cost: list price per million, only for runs with tokens, none for an unknown model", () => {
-  const { book } = fresh();
-  const o = book.start("new", "p");
-  o.tokens({ tokensIn: 10_000, tokensOut: 1000 });
-  o.tokens({ tokensIn: 5000, tokensOut: 0 }); // a second line adds
+  const { dir, book } = fresh();
+  book.start("new", "p").tokens({ tokensIn: 15_000, tokensOut: 1000 });
   book.start("new", "q");
-  const s = book.snapshot().summary.all.all;
-  assert.equal(s.cost.n, 1);
-  assert.equal(s.cost.p50, (15_000 * 2 + 1000 * 10) / 1e6);
-  const other = makeRunsBook({ dir: os.tmpdir(), model: "claude-unknown" });
+  const { recent, summary } = book.snapshot();
+  assert.deepEqual(recent.map((r) => r.cost), [undefined, (15_000 * 2 + 1000 * 10) / 1e6]);
+  assert.equal(summary.all.all.cost.n, 1);
+  assert.equal(summary.all.all.cost.p50, recent[1]!.cost);
+  assert.equal(summary.all.refine.cost.n, 0); // each view counts its own runs
+  const other = makeRunsBook({ dir, model: "claude-unknown" });
+  other.start("new", "p").tokens({ tokensIn: 15_000, tokensOut: 1000 });
   assert.equal(other.snapshot().price, null);
+  assert.equal(other.snapshot().recent[0]!.cost, undefined);
 });
 
-test("parseRunSummary reads the curator's own log line", () => {
-  const line = runSummary({ kind: "generate", outcome: "card", rounds: 3, liveSearches: 7, tokensIn: 12345, tokensOut: 890, ms: 28412 });
-  assert.deepEqual(parseRunSummary(line), { tokensIn: 12345, tokensOut: 890 });
-  assert.deepEqual(parseRunSummary(line.replace("[curator-lc] ", "")), { tokensIn: 12345, tokensOut: 890 });
-  assert.equal(parseRunSummary("[generate/stream] done"), null);
-});
-
-test("tokens reach the run that logged them, even with runs interleaved", async () => {
-  const { book } = fresh();
-  const a = book.start("new", "a");
-  const b = book.start("new", "b");
-  const tick = () => new Promise((r) => setTimeout(r, 1));
-  const log = (tokensIn: number) =>
-    tapTokens({
-      msg: runSummary({ kind: "generate", outcome: "card", rounds: 1, liveSearches: 0, tokensIn, tokensOut: 1, ms: 1 }),
-    });
-  await Promise.all([
-    inRun(a, async () => {
-      await tick();
-      await tick();
-      log(111);
-    }),
-    inRun(b, async () => {
-      await tick();
-      log(222);
-    }),
-  ]);
-  log(999); // outside any run: dropped
-  const byId = Object.fromEntries(book.snapshot().recent.map((r) => [r.prompt, r.tokensIn]));
-  assert.deepEqual(byId, { a: 111, b: 222 });
+test("a run keeps the price of the model it ran on when the server comes back with another", () => {
+  const { dir, file, book } = fresh(); // on claude-sonnet-5
+  book.start("new", "p").tokens({ tokensIn: 1e6, tokensOut: 0 });
+  book.flush();
+  for (const model of ["claude-opus-5-5", "claude-unknown"]) {
+    const { recent, summary } = makeRunsBook({ dir, model }).snapshot();
+    assert.deepEqual([recent[0]!.cost, summary.all.all.cost.total], [2, 2], model);
+  }
+  // a file from before runs kept their model: priced as the current one
+  fs.writeFileSync(file, JSON.stringify({ runs: [{ id: "old", startedAt: 5, status: "done", tokensIn: 1e6, tokensOut: 0 }] }));
+  assert.equal(makeRunsBook({ dir, model: "claude-opus-5-5" }).snapshot().recent[0]!.cost, 4);
 });
 
 test("splitOf is undefined until a run ends", () => {

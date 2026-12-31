@@ -284,12 +284,6 @@ function partsOf(r: BookRun, now: number) {
   return { modelMs, searchMs, checkMs: r.checkMs ?? 0, otherMs: 0 };
 }
 
-// The estimate for one run at the snapshot's list price (runsBook.ts PRICES).
-function runCost(r: Pick<BookRun, "tokensIn" | "tokensOut">, price: { inputPerMTok: number; outputPerMTok: number } | null): number | null {
-  if (!price || r.tokensIn === undefined) return null;
-  return (r.tokensIn * price.inputPerMTok + (r.tokensOut ?? 0) * price.outputPerMTok) / 1e6;
-}
-
 // One line a screen reader (and the hover readout) can say about a row.
 function rowSummary(r: BookRun, now: number): string {
   const p = partsOf(r, now);
@@ -682,7 +676,6 @@ export {
   quietLine,
   fullCardRate,
   partsOf,
-  runCost,
   rowSummary,
   statusGroup,
   waterfallRows,

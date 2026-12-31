@@ -16,11 +16,11 @@ import * as mockRuns from "./mockRuns.ts";
 import { makeOutageTracker } from "./outage.ts";
 import { makePressCaps } from "./pressCaps.ts";
 import { guestTotal, makeRunCaps, runLimitsFrom } from "./runCaps.ts";
-import { makeRunsBook, tapTokens } from "./runsBook.ts";
+import { makeRunsBook } from "./runsBook.ts";
 import { makeShares } from "./shares.ts";
 import * as spotify from "./spotify.ts";
 import { makeTrustedCards } from "./trustedCards.ts";
-import * as usage from "./usage.ts";
+import { makeUsage } from "./usage.ts";
 
 // Tee console.* into the in-app logbook before anything logs, so even the
 // startup warnings are readable from the browser.
@@ -46,8 +46,6 @@ const dir = config.dataDir;
 const metrics = makeMetrics({ dir });
 const model = process.env.LC_MODEL || curator.MODEL;
 const runsBook = makeRunsBook({ dir, model });
-// Token counts reach the runs book from the curator's own per-run log line.
-logbook.subscribe(tapTokens);
 process.on("exit", () => {
   metrics.flush();
   runsBook.flush();
@@ -97,7 +95,7 @@ const { app, inFlight } = createApp({
   outages: makeOutageTracker(),
   metrics,
   runsBook,
-  usage,
+  usage: makeUsage({ dir: import.meta.dirname }),
   latest: makeLatest({ dir }),
   shares: makeShares({ dir }),
   trustedCards: makeTrustedCards(undefined, undefined, dir),

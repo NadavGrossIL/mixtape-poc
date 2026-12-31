@@ -27,7 +27,7 @@ import type { makeRunCaps } from "./runCaps.ts";
 import type { makeRunsBook } from "./runsBook.ts";
 import type { makeShares } from "./shares.ts";
 import type { makeTrustedCards } from "./trustedCards.ts";
-import type * as usage from "./usage.ts";
+import type { makeUsage } from "./usage.ts";
 
 // What the server is made of, built once in index.ts.
 export type Deps = {
@@ -44,7 +44,7 @@ export type Deps = {
   // the owner's records: the funnel, every run, who has been here
   metrics: ReturnType<typeof makeMetrics>;
   runsBook: ReturnType<typeof makeRunsBook>;
-  usage: typeof usage;
+  usage: ReturnType<typeof makeUsage>;
   // what the public pages show: the shelf, the share pages, and the curator's
   // own copy of each card that both are checked against
   latest: ReturnType<typeof makeLatest>;

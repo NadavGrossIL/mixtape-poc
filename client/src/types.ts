@@ -332,6 +332,8 @@ export type BookRun = {
   verified: number;
   tokensIn?: number;
   tokensOut?: number;
+  model?: string;
+  cost?: number;
   split?: BookSplit;
 };
 export type BookDist = { n: number; p50: number | null; p95: number | null; max: number | null };

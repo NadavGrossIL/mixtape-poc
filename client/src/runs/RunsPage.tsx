@@ -296,7 +296,7 @@ export default function RunsPage() {
             selected={selected}
             onSelect={(id) => setSelected((cur) => (cur === id ? null : id))}
           />
-          <RunDetail run={selectedRun} fallback={wave.rows.find((r) => r.status !== "running") ?? wave.rows[0] ?? null} now={now} snap={snap} onClose={() => setSelected(null)} />
+          <RunDetail run={selectedRun} fallback={wave.rows.find((r) => r.status !== "running") ?? wave.rows[0] ?? null} now={now} onClose={() => setSelected(null)} />
         </div>
 
         <div className="rd-lower">

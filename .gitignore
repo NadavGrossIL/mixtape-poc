@@ -4,12 +4,12 @@ dist/
 npm-debug.log*
 evals/baseline-logs/
 
-# Globs, not exact names, and deliberately so: spotify.ts, usage.ts and
-# metrics.ts all write temp-then-rename (`writeFileSync(f + '.tmp')` then
-# `renameSync`). A crash between the two leaves a `.tmp` sidecar holding the
-# same plaintext — up to five real Spotify refresh tokens — and an exact-name
-# ignore would let `git add -A` stage it without a word. Do not "tidy" these
-# back to the bare filenames.
+# Globs, not exact names, and deliberately so: spotify.ts and jsonFile.ts write
+# temp-then-rename (`writeFileSync(f + '.tmp')` then `renameSync`). A crash
+# between the two leaves a `.tmp` sidecar holding the same plaintext — up to
+# five real Spotify refresh tokens — and an exact-name ignore would let
+# `git add -A` stage it without a word. jsonFile.ts also keeps a file it can't
+# read as `.bad`. Do not "tidy" these back to the bare filenames.
 server/.tokens.json*
 server/.usage.json*
 server/.metrics.json*

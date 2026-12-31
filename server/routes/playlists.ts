@@ -53,6 +53,7 @@ export function playlistRoutes(ctx: AppContext): Router {
     if (hasCardSongs(versions, uris)) {
       latest.record({ id, title: name, vibe: cleanVibe(body.vibe) });
       const shared = pressedCard(versions, uris, body.card);
+      // record logs a write that fails; the save has worked all the same
       if (shared) shares.record(id, { ...shared, title: name });
       else console.log(`[shares] ${id} has no page — no curator copy matches these tracks`);
     } else {

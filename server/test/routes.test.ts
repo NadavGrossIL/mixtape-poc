@@ -9,8 +9,12 @@
 
 import test, { after, before, describe } from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import http from "node:http";
+import path from "node:path";
+import type { RunRecord } from "../runsBook.ts";
 import { signUser } from "../session.ts";
+import type { ShareCard, ShareTrack } from "../shares.ts";
 import { bootServer, framesOf } from "../test-support/bootServer.ts";
 import type { BootedServer, Frame } from "../test-support/bootServer.ts";
 import { CATALOG, EMPTY_PLAYLIST_ID, FRIEND_ID, OWNER_ID, PLAYLIST_ID, startFakeUpstreams } from "../test-support/fakeUpstreams.ts";
@@ -199,6 +203,7 @@ describe("the public server", () => {
   });
 
   test("the owner sees the log, the funnel, the runs and who used it", async () => {
+    await make(newGuest(), "Seen By The Owner");
     const read = async (path: string) => {
       const res = await get(path, { cookie: OWNER });
       assert.equal(res.status, 200, path);
@@ -206,7 +211,9 @@ describe("the public server", () => {
     };
     assert.ok((await read("/api/logs")).entries.length > 0);
     assert.ok((await read("/api/metrics")).days.length > 0);
-    assert.ok(Array.isArray((await read("/api/usage")).users));
+    assert.ok((await read("/api/usage")).users.length > 0);
+    // the list of people stays out of the folder that outlives a redeploy
+    assert.equal(fs.existsSync(path.join(server.dataDir, ".usage.json")), false);
     const runs = await read("/api/runs");
     assert.deepEqual(await read(`/api/runs?rev=${runs.rev}`).then((r) => r.unchanged ?? null), runs.rev ? true : null);
   });
@@ -478,6 +485,25 @@ describe("the public server", () => {
     assert.deepEqual(next.tracks.map((t: any) => t.spotifyUri), [0, 1, 2, 3, 9, 5, 6, 7].map((n) => CATALOG[n]!.uri));
   });
 
+  test("the owner sees what each kind of run used: a new mixtape, a refine, a replaced song", async () => {
+    const guest = newGuest();
+    const { card } = await make(guest, "What It Cost");
+    const change = async (turn: Turn, body: object) => {
+      up.script(turn);
+      const res = await post("/api/adjust/stream", { card, ...body }, { cookie: guest });
+      assert.equal(last(framesOf(await res.text())).event, "done");
+    };
+    await change(delivers(cardOf([8, 1, 2, 3, 4, 5, 6, 7], "What It Cost")), { adjustment: "a cheaper opener" });
+    await change({ calls: [{ name: "replace_track", input: slot(9) }] }, { adjustment: "Replace track 5", kind: "replace", position: 4 });
+    const { recent } = await (await get("/api/runs", { cookie: OWNER })).json();
+    // newest first; the scripted model reports 100 tokens in and 50 out per answer
+    assert.deepEqual(recent.slice(0, 3).map((r: RunRecord) => [r.prompt, r.tokensIn, r.tokensOut, r.cost]), [
+      ["Replace track 5", 100, 50, 0.0007],
+      ["a cheaper opener", 100, 50, 0.0007],
+      ["rainy sunday", 200, 100, 0.0014],
+    ]);
+  });
+
   test("adjust refuses a bad request before anything is spent", async () => {
     const guest = newGuest();
     const { card } = await make(guest, "Refused Changes");
@@ -632,6 +658,22 @@ describe("invite only (APP_SECRET), with a jam invite", () => {
   });
 
   const enter = async () => cookie(await get(`/?key=${encodeURIComponent(KEY)}`), "mixtape_gate")!;
+  // The cookies of a browser that has opened the jam invite too.
+  async function jamBrowser() {
+    const gate = await enter();
+    return `${gate}; ${cookie(await get(`/?jam=${encodeURIComponent(JAM)}`, { cookie: gate }), "mixtape_jam")}`;
+  }
+  async function runFor(who: string, path: string, body: object) {
+    const end = last(framesOf(await (await post(path, body, { cookie: who })).text()));
+    assert.equal(end.event, "done", JSON.stringify(end));
+    return end.data.card;
+  }
+  const makeSet = (who: string, title: string) => {
+    up.script(searches(), delivers(cardOf(SLOTS, title)));
+    return runFor(who, "/api/generate/stream", { prompt: "easy songs", mode: "jam" });
+  };
+  const share = (who: string, card: ShareCard) =>
+    post("/api/share", { title: card.title, vibe: card.vibe, uris: card.tracks.map((t) => t.spotifyUri), card }, { cookie: who });
 
   test("nothing opens without the key except the health check", async () => {
     const page = await get("/");
@@ -694,6 +736,43 @@ describe("invite only (APP_SECRET), with a jam invite", () => {
     // words the curator never wrote get no page
     const forged = await post("/api/share", { title: "Buy My Coin", vibe: "spam", uris }, { cookie: jam });
     assert.equal(forged.status, 404);
+  });
+
+  test("a changed set is shared in the curator's words, never the browser's", async () => {
+    const jam = await jamBrowser();
+    const set = await makeSet(jam, "First Round");
+    up.script(delivers(cardOf([8, 1, 2, 3, 4, 5, 6, 7], "Second Round")));
+    const renamed = await runFor(jam, "/api/adjust/stream", { card: set, adjustment: "a new opener and a new name" });
+    // characters the lookup ignores, so the server still knows the card
+    const altered = { ...renamed, vibe: `${renamed.vibe}\u202E<` };
+    up.script({ calls: [{ name: "replace_track", input: slot(9) }] });
+    const swapped = await runFor(jam, "/api/adjust/stream", { card: altered, adjustment: "Replace track 2", kind: "replace", position: 1 });
+    const { id } = await (await share(jam, swapped)).json();
+    const { mixtape } = await (await get(`/api/mixtape/${id}`, { cookie: jam })).json();
+    assert.deepEqual([mixtape.title, mixtape.vibe], ["Second Round", set.vibe]);
+    assert.deepEqual(mixtape.tracks.slice(0, 3).map((t: ShareTrack) => t.spotifyUri), [8, 9, 2].map((n) => CATALOG[n]!.uri));
+  });
+
+  test("sharing a set: a page that can't be saved is an error, and one the owner took down stays down", async () => {
+    const jam = await jamBrowser();
+    const owner = `${jam}; ${OWNER}`;
+    const errors = async () => (await (await get("/api/metrics", { cookie: owner })).json()).totals.errors;
+    const set = await makeSet(jam, "Taken Down");
+    const folder = path.join(server.dataDir, "shares");
+    fs.rmSync(folder, { recursive: true, force: true });
+    fs.writeFileSync(folder, "a file where the folder should be");
+    const before = await errors();
+    const failed = await share(jam, set);
+    assert.deepEqual([failed.status, (await failed.json()).code], [500, "share-failed"]);
+    assert.equal(await errors(), before + 1);
+    fs.rmSync(folder);
+
+    const { id } = await (await share(jam, set)).json();
+    assert.equal((await get(`/api/mixtape/${id}`, { cookie: jam })).status, 200);
+    assert.equal((await post("/api/latest/hide", { id }, { cookie: owner })).status, 200);
+    assert.equal((await get(`/api/mixtape/${id}`, { cookie: jam })).status, 404);
+    const again = await share(jam, set);
+    assert.deepEqual([again.status, (await again.json()).error], [404, "This set can't be shared — make it again."]);
   });
 
   // Last: it uses up this address's guesses.

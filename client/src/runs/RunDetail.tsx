@@ -1,4 +1,4 @@
-import type { BookRun, RunsSnapshot } from "../types.ts";
+import type { BookRun } from "../types.ts";
 import {
   STATUS_LABEL,
   callMarkOf,
@@ -14,7 +14,6 @@ import {
   partsOf,
   phaseWordsOf,
   plural,
-  runCost,
   searchMarkOf,
   searchSlots,
   tickLabel,
@@ -101,13 +100,11 @@ export default function RunDetail({
   run,
   fallback,
   now,
-  snap,
   onClose,
 }: {
   run: BookRun | null;
   fallback: BookRun | null;
   now: number;
-  snap: RunsSnapshot;
   onClose: () => void;
 }) {
   const r = run ?? fallback;
@@ -120,7 +117,6 @@ export default function RunDetail({
   }
   const p = partsOf(r, now);
   const total = elapsedOf(r, now);
-  const cost = runCost(r, snap.price);
   const cached = r.searches.filter((s) => s.cached).length;
   const failed = r.status === "failed" || r.status === "interrupted";
 
@@ -190,7 +186,7 @@ export default function RunDetail({
         </div>
         <div>
           <dt>Cost</dt>
-          <dd>{cost === null ? "—" : `${fmtUsd(cost)}`}</dd>
+          <dd>{r.cost === undefined ? "—" : fmtUsd(r.cost)}</dd>
           <dd className="rx-fact-sub">
             {r.tokensIn !== undefined ? `est. · ${fmtTokens(r.tokensIn)} in, ${fmtTokens(r.tokensOut)} out` : r.status === "running" ? "no tokens yet" : "no token count"}
           </dd>

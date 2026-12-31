@@ -61,8 +61,8 @@ export default function Kpis({ s, snap, kind }: { s: BookSummary; snap: RunsSnap
       ? `${fmtUsd(s.cost.total)} in all; a run is ${fmtTokens(s.cost.tokensInP50)} tokens in, ${fmtTokens(s.cost.tokensOutP50)} out at the median. `
       : "No token counts in this window. ") +
     (price
-      ? `${snap.model} list price, $${price.inputPerMTok} in / $${price.outputPerMTok} out per million tokens; cached input priced in full, so an upper bound.`
-      : `No list price on file for ${snap.model}, so no estimate.`);
+      ? `Each run at the list price of its own model, now ${snap.model} ($${price.inputPerMTok} in / $${price.outputPerMTok} out per million tokens); cached input priced in full, so an upper bound.`
+      : `No list price on file for ${snap.model}, so its runs have no estimate.`);
 
   return (
     <div className="rd-kpis">

@@ -12,9 +12,9 @@
 //   - the generate route records the card it just curated (makeTrustedCards,
 //     trustedCards.ts — which keeps the last few versions of each card, so
 //     a browser that undoes a refine is still holding a trusted one),
-//   - the adjust route records the result built from the TRUSTED parent's
-//     tracks plus the ones the curator rewrote this turn — never from the
-//     tracks the browser sent back,
+//   - the adjust route records the result built from the TRUSTED parent plus
+//     what the curator wrote this turn — never from the card the browser sent
+//     back,
 //   - the press looks the card up by title+vibe (the shelf's key) and keeps
 //     it only when its verified tracks are the uris being pressed, listed in
 //     the pressed order (pressedCard, trustedCards.ts), so the page lists
@@ -43,6 +43,7 @@ import fs from "node:fs";
 import crypto from "node:crypto";
 import path from "node:path";
 import { errorMessage } from "./errors.ts";
+import { readJson, writeJson } from "./jsonFile.ts";
 
 export type ShareTrack = {
   artist: string;
@@ -130,41 +131,34 @@ export function toShareCard(value: unknown): ShareCard | null {
   };
 }
 
-// A refine's result, built from the trusted parent: the tracks the curator
-// replaced this turn (`changed`, by card position) come from `merged`,
-// every other one from `parent` — never from the card the browser sent.
-// null when there is no trusted parent or the shapes don't line up.
+// A refine's result, built from the trusted parent. Only what the curator
+// wrote this turn is new: the tracks at the `changed` positions of `merged`,
+// and a title, vibe or accent in `said`. `merged` started as the browser's
+// card, so nothing else is read from it. null when there is no trusted parent
+// or the shapes don't line up.
 export function adjustedShareCard(
   parent: ShareCard | undefined,
   merged: unknown,
   changed: ReadonlySet<number>,
+  said: Partial<Pick<ShareCard, "title" | "vibe" | "accent">> = {},
 ): ShareCard | null {
   if (!parent) return null;
   const next = toShareCard(merged);
   if (!next || next.tracks.length !== parent.tracks.length) return null;
-  // the mode is the parent's too: `merged` started as the browser's card, and
-  // a forged mode would make a mixtape shareable through /api/share
-  const { mode: _browsers, ...rest } = next;
-  return {
-    ...rest,
-    // An unchanged row is the parent's track with the same face as the row
-    // on screen, not the parent's track at that position: the trusted parent
-    // may be matched to a reshuffled card (trustedCards.ts matchingVersion),
-    // and copying by position then lost one song and doubled another
-    // (review 2026-11-29). Each parent track is used once; a row with no
-    // match falls back to the parent's track at that position, as before.
-    tracks: (() => {
-      const face = (t: ShareTrack) => JSON.stringify([t.artist, t.title, t.note, t.spotifyUri]);
-      const left = parent.tracks.map((t, i) => ({ t, i, f: face(t) }));
-      return next.tracks.map((t, i) => {
-        if (changed.has(i)) return t;
-        const at = left.findIndex((x) => x.f === face(t));
-        if (at < 0) return parent.tracks[i]!;
-        return left.splice(at, 1)[0]!.t;
-      });
-    })(),
-    ...(parent.mode === "jam" ? { mode: "jam" as const } : {}),
-  };
+  // An unchanged row is the parent's track that looks the same as the row on
+  // screen, not the one at that position: the visitor may have dragged songs,
+  // and copying by position would then lose one and double another. Each
+  // parent track is used once; a row with no match takes the parent's track at
+  // its position.
+  const face = (t: ShareTrack) => JSON.stringify([t.artist, t.title, t.note, t.spotifyUri]);
+  const left = [...parent.tracks];
+  const tracks = next.tracks.map((t, i) => {
+    if (changed.has(i)) return t;
+    const at = left.findIndex((p) => face(p) === face(t));
+    return at < 0 ? parent.tracks[i] : left.splice(at, 1)[0];
+  });
+  const { title = parent.title, vibe = parent.vibe, accent = parent.accent } = said;
+  return toShareCard({ ...parent, title, vibe, accent, tracks });
 }
 
 // The card with only its verified tracks, when those are exactly the uris, in
@@ -234,27 +228,38 @@ export function cardInOrder(card: ShareCard | undefined, uris: readonly string[]
 
 export function makeShares({ dir }: { dir: string }) {
   const folder = path.join(dir, "shares");
-  let warned = false;
   const fileFor = (id: string) => path.join(folder, `${id}.json`);
+  // The ids the owner took down. A jam set's id comes from its songs, so
+  // without this list anyone still holding the set could share it back.
+  const hiddenFile = path.join(folder, "hidden.json");
+  const known = readJson(hiddenFile);
+  const hidden = new Set<string>(Array.isArray(known) ? known : []);
+  let warned = false;
 
-  function record(id: string, card: ShareCard): void {
-    if (!SHARE_ID_RE.test(id)) return;
+  function write(file: string, value: unknown): void {
+    fs.mkdirSync(folder, { recursive: true, mode: 0o700 });
+    writeJson(file, value);
+  }
+
+  // true when the page was written
+  function record(id: string, card: ShareCard): boolean {
+    if (!SHARE_ID_RE.test(id) || hidden.has(id)) return false;
     try {
-      fs.mkdirSync(folder, { recursive: true, mode: 0o700 });
-      const file = fileFor(id);
-      const tmp = `${file}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify(card), { mode: 0o600 });
-      fs.renameSync(tmp, file);
+      write(fileFor(id), card);
+      return true;
     } catch (err) {
       if (!warned) {
         warned = true;
-        console.warn(`[shares] can't write ${folder}: ${errorMessage(err)} — share pages won't persist`);
+        console.warn(`[shares] can't write ${folder}: ${errorMessage(err)} — no new share pages`);
       }
+      return false;
     }
   }
 
   function get(id: string): ShareCard | null {
-    if (!SHARE_ID_RE.test(id)) return null;
+    if (!SHARE_ID_RE.test(id) || hidden.has(id)) return null;
+    // not readJson: this runs on every visit, and one read that fails must not
+    // move the page aside
     try {
       return toShareCard(JSON.parse(fs.readFileSync(fileFor(id), "utf8")));
     } catch {
@@ -262,12 +267,17 @@ export function makeShares({ dir }: { dir: string }) {
     }
   }
 
+  // Takes the page down for good. The page's file goes first, because a full
+  // disk still deletes. Throws when the list can't be saved: after a restart the
+  // same set could be shared again, so the owner must know.
   function remove(id: string): void {
     if (!SHARE_ID_RE.test(id)) return;
+    hidden.add(id);
     fs.rmSync(fileFor(id), { force: true });
+    write(hiddenFile, [...hidden]);
   }
 
-  return { record, get, remove };
+  return { record, get, remove, isHidden: (id: string) => hidden.has(id) };
 }
 
 // ── the link preview ─────────────────────────────────────────
@@ -289,10 +299,11 @@ export function shareMeta(m: { title: string; vibe: string; tracks?: { artist: s
   title: string;
   description: string;
 } {
-  const artists = [...new Set((m.tracks ?? []).map((t) => t.artist))].slice(0, 3);
+  const artists = [...new Set((m.tracks ?? []).map((t) => t.artist))];
+  const named = artists.slice(0, 3).join(", ") + (artists.length > 3 ? " and more" : "");
   const lead = m.vibe ? `“${m.vibe}”` : "A mixtape";
   // a quoted vibe already ends a sentence ("…English.”), so no period after it
-  const withArtists = artists.length ? ` — ${artists.join(", ")} and more.` : m.vibe ? "" : ".";
+  const withArtists = named ? ` — ${named}.` : m.vibe ? "" : ".";
   return {
     title: `${m.title} — a Mixtape`,
     description:
@@ -312,8 +323,10 @@ export function withShareMeta(
   const t = escapeHtml(meta.title);
   const d = escapeHtml(meta.description);
   const u = escapeHtml(url);
+  // a function, not a string: `$&` and `$'` mean something in a replacement
+  // string, and a title may hold a dollar sign
   const set = (h: string, re: RegExp, value: string) => h.replace(re, (_m, pre, post) => `${pre}${value}${post}`);
-  let out = html.replace(/<title>[^<]*<\/title>/, `<title>${t}</title>`);
+  let out = set(html, /(<title>)[^<]*(<\/title>)/, t);
   out = set(out, /(<meta name="description" content=")[^"]*(")/, d);
   out = set(out, /(<meta property="og:title" content=")[^"]*(")/, t);
   out = set(out, /(<meta property="og:description" content=")[^"]*(")/, d);

@@ -16,7 +16,6 @@ import {
   resultOf,
   partsOf,
   percentile,
-  runCost,
   elapsedOf,
   AXIS_MS,
 } from "../../client/src/runsData.ts";
@@ -118,14 +117,12 @@ test("partsOf counts overlapping searches once while a run is in flight", () => 
   assert.equal(partsOf(r, T).searchMs, 500);
 });
 
-test("results and costs", () => {
+test("results", () => {
   assert.equal(resultOf(run({})), "7/8 ◐"); // partial: not the same ✓ as a full card
   assert.equal(resultOf(run({ verified: 8, checked: 8 })), "8/8 ✓");
   assert.equal(resultOf(run({ kind: "refine", checked: 2, verified: 2 })), "2/2 new ✓");
   assert.equal(resultOf(run({ status: "failed", code: "quota" })), "quota");
   assert.equal(resultOf(run({ status: "stopped" })), "visitor left");
-  assert.equal(runCost(run({ tokensIn: 10_000, tokensOut: 1000 }), { inputPerMTok: 2, outputPerMTok: 10 }), 0.03);
-  assert.equal(runCost(run({}), { inputPerMTok: 2, outputPerMTok: 10 }), null);
   assert.equal(percentile([1, 2, 3, 4], 0.5), 2.5);
 });
 

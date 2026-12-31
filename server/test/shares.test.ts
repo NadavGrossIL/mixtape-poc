@@ -72,6 +72,18 @@ test("a refine's copy takes unchanged tracks from the trusted parent, not the br
   assert.equal(adjustedShareCard(parent, card([track(1)]), new Set()), null);
 });
 
+test("a refine's copy keeps the trusted title, vibe and accent, except those the curator changed", () => {
+  const parent = toShareCard(card())!;
+  const sentBack = { ...card([track(1), track(9), track(3)]), title: "Rain Tape!", vibe: "wet \u202Estreets<", accent: "rose" };
+  const words = (said?: { title?: string; vibe?: string; accent?: string }) => {
+    const { title, vibe, accent } = adjustedShareCard(parent, sentBack, new Set([1]), said)!;
+    return [title, vibe, accent];
+  };
+  assert.deepEqual(words(), ["Rain Tape", "wet streets", "cobalt"]);
+  assert.deepEqual(words({ title: "Dry Tape", accent: "ember" }), ["Dry Tape", "wet streets", "ember"]);
+  assert.deepEqual(words({ vibe: "dust" }), ["Rain Tape", "dust", "cobalt"]);
+});
+
 test("a refine of a reshuffled card keeps the reshuffle: no song lost, none doubled", () => {
   const parent = toShareCard(card())!; // [1, 2, 3]
   // the screen showed [2, 1, 3]; the curator replaced row 0
@@ -111,6 +123,59 @@ test("shares persist per playlist and refuse ids that aren't Spotify's", () => {
   }
 });
 
+test("a page taken down stays down: not after a restart, and not by sharing the same set again", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mixtape-shares-"));
+  try {
+    const set = toShareCard({ ...card(), mode: "jam" })!;
+    const id = setShareId(set);
+    const shares = makeShares({ dir });
+    assert.equal(shares.record(id, set), true);
+    assert.equal(shares.isHidden(id), false);
+    shares.remove(id);
+    assert.deepEqual(fs.readdirSync(path.join(dir, "shares")), ["hidden.json"], "the page's own file is gone");
+    // back all the same, as from a restored backup
+    fs.writeFileSync(path.join(dir, "shares", `${id}.json`), JSON.stringify(set));
+    for (const now of [shares, makeShares({ dir })]) {
+      assert.equal(now.isHidden(id), true);
+      assert.equal(now.record(id, set), false);
+      assert.equal(now.get(id), null);
+    }
+    // another page is not affected, and an id that never had one is fine
+    assert.equal(shares.record("B".repeat(23), set), true);
+    shares.remove("C".repeat(22));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a page that can't be written is reported to the caller, and logged once", (t) => {
+  const warn = t.mock.method(console, "warn", () => {});
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mixtape-shares-"));
+  try {
+    fs.writeFileSync(path.join(dir, "shares"), "a file where the folder should be");
+    const shares = makeShares({ dir });
+    for (const id of ["A".repeat(22), "B".repeat(23)]) assert.equal(shares.record(id, toShareCard(card())!), false);
+    assert.equal(warn.mock.callCount(), 1);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a takedown that can't be saved throws, and the page is down all the same, after a restart too", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mixtape-shares-"));
+  try {
+    const shares = makeShares({ dir });
+    const id = "A".repeat(22);
+    shares.record(id, toShareCard(card())!);
+    fs.mkdirSync(path.join(dir, "shares", "hidden.json.tmp")); // a folder in the way: the list can't be written
+    assert.throws(() => shares.remove(id));
+    assert.equal(shares.get(id), null);
+    assert.equal(makeShares({ dir }).get(id), null);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("the preview rewrite escapes and hits every tag", () => {
   const html = fs.readFileSync(path.join(import.meta.dirname, "../../client/index.html"), "utf8");
   const meta = shareMeta({ title: `Tape "<b>"`, vibe: "a & b", tracks: [track(1), track(1), track(2)] });
@@ -120,7 +185,21 @@ test("the preview rewrite escapes and hits every tag", () => {
   assert.equal(out.match(/Tape &quot;&lt;b&gt;&quot; — a Mixtape/g)!.length, 3); // title, og, twitter
   assert.equal(out.match(/a &amp; b/g)!.length, 3); // description, og, twitter
   assert.ok(out.includes('content="https://x.test/m/abc"'));
-  assert.ok(meta.description.includes("Artist 1, Artist 2 and more"));
+});
+
+test("the preview names three artists, and says there are more only when there are", () => {
+  const described = (...ns: number[]) => shareMeta({ title: "T", vibe: "v", tracks: ns.map((n) => track(n)) }).description;
+  assert.ok(described(1, 1, 2).startsWith("“v” — Artist 1, Artist 2. Listen"));
+  assert.ok(described(1, 2, 3).startsWith("“v” — Artist 1, Artist 2, Artist 3. Listen"));
+  assert.ok(described(1, 2, 3, 4).startsWith("“v” — Artist 1, Artist 2, Artist 3 and more. Listen"));
+});
+
+test("a dollar sign in a title or a vibe reaches every tag as it was written", () => {
+  const html = fs.readFileSync(path.join(import.meta.dirname, "../../client/index.html"), "utf8");
+  const words = "$$ and $& and $'";
+  const out = withShareMeta(html, shareMeta({ title: words, vibe: words }), "https://x.test/m/abc");
+  // title, og:title, twitter:title, and the three descriptions
+  assert.equal(out.split("$$ and $&amp; and $&#39;").length - 1, 6);
 });
 
 test("a mixtape with no stored tracks gets no stray period after its vibe", () => {

@@ -21,10 +21,9 @@
 // A factory, not a singleton: the directory and the clock are arguments, so
 // the tests need no server and no wall clock (add-a-server-route.md §1).
 
-import fs from "node:fs";
 import path from "node:path";
-import { AsyncLocalStorage } from "node:async_hooks";
 import { errorMessage } from "./errors.ts";
+import { readJson, writeJson } from "./jsonFile.ts";
 
 const MAX_RUNS = 300;
 const MAX_REFUSALS = 500;
@@ -38,7 +37,7 @@ const RECENT_FULL = 60;
 const FLUSH_MS = 1000;
 
 // The cost estimate's one assumption: Anthropic's list price per million
-// tokens for the model the curator runs on. LangChain's input count includes
+// tokens for the model the run used. LangChain's input count includes
 // prompt-cache reads and writes, priced here at the full input rate, so the
 // figure is an upper estimate. A model not in this table gets no estimate
 // rather than a wrong one.
@@ -95,6 +94,8 @@ type RunRecord = {
   verified: number; // ...that Spotify confirmed
   tokensIn?: number;
   tokensOut?: number;
+  model?: string; // the one it ran on, so a later change of model reprices nothing
+  cost?: number; // the estimate, in US dollars
   split?: Split;
 };
 
@@ -139,20 +140,10 @@ function splitOf(r: RunRecord): Split | undefined {
   return { modelMs, searchMs, checkMs, otherMs };
 }
 
-function costOf(r: { tokensIn?: number; tokensOut?: number }, model: string): number | null {
-  const price = PRICES[model];
-  if (!price || r.tokensIn === undefined || r.tokensOut === undefined) return null;
+function costOf(r: RunRecord): number | undefined {
+  const price = PRICES[r.model ?? ""];
+  if (!price || r.tokensIn === undefined || r.tokensOut === undefined) return undefined;
   return (r.tokensIn * price.inputPerMTok + r.tokensOut * price.outputPerMTok) / 1e6;
-}
-
-// "[curator-lc] run generate: card | 3 rounds | 7 live searches | tokens
-// 12345 in, 890 out | 28.4 s" (lc/runLog.ts runSummary), with the logbook's
-// scope already stripped or not. The test feeds it runSummary's own output,
-// so a change to that line fails here rather than silently zeroing the cost.
-function parseRunSummary(msg: string): { tokensIn: number; tokensOut: number } | null {
-  if (!/^(\[curator-lc\]\s*)?run (generate|adjust)/.test(msg)) return null;
-  const m = /tokens (\d+) in, (\d+) out/.exec(msg);
-  return m ? { tokensIn: Number(m[1]), tokensOut: Number(m[2]) } : null;
 }
 
 type Window = "hour" | "today" | "all";
@@ -213,7 +204,7 @@ const NICE_BUCKETS = [1, 2, 5, 10, 15, 30, 60, 120, 180, 240, 360, 720, 1440].ma
 function summarize(
   runs: RunRecord[],
   refusals: Refusal[],
-  { since, now, kind = "all", model }: { since: number; now: number; kind?: KindFilter; model: string }
+  { since, now, kind = "all" }: { since: number; now: number; kind?: KindFilter }
 ): Summary {
   const inWin = runs.filter((r) => r.startedAt >= since && (kind === "all" || r.kind === kind));
   const by = (s: RunStatus[]) => inWin.filter((r) => s.includes(r.status));
@@ -231,7 +222,7 @@ function summarize(
     })
     .filter((x): x is number => x !== null);
 
-  const costs = inWin.map((r) => costOf(r, model)).filter((c): c is number => c !== null);
+  const costs = inWin.map((r) => r.cost).filter((c): c is number => c !== undefined);
   const withTokens = inWin.filter((r) => r.tokensIn !== undefined);
 
   // the buckets span the window; for "all kept", from the oldest kept run
@@ -350,6 +341,7 @@ type Snapshot = {
 interface Observer {
   readonly id: string;
   event(name: string, data: unknown): void;
+  // the curator's totals, told once as its part ends (curatorLoader.ts onEnd)
   tokens(t: { tokensIn: number; tokensOut: number }): void;
   closed(): void;
 }
@@ -357,7 +349,7 @@ interface Observer {
 interface BookOptions {
   dir: string;
   now?: () => number;
-  // the model the curator runs on, for the cost estimate
+  // the model the curator runs on now, for the cost estimate
   model?: string;
   id?: () => string;
 }
@@ -380,38 +372,25 @@ function makeRunsBook({ dir, now = Date.now, model = "claude-sonnet-5", id }: Bo
   function load(): RunRecord[] {
     if (runs) return runs;
     runs = [];
-    try {
-      const raw = JSON.parse(fs.readFileSync(file, "utf8"));
-      if (raw && Array.isArray(raw.runs)) {
-        for (const r of raw.runs.slice(-MAX_RUNS)) {
-          const clean = sanitize(r);
-          if (!clean) continue;
-          // still "running" in the file: the process that owned it is gone
-          if (clean.status === "running") {
-            clean.status = "interrupted";
-            clean.code = "interrupted";
-            clean.durationMs = clean.lastAt;
-          }
-          runs.push(clean);
+    const raw = obj(readJson(file));
+    if (Array.isArray(raw.runs)) {
+      for (const r of raw.runs.slice(-MAX_RUNS)) {
+        const clean = sanitize(r, model);
+        if (!clean) continue;
+        // still "running" in the file: the process that owned it is gone
+        if (clean.status === "running") {
+          clean.status = "interrupted";
+          clean.code = "interrupted";
+          clean.durationMs = clean.lastAt;
         }
+        runs.push(clean);
       }
-      if (raw && Array.isArray(raw.refusals)) {
-        refusals = raw.refusals
-          .filter((x: unknown) => num(obj(x).at) !== undefined && typeof obj(x).code === "string")
-          .map((x: Refusal) => ({ at: x.at, kind: x.kind === "refine" ? "refine" : "new", code: String(x.code).slice(0, 32) }))
-          .slice(-MAX_REFUSALS);
-      }
-    } catch (err) {
-      // no file: no history. A file that is there but can't be read or
-      // parsed is set aside, not overwritten by the next flush (review
-      // 2026-11-29).
-      if ((err as { code?: string })?.code !== "ENOENT") {
-        try {
-          fs.renameSync(file, `${file}.bad`);
-        } catch {
-          // can't move it either: carry on in memory
-        }
-      }
+    }
+    if (Array.isArray(raw.refusals)) {
+      refusals = raw.refusals
+        .filter((x: unknown) => num(obj(x).at) !== undefined && typeof obj(x).code === "string")
+        .map((x: Refusal): Refusal => ({ at: x.at, kind: x.kind === "refine" ? "refine" : "new", code: x.code.slice(0, 32) }))
+        .slice(-MAX_REFUSALS);
     }
     return runs;
   }
@@ -423,10 +402,7 @@ function makeRunsBook({ dir, now = Date.now, model = "claude-sonnet-5", id }: Bo
     }
     if (!runs) return;
     try {
-      const tmp = `${file}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify({ runs, refusals }), { mode: 0o600 });
-      fs.chmodSync(tmp, 0o600);
-      fs.renameSync(tmp, file);
+      writeJson(file, { runs, refusals });
     } catch (err) {
       if (!warned) {
         warned = true;
@@ -469,6 +445,7 @@ function makeRunsBook({ dir, now = Date.now, model = "claude-sonnet-5", id }: Bo
         status: "running",
         lastAt: 0,
         prompt: String(prompt).slice(0, MAX_PROMPT_CHARS),
+        model,
         calls: [],
         searches: [],
         searchCount: 0,
@@ -577,8 +554,9 @@ function makeRunsBook({ dir, now = Date.now, model = "claude-sonnet-5", id }: Bo
           changed(name === "done" || name === "error");
         }),
         tokens: guard((t: { tokensIn: number; tokensOut: number }) => {
-          r.tokensIn = (r.tokensIn ?? 0) + t.tokensIn;
-          r.tokensOut = (r.tokensOut ?? 0) + t.tokensOut;
+          r.tokensIn = t.tokensIn;
+          r.tokensOut = t.tokensOut;
+          r.cost = costOf(r);
           changed();
         }),
         // the stream closed: with neither `done` nor `error` first, the
@@ -612,7 +590,7 @@ function makeRunsBook({ dir, now = Date.now, model = "claude-sonnet-5", id }: Bo
     const summary = Object.fromEntries(
       windows.map((w) => [
         w,
-        Object.fromEntries(kinds.map((k) => [k, summarize(list, refusals, { since: windowStart(w, t), now: t, kind: k, model })])),
+        Object.fromEntries(kinds.map((k) => [k, summarize(list, refusals, { since: windowStart(w, t), now: t, kind: k })])),
       ])
     ) as Snapshot["summary"];
     return {
@@ -637,32 +615,9 @@ function makeRunsBook({ dir, now = Date.now, model = "claude-sonnet-5", id }: Bo
   return { start, refused, snapshot, flush, rev: () => rev };
 }
 
-// ── tokens ───────────────────────────────────────────────────
-
-// The token counts live inside the curator (lc/curator-lc.ts) and leave it
-// only as its one log line per run. Which run wrote a line is known from the
-// async context it was logged in: the route runs the curator inside
-// `inRun(observer, …)`, the logbook calls its listeners synchronously from
-// console.log, so `tapTokens` (a logbook listener) reads the observer of the
-// run that is logging — exact under any number of concurrent runs, where
-// matching lines to runs by time would not be.
-const runContext = new AsyncLocalStorage<Observer>();
-
-function inRun<T>(observer: Observer, fn: () => Promise<T>): Promise<T> {
-  return runContext.run(observer, fn);
-}
-
-function tapTokens(entry: { msg?: unknown }): void {
-  try {
-    const t = parseRunSummary(String(entry?.msg ?? ""));
-    if (t) runContext.getStore()?.tokens(t);
-  } catch {
-    // a log line must never be the reason a run fails
-  }
-}
-
 // A hand-edited or half-written file reads as "no such run", never as NaN.
-function sanitize(raw: unknown): RunRecord | null {
+// A run from before the model was kept is priced as today's, as it always was.
+function sanitize(raw: unknown, model: string): RunRecord | null {
   const r = obj(raw);
   const startedAt = num(r.startedAt);
   if (typeof r.id !== "string" || startedAt === undefined) return null;
@@ -676,6 +631,7 @@ function sanitize(raw: unknown): RunRecord | null {
     status,
     lastAt: num(r.lastAt) ?? 0,
     prompt: String(r.prompt ?? "").slice(0, MAX_PROMPT_CHARS),
+    model: typeof r.model === "string" ? r.model.slice(0, 64) : model,
     calls: (Array.isArray(r.calls) ? r.calls : [])
       .slice(0, MAX_CALLS)
       .filter((c: unknown) => num(obj(c).n) !== undefined && num(obj(c).at) !== undefined) as CallRec[],
@@ -695,6 +651,7 @@ function sanitize(raw: unknown): RunRecord | null {
     if (v !== undefined) out[k] = v;
   }
   out.split = splitOf(out);
+  out.cost = costOf(out);
   return out;
 }
 
@@ -705,12 +662,7 @@ export {
   percentile,
   unionMs,
   splitOf,
-  costOf,
-  parseRunSummary,
-  inRun,
-  tapTokens,
   windowStart,
-  PRICES,
   MAX_RUNS,
   MAX_PROMPT_CHARS,
   MAX_SEARCHES,

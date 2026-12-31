@@ -24,7 +24,7 @@ function fakeClock() {
 
 test("nothing open: returns at once without sleeping", async () => {
   const clock = fakeClock();
-  const r = await drain({ openStreams: () => 0, maxWaitMs: 25_000, ...clock });
+  const r = await drain({ inFlight: () => 0, maxWaitMs: 25_000, ...clock });
   assert.deepEqual(r, { reason: "drained", waitedMs: 0, left: 0 });
   assert.deepEqual(clock.sleeps, [], "no poll when there is nothing to wait for");
 });
@@ -33,7 +33,7 @@ test("waits while streams are open and returns when they finish", async () => {
   const clock = fakeClock();
   let open = 2;
   const r = await drain({
-    openStreams: () => {
+    inFlight: () => {
       // finish one per poll
       const n = open;
       open = Math.max(0, open - 1);
@@ -50,7 +50,7 @@ test("waits while streams are open and returns when they finish", async () => {
 
 test("gives up at the ceiling with the stragglers reported", async () => {
   const clock = fakeClock();
-  const r = await drain({ openStreams: () => 3, maxWaitMs: 25_000, pollMs: 1_000, ...clock });
+  const r = await drain({ inFlight: () => 3, maxWaitMs: 25_000, pollMs: 1_000, ...clock });
   assert.equal(r.reason, "timeout");
   assert.equal(r.left, 3);
   assert.equal(r.waitedMs, 25_000, "never overshoots the ceiling");
@@ -59,7 +59,7 @@ test("gives up at the ceiling with the stragglers reported", async () => {
 
 test("the last sleep is clamped so the ceiling is exact, not a poll late", async () => {
   const clock = fakeClock();
-  const r = await drain({ openStreams: () => 1, maxWaitMs: 1_050, pollMs: 500, ...clock });
+  const r = await drain({ inFlight: () => 1, maxWaitMs: 1_050, pollMs: 500, ...clock });
   assert.deepEqual(clock.sleeps, [500, 500, 50]);
   assert.equal(r.waitedMs, 1_050);
   assert.equal(r.reason, "timeout");
@@ -67,7 +67,7 @@ test("the last sleep is clamped so the ceiling is exact, not a poll late", async
 
 test("a zero ceiling means one look and no waiting", async () => {
   const clock = fakeClock();
-  const r = await drain({ openStreams: () => 1, maxWaitMs: 0, ...clock });
+  const r = await drain({ inFlight: () => 1, maxWaitMs: 0, ...clock });
   assert.equal(r.reason, "timeout");
   assert.equal(r.left, 1);
   assert.deepEqual(clock.sleeps, []);
@@ -75,7 +75,7 @@ test("a zero ceiling means one look and no waiting", async () => {
 
 test("a negative count (a decrement bug) still counts as drained, never hangs", async () => {
   const clock = fakeClock();
-  const r = await drain({ openStreams: () => -1, maxWaitMs: 25_000, ...clock });
+  const r = await drain({ inFlight: () => -1, maxWaitMs: 25_000, ...clock });
   assert.equal(r.reason, "drained");
   assert.equal(r.left, 0);
 });
@@ -83,14 +83,14 @@ test("a negative count (a decrement bug) still counts as drained, never hangs", 
 test("the default poll interval is used when none is given", async () => {
   const clock = fakeClock();
   let polls = 0;
-  await drain({ openStreams: () => (polls++ < 1 ? 1 : 0), maxWaitMs: 25_000, ...clock });
+  await drain({ inFlight: () => (polls++ < 1 ? 1 : 0), maxWaitMs: 25_000, ...clock });
   assert.deepEqual(clock.sleeps, [DEFAULT_POLL_MS]);
 });
 
 test("defaults to the real clock and finishes promptly on a short ceiling", async () => {
   // No injected time: guards the default wiring (Date.now + setTimeout).
   const started = Date.now();
-  const r = await drain({ openStreams: () => 1, maxWaitMs: 20, pollMs: 5 });
+  const r = await drain({ inFlight: () => 1, maxWaitMs: 20, pollMs: 5 });
   assert.equal(r.reason, "timeout");
   assert.ok(Date.now() - started < 2_000, "must not hang on the real clock");
 });

@@ -31,8 +31,9 @@ function copyServer(): string {
   });
   fs.symlinkSync(path.join(SERVER, "node_modules"), path.join(to, "node_modules"), "dir");
   // A stand-in for the built client: the page's own HTML, so the share page's
-  // tag rewriting runs on the real tags.
-  fs.mkdirSync(path.join(root, "client", "dist"), { recursive: true });
+  // tag rewriting runs on the real tags, and one hashed asset.
+  fs.mkdirSync(path.join(root, "client", "dist", "assets"), { recursive: true });
+  fs.writeFileSync(path.join(root, "client", "dist", "assets", "index-abc123.js"), "// the app\n");
   fs.copyFileSync(path.join(CLIENT, "index.html"), path.join(root, "client", "dist", "index.html"));
   return root;
 }

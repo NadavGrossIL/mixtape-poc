@@ -93,6 +93,8 @@ export async function startFakeUpstreams() {
   const turns: Turn[] = [];
   // Set by a test to make one Spotify path fail: path prefix → answer.
   const spotifyFails = new Map<string, { status: number; body?: string; headers?: Record<string, string> }>();
+  // Set by a test to make one Spotify path wait: path prefix → what it waits for.
+  const spotifyHolds = new Map<string, Promise<unknown>>();
   let modelCallsCut = 0; // model requests the server hung up on before an answer
 
   function spotify(req: IncomingMessage, res: ServerResponse, url: URL, auth: string) {
@@ -130,6 +132,11 @@ export async function startFakeUpstreams() {
   function login(res: ServerResponse, body: string) {
     const form = new URLSearchParams(body);
     const refresh = form.get("grant_type") === "authorization_code" ? `${form.get("code")}-refresh` : form.get("refresh_token");
+    // what a revoked or mistyped token gets
+    if (!(`access:${refresh}` in ACCOUNTS)) {
+      res.writeHead(400, { "Content-Type": "application/json" });
+      return res.end(JSON.stringify({ error: "invalid_grant", error_description: "Refresh token revoked" }));
+    }
     res.writeHead(200, { "Content-Type": "application/json" });
     res.end(JSON.stringify({ access_token: `access:${refresh}`, refresh_token: refresh, expires_in: 3600 }));
   }
@@ -165,7 +172,10 @@ export async function startFakeUpstreams() {
     const auth = String(req.headers.authorization ?? "");
     seen.push({ host, method: req.method ?? "", path: url.pathname.slice(host.length + 1) + url.search, body, auth });
     if (host === "accounts.spotify.com") return login(res, body);
-    if (host === "api.spotify.com") return spotify(req, res, url, auth);
+    if (host === "api.spotify.com") {
+      for (const [prefix, held] of spotifyHolds) if (url.pathname.startsWith(`/api.spotify.com/v1${prefix}`)) await held;
+      return spotify(req, res, url, auth);
+    }
     if (host === "api.anthropic.com") return void model(res);
     res.writeHead(599).end();
   });
@@ -181,6 +191,7 @@ export async function startFakeUpstreams() {
     failSpotify: (path: string, status: number, body?: string, headers?: Record<string, string>) =>
       void spotifyFails.set(path, { status, body, headers }),
     healSpotify: () => spotifyFails.clear(),
+    holdSpotify: (path: string, until: Promise<unknown>) => void spotifyHolds.set(path, until),
     to: (host: string) => seen.filter((s) => s.host === host),
     close: () => {
       server.closeAllConnections();

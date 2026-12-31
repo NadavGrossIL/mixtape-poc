@@ -6,10 +6,11 @@ import express from "express";
 import type { Express } from "express";
 import type { Config } from "./config.ts";
 import type { Curator } from "./curatorLoader.ts";
+import { makeErrorHandler } from "./http/errors.ts";
 import { makeGate } from "./http/gate.ts";
 import { makeIdentity } from "./http/identity.ts";
-import { jsonBody, makeSameOriginOnly, securityHeaders } from "./http/security.ts";
-import { makeStreams } from "./http/sse.ts";
+import { makeInFlight } from "./http/inFlight.ts";
+import { jsonBody, makeSameOriginOnly, noStore, securityHeaders } from "./http/security.ts";
 import type { makeLatest } from "./latest.ts";
 import type { makeMetrics } from "./metrics.ts";
 import type { Recordings } from "./mockRuns.ts";
@@ -55,12 +56,13 @@ export type Deps = {
 export type AppContext = Deps & {
   who: ReturnType<typeof makeIdentity>;
   gate: ReturnType<typeof makeGate>;
-  streams: ReturnType<typeof makeStreams>;
+  inFlight: ReturnType<typeof makeInFlight>;
   sameOriginOnly: ReturnType<typeof makeSameOriginOnly>;
 };
 
-export function createApp(deps: Deps): { app: Express; openStreams: () => number } {
-  const { config } = deps;
+// `inFlight` is how many requests are being answered, for the wait on a redeploy.
+export function createApp(deps: Deps): { app: Express; inFlight: () => number } {
+  const { config, metrics } = deps;
   const app = express();
   // a stranger is not owed the framework name
   app.disable("x-powered-by");
@@ -72,12 +74,14 @@ export function createApp(deps: Deps): { app: Express; openStreams: () => number
     ...deps,
     who: makeIdentity(config),
     gate: makeGate(config),
-    streams: makeStreams(),
+    inFlight: makeInFlight(),
     sameOriginOnly: makeSameOriginOnly(config.clientUrl),
   };
 
+  app.use(ctx.inFlight.track);
+  app.use(securityHeaders); // before anything can answer, refusals included
+  app.use(["/api", "/auth"], noStore);
   app.use(jsonBody);
-  app.use(securityHeaders);
   app.use(ctx.gate.router); // before every route: in invite-only mode it covers them all
   app.use(visitRoutes(ctx));
   app.use(authRoutes(ctx));
@@ -85,7 +89,11 @@ export function createApp(deps: Deps): { app: Express; openStreams: () => number
   app.use(sharedRoutes(ctx));
   app.use(playlistRoutes(ctx));
   app.use(runRoutes(ctx));
-  app.use(clientRoutes(ctx)); // last: it answers every path nothing above did
+  app.use(["/api", "/auth"], (_req, res) => {
+    res.status(404).json({ error: "No such route.", code: "not-found" });
+  });
+  app.use(clientRoutes(ctx)); // after every route: it answers any path left
+  app.use(makeErrorHandler(() => metrics.count("errors")));
 
-  return { app, openStreams: ctx.streams.open };
+  return { app, inFlight: ctx.inFlight.size };
 }

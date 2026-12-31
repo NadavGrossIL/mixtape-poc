@@ -6,8 +6,10 @@ import type { AppContext } from "../app.ts";
 import { errorMessage, errorStatus, isQuotaError } from "../errors.ts";
 import { playlistLeft, saveFailureCode } from "../failureCode.ts";
 import { today } from "../caps.ts";
+import { textField } from "../http/body.ts";
+import { asyncRoute } from "../http/errors.ts";
 import { displayNameOf, whoLabel } from "../http/identity.ts";
-import { playMock, sendEvent } from "../http/sse.ts";
+import { playMock, sendEvent, startStream } from "../http/sse.ts";
 import * as mockRuns from "../mockRuns.ts";
 import { cleanVibe, playlistDescription } from "../playlistDescription.ts";
 import { isAnon } from "../session.ts";
@@ -17,11 +19,11 @@ import { hasCardSongs, pressedCard } from "../trustedCards.ts";
 import { shelfKey } from "./shared.ts";
 
 export function playlistRoutes(ctx: AppContext): Router {
-  const { who, sameOriginOnly, streams, mock, pressCaps, metrics, usage, latest, shares, trustedCards } = ctx;
+  const { who, sameOriginOnly, mock, pressCaps, metrics, usage, latest, shares, trustedCards } = ctx;
   const router = Router();
 
   // The caller's playlists, for the seed picker.
-  router.get("/api/playlists", async (req, res) => {
+  router.get("/api/playlists", asyncRoute(async (req, res) => {
     const user = who.requireSpotifyUser(req, res);
     if (!user) return;
     try {
@@ -38,9 +40,9 @@ export function playlistRoutes(ctx: AppContext): Router {
       // The 401/403 above are a token the caller can fix by logging in again;
       // this one is the app breaking on them, so it belongs in the funnel.
       metrics.count("errors");
-      res.status(500).json({ error: "Listing playlists failed — check the server logs." });
+      res.status(500).json({ error: "Your playlists could not be read." });
     }
-  });
+  }));
 
   // Put a saved card on the front page's shelf and give it a share page, if it
   // is a card this server's curator wrote. This route reads title, vibe and
@@ -66,8 +68,8 @@ export function playlistRoutes(ctx: AppContext): Router {
   // Body: { title, uris, vibe?, card? }; `card` only picks which trusted version
   // gets the share page. With Accept: text/event-stream the two real steps
   // (creating → adding) stream as SSE; else plain JSON.
-  router.post("/api/playlist", sameOriginOnly, async (req, res) => {
-    const { title } = req.body || {};
+  router.post("/api/playlist", sameOriginOnly, asyncRoute(async (req, res) => {
+    const title = textField(req.body?.title);
     const uris = parseTrackUris(req.body?.uris);
     if (!title || !uris) {
       return res.status(400).json({ error: "Missing title or valid track uris", code: "invalid" });
@@ -77,7 +79,7 @@ export function playlistRoutes(ctx: AppContext): Router {
     if (mock) {
       // nothing is created on Spotify; the link's id names no playlist
       const { events, result } = mockRuns.planPress(name, uris.length, `mock${Date.now().toString(36)}`);
-      if (wantsStream) return playMock(streams, res, { speed: mock.speed, events, label: "save" });
+      if (wantsStream) return playMock(res, { speed: mock.speed, events, label: "save" });
       console.log("[mock] save — answered");
       return res.json(result);
     }
@@ -92,7 +94,7 @@ export function playlistRoutes(ctx: AppContext): Router {
     }
     pressCaps.count(user, String(req.ip), today());
     const host = spotify.hostUser();
-    if (wantsStream) streams.start(res);
+    if (wantsStream) startStream(res);
     // What a failure leaves behind (failureCode.ts playlistLeft): the last step
     // createPlaylist announced, and the playlist once it has returned one.
     let lastStep: string | null = null;
@@ -145,7 +147,7 @@ export function playlistRoutes(ctx: AppContext): Router {
         ? "Spotify's daily limit for this app is used up — try again tomorrow."
         : errorStatus(err) === 401
           ? "The Mixtape account isn't connected on the server."
-          : "Pressing the playlist failed — check the server logs.";
+          : "Saving the playlist failed.";
       // `playlist`: whether this attempt left one on Spotify — "none",
       // "discarded" (made, then deleted as best spotify.ts can) or "exists",
       // with its link. Only "exists" can be in the visitor's own library.
@@ -159,7 +161,7 @@ export function playlistRoutes(ctx: AppContext): Router {
       sendEvent(res, "error", { message, ...facts });
       res.end();
     }
-  });
+  }));
 
   return router;
 }

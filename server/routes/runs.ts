@@ -12,8 +12,10 @@ import type { RunWatchers } from "../curatorLoader.ts";
 import { errorMessage, isQuotaError, messageOf } from "../errors.ts";
 import { runFailureCode } from "../failureCode.ts";
 import { startHeartbeat } from "../heartbeat.ts";
+import { textField } from "../http/body.ts";
+import { asyncRoute } from "../http/errors.ts";
 import { displayNameOf, readerFor, whoLabel } from "../http/identity.ts";
-import { hangUpSignal, playMock, sendEvent } from "../http/sse.ts";
+import { hangUpSignal, playMock, sendEvent, startStream } from "../http/sse.ts";
 import { adjustMode, generateMode } from "../jamMode.ts";
 import * as mockRuns from "../mockRuns.ts";
 import { replacePosition } from "../replacePosition.ts";
@@ -81,7 +83,7 @@ type Run = {
 };
 
 export function runRoutes(ctx: AppContext): Router {
-  const { agent, who, gate, sameOriginOnly, streams, mock, runCaps, metrics, runsBook, usage, outages, trustedCards } = ctx;
+  const { agent, who, gate, sameOriginOnly, mock, runCaps, metrics, runsBook, usage, outages, trustedCards } = ctx;
   const router = Router();
 
   // The life of one run around the work: refuse it or count it, open the
@@ -114,7 +116,7 @@ export function runRoutes(ctx: AppContext): Router {
     usage.record(user, displayNameOf(user), filed.usage);
     metrics.count(filed.metric);
 
-    streams.start(res);
+    startStream(res);
     startHeartbeat(res);
     // The runs book watches this run: every event sent is handed to its record,
     // and the stream's close ends it.
@@ -232,14 +234,18 @@ export function runRoutes(ctx: AppContext): Router {
   //   → resolving / resolved (per track) → done (full card + trace) | error
   // `trace` on done (runTrace.ts) joins each song to the searches that returned
   // it; `code` on error (failureCode.ts) is the one cause.
-  router.post("/api/generate/stream", sameOriginOnly, async (req, res) => {
-    const prompt = String(req.body?.prompt || "").trim();
+  router.post("/api/generate/stream", sameOriginOnly, asyncRoute(async (req, res) => {
+    const prompt = textField(req.body?.prompt);
     // seed: { id, name } — an existing playlist to build "in the spirit of".
     // The id comes from the picker, or is parsed out of a pasted link; the name
     // is the client's display text and is looked up when missing.
-    const seedRaw = String(req.body?.seed?.id || "").trim();
+    const seedRaw = textField(req.body?.seed?.id);
+    const seedText = textField(req.body?.seed?.name);
+    if (prompt === null || seedRaw === null || seedText === null) {
+      return res.status(400).json({ error: "The prompt and the playlist must be text.", code: "invalid" });
+    }
     const seedId = (seedRaw && spotify.parsePlaylistRef(seedRaw)) || "";
-    const seedName = String(req.body?.seed?.name || "").trim().slice(0, MAX_SEED_NAME_CHARS);
+    const seedName = seedText.slice(0, MAX_SEED_NAME_CHARS);
     if (seedRaw && !seedId) {
       return res.status(400).json({ error: "That doesn't look like a Spotify playlist link.", code: "invalid" });
     }
@@ -257,7 +263,7 @@ export function runRoutes(ctx: AppContext): Router {
     if (mock) {
       const events = mockRuns.planGenerate(mock.recordings.generate, prompt, { mode });
       const label = `generate (${mockRuns.generateScenario(prompt)})`;
-      return playMock(streams, res, { speed: mock.speed, events, label });
+      return playMock(res, { speed: mock.speed, events, label });
     }
 
     const spec: RunSpec = {
@@ -300,7 +306,7 @@ export function runRoutes(ctx: AppContext): Router {
       // trusted and shared (wire.ts, trustedCards.ts)
       return { card, verified, trace: run.trace.report(card.tracks.map((t, index) => ({ ...t, index }))) };
     });
-  });
+  }));
 
   // Change a card: a typed refine, or one song replaced. Body: { card,
   // adjustment, kind?, position? }; `position` (from 0) is the row a "replace" is
@@ -314,8 +320,8 @@ export function runRoutes(ctx: AppContext): Router {
   // On a refine the model writes the whole card again, and code works out what
   // really changed (lc/cardDiff.ts). Only those rows are replaced and looked up
   // on Spotify; every other row stays exactly the object the client sent.
-  router.post("/api/adjust/stream", sameOriginOnly, async (req, res) => {
-    const adjustment = String(req.body?.adjustment || "").trim();
+  router.post("/api/adjust/stream", sameOriginOnly, asyncRoute(async (req, res) => {
+    const adjustment = textField(req.body?.adjustment);
     if (!adjustment || !req.body?.card) {
       return res.status(400).json({ error: "Missing card or adjustment", code: "invalid" });
     }
@@ -353,7 +359,7 @@ export function runRoutes(ctx: AppContext): Router {
     if (typeof mode !== "string") return res.status(400).json({ error: mode.error, code: "invalid" });
     if (mock) {
       const events = mockRuns.planAdjust(mock.recordings, card, adjustment, kind, position);
-      return playMock(streams, res, { speed: mock.speed, events, label: kind });
+      return playMock(res, { speed: mock.speed, events, label: kind });
     }
 
     const spec: RunSpec = { kind, log: "adjust/stream", asked: adjustment, failed: "Adjustment failed." };
@@ -398,7 +404,7 @@ export function runRoutes(ctx: AppContext): Router {
         trace: run.trace.report(diff.changes.map((c) => ({ ...merged.tracks[c.index]!, index: c.index }))),
       };
     });
-  });
+  }));
 
   return router;
 }

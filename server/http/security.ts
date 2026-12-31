@@ -62,22 +62,13 @@ export function securityHeaders(req: Request, res: Response, next: NextFunction)
 // agent loop. A 100kb card is roughly 200k input tokens for one request, paid
 // for by us, from an unauthenticated caller. The per-field caps in the routes
 // are the same argument at finer grain.
-//
-// The second handler turns the parser's two expected errors into a JSON 400.
-// Four parameters, always: Express tells an error handler apart by its arity.
-export const jsonBody = [
-  express.json({ limit: "32kb" }),
-  (err: unknown, _req: Request, res: Response, next: NextFunction) => {
-    const type = typeof err === "object" && err !== null && "type" in err ? err.type : undefined;
-    if (type === "entity.too.large") {
-      return res.status(400).json({ error: "That request is too large.", code: "invalid" });
-    }
-    if (type === "entity.parse.failed") {
-      return res.status(400).json({ error: "Malformed JSON body.", code: "invalid" });
-    }
-    next(err);
-  },
-];
+export const jsonBody = express.json({ limit: "32kb" });
+
+// An answer about this visitor, or from this moment, is never kept by a cache.
+export function noStore(_req: Request, res: Response, next: NextFunction): void {
+  res.setHeader("Cache-Control", "no-store");
+  next();
+}
 
 // Goes on every state-changing POST. Without it, a plain <form> on someone
 // else's page could drive any of them — no preflight, no CORS check, and

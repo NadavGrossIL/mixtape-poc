@@ -3,6 +3,7 @@
 
 import { Router } from "express";
 import type { AppContext } from "../app.ts";
+import { asyncRoute } from "../http/errors.ts";
 import { cleanVibe } from "../playlistDescription.ts";
 import { PLAYLIST_ID_RE, SET_ID_RE } from "../shares.ts";
 import { sanitizePlaylistName } from "../spotify.ts";
@@ -44,7 +45,6 @@ export function sharedRoutes(ctx: AppContext): Router {
   // Every entry is already a public playlist on the host profile, and latest.ts
   // keeps only what that playlist shows. Costs no Spotify call.
   router.get("/api/latest", (_req, res) => {
-    res.setHeader("Cache-Control", "no-store");
     res.json({ mixtapes: latest.list() });
   });
 
@@ -77,14 +77,14 @@ export function sharedRoutes(ctx: AppContext): Router {
   // Owner moderation: take one off the shelf, and its share page down. The
   // playlist itself stays: deleting or privatizing it would revoke it from every
   // library that saved it (.claude/rules/spotify.md).
-  router.post("/api/latest/hide", sameOriginOnly, async (req, res) => {
+  router.post("/api/latest/hide", sameOriginOnly, asyncRoute(async (req, res) => {
     if (!(await requireOwner(req, res))) return;
     const id = String(req.body?.id || "");
     const hidden = latest.hide(id);
     shares.remove(id);
     if (hidden) console.log(`[latest] owner hid ${id}`);
     res.json({ hidden, mixtapes: latest.list() });
-  });
+  }));
 
   return router;
 }

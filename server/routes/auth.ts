@@ -4,6 +4,7 @@ import { Router } from "express";
 import { errorMessage } from "../errors.ts";
 import type { AppContext } from "../app.ts";
 import { clearCookie, readCookie, setCookie } from "../http/cookies.ts";
+import { asyncRoute } from "../http/errors.ts";
 import * as spotify from "../spotify.ts";
 
 // carries the OAuth state from /auth/login to /callback
@@ -70,38 +71,33 @@ export function authRoutes({ config, who, gate, metrics, usage }: AppContext): R
     res.redirect(spotify.authorizeUrl(state));
   });
 
-  router.get("/callback", async (req, res) => {
+  router.get("/callback", asyncRoute(async (req, res) => {
     const { code, state, error } = req.query;
-    if (error) {
-      // text/plain, not HTML — `error` is attacker-controlled query input
-      return res
-        .status(400)
-        .type("text/plain")
-        .send(`Spotify authorization failed: ${String(error)}`);
-    }
-    const known = typeof state === "string" && states.has(state);
-    if (!known || readCookie(req, OAUTH_COOKIE) !== state) {
-      return res.status(400).send("State mismatch — restart the login flow.");
+    const refuse = (status: number, line: string) => res.status(status).type("text/plain").send(line);
+    // Only the browser that started this login may finish it, and only once.
+    if (typeof state !== "string" || !states.has(state) || readCookie(req, OAUTH_COOKIE) !== state) {
+      return refuse(400, "That sign-in link has expired. Go back to Mixtape and connect again.");
     }
     states.use(state);
+    clearCookie(req, res, OAUTH_COOKIE);
+    // Cancel on Spotify's page: nothing went wrong, so there is nothing to say.
+    if (error === "access_denied") return res.redirect(config.clientUrl);
     try {
-      const { userId, displayName } = await spotify.exchangeCode(code as string);
+      // `error` is the caller's text: it is logged, never shown.
+      if (typeof code !== "string") throw new Error(`no code came back (${String(error)})`);
+      const { userId, displayName } = await spotify.exchangeCode(code);
       usage.record(userId, displayName, "login");
       who.remember(req, res, userId); // replaces a guest identity, if the browser had one
-      clearCookie(req, res, OAUTH_COOKIE);
       console.log(`[auth] ${displayName || userId} connected their Spotify`);
       res.redirect(config.clientUrl);
     } catch (err) {
-      // The state checks above refuse a forged or stale link; reaching here
-      // means Spotify accepted the round trip and the exchange still failed —
-      // ours, and the visitor is stuck on a plain-text page.
       metrics.count("errors");
-      console.error("[auth] token exchange failed:", errorMessage(err));
-      res.status(500).send("Token exchange with Spotify failed. Check the server logs.");
+      console.error("[auth] sign-in failed:", errorMessage(err));
+      refuse(502, "Spotify did not finish the sign-in. Go back to Mixtape and connect again.");
     }
-  });
+  }));
 
-  router.get("/auth/status", async (req, res) => {
+  router.get("/auth/status", asyncRoute(async (req, res) => {
     const user = who.callerUser(req);
     const loggedIn = Boolean(user && spotify.isLoggedIn(user));
     res.json({
@@ -113,7 +109,7 @@ export function authRoutes({ config, who, gate, metrics, usage }: AppContext): R
       // the Mixtape · Jam toggle shows only for a browser that may use it
       jamMode: gate.jamAllowedFor(req),
     });
-  });
+  }));
 
   return router;
 }

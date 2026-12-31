@@ -88,7 +88,7 @@ for (const { level, line } of bootLines(config, facts)) console[level](line);
 // The line to look for in a deploy's log: which agent and model are serving.
 console.log(`[config] curator: LangChain agent, model ${model}`);
 
-const { app, openStreams } = createApp({
+const { app, inFlight } = createApp({
   config,
   agent,
   mock,
@@ -108,17 +108,17 @@ const server = app.listen(config.port, config.host, () => {
 });
 
 // The host sends SIGTERM on every redeploy. Stop taking new connections, wait
-// for the streams doing paid work to finish, up to 25 s, then exit 143 —
+// for the requests being answered to finish, up to 25 s, then exit 143 —
 // through process.exit, so the "exit" handlers (the flushes above, the search
 // cache in spotify.ts) still run. It only buys anything once the host waits as
 // well: RAILWAY_DEPLOYMENT_DRAINING_SECONDS >= 30 (drain.ts, README → Deploy).
 const DRAIN_MAX_MS = 25_000;
 process.once("SIGTERM", async () => {
-  console.log(`[process] SIGTERM — draining ${openStreams()} open stream(s), up to ${DRAIN_MAX_MS}ms`);
+  console.log(`[process] SIGTERM — draining ${inFlight()} open request(s), up to ${DRAIN_MAX_MS}ms`);
   server.close();
-  const r = await drain({ openStreams, maxWaitMs: DRAIN_MAX_MS });
+  const r = await drain({ inFlight, maxWaitMs: DRAIN_MAX_MS });
   if (r.reason === "timeout") {
-    console.warn(`[process] drain timed out after ${r.waitedMs}ms with ${r.left} stream(s) open`);
+    console.warn(`[process] drain timed out after ${r.waitedMs}ms with ${r.left} request(s) open`);
   } else {
     console.log(`[process] drained in ${r.waitedMs}ms`);
   }

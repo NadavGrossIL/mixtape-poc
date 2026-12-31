@@ -9,6 +9,7 @@
 
 import test, { after, before, describe } from "node:test";
 import assert from "node:assert/strict";
+import http from "node:http";
 import { signUser } from "../session.ts";
 import { bootServer, framesOf } from "../test-support/bootServer.ts";
 import type { BootedServer, Frame } from "../test-support/bootServer.ts";
@@ -122,6 +123,45 @@ describe("the public server", () => {
     assert.deepEqual([big.status, await big.json()], [400, { error: "That request is too large.", code: "invalid" }]);
     const broken = await post("/api/generate/stream", "{nope");
     assert.deepEqual([broken.status, await broken.json()], [400, { error: "Malformed JSON body.", code: "invalid" }]);
+    assert.equal(broken.headers.get("x-content-type-options"), "nosniff");
+    const address = await get("/m/%E0%A4%A");
+    assert.deepEqual([address.status, await address.text()], [400, "That request could not be read."]);
+  });
+
+  test("a field that is not text is refused, not paid for as [object Object]", async () => {
+    const guest = newGuest();
+    const { card } = await make(guest, "Wrong Types");
+    const calls = up.seen.length;
+    for (const odd of [{}, ["x"], 7, { toString: null }]) {
+      for (const [path, body] of [
+        ["/api/generate/stream", { prompt: odd }],
+        ["/api/generate/stream", { prompt: "x", seed: { id: odd } }],
+        ["/api/generate/stream", { prompt: "x", seed: { id: PLAYLIST_ID, name: odd } }],
+        ["/api/adjust/stream", { card, adjustment: odd }],
+        ["/api/playlist", { title: odd, uris: uris(card) }],
+      ] as const) {
+        const res = await post(path, body, { cookie: guest });
+        assert.deepEqual([res.status, (await res.json()).code], [400, "invalid"], `${path} ${JSON.stringify(body)}`.slice(0, 90));
+      }
+    }
+    assert.equal(up.seen.length, calls);
+  });
+
+  test("an API path that does not exist is a JSON 404, and a missing asset is never the app", async () => {
+    for (const path of ["/api/nope", "/auth/nope"]) {
+      const res = await get(path);
+      assert.deepEqual([res.status, await res.json()], [404, { error: "No such route.", code: "not-found" }], path);
+    }
+    const gone = await get("/assets/index-OLD.js");
+    assert.equal(gone.status, 404);
+    assert.doesNotMatch(gone.headers.get("content-type")!, /html/);
+  });
+
+  test("what may be cached: a hashed asset for good, an answer about you never", async () => {
+    const asset = await get("/assets/index-abc123.js");
+    assert.deepEqual([asset.status, asset.headers.get("cache-control")], [200, "public, max-age=31536000, immutable"]);
+    assert.equal((await get("/auth/status")).headers.get("cache-control"), "no-store");
+    assert.equal((await get("/")).headers.get("cache-control"), "public, max-age=0");
   });
 
   // ── health and the page view ───────────────────────────────
@@ -218,6 +258,26 @@ describe("the public server", () => {
     const denied = await get("/callback?error=<script>alert(1)</script>");
     assert.equal(denied.status, 400);
     assert.match(denied.headers.get("content-type") ?? "", /^text\/plain/);
+  });
+
+  test("login: pressing Cancel on Spotify's page brings the visitor back, and ends that login", async () => {
+    const { login, state, carrier } = await startLogin();
+    const back = await get(`/callback?error=access_denied&state=${state}`, { cookie: carrier });
+    assert.deepEqual([back.status, back.headers.get("location")], [302, "http://127.0.0.1:5173"]);
+    assert.match(cookiesOf(back).find((c) => c.startsWith("mixtape_oauth="))!, /Max-Age=0/);
+    assert.equal((await get(`/callback?code=friend&state=${state}`, { cookie: carrier })).status, 400);
+    assert.equal(login.status, 302);
+  });
+
+  test("login: when Spotify refuses, the page says what to do, not what Spotify said", async () => {
+    for (const query of ["code=nobody", "error=server_error"]) {
+      const { state, carrier } = await startLogin();
+      const res = await get(`/callback?${query}&state=${state}`, { cookie: carrier });
+      assert.ok(res.status >= 400);
+      const text = await res.text();
+      assert.match(text, /connect again/);
+      assert.doesNotMatch(text, /server_error|invalid_grant|logs/);
+    }
   });
 
   test("/auth/status: a guest is not logged in, the owner is the owner", async () => {
@@ -530,7 +590,12 @@ describe("the public server", () => {
   });
 
   // Last: it ends the server.
-  test("a redeploy lets a run that has started finish", async () => {
+  test("a redeploy lets a run and a save that have started finish", async () => {
+    const { card } = await make(newGuest(), "Saved On The Way Out");
+    let added = () => {};
+    up.holdSpotify(`/playlists/${PLAYLIST_ID}/items`, new Promise<void>((resolve) => (added = resolve)));
+    const save = post("/api/playlist", { title: card.title, vibe: card.vibe, uris: uris(card) }, { cookie: newGuest() });
+    await until("the save to reach Spotify", () => /items/.test(up.to("api.spotify.com").at(-1)!.path));
     // the owner's open log tail never ends, so it must not be waited for
     const tail = await get("/api/logs/stream", { cookie: OWNER });
     let answer = (_: { calls: { name: string; input: unknown }[] }) => {};
@@ -539,10 +604,12 @@ describe("the public server", () => {
     const run = post("/api/generate/stream", { prompt: "rainy sunday" }, { cookie: newGuest() }).then((res) => res.text());
     await until("the model to be asked", () => up.to("api.anthropic.com").length > calls);
     server.signal("SIGTERM");
-    await until("the drain to start", () => server.log().includes("SIGTERM — draining 1 open stream(s)"));
+    await until("the drain to start", () => server.log().includes("SIGTERM — draining 2 open request(s)"));
     await assert.rejects(get("/healthz"), "no new visitors while draining");
     answer({ calls: [{ name: "create_mixtape", input: cardOf(SLOTS, "Last Orders") }] });
     assert.equal(last(framesOf(await run)).event, "done");
+    added();
+    assert.equal((await (await save).json()).playlistId, PLAYLIST_ID);
     assert.equal(await Promise.race([server.exited, new Promise((resolve) => setTimeout(resolve, LIMIT_MS, "still running").unref())]), 143);
     await tail.text().catch(() => {}); // cut off by the exit
   });
@@ -588,9 +655,20 @@ describe("invite only (APP_SECRET), with a jam invite", () => {
     const gate = cookie(res, "mixtape_gate")!;
     assert.doesNotMatch(gate, /shared/);
     assert.equal((await get("/", { cookie: gate })).status, 200);
-    // never a way off the site
-    const away = await get(`//evil.example/x?key=${encodeURIComponent(KEY)}`);
-    assert.equal(away.headers.get("location"), "/evil.example/x");
+    // the rest of the address stays, and a second tap on the link hides the key too
+    const kept = await get(`/m/abc?key=${encodeURIComponent(KEY)}&from=dana`, { cookie: gate });
+    assert.deepEqual([kept.status, kept.headers.get("location")], [302, "/m/abc?from=dana"]);
+    // never a way off the site. A browser reads a leading "/\\" as "//" too, and
+    // fetch would tidy it, so this one is sent raw.
+    for (const path of ["//evil.example/x", "/\\evil.example/x"]) {
+      const location = await new Promise((resolve, reject) => {
+        http.get(server.url, { path: `${path}?key=${encodeURIComponent(KEY)}` }, (res) => {
+          res.resume();
+          resolve(res.headers.location);
+        }).on("error", reject);
+      });
+      assert.equal(location, "/evil.example/x", path);
+    }
   });
 
   test("the jam invite turns jam mode on for that browser only, and a set can be shared without saving", async () => {
@@ -636,6 +714,20 @@ test("a deployed host that lost its owner token locks the owner's pages, and say
     for (const path of ["/api/logs", "/api/metrics", "/api/runs", "/api/usage"]) assert.equal((await get(path)).status, 401, path);
     const health = await get("/healthz");
     assert.deepEqual([health.status, await health.json()], [503, { ok: false }]);
+  } finally {
+    await server.stop();
+    up.close();
+  }
+});
+
+test("a revoked owner token: a stranger's visit does not send the server to Spotify", async () => {
+  const up = await startFakeUpstreams();
+  const server = await bootServer(up.url, { DEPLOYED: "1", SPOTIFY_REFRESH_TOKEN: "revoked-refresh" });
+  const { get } = client(() => server.url);
+  try {
+    await get("/healthz");
+    assert.equal((await get("/api/logs", { cookie: newGuest() })).status, 401);
+    assert.equal(up.seen.length, 0);
   } finally {
     await server.stop();
     up.close();

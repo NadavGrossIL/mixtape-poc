@@ -5,6 +5,7 @@ import { Router } from "express";
 import type { AppContext } from "../app.ts";
 import * as curator from "../curator.ts";
 import { healthBody, publicHealthBody } from "../health.ts";
+import { asyncRoute } from "../http/errors.ts";
 import * as spotify from "../spotify.ts";
 
 export function visitRoutes({ config, who, sameOriginOnly, metrics, outages }: AppContext): Router {
@@ -18,7 +19,7 @@ export function visitRoutes({ config, who, sameOriginOnly, metrics, outages }: A
   // those are left out — unless the owner can't be resolved, because one view
   // too many is a rounding error and a silently dropped visitor is a broken
   // funnel.
-  router.post("/api/view", sameOriginOnly, async (req, res) => {
+  router.post("/api/view", sameOriginOnly, asyncRoute(async (req, res) => {
     const user = who.callerUser(req);
     const returning = user !== null;
     // Mint a guest cookie at first paint, but NEVER overwrite an identity that
@@ -33,7 +34,7 @@ export function visitRoutes({ config, who, sameOriginOnly, metrics, outages }: A
       if (!returning) metrics.count("newVisitors");
     }
     res.status(204).end();
-  });
+  }));
 
   // For an external uptime monitor. Unauthenticated on purpose: a pinger has no
   // cookie.
@@ -48,7 +49,7 @@ export function visitRoutes({ config, who, sameOriginOnly, metrics, outages }: A
   // tells a stranger which of our credentials are configured, and `uptime`
   // tells them when the in-memory daily caps last went back to zero. Asked with
   // isOwner, not requireOwner: a monitor must get its 200/503, never a 401.
-  router.get("/healthz", async (req, res) => {
+  router.get("/healthz", asyncRoute(async (req, res) => {
     const body = healthBody(
       {
         spotifyCredentials: spotify.credentialsConfigured(),
@@ -76,7 +77,7 @@ export function visitRoutes({ config, who, sameOriginOnly, metrics, outages }: A
     );
     const full = await who.isOwner(req);
     res.status(body.ok ? 200 : 503).json(full ? body : publicHealthBody(body));
-  });
+  }));
 
   return router;
 }

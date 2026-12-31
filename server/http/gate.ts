@@ -12,6 +12,7 @@ import type { Config } from "../config.ts";
 import { makeGateThrottle } from "../gateThrottle.ts";
 import { JAM_COOKIE, jamAllowed, jamEnabled, jamInviteToken } from "../jamMode.ts";
 import { readCookie, setCookie } from "./cookies.ts";
+import { isApi } from "./errors.ts";
 
 const GATE_COOKIE = "mixtape_gate";
 const ONE_YEAR_S = 31_536_000;
@@ -36,13 +37,17 @@ function sameSecret(a: unknown, b: unknown): boolean {
   return crypto.timingSafeEqual(sha256(String(a)), sha256(String(b)));
 }
 
-// The address a door sends its visitor on to: the same path, without the query
-// that carried the secret. Leading slashes are collapsed because `GET
+// The address a door sends its visitor on to: the same one, without the
+// parameter that carried the secret. Leading slashes are collapsed because `GET
 // //evil.example/x` has the path "//evil.example/x", and a Location that starts
 // with "//" is another site — a link anyone holding the key could send around.
-const pathOnly = (req: Request) => req.path.replace(/^\/+/, "/");
-
-const isApi = (req: Request) => req.path.startsWith("/api/") || req.path.startsWith("/auth/");
+// Browsers read a backslash there as a slash.
+function without(param: string, req: Request): string {
+  const query = new URLSearchParams(req.originalUrl.split("?")[1]);
+  query.delete(param);
+  const rest = query.toString();
+  return req.path.replace(/^[/\\]+/, "/") + (rest ? `?${rest}` : "");
+}
 
 export function makeGate(config: Config) {
   const router = Router();
@@ -102,15 +107,18 @@ export function makeGate(config: Config) {
       // trailing slash is the same monitor, and an exact match would hand it
       // the password form forever.
       const healthPing = req.path === "/healthz" || req.path === "/healthz/";
-      if (req.path === "/callback" || healthPing || hasGateCookie(req)) return next();
+      if (req.path === "/callback" || healthPing) return next();
       // The invite link carries the key (`/?key=…`): one tap sets the cookie
-      // and lands on the app, so a guest never meets the password form.
-      if (req.method === "GET" && typeof req.query.key === "string") {
-        const answer = guess(req, res, req.query.key, config.appSecret);
+      // and lands on the app, so a guest never meets the password form. The key
+      // leaves the address bar on every tap, not only the first.
+      const key = req.method === "GET" && typeof req.query.key === "string" ? req.query.key : null;
+      if (hasGateCookie(req)) return key === null ? next() : res.redirect(without("key", req));
+      if (key !== null) {
+        const answer = guess(req, res, key, config.appSecret);
         if (answer === "refused") return;
         if (answer === "right") {
           setCookie(req, res, GATE_COOKIE, gateToken, ONE_YEAR_S);
-          return res.redirect(pathOnly(req));
+          return res.redirect(without("key", req));
         }
       }
       if (isApi(req)) {
@@ -128,7 +136,7 @@ export function makeGate(config: Config) {
       if (answer === "refused") return;
       if (answer === "right") setCookie(req, res, JAM_COOKIE, jamToken, ONE_YEAR_S);
       // right or wrong, the guess leaves the address bar
-      res.redirect(pathOnly(req));
+      res.redirect(without("jam", req));
     });
   }
 

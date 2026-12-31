@@ -126,4 +126,4 @@ function deliverNudge(toolName: string): string {
   return `Record the final result now by calling ${toolName}.`;
 }
 
-export { closingRoundRequest, deliverNudge, deliveryAlone, lastRoundNote, lastRoundRequest, modelFailure };
+export { closingRoundNote, closingRoundRequest, deliverNudge, deliveryAlone, lastRoundNote, lastRoundRequest, modelFailure };

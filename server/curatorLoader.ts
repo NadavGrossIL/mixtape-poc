@@ -16,7 +16,7 @@ import type { SearchBudget } from "./searchBudget.ts";
 import type { SearchObservation, SearchTiming } from "./lc/searchStep.ts";
 // type only, erased at load: the agent itself is still imported below, after
 // the tracing guard
-import type { ModelAnswer } from "./lc/curator-lc.ts";
+import type { ModelAnswer, RunTotals } from "./lc/curator-lc.ts";
 
 // What the route may watch while a run works, for the browser's trace of it.
 // Observation only: nothing here changes what the model is sent
@@ -29,6 +29,8 @@ type RunWatchers = {
   // model call n leaving, and coming back (or throwing)
   onModelCall?: (n: number) => void;
   onModelAnswer?: (n: number, a: ModelAnswer) => void;
+  // the run's totals, once, whatever way it ends
+  onEnd?: (totals: RunTotals) => void;
 };
 
 // What index.ts needs from a curator — the three calls and nothing else.

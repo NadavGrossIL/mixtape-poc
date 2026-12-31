@@ -29,7 +29,7 @@ test("client-sent junk is tidied before it lands on a public profile", () => {
     "Made with Mixtape — “late night b neon /b”"
   );
   // a right-to-left override and a zero-width space can't disguise the text
-  assert.strictEqual(playlistDescription("ab‮cd​ef"), "Made with Mixtape — “ab cd ef”");
+  assert.strictEqual(playlistDescription("ab\u202ecd\u200bef"), "Made with Mixtape — “ab cd ef”");
 });
 
 test("& and ' become characters Spotify's share previews don't double-escape", () => {
@@ -44,6 +44,11 @@ test("a long vibe is capped in characters and keeps its closing quote", () => {
   assert.strictEqual(vibeOf(d).length, VIBE_MAX);
   assert.ok(d.endsWith("”"));
   assert.ok(d.length <= 300, "inside Spotify's description limit");
+});
+
+test("an emoji made of joined parts stays in one piece", () => {
+  const family = "\u{1F468}\u200d\u{1F469}\u200d\u{1F467}";
+  assert.strictEqual(vibeOf(playlistDescription(`for the ${family}`)), `for the ${family}`);
 });
 
 test("the cap never cuts an emoji in half", () => {

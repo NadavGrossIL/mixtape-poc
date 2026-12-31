@@ -1,10 +1,11 @@
 # Playbook — add a server route and its test
 
 All routes live in `server/index.ts` (one file; the 2026-08-14 review's
-`routes/` split is not done). There are no HTTP-level tests in this repo:
-the route is thin, the logic is a pure module, and the module is what gets
-tested (ADR 0003). Free tier unless the route touches identity, caps or
-tokens — then `session.ts` / `caps.ts` / `spotify.ts` are ask-tier.
+`routes/` split is not done). The logic is a pure module with its own unit
+test (ADR 0003); the route gets a case in `server/test/routes.test.ts`, which
+runs the real server over HTTP against a fake Spotify and a scripted model.
+Free tier unless the route touches identity, caps or tokens — then
+`session.ts` / `caps.ts` / `runCaps.ts` / `spotify.ts` are ask-tier.
 
 1. **Put the logic in a pure module**, `server/<name>.ts`, parameterized
    so it needs no server, keys or clock — `caps.ts` and `session.ts` are
@@ -30,6 +31,7 @@ tokens — then `session.ts` / `caps.ts` / `spotify.ts` are ask-tier.
 
 ```sh
 cd server && node --test test/<name>.test.ts   # just yours
+cd server && node --test test/routes.test.ts   # every route, over HTTP (4 s)
 cd server && npm test                          # all tests + selftest
 npm run typecheck                              # server tsc
 cd server && npm run dev && curl -s http://127.0.0.1:8888/api/<route>

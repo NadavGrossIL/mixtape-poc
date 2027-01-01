@@ -11,26 +11,26 @@
 // there to find faults and don't describe a typical visitor.
 //
 // Exit 1 when a gate is broken, or when the gates can't be believed: nothing
-// was measured, a planned run was never made, or the run changed after it was
-// graded. Gates are the `report` key of thresholds.json, by paths like
+// was measured, a planned run was never made, or the run or the graders changed
+// after it was graded. Gates are the `report` key of thresholds.json, by paths like
 // "limits.code.passRate"; its other keys belong to the old scripts. A gate
 // without data is skipped, and the last line of the gates says so.
 
 import fs from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { RUNS_DIR, readJson } from "./util.ts";
+import { GRADES_DIR, RUNS_DIR, readJson } from "./util.ts";
 import { checkThresholds, renderChecks } from "./metrics.ts";
 import type { Rule } from "./metrics.ts";
 import { delivered, isTrap, trialOf } from "./graders/judge/ask.ts";
 import { everyRun } from "./graders/code/reliability.ts";
 import { latestFile } from "./graders/judge/run.ts";
 import type { JudgeFile } from "./graders/judge/run.ts";
+import { RUBRIC_HASH } from "./grade.ts";
 import type { RunGrade } from "./grade.ts";
 import { AGREEMENT_DIR, findAgreement } from "./graders/human/agreement.ts";
 import type { Case, SavedEntry } from "./graders/types.ts";
 
-const GRADES_DIR = path.join(import.meta.dirname, "grades");
 const JUDGES = ["note-truth", "request-fit", "year-fit"];
 // The order they are shown in. no-fact is counted apart: it is no verdict.
 const STATUSES = ["pass", "fail", "clear", "flagged", "unknown"];
@@ -44,7 +44,7 @@ type Graded = {
   grader: string | null; // what must match before two runs compare; null: not recorded
   items: Item[];
   notes: string[]; // what a reader must know next to the score
-  outOfDate?: boolean; // the run changed after this was graded
+  outOfDate?: boolean; // the run or the graders changed after this was graded
 };
 type Run = {
   name: string;
@@ -160,7 +160,7 @@ function isOutOfDate(file: Partial<RunGrade> & Pick<RunGrade, "results">, entrie
 }
 
 // grade.ts's files, and a person's, which look the same.
-function readGrades(file: string, entries: SavedEntry[] | null): Graded | null {
+function readGrades(file: string, entries: SavedEntry[] | null, graders: string): Graded | null {
   const raw = readJson(file);
   if (typeof raw.eval !== "string" || !Array.isArray(raw.results)) return null;
   const by = raw.grader === "person" ? "person" : "code";
@@ -171,7 +171,8 @@ function readGrades(file: string, entries: SavedEntry[] | null): Graded | null {
   if (Object.keys(found).length) notes.push(`found: ${listed(found)}`);
   if (items.some((i) => i.status === "flagged")) notes.push("a person decides each flag");
   if (raw.unread?.length) notes.push(`${raw.unread.length} not read yet`);
-  return { eval: raw.eval, by, unit: by === "person" ? "songs" : raw.eval === "reliability" ? "runs" : "cards", grader: raw.rubricHash ?? null, items, notes, outOfDate: entries !== null && isOutOfDate(raw, entries) };
+  const outOfDate = (by === "code" && raw.rubricHash !== graders) || (entries !== null && isOutOfDate(raw, entries));
+  return { eval: raw.eval, by, unit: by === "person" ? "songs" : raw.eval === "reliability" ? "runs" : "cards", grader: raw.rubricHash ?? null, items, notes, outOfDate };
 }
 
 // What --resume has yet to make. A run that ended in an error was made: it is
@@ -188,14 +189,14 @@ function notMade(runDir: string, entries: SavedEntry[]): string | null {
   return `${missing} of ${planned.length} planned runs were not made${stopped ? ` (${stopped})` : ""}`;
 }
 
-function readRun(arg: string, gradesDir: string, agreementDir: string): Run {
+function readRun(arg: string, gradesDir: string, agreementDir: string, graders: string): Run {
   const name = path.basename(path.resolve(arg));
   const cards = [path.resolve(arg), path.join(RUNS_DIR, name)].map((d) => path.join(d, "cards.json")).find((f) => fs.existsSync(f));
   const entries: SavedEntry[] | null = cards ? readJson(cards) : null;
   const dir = path.join(gradesDir, name);
   const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith(".json") && !f.includes(".judge-")).sort() : [];
   const graded = [
-    ...files.map((f) => readGrades(path.join(dir, f), entries)),
+    ...files.map((f) => readGrades(path.join(dir, f), entries, graders)),
     ...JUDGES.map((j) => readJudge(dir, j, agreementDir)),
   ].filter((g) => g !== null);
   return { name, entries, graded, sheets: readSheets(dir), incomplete: cards && entries ? notMade(path.dirname(cards), entries) : null };
@@ -292,12 +293,21 @@ function compareEval(now: Graded, old: Graded | undefined, lost: { now: Set<stri
   return lines;
 }
 
+// Why a run's numbers are not its last.
+function notFinal(run: Run): string[] {
+  const outOfDate = run.graded.filter((g) => g.outOfDate).map((g) => g.eval);
+  return [
+    ...(run.incomplete ? [`INCOMPLETE: ${run.incomplete}. Finish it with generate.ts --resume, then grade it again.`] : []),
+    ...(outOfDate.length ? [`OUT OF DATE: ${outOfDate.join(", ")} graded before the run or the graders changed. Run grade.ts again.`] : []),
+  ];
+}
+
 // --- the report ------------------------------------------------------------------------------
 
-type Options = { run: string; old?: string; grades?: string; agreement?: string; thresholds?: Record<string, unknown> };
+type Options = { run: string; old?: string; grades?: string; agreement?: string; graders?: string; thresholds?: Record<string, unknown> };
 
-function report({ run: arg, old: oldArg, grades = GRADES_DIR, agreement = AGREEMENT_DIR, thresholds = {} }: Options): { ok: boolean; text: string } {
-  const run = readRun(arg, grades, agreement);
+function report({ run: arg, old: oldArg, grades = GRADES_DIR, agreement = AGREEMENT_DIR, graders = RUBRIC_HASH, thresholds = {} }: Options): { ok: boolean; text: string } {
+  const run = readRun(arg, grades, agreement, graders);
   if (!run.entries && !run.graded.length) throw new Error(`No run or grades called ${run.name}`);
   const lostIds = (r: Run) => new Set((r.entries ?? []).filter((e) => !delivered(e)).map((e) => e.id));
   // a failed try that --resume replaced happened all the same
@@ -314,9 +324,9 @@ function report({ run: arg, old: oldArg, grades = GRADES_DIR, agreement = AGREEM
   lines.push("", checks.length ? renderChecks(checks) : "No gates set.");
 
   if (oldArg) {
-    const old = readRun(oldArg, grades, agreement);
+    const old = readRun(oldArg, grades, agreement, graders);
     const gone = { now: lostIds(run), old: lostIds(old) };
-    lines.push("", `Compared with ${old.name}:`);
+    lines.push("", `Compared with ${old.name}:`, ...notFinal(old).map((why) => `  ${why}`));
     for (const g of run.graded) lines.push(...compareEval(g, old.graded.find((o) => o.eval === g.eval && o.by === g.by), gone));
   }
 
@@ -325,10 +335,9 @@ function report({ run: arg, old: oldArg, grades = GRADES_DIR, agreement = AGREEM
   const noCards = run.entries !== null && !run.entries.some(delivered);
   if (!measured) lines.push("", "NOTHING MEASURED: no grader has a result for this run.");
   else if (noCards) lines.push("", "NOTHING MEASURED: no card in this run.");
-  if (run.incomplete) lines.push("", `INCOMPLETE: ${run.incomplete}. Finish it with generate.ts --resume, then grade it again.`);
-  const outOfDate = run.graded.filter((g) => g.outOfDate).map((g) => g.eval);
-  if (outOfDate.length) lines.push("", `OUT OF DATE: ${outOfDate.join(", ")} graded before the run changed. Run grade.ts again.`);
-  return { ok: measured && !noCards && !run.incomplete && !outOfDate.length && checks.every((c) => c.ok), text: lines.join("\n") };
+  const open = notFinal(run);
+  for (const why of open) lines.push("", why);
+  return { ok: measured && !noCards && !open.length && checks.every((c) => c.ok), text: lines.join("\n") };
 }
 
 if (import.meta.main) {

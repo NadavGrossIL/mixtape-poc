@@ -4,11 +4,12 @@
 import test from "node:test";
 import type { TestContext } from "node:test";
 import assert from "node:assert";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { GRADES_DIR, chooseRuns, gradeRuns } from "../grade.ts";
-import { gitIn, readJson, writeJson } from "../util.ts";
+import { allRuns, gradeRuns } from "../grade.ts";
+import { GRADES_DIR, gitIn, gradesDir, readJson, writeJson } from "../util.ts";
 
 const fixture = (name: string) => readJson(path.join(import.meta.dirname, "..", "fixtures", `${name}.json`));
 const { good, bad } = fixture("limits");
@@ -203,13 +204,11 @@ function setupRepo(t: TestContext) {
   return { root, git, run: (name: string) => path.join(runs, name) };
 }
 
-test("with nothing named, only runs whose cards are in git are graded", (t) => {
+test("with nothing named, a run whose cards are not in git is left out", (t) => {
   const { root, git, run } = setupRepo(t);
   git("init");
   git("add", "evals/runs/public/cards.json", "evals/runs/private/run.json");
-  const { dirs, leftOut } = chooseRuns([], undefined, root);
-  assert.deepStrictEqual(dirs, [run("public")]);
-  assert.strictEqual(leftOut, 1);
+  assert.deepStrictEqual(allRuns(undefined, root), { dirs: [run("public"), run("summary-only")], leftOut: 1 });
 });
 
 // A git hook sets GIT_DIR for everything it starts, and git then works on that
@@ -226,17 +225,38 @@ test("a repo named by the environment is neither asked nor changed", (t) => {
 
   git("init");
   git("add", "evals/runs/public/cards.json");
-  assert.deepStrictEqual(chooseRuns([], undefined, root).dirs, [run("public")]);
+  assert.ok(!allRuns(undefined, root).dirs.includes(run("private")));
   assert.strictEqual(fs.readFileSync(config, "utf8"), before);
 });
 
-test("with --out, or with runs named, git is not asked", (t) => {
+test("with --out, git is not asked", (t) => {
   const { root, run } = setupRepo(t); // not a git repo, so asking would throw
-  assert.deepStrictEqual(chooseRuns([], "/elsewhere", root), { dirs: [run("private"), run("public"), run("summary-only")], leftOut: 0 });
-  assert.deepStrictEqual(chooseRuns([run("private")], undefined, root), { dirs: [run("private")], leftOut: 0 });
+  assert.deepStrictEqual(allRuns("/elsewhere", root), { dirs: [run("private"), run("public"), run("summary-only")], leftOut: 0 });
+  assert.strictEqual(gradesDir([run("private")], "/elsewhere", root), "/elsewhere");
+});
+
+test("a run that is not in git is graded only with --out, even when it is named", (t) => {
+  const { root, git, run } = setupRepo(t);
+  git("init");
+  git("add", "evals/runs/public/cards.json");
+  assert.strictEqual(gradesDir([run("public")], undefined, root), GRADES_DIR);
+  assert.throws(() => gradesDir([run("public"), run("private")], undefined, root), /private.*--out/);
+  // nothing in it to give away: gradeRuns says that it has no cards
+  assert.strictEqual(gradesDir([run("no-such-run")], undefined, root), GRADES_DIR);
 });
 
 test("when git can't say what is public, nothing is graded", (t) => {
-  const { root } = setupRepo(t);
-  assert.throws(() => chooseRuns([], undefined, root), /git/);
+  const { root, run } = setupRepo(t);
+  assert.throws(() => allRuns(undefined, root), /git/);
+  assert.throws(() => gradesDir([run("public")], undefined, root), /git/);
+});
+
+test("every tool that writes grades asks whether the run is in git", (t) => {
+  // no cards in it: a tool that forgets to ask does nothing either
+  const { dirs } = setup(t, { secret: [] });
+  for (const [tool, ...args] of [["grade.ts"], ["graders/code/year-fit-lookup.ts"], ["graders/judge/run.ts", "note-truth", "--dry-run"], ["graders/human/replace-fit.ts", "sheet"]]) {
+    const { status, stderr } = spawnSync(process.execPath, [path.join(import.meta.dirname, "..", tool!), ...args, dirs[0]!], { encoding: "utf8", env: { PATH: process.env.PATH } });
+    assert.match(stderr, /^Not in git: .*secret\. .*--out/, tool);
+    assert.strictEqual(status, 1, tool);
+  }
 });

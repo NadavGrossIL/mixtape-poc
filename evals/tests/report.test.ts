@@ -29,7 +29,7 @@ function setup(t: any, edit: (f: any) => void = () => {}) {
   }
   const agreement = path.join(root, "agreement");
   fs.mkdirSync(agreement);
-  const options = { run: path.join(root, "runs", "new"), grades: path.join(root, "grades"), agreement };
+  const options = { run: path.join(root, "runs", "new"), grades: path.join(root, "grades"), agreement, graders: "c1" };
   return { root, agreement, options, old: path.join(root, "runs", "old") };
 }
 const lineOf = (text: string, name: string) => text.split("\n").find((l) => l.startsWith(`  ${name}:`))!;
@@ -258,12 +258,29 @@ test("grades from before --resume finished the run are out of date", (t) => {
     save(entries);
     const { ok, text } = read();
     assert.equal(ok, false, what);
-    assert.match(text, /^OUT OF DATE: .*limits.*reliability.* graded before the run changed/m, what);
+    assert.match(text, /^OUT OF DATE: .*limits.*reliability.* graded before the run or the graders changed/m, what);
     gradeRuns([run], grades);
     assert.doesNotMatch(read().text, /OUT OF DATE/, what);
     save(saved);
     gradeRuns([run], grades);
   }
+});
+
+test("grades by an older version of the graders are out of date", (t) => {
+  const { options } = setup(t, (f) => { f.new["limits.json"].rubricHash = "c0"; });
+  const { ok, text } = report(options);
+  assert.equal(ok, false);
+  assert.match(text, /^OUT OF DATE: limits graded before the run or the graders changed/m);
+});
+
+test("a comparison says so when the older run is unfinished or out of date", (t) => {
+  const { root, options, old } = setup(t, (f) => { f.old["limits.json"].rubricHash = "c0"; });
+  assert.match(report({ ...options, old }).text, /^Compared with old:\n {2}OUT OF DATE: limits graded before/m);
+
+  writeJson(path.join(root, "runs", "old", "plan.json"), { trials: 9, cases: [{ id: "a" }] });
+  const { ok, text } = report({ ...options, old });
+  assert.match(text, /^Compared with old:\n {2}INCOMPLETE: \d of 9 planned runs were not made\..*\n {2}OUT OF DATE: limits/m);
+  assert.equal(ok, true, "the exit code is about the new run");
 });
 
 test("a gate on an eval that decided nothing has no data, and is not called met", (t) => {
@@ -283,11 +300,13 @@ test("a gate can count mixtapes that never arrived, apart from cards fixed on th
   const lost = { id: "c", error: "terminated", evidence: { ...evidence, attempts: [] } };
   const gate = (cards: SavedEntry[]) => {
     const { options } = setup(t, (f) => {
-      f.new = { cards, "reliability.json": { eval: "reliability", results: cards.map((c) => ({ id: c.id, ...reliability.grade(c)! })) } };
+      f.new = { cards, "reliability.json": { eval: "reliability", rubricHash: "c1", results: cards.map((c) => ({ id: c.id, ...reliability.grade(c)! })) } };
     });
     return report({ ...options, thresholds: { report: { "reliability.code.neverDelivered": { max: 0 } } } });
   };
-  assert.match(gate([fixed, quota]).text, /✓ reliability\.code\.neverDelivered +0 /);
+  const held = gate([fixed, quota]);
+  assert.equal(held.ok, true);
+  assert.match(held.text, /✓ reliability\.code\.neverDelivered +0 /);
   const broken = gate([fixed, quota, lost]);
   assert.equal(broken.ok, false);
   assert.match(broken.text, /✗ reliability\.code\.neverDelivered +1 /);
@@ -342,8 +361,11 @@ test("reliability and year-fit bring their own numbers, as their graders make th
 });
 
 test("a run where no card arrived fails, even if reliability counted it", (t) => {
-  const { options } = setup(t, (f) => { f.new.cards = [{ id: "gone", error: "x" }]; });
+  const results = [{ id: "gone", status: "fail", findings: [{ kind: "never-delivered" }] }];
+  const reliability = { eval: "reliability", rubricHash: "c1", results, noCard: [], notApplicable: [] };
+  const { options } = setup(t, (f) => { f.new = { cards: [{ id: "gone", error: "x" }], "reliability.json": reliability }; });
   const { ok, text } = report(options);
   assert.equal(ok, false);
   assert.match(text, /no card in this run/);
+  assert.doesNotMatch(text, /OUT OF DATE|INCOMPLETE|FAIL/, "and for no other reason");
 });

@@ -62,7 +62,8 @@ CI does not run it. Exit 1 means one of these, and the report says which:
 - `NOTHING MEASURED`: no card arrived, or no grader could decide anything.
 - `INCOMPLETE`: some planned cards were never made. Finish the run with
   `generate.ts --resume`, then grade it again.
-- `OUT OF DATE`: the run changed after it was graded. Grade it again.
+- `OUT OF DATE`: the run, or a code grader, changed after it was graded. Grade it
+  again.
 
 Exit 0 does not mean the cards are good. A gate without data is skipped, and the
 last line of the gates counts those. A `flagged` card blocks nothing, but a
@@ -124,15 +125,15 @@ Known limits:
 
 ```sh
 node evals/grade.ts                        # every run whose cards are in git, free
-node evals/grade.ts evals/runs/<run>       # one run
+node evals/grade.ts evals/runs/<run>       # one of those
 node evals/grade.ts <run> --out <folder>   # write the grades somewhere else
 node evals/grade.ts --out <folder>         # every run in evals/runs/, private ones too
 ```
 
 Grades go to `evals/grades/<run>/<eval>.json`, never into `runs/`. They quote
-the cards and this repo is public, so grade a run that is not in git with
-`--out` and a folder outside the repo. Then give the report the same folder:
-`node evals/report.ts <run> --grades <folder>`.
+the cards and this repo is public, so every grader refuses a run that is not in
+git, unless `--out` names another folder. Take one outside the repo, and give the
+report the same: `node evals/report.ts <run> --grades <folder>`.
 
 A code grade's `rubricHash` covers `graders/code/` only, not the server helpers
 the graders borrow (`sameSong`, `sameTrack`, `rank`, `normalize`,

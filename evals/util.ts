@@ -8,6 +8,7 @@ import { createRequire } from "node:module";
 
 const REPO_ROOT = path.join(import.meta.dirname, "..");
 const RUNS_DIR = path.join(import.meta.dirname, "runs");
+const GRADES_DIR = path.join(import.meta.dirname, "grades");
 
 // Minimal .env parser — the eval scripts sit outside server/, so importing
 // "dotenv" by name wouldn't resolve. server/.env is tiny; parse it directly.
@@ -63,6 +64,33 @@ function gitIn(root: string, ...args: string[]): string {
   return execFileSync("git", ["--no-optional-locks", ...args], { cwd: root, env, encoding: "utf8", stdio: "pipe" });
 }
 
+// The runs whose cards are not in git. Grades quote the cards and this repo is
+// public, so theirs must not land in it. When git can't answer, this throws:
+// going on would be the leak.
+function notInGit(runDirs: string[], root = REPO_ROOT): string[] {
+  const files = new Set(gitIn(root, "ls-files", "-z", "--", "evals/runs").split("\0").map((file) => path.join(root, file)));
+  return runDirs.filter((dir) => {
+    const cards = path.resolve(dir, "cards.json");
+    return fs.existsSync(cards) && !files.has(cards); // no cards, nothing to give away
+  });
+}
+
+// Where the grades of these runs go: evals/grades/, or the folder --out names.
+function gradesDir(runDirs: string[], out: string | undefined, root = REPO_ROOT): string {
+  if (out !== undefined) return out;
+  const hidden = notInGit(runDirs, root);
+  if (hidden.length) throw new Error(`Not in git: ${hidden.join(", ")}. This repo is public: pass --out with a folder outside it`);
+  return GRADES_DIR;
+}
+
+// Runs are evidence: nothing is written among them.
+function refuseRunsFolder(outDir: string, runDirs: string[]) {
+  const out = path.resolve(outDir);
+  for (const runs of [RUNS_DIR, ...runDirs.map((dir) => path.dirname(path.resolve(dir)))]) {
+    if (out === runs || out.startsWith(runs + path.sep)) throw new Error(`Refusing to write grades into a runs folder: ${out}`);
+  }
+}
+
 function readJson(file: string): any {
   return JSON.parse(fs.readFileSync(file, "utf8"));
 }
@@ -78,11 +106,15 @@ function sleep(ms: number): Promise<void> {
 export {
   REPO_ROOT,
   RUNS_DIR,
+  GRADES_DIR,
   loadServerEnv,
   requireAnthropic,
   newRunDir,
   resolveRunDir,
   gitIn,
+  notInGit,
+  gradesDir,
+  refuseRunsFolder,
   readJson,
   writeJson,
   sleep,

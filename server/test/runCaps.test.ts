@@ -142,6 +142,14 @@ test("a refusal says which cap fired", () => {
   assert.equal(caps.verdict("anon:a", "9.9.9.9", "2026-11-24", "mixtape"), null);
 });
 
+test("with a shared total used up, no guest is offered the other kind of change", () => {
+  for (const [totals, code] of [[{ perIp: 9, allGuests: 2 }, "cap-everyone"], [{ perIp: 2, allGuests: 9 }, "cap-network"]] as const) {
+    const caps = makeRunCaps({ ...limits, ...totals });
+    for (let i = 0; i < 2; i++) spend(caps, "anon:a", "refine");
+    assert.equal(caps.verdict("anon:a", "1.1.1.1", DAY, "refine")?.code, code);
+  }
+});
+
 test("a connected account's refusal is cap-account", () => {
   const caps = makeRunCaps({ ...limits, perAccount: 1 });
   spend(caps, "spotifyuser", "mixtape");

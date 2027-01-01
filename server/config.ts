@@ -106,7 +106,7 @@ export function bootLines(config: Config, facts: Facts): { level: "log" | "warn"
   if (!facts.anthropicKey) {
     warn(
       "[config] ANTHROPIC_API_KEY is missing or still a placeholder.\n" +
-        "[config] Fill it in server/.env — /api/generate will fail until then.\n"
+        "[config] Fill it in server/.env — no real mixtape can be made until then.\n"
     );
   }
   if (config.jamInvite && config.jamInvite.length < MIN_INVITE) {

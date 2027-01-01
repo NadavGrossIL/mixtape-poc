@@ -41,7 +41,7 @@ export interface RunLimits {
 // totals are what bound the bill; the account cap is per allowlisted friend.
 //
 // The all-guests default is sized to Spotify's daily SEARCH quota, not to the
-// Anthropic bill: a run costs 8-30 searches against a few hundred a day, so a
+// Anthropic bill: a run may use 30 searches against a few hundred a day, so a
 // higher ceiling here doesn't serve more people, it just trips the breaker
 // (spotify.ts) and takes the app down for everyone until it clears.
 // 30 is enforced, not estimated: the curator loop and track resolution share
@@ -121,7 +121,8 @@ function makeRunCaps(limits: RunLimits) {
             line: `that’s your ${limits.perAccount} mixtapes and changes for today — come back tomorrow.`,
           };
     }
-    if (left(user, kind, day) <= 0) return { code: `cap-${kind}`, line: guestLine(user, kind, day) };
+    // The shared totals first: with one used up nothing else runs today, and
+    // guestLine would still offer the other kind of change.
     if (used(`ip:${ip}`, day) >= limits.perIp) {
       // many guests behind one address (or one visitor minting cookies)
       return { code: "cap-network", line: "that’s all for today from this network — come back tomorrow." };
@@ -131,6 +132,7 @@ function makeRunCaps(limits: RunLimits) {
       // everyone, so "sold out" is the honest state — say it like one
       return { code: "cap-everyone", line: "today’s mixtapes are all taken — come back tomorrow." };
     }
+    if (left(user, kind, day) <= 0) return { code: `cap-${kind}`, line: guestLine(user, kind, day) };
     return null;
   }
 

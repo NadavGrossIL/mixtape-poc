@@ -688,7 +688,7 @@ describe("invite only (APP_SECRET), with a jam invite", () => {
   let up: FakeUpstreams;
   let server: BootedServer;
   const { get, post } = client(() => server.url);
-  const KEY = "the shared door code";
+  const KEY = "the shared door code "; // the space came along when it was pasted
   const JAM = "a jam invite of sixteen or more";
 
   before(async () => {
@@ -732,6 +732,12 @@ describe("invite only (APP_SECRET), with a jam invite", () => {
     }
     assert.equal((await get("/healthz")).status, 200);
     assert.equal((await get("/healthz/")).status, 200);
+  });
+
+  test("the key typed into the form lets a browser in", async () => {
+    const res = await post("/gate", `secret=${encodeURIComponent(KEY)}`, { headers: { "Content-Type": "application/x-www-form-urlencoded" } });
+    assert.deepEqual([res.status, res.headers.get("location")], [302, "/"]);
+    assert.equal((await get("/", { cookie: cookie(res, "mixtape_gate") })).status, 200);
   });
 
   test("the invite link lets a browser in and hides the key", async () => {

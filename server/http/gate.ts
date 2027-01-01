@@ -12,7 +12,6 @@ import type { Config } from "../config.ts";
 import { makeGateThrottle } from "../gateThrottle.ts";
 import { JAM_COOKIE, jamAllowed, jamEnabled, jamInviteToken } from "../jamMode.ts";
 import { readCookie, setCookie } from "./cookies.ts";
-import { textField } from "./body.ts";
 import { isApi } from "./errors.ts";
 
 const GATE_COOKIE = "mixtape_gate";
@@ -94,7 +93,9 @@ export function makeGate(config: Config) {
     // every other POST into something a cross-origin HTML form could reach with
     // a parsed body; this is the only route that has ever wanted a form.
     router.post("/gate", express.urlencoded({ extended: false }), (req, res) => {
-      const answer = guess(req, res, textField(req.body?.secret) ?? "", config.appSecret);
+      // as it was typed: APP_SECRET is not trimmed either
+      const tried = req.body?.secret;
+      const answer = guess(req, res, typeof tried === "string" ? tried : "", config.appSecret);
       if (answer === "refused") return;
       if (answer === "wrong") return res.status(401).type("html").send(GATE_PAGE);
       setCookie(req, res, GATE_COOKIE, gateToken, ONE_YEAR_S);

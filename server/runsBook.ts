@@ -15,7 +15,7 @@
 //
 // Bounded: the last MAX_RUNS runs (older ones are dropped as new ones
 // start), MAX_REFUSALS refusals, MAX_SEARCHES searches and MAX_CALLS model
-// calls per run, prompts cut to MAX_PROMPT_CHARS. The file stays under 3 MB.
+// calls per run, prompts cut to MAX_PROMPT_CHARS. The file stays under 10 MB.
 // An ephemeral disk just starts empty (metrics.ts, same story).
 //
 // A factory, not a singleton: the directory and the clock are arguments, so
@@ -39,8 +39,9 @@ const FLUSH_MS = 1000;
 // The cost estimate's one assumption: Anthropic's list price per million
 // tokens for the model the run used. LangChain's input count includes
 // prompt-cache reads and writes, priced here at the full input rate. A read
-// costs a tenth of that and a write a quarter more, so the bill is usually
-// lower. A model not in this table gets no estimate rather than a wrong one.
+// costs a tenth of that or less and a write a quarter more, so the bill is
+// usually lower. A model not in this table gets no estimate rather than a wrong
+// one.
 const PRICES: Record<string, { inputPerMTok: number; outputPerMTok: number }> = {
   "claude-sonnet-5": { inputPerMTok: 2, outputPerMTok: 10 },
   "claude-sonnet-5-5": { inputPerMTok: 2, outputPerMTok: 10 },

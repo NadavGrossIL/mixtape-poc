@@ -1,9 +1,9 @@
 // Boots the real server (index.ts) as its own process, for routes.test.ts.
 //
 // It runs from a throwaway copy of server/, not from the checkout: the token
-// store, the counters and the search cache are written next to the code, so a
-// test run in place would read and overwrite the developer's own. The copy
-// also has no .env, so no real key can reach it. node_modules is linked.
+// store and the usage list are always written next to the code, so a test run in
+// place would read and overwrite the developer's own. The copy also has no .env,
+// so no real key can reach it. node_modules is linked.
 
 import { spawn } from "node:child_process";
 import fs from "node:fs";

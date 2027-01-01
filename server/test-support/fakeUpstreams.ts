@@ -22,7 +22,8 @@ const ACCOUNTS: Record<string, { id: string; display_name: string }> = {
   "access:friend-refresh": { id: FRIEND_ID, display_name: "A Friend" },
 };
 
-// Eight records, one per slot on a card. Ids are 22 characters like Spotify's.
+// Ten records: a card's eight, and two more for a refine. Ids are 22 characters
+// like Spotify's.
 export const CATALOG = Array.from({ length: 10 }, (_, i) => ({
   id: `Track${String(i + 1).padStart(17, "0")}`,
   artist: `Artist ${i + 1}`,

@@ -194,13 +194,12 @@ const SEARCH_TOOL = {
 // 20 covers 8 tracks verified once each plus a dozen replacements. Cache hits
 // don't count, so re-running a prompt is nearly free.
 //
-// This is now the LOOP's share, not the whole story: track resolution runs
-// after the loop and searches again (up to 3 strategies × 8 tracks), which is
-// why routes/runs.ts owns a request-scoped SearchBudget and hands the same object to
-// both halves. The loop never spends more than SEARCH_BUDGET itself AND never
-// more than the request allowance has left, so resolution still sees what the
-// loop didn't use. Called without one — evals, tests — the loop makes a private
-// budget of exactly this size and behaves as it always did (searchBudget.ts).
+// This is the loop's share, not the whole request's: track resolution runs after
+// the loop and searches again (up to 3 strategies × 8 tracks). That is why
+// routes/runs.ts makes one SearchBudget for the request and hands it to both
+// (searchBudget.ts). The loop never spends more than SEARCH_BUDGET, and never more
+// than the request has left. Called without one (tests, evals/reliability.ts), it
+// makes a private budget of this size.
 const SEARCH_BUDGET = 20;
 // Wall-clock limit on one run, model rounds and Spotify searches together.
 // Without it, a connection that hangs and is retried in every round could hold a
@@ -509,7 +508,7 @@ export {
   MODEL,
   TRACK_COUNT,
   makeTitleGate,
-  // exported for tests only
+  // the prompt and the card rules, for the agent in lc/ and for the tests
   SYSTEM,
   systemFor,
   replaceSystemFor,

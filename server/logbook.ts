@@ -1,17 +1,16 @@
 // In-app logbook: the server's own log tail, readable from the browser.
 //
-// Every route already logs the useful things ("[curator] turn 2: ...",
-// "[generate/stream] failed: ..."), and every client-facing error says
-// "check the server logs" — but deployed, those logs live behind a hosting
-// dashboard the owner can't reach from a phone mid-run. So the lines are
-// teed into a ring buffer here and served back over /api/logs, behind the
-// same owner gate as everything else.
+// Every route already logs the useful things ("[curator-lc] round 2: ...",
+// "[generate/stream] failed: ..."), and a visitor is never shown the raw cause
+// — but deployed, those logs live behind a hosting dashboard the owner can't
+// reach from a phone mid-run. So the lines are teed into a ring buffer here and
+// served back over /api/logs, behind the same owner gate as everything else.
 //
 // stdout still gets every line unchanged: this is a mirror, not a
 // replacement, so the host's own log view keeps working.
 
-// Ring capacity. One generate run writes ~5 lines, so this holds roughly the
-// last hundred runs — long enough to still find the failure after the fact.
+// Ring capacity. One run writes about 15 lines, so this holds roughly the last
+// thirty runs — long enough to still find the failure after the fact.
 const CAPACITY = 500;
 
 type Level = "info" | "warn" | "error";
@@ -28,7 +27,7 @@ const entries: Entry[] = [];
 const listeners = new Set<(entry: Entry) => void>();
 let seq = 0;
 
-// "[curator] turn 1: 8 spotify searches" → scope "curator". Every log line in
+// "[curator-lc] round 1: ..." → scope "curator-lc". Every log line in
 // this server already carries that prefix, so the browser gets a filterable
 // scope for free rather than one undifferentiated wall of text.
 const SCOPE_RE = /^\[([a-z0-9/_-]+)\]\s*/i;

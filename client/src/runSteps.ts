@@ -360,14 +360,14 @@ export function visitorSteps(list: StepList, nowLine?: string | null): Step[] {
   return [...shown, ...halt];
 }
 
-// The one sentence about the liner notes, true as far as the card check in
-// server/curator.ts goes (noteGroundingReason, wired into a new mixtape's
-// run and a one-song replace's — curator-lc.ts generateCard, replaceTrack).
-// That check compares the years, lengths and album positions (opens / closes the album) a note states with
-// the Spotify search result the AI cited for that song (and "title track"),
-// and sends the card back on a mismatch, at most twice: a third mismatch
-// ships, which is why the words say "checked", never "correct". A refine gets
-// no such check, so its take says so. null while the take runs or when it
+// The one sentence about the liner notes, true as far as the check in
+// server/noteGrounding.ts goes (noteGroundingReason, wired into a new mixtape's
+// run and a one-song replace's — curator-lc.ts generateCard, replaceTrack). It
+// compares the years, lengths and album positions (opens / closes the album,
+// "title track") a note states with the Spotify search result the AI cited for
+// that song, and sends the card back on a mismatch, at most twice: a third
+// mismatch ships, which is why the words say "checked", never "correct". A refine
+// gets no such check, so its take says so. null while the take runs or when it
 // didn't finish.
 export function notesLine(log: Pick<RunLog, "kind" | "status"> | null | undefined): string | null {
   if (!log || log.status !== "done") return null;

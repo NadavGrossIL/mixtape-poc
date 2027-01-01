@@ -722,9 +722,9 @@ export default function App() {
         )}
       </main>
 
-      {/* the server's log tail — the answer to "check the server logs".
-          A permanent "logs" pill reads as part of the product to a first-time
-          visitor, so it only renders in dev or behind ?debug. */}
+      {/* the server's log tail, for the owner. A permanent "logs" pill reads as
+          part of the product to a first-time visitor, so it only renders in dev
+          or behind ?debug. */}
       {SHOW_LOGS && <LogConsole />}
     </div>
     </HoodOpenContext.Provider>

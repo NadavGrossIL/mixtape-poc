@@ -2,7 +2,7 @@
 //
 // The LangChain curator remembers each card's conversation under a thread id.
 // The id travels to the browser on the card and comes back with an adjust
-// request — so it is caller-supplied text, and a card can be shared. Two rules:
+// request — so it is caller-supplied text, and a card can be shared. Three rules:
 //   1. a thread is continued only for the visitor who made it; anyone else
 //      (or an id we do not know, e.g. after a restart) starts fresh from the
 //      card they sent. Knowing an id is never enough.

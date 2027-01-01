@@ -53,14 +53,15 @@ export function visitRoutes({ config, who, sameOriginOnly, metrics, outages }: A
     const body = healthBody(
       {
         spotifyCredentials: spotify.credentialsConfigured(),
-        // Present AND believed to work: a key Anthropic rejected (revoked, or
-        // out of credit) on the last run is an outage a human has to fix. It
-        // went unnoticed for a day once because only presence was checked.
+        // Present AND believed to work: when the last run failed on something
+        // only a human can fix (outage.ts: a dead key, no credit, the model
+        // gone), that is an outage. It went unnoticed for a day once because
+        // only presence was checked.
         anthropicKey: curator.anthropicConfigured() && !outages.current(),
         // The owner token powers catalog search AND the owner gate, so on a
         // deployed host its absence is an outage, not a local-dev convenience.
         ownerToken: !config.deployed || spotify.isLoggedIn(),
-        // There, and not refused: a login that was revoked still looks configured.
+        // Not refused: a login that was revoked still looks configured.
         spotifyLogins: !spotify.loginRefused(),
         // Ask about the HOST account itself. `hostUser()` falls back to the
         // owner when the host token is unset, so asking about that would answer

@@ -80,7 +80,7 @@ interface Curator {
 // So on a deployed host both are off unless someone says, in so many words, that
 // visitors may be traced: LANGSMITH_TRACE_VISITORS=1. The app tells visitors
 // their prompts are logged (the notice line under the composer,
-// client/src/App.tsx) — keep that line if this is on.
+// client/src/components/HomeNotes.tsx) — keep that line if this is on.
 //
 // These are the names @langchain/core reads. The tests look them up in the
 // installed package, so a new one fails there instead of walking past this.

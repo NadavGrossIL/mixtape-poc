@@ -542,8 +542,8 @@ async function runAgent<T>(
     delivery,
     remember: threadId !== null,
     check,
-    // Called without a budget — evals, the demo below — the run makes a
-    // private one of its own size and behaves as if it were alone.
+    // Called without a budget (tests, evals/reliability.ts, the demo below), the run
+    // makes a private one of its own size and behaves as if it were alone.
     budget: budget ?? makeSearchBudget(SEARCH_LIMIT),
     onCommit,
     onSearch,

@@ -5,8 +5,8 @@
 // its time went, what it searched, and what it cost.
 //
 // Observation only. A run never waits on this module and nothing here can
-// throw into one: the route hands every stream event it already sends to
-// `observe` (routes/runs.ts wraps sendEvent), and every entry point below catches.
+// throw into one: the route hands every stream event it sends to `event` too
+// (`send` in routes/runs.ts), and every entry point below catches.
 // Nothing here is sent to the model.
 //
 // What it keeps is owner-only data — the visitor's prompt, the model's
@@ -15,8 +15,8 @@
 //
 // Bounded: the last MAX_RUNS runs (older ones are dropped as new ones
 // start), MAX_REFUSALS refusals, MAX_SEARCHES searches and MAX_CALLS model
-// calls per run, prompts cut to MAX_PROMPT_CHARS. The file is a few hundred
-// KB at most. An ephemeral disk just starts empty (metrics.ts, same story).
+// calls per run, prompts cut to MAX_PROMPT_CHARS. The file stays under 3 MB.
+// An ephemeral disk just starts empty (metrics.ts, same story).
 //
 // A factory, not a singleton: the directory and the clock are arguments, so
 // the tests need no server and no wall clock (add-a-server-route.md §1).

@@ -9,12 +9,6 @@ import { UNVERIFIED_CLAUSE, provenanceOf, type Highlight } from "./runLog";
 import { START_OVER_CONFIRM, undoAside } from "./messages";
 import { madeLine, songOrigin } from "./plainRun";
 import { readHoodOpen, writeHoodOpen } from "./underTheHood";
-
-// a getter, not a value: reading `window.sessionStorage` itself can throw
-// (blocked storage); currentCard.ts catches that
-const tabStorage = () => window.sessionStorage;
-// the run panel's "under the hood" choice lasts across visits on this browser
-const browserStorage = () => window.localStorage;
 import useSession from "./hooks/useSession";
 import useLatestShelf from "./hooks/useLatestShelf";
 import useRecentMixtapes from "./hooks/useRecentMixtapes";
@@ -43,6 +37,12 @@ import ShareButton from "./components/ShareButton";
 import LogConsole from "./components/LogConsole";
 import RunPanel from "./components/RunPanel";
 import { HoodOpenContext } from "./components/UnderTheHood";
+
+// a getter, not a value: reading `window.sessionStorage` itself can throw
+// (blocked storage); currentCard.ts catches that
+const tabStorage = () => window.sessionStorage;
+// the run panel's "under the hood" choice lasts across visits on this browser
+const browserStorage = () => window.localStorage;
 
 // The one screen, as a composition root: it owns what several concerns
 // share (the prompt and its hint, the card, the live region, the prompt's
@@ -216,7 +216,6 @@ export default function App() {
     currentTake: takes.current,
     limited,
   });
-
 
   // the record's tab follows the card: a new take, an undo or a running
   // refine shows that take again, whatever was picked before. Reset during

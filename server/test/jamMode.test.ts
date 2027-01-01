@@ -4,7 +4,7 @@
 
 import test from "node:test";
 import assert from "node:assert";
-import { adjustMode, generateMode, jamEnabled } from "../jamMode.ts";
+import { adjustMode, generateMode, jamAllowed, jamEnabled, jamInviteToken, MIN_INVITE } from "../jamMode.ts";
 
 test("jamEnabled: only the exact string 1", () => {
   assert.equal(jamEnabled("1"), true);
@@ -43,8 +43,6 @@ test("adjustMode: a jam card with the flag off is an error", () => {
 });
 
 // ── invite link (JAM_INVITE): jam for browsers that opened the link only ──
-
-import { jamInviteToken, jamAllowed, MIN_INVITE } from "../jamMode.ts";
 
 const fakeHash = (s: string) => `h(${s})`;
 const eq = (a: string, b: string) => a === b;

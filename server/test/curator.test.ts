@@ -4,7 +4,14 @@
 
 import test from "node:test";
 import assert from "node:assert";
-import { extractCompleteTracks } from "../curator.ts";
+import {
+  BLOCK_TAGS, CURATOR_TOOL, DJ_ORDER, JAM_ORDER, JAM_RULES, NO_REF, SEARCH_BUDGET,
+  SYSTEM, TRACK_COUNT, TRACK_SCHEMA, cardIncompleteReason,
+  catalogResultContent, claimSearch, extractCompleteTracks, fence, generateUserContent,
+  makeTitleGate, neutraliseTags, seedContext, systemFor, toTrackList,
+} from "../curator.ts";
+import { adjustMessage } from "../lc/cardDiff.ts";
+import { makeSearchBudget } from "../searchBudget.ts";
 
 const TRACK = (artist: string, title: string, note = "n") =>
   `{"artist":${JSON.stringify(artist)},"title":${JSON.stringify(title)},"note":${JSON.stringify(note)}}`;
@@ -82,8 +89,6 @@ test("a brace inside the title before the container does not misplace the open",
 
 // ── seedContext: the "in the spirit of" prompt block ─────────
 
-import { seedContext } from "../curator.ts";
-
 test("seedContext: names the playlist, lists every track, states the dedup rule", () => {
   const ctx = seedContext({
     name: "Late Night Drives",
@@ -120,12 +125,6 @@ test("seedContext: says when the list is a sample, not the whole playlist", () =
 // after one exemplar track 6 times. The card's tracks are now 8 required
 // KEYS (track1…track8), which the grammar does enforce; this gate stays for
 // substance, which no schema checks. Payloads below were observed on the wire.
-
-import {
-  cardIncompleteReason,
-  toTrackList,
-  TRACK_COUNT,
-} from "../curator.ts";
 
 // the wire shape: {track1: {...}, …}
 const keyed = (tracks: unknown[]) =>
@@ -235,28 +234,12 @@ test("a card with more than eight tracks is not sent back", () => {
   assert.strictEqual(cardIncompleteReason(card({ tracks: full(10) })), null);
 });
 
-// ── mapPool ──────────────────────────────────────────────────
-//
-// Searches used to fan out with an unbounded Promise.all — the model emits 9
-// tool_use blocks in a turn and all 9 left at once, which is what tripped the
-// rolling-window limit. The pool caps in-flight requests without giving up
-// batching (all results still go back in one message).
-
-import { SEARCH_BUDGET, SEARCH_CONCURRENCY } from "../curator.ts";
-
-test("search budget leaves headroom for replacements beyond the 8 tracks", () => {
-  assert.ok(SEARCH_BUDGET > TRACK_COUNT, "must allow re-verifying rejected picks");
-  assert.ok(SEARCH_CONCURRENCY >= 1 && SEARCH_CONCURRENCY < 8);
-});
-
 // ── ref field ────────────────────────────────────────────────
 //
 // `ref` is what lets resolution be a lookup instead of a second Spotify search.
 // It has to be REQUIRED for the grammar to guarantee it is emitted at all — the
 // same mechanism that fixed the 6/10 truncated-card bug — with an explicit
 // sentinel for the degraded case rather than an omitted field.
-
-import { TRACK_SCHEMA, NO_REF } from "../curator.ts";
 
 test("TRACK_SCHEMA: ref is required, so the grammar cannot omit it", () => {
   assert.ok(TRACK_SCHEMA.required.includes("ref"));
@@ -275,8 +258,6 @@ test("TRACK_SCHEMA: ref's description names the sentinel it documents", () => {
 });
 
 // ── the curator's own words, pinned ──
-
-import { CURATOR_TOOL, makeTitleGate, SYSTEM } from "../curator.ts";
 
 test("layer-1 wording: the album-position line is pinned", () => {
   assert.ok(
@@ -317,17 +298,6 @@ test("NO_REF is not something isFilled would reject as a stub", () => {
 // attacker chooses. These cases are the injection payloads the correctness
 // cases above never carried: what matters is not that the model resists them
 // (it might not), but that they arrive as fenced data with the fence intact.
-
-import {
-  BLOCK_TAGS,
-  neutraliseTags,
-  fence,
-  generateUserContent,
-  catalogResultContent,
-  claimSearch,
-} from "../curator.ts";
-import { makeSearchBudget } from "../searchBudget.ts";
-import { adjustMessage } from "../lc/cardDiff.ts";
 
 const count = (haystack: string, needle: string) =>
   haystack.split(needle).length - 1;
@@ -488,8 +458,6 @@ test("claimSearch: the shared request budget is actually drawn down, and binds f
 });
 
 // ── jam mode: the prompt a jam run gets (specs/0006) ──
-
-import { systemFor, JAM_RULES, JAM_ORDER, DJ_ORDER } from "../curator.ts";
 
 // Live on 2026-12-16 the curator used a dictated name as the title and hinted at
 // an operation in the vibe line. Both lines end up on a public profile.

@@ -12,12 +12,6 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-
-// Before anything that loads LangChain: a test must send nothing to LangSmith.
-for (const name of ["LANGSMITH_TRACING", "LANGSMITH_TRACING_V2", "LANGCHAIN_TRACING", "LANGCHAIN_TRACING_V2"]) {
-  process.env[name] = "false";
-}
-
 import {
   expandCases, loadCases, parseFlags, planSteps, promptHash, resumeProblem, runCases, runsIn, writePlan,
 } from "../generate-lib.ts";
@@ -29,6 +23,10 @@ import { gradeRuns } from "../grade.ts";
 import { summarizeReliability } from "../graders/code/reliability.ts";
 import { readJson, writeJson, RUNS_DIR } from "../util.ts";
 
+// Before anything that loads LangChain: a test must send nothing to LangSmith.
+for (const name of ["LANGSMITH_TRACING", "LANGSMITH_TRACING_V2", "LANGCHAIN_TRACING", "LANGCHAIN_TRACING_V2"]) {
+  process.env[name] = "false";
+}
 const { AIMessage, fakeModel } = await import("../../server/node_modules/langchain/dist/index.js");
 const curator = await import("../../server/lc/curator-lc.ts");
 const { adjustMessage } = await import("../../server/lc/cardDiff.ts");

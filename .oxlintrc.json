@@ -1,8 +1,9 @@
 {
   "$schema": "./server/node_modules/oxlint/configuration_schema.json",
-  "plugins": ["typescript", "react", "promise", "unicorn"],
+  "plugins": ["typescript", "react", "promise", "unicorn", "import"],
   "categories": { "correctness": "error" },
   "rules": {
+    "import/first": "error",
     "react/rules-of-hooks": "error",
     "react/exhaustive-deps": "error",
     // A leading `_` says "unused on purpose", as it does for tsc.

@@ -271,6 +271,14 @@ test("the owner is still recognised once the quota is used up: that is when they
   assert.equal(await spotify.getOwnerId(), "the-owner");
 });
 
+test("a refused question about the owner doesn't change how long the other calls wait", async (t) => {
+  const { spotify } = await freshSpotify({ owner: ready("owner") });
+  answer(t, { api: (sent) => (sent.path === "/v1/me" ? json({ error: { reason: "QUOTA_EXCEEDED" } }, 429) : quotaGone()) });
+  await assert.rejects(spotify.searchCatalog("hello"), { quotaExceeded: true });
+  assert.equal(await spotify.getOwnerId(), null);
+  await assert.rejects(spotify.searchCatalog("skyfall"), /for about 19\.4h/);
+});
+
 // ── what the check makes of an answer ────────────────────────
 
 test("a hole in Spotify's list is skipped, not an error for every run that reads it", async (t) => {
@@ -294,6 +302,13 @@ test("Spotify answers no search at all: the run fails, it never says the songs d
   const { spotify } = await freshSpotify({ owner: ready("owner") });
   answer(t, { api: () => json({}, 503) });
   await assert.rejects(spotify.resolveTracks(SONGS), { status: 503 });
+});
+
+test("one answer is enough to say that a song was not found, whatever fails after it", async (t) => {
+  const { spotify } = await freshSpotify({ owner: ready("owner") });
+  let asked = 0;
+  answer(t, { api: () => (++asked === 1 ? json({ tracks: { items: [] } }) : json({}, 503)) });
+  assert.deepEqual((await spotify.resolveTracks(SONGS, 1)).map((r) => r.resolved), SONGS.map(() => false));
 });
 
 // ── an answer that never comes, or breaks off ────────────────

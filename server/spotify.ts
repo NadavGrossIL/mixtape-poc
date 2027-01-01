@@ -503,6 +503,8 @@ async function spotifyFetch(
   if (res.status === 429) {
     const body = await res.text().catch(() => "");
     const verdict = classify429(body, res.headers.get("retry-after"));
+    // /me goes out while the others wait, so its answer can't say how long they do
+    if (verdict.quota && pathname === "/me") throw quotaError(quotaBlockedFor() || verdict.cooldown);
     if (verdict.quota) {
       quotaBlockedUntil = Date.now() + verdict.cooldown * 1000;
       console.error(

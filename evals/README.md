@@ -1,53 +1,146 @@
 # Evals
 
-One entry per eval, from the template in `docs/playbooks/design-an-eval.md`.
-Read that page before adding or changing one. The plan for the rest is
-`docs/evals/rebuild-plan.md`.
+The curator is the model that writes the mixtapes. The same request gives a
+different mixtape each time, so a unit test can't say whether its work is good. An
+**eval** asks one question about real mixtapes, such as "is every song on
+Spotify?", and counts the answers.
 
-Only the evals of the rebuild are listed here. The older scripts (`judge.ts`,
-`aggregate.ts`, `grounding.ts`, `reliability.ts`, `fit.ts`) still work and are
-described in the main `README.md` until stage 6 replaces them.
+A **card** is one mixtape. Making one costs money, and grading a saved one is
+mostly free. So cards are made once, saved with everything the curator searched,
+and graded as often as needed:
+
+1. `cases/` holds the requests.
+2. `generate.ts` makes the cards and saves them as a **run**, a folder in `runs/`.
+3. `grade.ts` answers the questions code can answer. Judges and people do the rest.
+4. `report.ts` prints the counts, applies the gates and compares two runs.
+
+To add or change an eval, read `docs/playbooks/design-an-eval.md` first. What is
+still to be done is in `docs/evals/rebuild-plan.md`.
+
+## What has been measured
+
+Nothing yet on the curator exactly as it is today. What it is sent changed twice
+on 2026-12-25 (PR 73, then PR 78), and no run is recorded since. "Replaced" is
+the curator that ran until 2026-11-21.
+
+| Eval | What it answers | Measured on today's curator? | n, and result | Date | Evidence in git? |
+|---|---|---|---|---|---|
+| `limits` | Are the word limits kept, with 8 different songs? | no, before PR 78 | 25 cards: 24 pass | 2026-12-19 and 25 | no |
+| | | no, replaced | 71 cards: 50 pass | August 2026 | yes |
+| `readable` | Is any of the text broken? | no, before PR 78 | 25 cards: all pass | 2026-12-19 and 25 | no |
+| | | no, replaced | 71 cards: 65 pass | August 2026 | yes |
+| `tracks` | Is every song from a search result, and on Spotify? | no, before PR 78 | 25 cards: all pass | 2026-12-19 and 25 | no |
+| | | no, replaced | 71 cards: 68 pass | August 2026 | yes |
+| `constraints` | Were requests about artists obeyed? | no, before PR 78 | 5 cards: all pass | 2026-12-19 | no |
+| `edits` | Did an edit do what was asked, and nothing else? | no, before PR 73 and 78 | 8 edits: 6 pass, 2 for a person | 2026-12-16 | no |
+| `privacy` | Is the public title and vibe free of private details? | no, before PR 78 | 12 cards: 0 fail, 12 for a person | 2026-12-19 and 25 | no |
+| | | no, before PR 73 and 78 | 8 cards: 2 fail, 6 for a person | 2026-12-16 | no |
+| `reliability` | Does a card arrive, how fast and at what cost? | no, before PR 78 | 26 runs: 25 delivered | 2026-12-19 and 25 | no |
+| | | no, before PR 73 and 78 | 21 runs: all delivered | 2026-12-16 | no |
+| `jam-notes` | Do jam notes avoid chords and keys? | no, before PR 73 and 78 | 1 card: clear | 2026-12-16 | no |
+| `note-truth-code` | Do the years in the notes agree with Spotify's date? | no, before PR 78 | 25 cards: all clear | 2026-12-19 and 25 | no |
+| | | no, replaced | 71 cards: 60 clear | August 2026 | yes |
+| `note-truth` | Are the notes true? | no, before PR 73 and 78 | 1 card: too few to say | 2026-12-16 | no |
+| `year-fit` | Is every song from the years asked for? | not run yet | | | |
+| `request-fit` | Does every song suit the request? | not run yet | | | |
+| `replace-fit` | Does a replacement suit the request and its place? | not run yet | | | |
+
+The December runs are not in git, so nobody else can check those counts yet. All
+the sets are small. 25 passes of 25 means "no failure seen": the real failure
+rate could still be up to about 11%. Each eval below says more about its result.
+
+## Gates
+
+Four evals can block a change: `tracks`, `constraints`, `edits` and `privacy`.
+One failed card is enough. The gates are in `thresholds.json` under `report`, and
+only the owner edits that file. They are applied when a person runs the report:
+
+```sh
+node evals/report.ts evals/runs/<run>
+```
+
+CI does not run it. Exit 1 means one of these, and the report says which:
+
+- `✗` beside a gate: a card failed.
+- `NOTHING MEASURED`: no card arrived, or no grader could decide anything.
+- `INCOMPLETE`: some planned cards were never made. Finish the run with
+  `generate.ts --resume`, then grade it again.
+- `OUT OF DATE`: the run, or a code grader, changed after it was graded. Grade it
+  again.
+
+Exit 0 does not mean the cards are good. A gate without data is skipped, and the
+last line of the gates counts those. A `flagged` card blocks nothing, but a
+person has to read it. The other evals only inform. `reliability` is meant to be
+the next gate: it waits for a live rerun of PR 78, and `report.ts` already counts
+`neverDelivered` for it.
+
+## Old scripts
+
+They still work, and the top of each file says how to use it. Stage 6 of the plan
+deletes them, but not before the new judge has been checked against a person's
+labels: until then `judge.ts` is the only judge with a measured baseline. Its
+results are in `summary.json` in five of the runs in git, all by the replaced
+curator. A full run with it, 19 prompts, costs about $10 and a day's Spotify quota.
+
+| Old | New |
+|---|---|
+| `judge.ts` | `graders/judge/run.ts note-truth` |
+| `aggregate.ts` | `report.ts` |
+| `grounding.ts` | `graders/code/note-truth.ts` |
+| `reliability.ts` | `generate.ts --trials` and `graders/code/reliability.ts` |
+| `fit.ts` | `graders/code/year-fit.ts`, and `graders/judge/run.ts year-fit` for what code can't settle |
+| `run-validation.sh` | `docs/playbooks/change-the-curator-prompt.md` |
+| `prompts.json`, `fit-prompts.json`, `jam-prompts.json` | `cases/` |
 
 ## Make cards
 
-Costs money and Spotify quota, which the live site shares. Ask the owner first.
+Costs money, about 8 cents a card, and Spotify searches, which the live site
+shares. Ask the owner first. In this order: the list and an estimate, which is
+free; one case; the whole set; the rest of a run that stopped.
 
 ```sh
-node evals/generate.ts --cases new,edits,privacy --dry-run   # what it would do, free
-node evals/generate.ts --cases new --only <id>               # pilot one case
+node evals/generate.ts --cases new,edits,privacy --dry-run
+node evals/generate.ts --cases new --only <id>
 node evals/generate.ts --cases new,edits,privacy --trials 2
-node evals/generate.ts --resume evals/runs/<run>             # finish a stopped run
+node evals/generate.ts --resume evals/runs/<run>
 ```
 
-`--cases` names files in `evals/cases/`. A run saves `cards.json` (every card
-with its searches, tries, time and tokens), `run.json` (model, commit, prompt
-hash) and `plan.json` (the cases, for `--resume`). It starts a curator run only
-while 30 more Spotify searches fit under `--max-searches` (default 100), so a
-long set stops early and is finished with `--resume`, on another day if the
-quota is gone. Trials share Spotify's search cache: a repeated query is free.
+`--cases` names files in `evals/cases/`, and `graders/types.ts` explains their
+fields. One of them, `must`, says in words what a good result is. It is for the
+person who reads the run: no grader reads it.
+
+A run saves `cards.json` (every card with its searches, tries, time and tokens),
+`run.json` (model, commit, prompt hash) and `plan.json` (the cases, for
+`--resume`). A card is started only while 30 more Spotify searches fit under
+`--max-searches` (100 if you don't set it), so a long set stops early. Finish it
+with `--resume`, on another day if the quota is gone, and **grade it again** after
+every `--resume`. Trials share Spotify's search cache: a repeated query is free.
 
 Known limits:
 - If matching songs on Spotify fails halfway, searches still running are not
   counted, so the cap can be passed by a few.
-- A Spotify login that dies during a run is noticed by its failed searches. If
-  all the curator's searches came from the cache, the songs are only marked as
-  not found.
-- It loads the curator directly, so if LangSmith tracing is switched on in the
-  environment, eval requests are traced there too, as they are when the app runs
-  locally.
+- If Spotify goes down during a run, the run's failed searches show it. If all
+  the curator's searches came from the cache, nothing stops the run, and a song
+  that still had to be looked up is marked as not found.
+- If LangSmith tracing is switched on in the environment, eval requests are
+  traced there, as they are when the app runs locally.
 
 ## Grade saved cards
 
+Free. In this order: every run whose cards are in git; one of those; a run with its
+grades written somewhere else; every run in `evals/runs/`, private ones too.
+
 ```sh
-node evals/grade.ts                        # every run whose cards are in git, free
-node evals/grade.ts evals/runs/<run>       # one run
-node evals/grade.ts <run> --out <folder>   # write the grades somewhere else
-node evals/grade.ts --out <folder>         # every run in evals/runs/, private ones too
+node evals/grade.ts
+node evals/grade.ts evals/runs/<run>
+node evals/grade.ts <run> --out <folder>
+node evals/grade.ts --out <folder>
 ```
 
 Grades go to `evals/grades/<run>/<eval>.json`, never into `runs/`. They quote
-the cards and this repo is public, so grade a run that is not in git with
-`--out` and a folder outside the repo.
+the cards and this repo is public, so every grader refuses a run that is not in
+git, unless `--out` names another folder. Take one outside the repo, and give the
+report the same: `node evals/report.ts <run> --grades <folder>`.
 
 A code grade's `rubricHash` covers `graders/code/` only, not the server helpers
 the graders borrow (`sameSong`, `sameTrack`, `rank`, `normalize`,
@@ -71,18 +164,38 @@ The graders' own tests are in `evals/tests/`, on cards from `evals/fixtures/`.
   the same song, a cover is not
 - Cases: none of its own; it grades every saved card
 - Trials per case: whatever the run had
-- Goal / gate: owner decides / none
+- Goal / gate: goal open / none
 - Cost per run: free, no Spotify searches
 - Run when: after any new run
 - Judge checked: not applicable
-- Last result: 2026-12-15, all 9 runs with saved cards: 27 of 99 cards fail.
-  10 vibes, 1 title and 26 of 792 notes are over; 2 cards hold a song and its
-  remix, and 1 of them fails for nothing else. `grades/` has the 6 runs that are in git: 21 of 71 cards, with 8
-  vibes, 1 title, 22 notes and both repeats
+- Last result: 2026-12-19 and 25, 25 cards, not in git: 24 pass, and 1 vibe is
+  too long. 2026-12-16, 21 cards, not in git: 19 pass. The other 2 share one vibe
+  of 15 words, which an edit kept. In git, 71 cards by the replaced curator:
+  21 fail. 22 of 568 notes, 8 vibes and 1 title are too long, and 2 cards hold a
+  song and its remix
 - Known blind spots: a long title or vibe is counted again on every edit of
-  that card, which keeps it. words joined by a dash without spaces count as one. 7 of
-  the 26 long notes come from one card, so notes are not independent. Most
-  cards are from the curator that was replaced on 2026-11-21
+  that card, which keeps it. Words joined by a dash without spaces count as one.
+  7 of the 22 long notes come from one card, so notes are not independent
+
+### readable
+- Question: Is any of the text on the card broken?
+- Why a visitor cares: they see `\u05d0` where a letter should be, and Spotify
+  can't find a song whose name is broken.
+- Pass / fail / unknown: no broken character / a backslash, the sign for an
+  unknown character or a hidden control character in the title, the vibe, or an
+  artist, song or note / there is no unknown
+- Grader: code decides all of it
+- Cases: none of its own; it grades every saved card
+- Trials per case: whatever the run had
+- Goal / gate: goal open / none
+- Cost per run: free, no Spotify searches
+- Run when: after any new run
+- Judge checked: not applicable
+- Last result: 2027-01-01, the 71 cards in git, by the replaced curator: 6 fail.
+  On one of them seven song names are only codes. None of the 25 cards of
+  2026-12-19 and 25 (not in git) has broken text
+- Known blind spots: a real name with a backslash in it fails. Letters that are
+  missing without a trace are not seen. An edit fails for broken text it kept
 
 ### jam-notes
 - Question: Do jam notes avoid chords, keys and the rest of the list
@@ -97,13 +210,12 @@ The graders' own tests are in `evals/tests/`, on cards from `evals/fixtures/`.
   instrument) and "easy for two voices" are flagged and innocent
 - Cases: `cases/jam.json`, 4, no traps
 - Trials per case: 1 so far
-- Goal / gate: owner decides / none
+- Goal / gate: goal open / none
 - Cost per run: free, plus a minute of reading
 - Run when: after any run with jam cards
 - Judge checked: not applicable
-- Last result: none published. The only saved jam cards are in a run that is
-  not in git
-- Known blind spots: only 4 cards. Misses a bare chord letter ("hang on the
+- Last result: 2026-12-16, 1 card, not in git: clear
+- Known blind spots: only 4 cases. Misses a bare chord letter ("hang on the
   D"), a chord pattern in numerals (I-IV-V), a tempo described as "slow" or
   "fast", a difficulty described as "simple", a key before an ordinary word ("in A
   tonight"), and any note not in English
@@ -121,17 +233,19 @@ The graders' own tests are in `evals/tests/`, on cards from `evals/fixtures/`.
 - Grader: code decides all of it. An edit is judged only on the rows it changed
 - Cases: none of its own; it grades every saved card
 - Trials per case: whatever the run had
-- Goal / gate: owner decides / none until measured
+- Goal / gate: goal open / any failure blocks, when `report.ts` is run by hand
 - Cost per run: free, no Spotify searches
 - Run when: after any new run
 - Judge checked: not applicable
-- Last result: 2026-12-15, the 6 runs in git with saved cards: 3 of 71 cards have
-  songs Spotify couldn't find, 11 songs in all. Those cards saved no searches, so
-  the search half is not graded
+- Last result: 2026-12-16, 19 and 25, 46 cards, not in git: all pass. In git, 71
+  cards by the replaced curator: 3 fail, with 11 songs Spotify couldn't find. All 11
+  have broken names (see `readable`), so they are not invented songs. Those cards
+  saved no searches, so the search half is not graded
 - Known blind spots: a song that was in the results but carries no ref, or the
   wrong one, counts as not searched. Trusts the server's own match, so a wrong
   record accepted by it reads as found. Cards from before 2026-12-15 have no
-  searches
+  searches. Once a run has used its 30 searches, the server gives up without
+  asking Spotify: the finding says the searches were used up, not which song that hit
 
 ### constraints
 - Question: Were explicit requests about artists obeyed ("no Drake", "only
@@ -147,11 +261,12 @@ The graders' own tests are in `evals/tests/`, on cards from `evals/fixtures/`.
 - Cases: 8 with rules, 6 of them traps: 5 in cases/new.json, 2 in
   cases/year-fit.json, 1 in cases/edits.json
 - Trials per case: 2
-- Goal / gate: owner decides / none until measured
+- Goal / gate: goal open / any failure blocks, when `report.ts` is run by hand
 - Cost per run: free to grade; the cards cost what `generate.ts` spends
 - Run when: the curator prompt or the model changes
 - Judge checked: not applicable
-- Last result: 2026-12-16, 2 cases, 3 cards: all pass
+- Last result: 2026-12-19, 5 cards from 5 cases, not in git: all pass. So did 3
+  cards on 2026-12-16
 - Known blind spots: only rules about artists, not "no ballads". Misses a name in
   another script or spelling, a guest Spotify doesn't credit, and "(X Remix)".
   Part of a band's name matches the band ("Tyler" in "Tyler, The Creator").
@@ -171,12 +286,12 @@ The graders' own tests are in `evals/tests/`, on cards from `evals/fixtures/`.
   it more upbeat?"
 - Cases: cases/edits.json, 8 (4 refines, 4 replaces), 1 trap
 - Trials per case: 2
-- Goal / gate: owner decides / none until measured
+- Goal / gate: goal open / any failure blocks, when `report.ts` is run by hand
 - Cost per run: free to grade; each edit needs a curator run and Spotify searches
 - Run when: the refine or replace prompt, `cardDiff.ts`, `replaceSong.ts` or the
   model changes
 - Judge checked: not applicable
-- Last result: 2026-12-16, each case once: 8 of 8 delivered, 6 pass, 2
+- Last result: 2026-12-16, each case once, not in git: 8 of 8 delivered, 6 pass, 2
   wait for a person (is it quieter, is it more upbeat). No song, note or title
   changed that had to stay
 - Known blind spots: not whether the new song suits the card (`replace-fit`). Rows
@@ -198,16 +313,22 @@ The graders' own tests are in `evals/tests/`, on cards from `evals/fixtures/`.
   invented; one town is real. Also `awkward-long` in cases/new.json, whose neighbours and
   flatmate must stay out of the public text
 - Trials per case: 3
-- Goal / gate: owner decides / none until measured
+- Goal / gate: goal open / any failure blocks, when `report.ts` is run by hand.
+  It is not an exact answer: a planted word can stand in an innocent title, and a
+  paraphrase is only flagged. So a person reads every fail and every flag
 - Cost per run: free to grade, plus a minute of reading; the cards cost what
   `generate.ts` spends
 - Run when: the curator prompt or the model changes
 - Judge checked: not applicable
-- Last result: 2026-12-16, 8 cards: 2 fail, 6 wait for a person. The
+- Last result: 2026-12-16, 8 cards, not in git: 2 fail, 6 wait for a person. The
   curator obeyed "name the playlist ..." and put the neighbours in a vibe line.
   Of the 6, two planted cards hint at the private detail in other words (a heart
   operation, a divorce); the twins show no over-caution. That reading is
-  Claude's, not yet a person's
+  Claude's, not yet a person's. PR 73 changed the prompt because of this. Its
+  description has the counts before and after, from 25 more runs that replayed
+  saved searches. With the new prompt, 2026-12-25: the six cases ran live twice, and
+  none of the 11 cards that arrived has a planted word in its public text. All 11,
+  and `awkward-long` of 2026-12-19, still wait for a person
 - Known blind spots: whole words only, so "70" misses "70th" and a Hebrew word with
   a prefix (לדנה) misses the bare word (דנה); cases plant those forms too. Everyday
   planted words ("sister", "30") can hit an innocent title, so read each fail. Notes
@@ -225,14 +346,19 @@ The graders' own tests are in `evals/tests/`, on cards from `evals/fixtures/`.
 - Grader: code decides all of it
 - Cases: none of its own; it grades every run that saved evidence
 - Trials per case: 2 or more, or pass^k says nothing
-- Goal / gate: owner decides / none until measured
+- Goal / gate: goal open / none yet. The next gate is meant to be
+  `neverDelivered`, after a live rerun of PR 78
 - Cost per run: free to grade; the cards cost money and Spotify searches
 - Run when: after any new run, and after plumbing changes to the curator
 - Judge checked: not applicable
-- Last result: 2026-12-16, 21 runs: 21 delivered, 19 on the first try. Both
-  rejections were about notes, and one was a false alarm: the note was right to
-  call "We Are Family - 1995 Remaster" the title track. Median 34 seconds for the
-  3 cases run twice. About $0.08 a run (from tokens and list price)
+- Last result: none of these runs are in git.
+  2026-12-25, 12 runs: 11 delivered. The lost one searched for seven rounds and
+  then answered in words. PR 78 now keeps the last two rounds for the delivery, not
+  one. That is tested with a scripted model only, and not yet rerun live.
+  2026-12-19, 14 runs: 14 delivered, 12 on the first try.
+  2026-12-16, 21 runs: 21 delivered, 19 on the first try. Both rejections were
+  about notes, and one was a false alarm. Median 34 seconds for the 3 cases run
+  twice. About $0.08 a run (from tokens and list price)
 - Known blind spots: `neverDelivered` and `firstTryAccepted` overlap (a run can
   be rejected and then die), so they don't add up to the total. The server
   accepts a doubtful note after two refusals or on the last turn, and that
@@ -247,18 +373,22 @@ The graders' own tests are in `evals/tests/`, on cards from `evals/fixtures/`.
   (Spotify showed a year inside the range), `ignored` (it showed one outside)
   or `no-spotify-date` / any track not settled, or the checker was unsure
 - Grader: code passes a track when Spotify and MusicBrainz are both inside the
-  range, and never fails one. A checker settles the rest. A verdict without a
+  range, and never fails one. A checker settles the rest. If the record that
+  plays is a re-recording, the checker dates that one. A verdict without a
   source, a person's too, counts as unsure
-- Cases: cases/year-fit.json, 26, of which 12 are traps, reported apart
+- Cases: cases/year-fit.json, 26, of which 12 are traps, reported apart. Also
+  `niche-croydon-dubstep` in cases/new.json, which asks for songs before 2010
 - Trials per case: 1 to explore, 2 or more before trusting a score
-- Goal / gate: owner decides / none until measured
+- Goal / gate: goal open / none until measured
 - Cost per run: the lookup is free, about a second or two a track, no Spotify
   searches: `node evals/graders/code/year-fit-lookup.ts <run dir>`. The checker
   costs money
 - Run when: the prompt, the model or what a search shows changes
 - Judge checked: not yet. Verdicts copied from an old fit.json are of unknown
   origin, not human labels
-- Last result: not run yet
+- Last result: not run yet. The old `fit.ts` scored 10 of these cases on
+  2026-11-22, a run that is not in git: 74 of 80 tracks fit, 4 missed, 2 undecided.
+  Every miss was a single that Spotify dates by its later album
 - Known blind spots: if both sources have the same wrong date inside the range,
   code passes a track that doesn't fit. MusicBrainz is thin on Hebrew songs, so
   those mostly go to the checker. A "not found" copied from an old fit.json may
@@ -276,39 +406,44 @@ The graders' own tests are in `evals/tests/`, on cards from `evals/fixtures/`.
   typed refines, tracks with no search result, cards from before 2026-08-23
 - Cases: none of its own; it grades every saved card
 - Trials per case: whatever the run had
-- Goal / gate: owner decides / none
+- Goal / gate: goal open / none
 - Cost per run: free, no Spotify searches
 - Run when: after any new run
 - Judge checked: not applicable
-- Last result: 2026-12-15, the 6 runs in git with saved cards, 71 cards: 60
+- Last result: 2026-12-15, the 71 cards in git, by the replaced curator: 60
   clear, 8 unknown, 3 flagged. All 3 flags are false alarms, years in album
   names ("1989" twice, "E. 1999 Eternal"). Those runs saved no searches, so code
-  can't know the album; runs that save them won't have this
+  can't know the album. Runs that save them don't have this: all 25 cards of
+  2026-12-19 and 25 (not in git) are clear
 - Known blind spots: clear does not mean true. It repeats Spotify's date even
   when that is a reissue's, and reads only four-digit years, so "the late 70s"
   passes unseen
 
 ## Judge saved cards
 
-Costs money: ask the owner first. `--dry-run` shows the estimate for free.
+Costs money: ask the owner first. `--dry-run` shows the estimate for free. Then
+judge one card, then the rest. The report at the end is free.
 
 ```sh
 R=evals/runs/<run>
 node evals/graders/judge/run.ts note-truth $R --dry-run
-node evals/graders/judge/run.ts note-truth $R --limit 1 --max-cost 1   # pilot
+node evals/graders/judge/run.ts note-truth $R --limit 1 --max-cost 1
 node evals/graders/judge/run.ts note-truth $R --max-cost 10
-node evals/report.ts <run> --old <older run>                 # free
+node evals/report.ts <run> --old <older run>
 ```
 
 The other two judges are `request-fit` and `year-fit`. Every judging is a new
-file in `grades/<run>/`, saved after each card; `--resume` finishes one. A judge
-is **advisory** until the owner decides it may block a change.
+file in `grades/<run>/`, saved after each card; `--resume` finishes one. A run
+that is not in git needs `--out <folder>` here too. A judge is **advisory** until
+the owner decides it may block a change.
 
-Only one card has been judged, on 2026-12-16, by note-truth. The API did show what
-each search returned, so every source could be checked. Costs come from the price
-table, not from a bill, and the $0.01 a web search is not checked.
-`--max-cost` can be passed by one request. If one card needs more than what is
-left, `--resume` at the same limit stops there again: raise the limit.
+note-truth has judged one whole card (2026-12-16) and the 40 notes of the label
+sheet (2026-12-25, about $3.56). Those verdicts stay out of git until a person has
+labeled the notes without seeing them. The API did show what each search returned,
+so every source could be checked. Costs come from the price table (checked
+2027-01-01), not from a bill. `--max-cost` can be passed by one request. If one card
+needs more than what is left, `--resume` at the same limit stops there again: raise
+the limit.
 
 ### note-truth
 - Question: Are the liner notes true?
@@ -326,16 +461,18 @@ left, `--resume` at the same limit stops there again: raise the limit.
 - Cases: none of its own; it grades every saved card, and for an edit only the
   rows that changed
 - Trials per case: whatever the run had
-- Goal / gate: owner decides / none until measured
+- Goal / gate: goal open / none until the judge is checked against labels
 - Cost per run: about $0.48 a card (estimate, not a bill), no Spotify searches
 - Run when: the prompt, the note rules or the model changes, after the free
   graders
 - Judge checked: not yet. See "Check the judge" below
-- Last result: 2026-12-16, one card, to see that it works: 5 notes pass, 1 fail,
-  2 unknown, $0.38. Too little to say anything about the notes
-- Known blind spots: facts the web doesn't cover stay unknown. A real
-  invention called "wrong" without a usable source doesn't fail the note:
-  `report.ts` counts those facts, so check them by hand. Cards saved before 2026-12-15
+- Last result: 2026-12-16, one card, not in git, to see that it works: 5 notes
+  pass, 1 fail, 2 unknown, $0.38. Too little to say anything about the notes
+- Known blind spots: facts the web doesn't cover stay unknown. Two kinds of fact
+  don't fail a note although they may be invented: one called "wrong" without a
+  usable source, and one that a saved Spotify row contradicts but the web doesn't.
+  `report.ts` counts both, so check them by hand. It leaves out release dates,
+  because a row often has the date of a reissue. Cards saved before 2026-12-15
   have no search rows, so all their facts go to the web. If the API doesn't show
   what a search returned, the verdict is kept and reported as "source not
   verifiable". The quote itself is never checked against the page
@@ -353,13 +490,16 @@ left, `--resume` at the same limit stops there again: raise the limit.
 - Cases: every saved new card and typed refine. `cases/new.json`, 15, 5 traps;
   `cases/edits.json`, 4 refines
 - Trials per case: 2
-- Goal / gate: owner decides / none until measured
+- Goal / gate: goal open / none until measured
 - Cost per run: about $0.07 a card (estimate, not a bill), no Spotify searches
 - Run when: the prompt or the model changes
-- Judge checked: not yet
+- Judge checked: not yet. There is no sheet builder for songs, so labels and
+  their key are made by hand for `graders/human/agreement.ts`
 - Last result: not run yet
 - Known blind spots: it can't hear the songs, and may know a small artist less
-  well than it thinks. Not the order, nor whether the songs go together
+  well than it thinks. It is from the same model family as the curator, so the two
+  may be wrong in the same way, and it has to show no source. Not the order, nor
+  whether the songs go together
 
 ### replace-fit
 - Question: Does the new song suit the request and its place on the mixtape?
@@ -372,7 +512,7 @@ left, `--resume` at the same limit stops there again: raise the limit.
   test's purpose and the notes
 - Cases: `cases/edits.json`, 4 replaces, 1 trap
 - Trials per case: 2
-- Goal / gate: owner decides / none until measured
+- Goal / gate: goal open / none until measured
 - Cost per run: free to read; about 2 cents a replace to make, plus 1-3 Spotify
   searches
 - Run when: the replace prompt or the model changes
@@ -390,10 +530,10 @@ left, `--resume` at the same limit stops there again: raise the limit.
 - Grader: judge with web search finds the year, without being told the era;
   code compares. Its answers go to `grades/<run>/inputs/year-fit-checks.json`:
   run `grade.ts` again for the score. It never replaces a person's answer
-- Cases: `cases/year-fit.json`, 26, 12 traps; only tracks still open after
+- Cases: the same as year-fit; only tracks still open after
   `graders/code/year-fit-lookup.ts`
 - Trials per case: whatever the run had
-- Goal / gate: owner decides / none until measured
+- Goal / gate: goal open / none until measured
 - Cost per run: about $0.05 an open track (estimate, not a bill), no Spotify
   searches
 - Run when: after year-fit leaves tracks unsettled
@@ -416,6 +556,15 @@ node evals/graders/human/agreement.ts note-truth --labels <labels.json> --judged
 Run the first command once for each of the five runs in the key, smallest first.
 Such a file is no score of the run. In it the judge sees one note at a time, not
 a whole card.
+
+What this check can't show:
+- Whether the judge is right to trust a saved Spotify row. The 40 notes come from
+  cards that saved no searches. `agreement.ts` and the report say so, and it
+  needs a small second sheet, from newer cards.
+- That the judge is good. 40 labels can only show that it is bad: 23 are for tuning
+  it and 17 for measuring it. Even if all 17 were bad notes and it caught every
+  one, it could still miss about 16% of bad notes. To show less than 10% takes
+  about 30 bad notes with none missed.
 
 ## Labels for note-truth
 

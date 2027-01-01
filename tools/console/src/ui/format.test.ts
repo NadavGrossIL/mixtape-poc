@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import type { RunManifest } from '../types'
 import { baseName, driverSummary, isoDate, ledgerLine, prefillRow, repoRel, rowValuesOf, specCell } from './format'
 
-// The context row's own readings (§4). The header below is docs/factory/RUNS.md's,
+// The context row's own readings. The header below is docs/factory/RUNS.md's,
 // verbatim — the point of prefillRow is that the row follows the file's column
 // order rather than a hardcoded one, so the test reorders it too.
 

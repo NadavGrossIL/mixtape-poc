@@ -1,20 +1,13 @@
 // Upstream failure, classified — so the visitor's copy and the health check
 // both say what actually happened instead of "Generation failed."
 //
-// Why it exists: on 2026-09-02 every generation, local and deployed, failed
-// with Anthropic's "credit balance is too low" while /healthz stayed green
-// (it only checked that the key was PRESENT) and the visitor was told to
-// "try the same prompt again", which cannot help. Two lessons, one module:
+//  1. /healthz fails on what only a person can fix (health.ts): a dead key, an
+//     account that cannot pay, a model that is gone. A busy hour, like Spotify's
+//     daily quota, clears itself and stays out of it.
+//  2. The visitor is told whose problem it is: "our side, not yours", or "busy,
+//     try in a minute". "Try the same prompt again" would help with neither.
 //
-//  1. An Anthropic auth or billing failure is exactly what /healthz is for —
-//     "only what a human has to fix" (index.ts, the health comment) — so it
-//     must turn the check red and page the owner, unlike Spotify's daily
-//     quota, which clears itself and stays out of the health check.
-//  2. The visitor should be told whose problem it is. "Our side, not yours"
-//     for a dead key; "busy, try in a minute" for a rate limit or an
-//     overloaded model. Neither is "try the same prompt again".
-//
-// Pure: takes the error's shape, not the SDK class (index.ts decides whether
+// Pure: takes the error's shape, not the SDK class (routes/runs.ts decides whether
 // the error came from the Anthropic client; Spotify errors carry `status`
 // too and must not be mistaken for it). ADR 0003: thin route, pure module.
 
@@ -22,7 +15,8 @@ import { errorStatus, messageOf } from "./errors.ts";
 
 type UpstreamKind =
   | "anthropic-auth" // 401/403: the key is wrong or revoked — persistent
-  | "anthropic-billing" // 400 "credit balance" — persistent until someone pays
+  | "anthropic-billing" // no credit, or a spend limit is reached — persistent
+  | "anthropic-no-model" // 404: Anthropic does not have the model — persistent
   | "anthropic-busy" // 429 / 5xx / 529: transient, retry in a bit
   | null; // not an Anthropic failure we recognise
 
@@ -38,6 +32,10 @@ interface Classified {
 const OFFLINE_COPY = "the curator is offline right now — our side, not yours. try again later.";
 const BUSY_COPY = "the curator is busy right now — try again in a minute.";
 
+// Anthropic's words for an account that cannot pay. The API tier's monthly limit
+// comes as a 429, but unlike a rate limit it does not clear after a minute.
+const CANNOT_PAY = /credit balance|billing|purchase credits|API usage limits|enforced_spend_limit_reached/i;
+
 function classifyUpstream(err: unknown, fromAnthropic: boolean): Classified {
   if (!fromAnthropic || !err) return { kind: null, message: null, persistent: false };
   const status = errorStatus(err) ?? 0;
@@ -45,8 +43,11 @@ function classifyUpstream(err: unknown, fromAnthropic: boolean): Classified {
   if (status === 401 || status === 403) {
     return { kind: "anthropic-auth", message: OFFLINE_COPY, persistent: true };
   }
-  if (status === 400 && /credit balance|billing|purchase credits/i.test(text)) {
+  if (status === 402 || ((status === 400 || status === 429) && CANNOT_PAY.test(text))) {
     return { kind: "anthropic-billing", message: OFFLINE_COPY, persistent: true };
+  }
+  if (status === 404) {
+    return { kind: "anthropic-no-model", message: OFFLINE_COPY, persistent: true };
   }
   if (status === 429 || status >= 500) {
     return { kind: "anthropic-busy", message: BUSY_COPY, persistent: false };

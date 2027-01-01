@@ -37,6 +37,7 @@ type Where = { run: string; id: string; trial?: number; index: number };
 type Half = "tune" | "measure";
 type Counts = {
   labels: number; // labels on items this judge judged
+  noRows: number; // of those, on cards that saved no search rows
   bad: number;
   badMissed: number; // the judge said fine
   badUnknown: number; // the judge couldn't say: not caught, not missed
@@ -88,7 +89,7 @@ function readKey(raw: any): Map<string, Where> {
   return new Map(Object.entries(raw as Record<string, Where>));
 }
 
-const noCounts = (): Counts => ({ labels: 0, bad: 0, badMissed: 0, badUnknown: 0, good: 0, goodFlagged: 0, goodUnknown: 0, cantTell: 0 });
+const noCounts = (): Counts => ({ labels: 0, noRows: 0, bad: 0, badMissed: 0, badUnknown: 0, good: 0, goodFlagged: 0, goodUnknown: 0, cantTell: 0 });
 
 // Item names repeat from sheet to sheet (n01, n02...), so a label read with
 // another sheet's key lands on a note the person never saw. Lists without any
@@ -138,6 +139,7 @@ function compareWithLabels(labelsFile: unknown, keyFile: unknown, judged: JudgeF
     const half = halfOf(where);
     const counts = result[half];
     counts.labels++;
+    if (verdict.noRows) counts.noRows++;
     if (CANT_TELL.includes(label)) {
       counts.cantTell++;
       continue;
@@ -167,6 +169,9 @@ function renderAgreement(a: Agreement): string {
     `  to tune on: ${describe(a.tune)}`,
     `  measured:   ${describe(a.measure)}`,
   ];
+  // The judge takes a saved row's word for a fact without asking the web.
+  const { noRows, labels } = a.measure;
+  if (noRows) lines.push(`  ${noRows} of ${labels} measured items had no saved rows: trusting a Spotify row was not checked.`);
   if (a.unlabelled.length) lines.push(`  ${a.unlabelled.length} items have no label yet. Finish them before reading on: the disagreements below show what the judge said.`);
   if (a.notJudged.length) lines.push(`  ${a.notJudged.length} labelled items were never judged: ${a.notJudged.join(", ")}`);
   if (a.disagreements.length) {

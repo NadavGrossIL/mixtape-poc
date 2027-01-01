@@ -45,7 +45,7 @@
    live (the +) instead of floating as a sibling of the example chips */
 .seed-entry {
   font-family: "Space Mono", monospace;
-  font-size: var(--fs-sm); /* 13px, 2026-11-30 item 13 (was 12px) */
+  font-size: var(--fs-sm);
   background: transparent;
   color: var(--ink-dim);
   border: none;
@@ -92,9 +92,9 @@
 }
 
 .prompt-input::placeholder {
-  /* warmer and dimmer than typed text (2026-11-29): at --ink-dim an empty
-     box read as one already typed into. 4.1:1 on --shell-raised. */
-  color: var(--ink-placeholder, var(--ink-dim));
+  /* warmer and dimmer than typed text: at --ink-dim an empty box reads as
+     one already typed into */
+  color: var(--ink-placeholder);
 }
 
 .prompt-wrap {
@@ -273,12 +273,12 @@
   text-align: center;
 }
 
-/* em-dash-flanked heading over each alternate way in — track-listing style.
-   One tier above the faint captions: headings must outrank what they organize */
-/* 13px at full --ink (5.46:1 on the wall) since 2026-11-30 (inspector plan
-   item 13): at 11px --ink-dim it vanished on a shared screen */
+/* the h2 over each alternate way in, between em dashes like a track listing.
+   One tier above the faint captions: a heading must outrank what it is over */
 .section-note {
+  margin: 0;
   font-family: "Space Mono", monospace;
+  font-weight: 400;
   font-size: var(--fs-sm);
   letter-spacing: 1.5px;
   color: var(--ink);
@@ -413,8 +413,8 @@
   font-family: "Space Mono", monospace;
   font-size: var(--fs-sm); /* control tier: chips must out-size the labels around them */
   background: transparent;
-  /* full --ink (5.46:1), 2026-11-30 item 13: thin 13px mono at --ink-dim
-     read faint on a shared screen */
+  /* full --ink (5.46:1): thin 13px mono at --ink-dim reads faint on a
+     shared screen */
   color: var(--ink);
   border: 1px dashed var(--line);
   border-radius: 999px;
@@ -485,9 +485,6 @@
   .seed-token {
     animation: seed-dock 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
-  .seed-chip {
-    animation: lnfade 0.25s ease;
-  }
   /* rows cascade in as the shelf unfolds — first few only, then instant */
   .seed-item {
     animation: lnfade 0.3s ease backwards;
@@ -522,14 +519,12 @@
   }
 }
 
-/* ── a laptop's run: the composer steps out (2026-11-29) ──
+/* ── a laptop's run: the composer steps out ──
    While the sleeve's wait shows, STOP is in the run panel's status row and
    the prompt is printed on the sleeve, so the composer is hidden — not
-   unmounted: App keeps one instance, which comes back on home or moves
-   into the halted panel. (Before, it was tucked into the header's band as
-   a line of the prompt and a STOP alone at the top-left of the page, far
-   from the status it controlled.) A jam run has no sleeve: its composer
-   stays, with its own STOP. */
+   unmounted: App keeps one instance, which comes back on home or moves into
+   the halted panel. A jam run has no sleeve: its composer stays, with its own
+   STOP. */
 @media (min-width: 1120px) {
   .app:has(.loading--sleeve:not(.loading--halted)) .composer,
   .app:has(.loading--sleeve:not(.loading--halted)) .input-hint {
@@ -538,7 +533,7 @@
 }
 
 /* the run is over (`done` arrived) while the card is put down: STOP is gone
-   and the bar says so in words (2026-11-29, S2) */
+   and the bar says so in words */
 .composer-done {
   font-family: "Space Grotesk", sans-serif;
   font-size: var(--fs-base, 14px);
@@ -549,7 +544,7 @@
   padding: 0 10px;
 }
 
-/* the Mixtape · Jam toggle says what it switches (R4) */
+/* the Mixtape · Jam toggle says what it switches */
 .mode-toggle {
   align-items: center;
 }

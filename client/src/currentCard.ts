@@ -1,13 +1,11 @@
 // The card on screen, kept for this tab in sessionStorage, so leaving the
 // page and coming back doesn't lose it. Pure, no DOM — server/test runs it.
 //
-// Why: the card lived only in React state. A jam card's links (and a phone's
-// in-app browser) can open in the same tab, and Back then reloaded an empty
-// page: useUnsavedCardGuard's beforeunload listener keeps Chrome from
-// putting the page in its back/forward cache, so nothing came back with it
-// (2026-11-23). A reload lost the card the same way (2026-11-22, see
-// useUnsavedCardGuard). sessionStorage is per tab and goes when the tab
-// closes: Back and reload restore the card, a new tab starts clean.
+// Why: React state alone loses the card on a reload, and on Back when the
+// browser did not keep the page. A jam card's links (and a phone's in-app
+// browser) can open in the same tab, and a phone short of memory drops what
+// was left behind. sessionStorage is per tab and goes when the tab closes:
+// Back and reload restore the card, a new tab starts clean.
 //
 // The playlist pressed from the card rides along (and whether it landed in
 // the visitor's library), so a restored card that was already saved doesn't
@@ -27,12 +25,21 @@ export type StorageLike = ReadWrite & { removeItem(key: string): void };
 
 export const CURRENT_KEY = "mixtape.current.v1";
 
-// `takes` (2026-11-29): the run logs of the takes behind the card, which
-// take is on it and which were undone, so a restored card keeps its record
-// panel and its "refined: …" line. Beside the card, never on it (runLog.ts).
-// Missing or unreadable → no takes, and the panel says the card has no run
-// record; an older stored card reads the same way.
-export type CurrentCard = { card: MixCard; playlistUrl: string | null; savedToLibrary?: boolean; takes?: Takes };
+// `takes`: the run logs of the takes behind the card, which take is on it and
+// which were undone, so a restored card keeps its record panel and its
+// "refined: …" line. Beside the card, never on it (runLog.ts). Missing or
+// unreadable → no takes, and the panel says the card has no run record; an
+// older stored card reads the same way.
+//
+// `cutAt`: when the card was made, for its CUT stamp. Beside the card for the
+// same reason: a refine sends the card itself back to the curator.
+export type CurrentCard = {
+  card: MixCard;
+  cutAt?: number | null;
+  playlistUrl: string | null;
+  savedToLibrary?: boolean;
+  takes?: Takes;
+};
 
 function httpsOn(value: unknown, host: string): string | null {
   if (typeof value !== "string") return null;
@@ -91,13 +98,13 @@ function toSearch(v: unknown): LoggedSearch | null {
     outcome: OUTCOMES.includes(s.outcome as SearchOutcome) ? (s.outcome as SearchOutcome) : null,
     cached: s.cached === true,
     count: orNull(s.count),
-    // 2026-11-29 (second pass): the slot wait and the call, when stored
+    // the slot wait and the call, when stored
     waitMs: orNull(s.waitMs),
     callMs: orNull(s.callMs),
   };
 }
 
-// a model call (runLog.ts LoggedCall), 2026-11-29 second pass
+// a model call (runLog.ts LoggedCall)
 function toCall(v: unknown): LoggedCall | null {
   if (!v || typeof v !== "object") return null;
   const c = v as Record<string, unknown>;
@@ -154,7 +161,7 @@ function toRunLog(v: unknown): RunLog | null {
           const index = num(o?.index);
           if (!o || index === null || !SOURCES.includes(o.source as TrackSource["source"])) return null;
           const src: TrackSource = { index, source: o.source as TrackSource["source"], from: nums(o.from, 64) };
-          // a linked song's place in its search's results (second pass)
+          // a linked song's place in its search's results
           const hits = list(
             o.hits,
             (h) => {
@@ -189,7 +196,8 @@ function toRunLog(v: unknown): RunLog | null {
       endAt: orNull(m.endAt),
     },
     totalMs: orNull(r.totalMs),
-    // a take stored before one-search-per-song (2026-11-30) is credited the same way
+    // an older stored take can list several searches for one song: credit one,
+    // as a live run does
     sources: creditSources(sources, searches, writes),
     rounds: orNull(r.rounds),
     searchCount: Math.max(num(r.searchCount) ?? 0, searches.length),
@@ -238,14 +246,14 @@ function toTrust(v: unknown): Trust {
   return { byKey, any: nums(t.any, SERVER_VERSIONS) };
 }
 
-export function parseTakes(v: unknown): Takes {
+function parseTakes(v: unknown): Takes {
   if (!v || typeof v !== "object") return takesIdle;
   const t = v as Record<string, unknown>;
   const all = (Array.isArray(t.runs) ? t.runs : []).map(toRunLog).filter((r): r is RunLog => r !== null).slice(-16);
   const current = num(t.current) ?? 1;
   const undone = nums(t.undone, 16);
-  // the same rule as a refine's: never the make run, the take on the card or
-  // the newest (refineRun.ts trimTakes, 2026-11-29)
+  // the same cap as a refine's: it never drops the make run, the take on the
+  // card or the newest (refineRun.ts trimTakes)
   const runs = trimTakes(all, current, undone);
   const parents: Record<number, number> = {};
   if (t.parents && typeof t.parents === "object") {
@@ -254,8 +262,15 @@ export function parseTakes(v: unknown): Takes {
       if (Number.isInteger(take) && typeof p === "number" && Number.isInteger(p)) parents[take] = p;
     }
   }
-  // each kept take's card (2026-11-30), so its tab can offer "Use take N"
-  // after a reload too; a take whose card can't be read offers nothing
+  const notes: Record<number, string> = {};
+  if (t.notes && typeof t.notes === "object") {
+    for (const [k, note] of Object.entries(t.notes as Record<string, unknown>)) {
+      const take = Number(k);
+      if (Number.isInteger(take) && str(note)) notes[take] = note.slice(0, 500);
+    }
+  }
+  // each kept take's card, so its tab can offer "Use take N" after a reload
+  // too; a take whose card can't be read offers nothing
   const cards: Record<number, MixCard> = {};
   if (t.cards && typeof t.cards === "object") {
     for (const r of runs) {
@@ -263,7 +278,7 @@ export function parseTakes(v: unknown): Takes {
       if (c) cards[r.take] = c;
     }
   }
-  return { runs, current, undone, parents, cards, trust: toTrust(t.trust) };
+  return { runs, current, undone, parents, notes, cards, trust: toTrust(t.trust) };
 }
 
 export function parseCurrentCard(raw: string | null): CurrentCard | null {
@@ -275,8 +290,9 @@ export function parseCurrentCard(raw: string | null): CurrentCard | null {
     return null;
   }
   if (!parsed || typeof parsed !== "object") return null;
-  const { card: c, playlistUrl, savedToLibrary, takes } = parsed as {
+  const { card: c, cutAt, playlistUrl, savedToLibrary, takes } = parsed as {
     card?: Record<string, unknown>;
+    cutAt?: unknown;
     playlistUrl?: unknown;
     savedToLibrary?: unknown;
     takes?: unknown;
@@ -286,6 +302,7 @@ export function parseCurrentCard(raw: string | null): CurrentCard | null {
   const pressed = httpsOn(playlistUrl, "open.spotify.com");
   return {
     card,
+    cutAt: num(cutAt),
     playlistUrl: pressed,
     savedToLibrary: Boolean(pressed) && savedToLibrary === true,
     takes: parseTakes(takes),

@@ -16,11 +16,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { parseArgs } from "node:util";
-import { RUNS_DIR, readJson, writeJson } from "../../util.ts";
+import { gradesDir, readJson, refuseRunsFolder, writeJson } from "../../util.ts";
 import { delivered, trialOf } from "../judge/ask.ts";
 import type { SavedEntry, SavedTrack, Status } from "../types.ts";
 
-const GRADES_DIR = path.join(import.meta.dirname, "..", "..", "grades");
 const VERDICTS = ["pass", "fail", "unknown"];
 
 type Place = { item: string; id: string; trial: number; position: number };
@@ -130,10 +129,8 @@ function main() {
   }
   const runDir = path.resolve(dir);
   const run = path.basename(runDir);
-  const out = path.resolve(values.out ?? GRADES_DIR);
-  for (const runs of [RUNS_DIR, path.dirname(runDir)]) {
-    if (out === runs || out.startsWith(runs + path.sep)) throw new Error(`Refusing to write into a runs folder: ${out}`);
-  }
+  const out = path.resolve(gradesDir([runDir], values.out));
+  refuseRunsFolder(out, [runDir]);
   const file = (name: string) => path.join(out, run, name);
   if (command === "sheet") {
     // someone's reading time is in there

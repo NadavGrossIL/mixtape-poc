@@ -1,27 +1,24 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { type Highlight, type RunLog, liveNow } from "../runLog";
-import { type Step, type StepQuery, notesLine, runSteps, songCredits, visitorSteps } from "../runSteps";
+import { type Step, type StepQuery, notesLine, runSteps, visitorSteps } from "../runSteps";
 
-// "How it was made", open (2026-11-29): the run as liner notes — one row per
-// thing the curator did that a checker would read, in order, each a plain
-// sentence. Since 2026-11-30 (inspector plan item 4) no times, no bars and no
-// totals: those are operator detail, kept on the owner's /runs page; the
-// sheet's head line ("Made in 30s from 8 Spotify searches.") is the one
-// total. runSteps.ts makes every word and picks the rows (visitorSteps); this
-// only draws them. Under the list, one sentence on how far the notes are
-// checked (notesLine).
+// "How it was made", open: one row per thing the curator did that a visitor
+// would want to check, in order, each a plain sentence. No times and no
+// totals: those are operator detail, kept on the owner's /runs page.
+// runSteps.ts makes every word and picks the rows (visitorSteps); this only
+// draws them. Under the list, one sentence on how far the notes are checked
+// (notesLine).
 //
-// The hero is the linked hover: a query lights the card rows it led to (App's
-// highlight → the card's .is-traced, a 120ms ink) and the other queries dim;
-// a card row lights its query and the step that wrote it. Hover or keyboard
-// focus, the same. The list's pointer-leave clears it — not each row's — so
-// moving between two adjacent queries never passes through "nothing lit".
+// The linked hover: a query lights the card rows it led to (App's highlight →
+// the card's .is-traced) and the other queries dim; a card row lights its
+// query and the step that wrote it. Keyboard focus does the same. The list's
+// pointer-leave clears it — not each row's — so moving between two adjacent
+// queries never passes through "nothing lit".
 //
 // Motion (none under prefers-reduced-motion, run-panel.css): live, a new row
-// slides in once and the one running row's number breathes — the one moving
-// thing in the list (the design brief, 2026-11-29: one loop per state; no
-// shimmer, no stagger on open, no chip pop).
+// slides in once, and the running row's number is the only thing in the list
+// that keeps moving.
 
 export interface StepListProps {
   log: RunLog;
@@ -50,8 +47,8 @@ export default function StepList({
   nowLine = null,
 }: StepListProps) {
   const running = log.status === "running";
-  // no clock ticks here any more (no times shown): the list changes when the
-  // log does, and `now` only places a running row on the run's timeline
+  // no clock ticks here (no times are shown): the list changes when the log
+  // does, and `now` only places a running row on the run's timeline
   const now = running && startedAt !== null ? liveNow(log, performance.now() - startedAt) : liveNow(log, 0);
   const shown = useMemo(() => visitorSteps(runSteps(log, now, { paced, position }), running ? nowLine : null), [log, now, paced, running, nowLine, position]);
   const [opened, setOpened] = useState<Set<string>>(() => new Set());
@@ -131,20 +128,16 @@ export default function StepList({
                 {qs.length > 0 && (
                   <ul className="step-qs">
                     {qs.map((q) => {
-                      const { nums } = songCredits(q, position);
+                      const nums = q.songs.map(position);
                       const lit = litQuery(q);
                       // the second line, in the sheet's italic: what came of
-                      // it in words, and who a song is when the query
-                      // doesn't name its artist
-                      // one line each: what came of it, then one clause per song
-                      // (the per-song asides left on 2026-11-30: each song row now says its own source)
+                      // it, in words. Where a song came from is on its card row
                       const notes = [q.pending ? "searching…" : q.note].filter((x): x is string => Boolean(x));
                       return (
                         <li
                           key={q.id}
                           className={"step-q" + (lit ? " is-lit" : "") + (q.pending ? " is-pending" : "")}
                           tabIndex={0}
-                          data-search-id={q.id}
                           onPointerEnter={() => lightQuery(q.id)}
                           onFocus={() => lightQuery(q.id)}
                           onBlur={(e) => {
@@ -165,10 +158,10 @@ export default function StepList({
                             // the card's own numerals, as chips: the same
                             // filled "04" lights here and on the card
                             <span className="step-q-songs">
-                              <span className="sr-only">{nums.length === 1 ? "led to song" : "led to songs"} </span>
+                              <span className="vh">{nums.length === 1 ? "led to song" : "led to songs"} </span>
                               {nums.map((n, k) => (
                                 // a hovered song fills only its own chip; a hovered
-                                // query fills all of them (panel round 4)
+                                // query fills all of them
                                 <span
                                   key={k}
                                   className={
@@ -176,7 +169,7 @@ export default function StepList({
                                     (linked?.writeIndex !== null && linked?.writeIndex !== undefined && q.songs[k] !== linked.writeIndex ? " is-other" : "")
                                   }
                                 >
-                                  {k > 0 && <span className="sr-only">, </span>}
+                                  {k > 0 && <span className="vh">, </span>}
                                   {n}
                                 </span>
                               ))}

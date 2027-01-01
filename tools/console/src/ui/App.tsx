@@ -114,7 +114,7 @@ export function App() {
   const openView = useCallback((v: PanelView) => { setView(v); setSelected(undefined) }, [])
   const closeView = useCallback(() => { setView(undefined) }, [])
 
-  // Esc closes the panel (IA-SPEC §9), then walks the run view back to the
+  // Esc closes the panel, then walks the run view back to the
   // definition view — and stops there, so a stray Esc never loses the workflow.
   // Not from inside a file editor — its unsaved text would go with the panel,
   // and inside CodeMirror Esc is the search panel's own close key. No workflow
@@ -160,14 +160,14 @@ export function App() {
             onOpenDef={(f) => openView({ kind: 'edit', path: f.path, title: `${f.name} — ${f.kind}`, note: f.kind === 'skill' ? COPY.skillNote : COPY.agentNote })} />
           {view && <FilePanel view={view} onClose={closeView} onSaved={() => { void loadFiles().catch(() => {}) }} />}
         </div>
-        {/* One dot for the whole footer: the dirs it reads and "local only" are constants of the machine, and they were the widest line on the screen (§5). */}
+        {/* One dot for the whole footer: the dirs it reads and "local only" are constants of the machine, and they were the widest line on the screen. */}
         <p className="muted small foot">
           <span className="conn" data-state={conn} title={`${connTitle} · reads ${meta.projectDirs?.length ? meta.projectDirs.join(', ') : '~/.claude/projects/<slug>*'}${meta.exists === false ? ' (repo dir not found)' : ''} · local only, never deployed`}>{connLabel}</span>
         </p>
       </main>
     )
   }
-  // Elapsed: a live run counts from its start, a stale one stops at what the journal last wrote (A5).
+  // Elapsed: a live run counts from its start, a stale one stops at what the journal last wrote.
   const elapsed = elapsedOf(run, now)
   const outcome = outcomeOf(run)
   const usd = usdOf(run, ledger)
@@ -198,7 +198,7 @@ export function App() {
           <button className="btn btn-small" onClick={goHome}>All workflows</button>
           {/* Run view only: the way back to the definition view — the h1 already names the workflow, so the button carries the word, not the name. */}
           {run && <button className="btn btn-small" title={COPY.toDef} onClick={toDefinition}>‹ workflow</button>}
-          {/* What the workflow is for is the same sentence on every one of its runs — it belongs to the card on the home screen, not to the run in front of you (§5); `native` is likewise a constant, not a chip. Both ride in the tooltip. */}
+          {/* What the workflow is for is the same sentence on every one of its runs — it belongs to the card on the home screen, not to the run in front of you; `native` is likewise a constant, not a chip. Both ride in the tooltip. */}
           <h1 title={[description, card?.file && `${card.file.path} · ${card.file.engine} engine`].filter(Boolean).join('\n') || undefined}>{workflow}</h1>
           {card?.file && card.file.engine !== 'native' && <span className="badge" data-engine={card.file.engine}>{card.file.engine}</span>}
           {run && <span className="pill" data-status={run.status ?? 'idle'} data-outcome={outcome.word} title={outcome.title}>{outcome.word}</span>}
@@ -217,7 +217,7 @@ export function App() {
               {progress && <div><dt>last progress</dt><dd title={whenAbs(lastProgressAt(run))}>{progress.replace(/^last progress /, '')}</dd></div>}
             </dl>
           )}
-          {/* The knobs are of the line, not of a step: one entry point here, instead of the same file on every node's Knobs tab (§5). */}
+          {/* The knobs are of the line, not of a step: one entry point here, instead of the same file on every node's Knobs tab. */}
           <button type="button" className={run ? 'btn btn-small' : 'btn btn-small push-right'} title={CONFIG_PATH}
             onClick={() => openView({ kind: 'edit', path: CONFIG_PATH, title: 'Settings', note: COPY.settings })}>Settings</button>
           <span className="conn" data-state={conn} title={connTitle}>{connLabel}</span>
@@ -259,7 +259,7 @@ export function App() {
 }
 
 /**
- * Header row 3, the run in one sentence (IA-SPEC §1.3): run id first, then
+ * Header row 3, the run in one sentence: run id first, then
  * `<outcome> — <reason> · <spec> · <when>` for a finished run, `running <phase> ›
  * <label> for <elapsed> · <spec> · started 13:58` for a live one (a workflow
  * with no run selected renders the definition view, never this).
@@ -272,8 +272,8 @@ export function App() {
  *
  * Under it, the command that runs *this* run again — its own spec, not a
  * placeholder — with the warning a manager needs before pasting it: the driver
- * wipes the worktree. A run that stopped badly carries that command inside the
- * "why it stopped" block instead of under it (§5): the action and the line that
+ * replaces the worktree. A run that stopped badly carries that command inside the
+ * "why it stopped" block instead of under it: the action and the line that
  * performs it are one thought, and two stacked boxes pushed the canvas 330 px
  * down the screen.
  */
@@ -300,8 +300,8 @@ function RunSentence({ run, ledger, now, outcome, command }: { run: RunManifest;
             explains the stop it says it a third time. This line is provenance — which run,
             on what, when — and it is sized to be read second. */}
         {/* No `data-tone` here: `.run-sentence .reason` outranks `[data-tone]` on specificity,
-            so the tone never painted anyway — and the reason keeping the text colour and the
-            weight is what §1.3 asks for. The pill above carries the verdict's colour. */}
+            so the tone would never paint. The reason keeps the text colour and the weight;
+            the pill above carries the verdict's colour. */}
         {!explained && <>{' · '}<span className="reason" title={outcome.title}>{reasonOf(run)}</span></>}
         {' · '}<span className="spec">{spec}</span>{' · '}
         <span title={whenAbs(start)}>{whenRel(start, now)}</span>
@@ -333,7 +333,7 @@ function Attempts({ run }: { run: RunManifest }) {
   return <span className="muted attempts-frag" title="result.attempts — how many rounds each step took"> · attempts {parts.join(' · ')}</span>
 }
 
-/** The one command that runs this run again, wherever it is standing, with the two warnings the driver form earns (DriverWarnings): what it wipes, and what it costs the account window. */
+/** The one command that runs this run again, wherever it is standing, with the two warnings the driver form earns (DriverWarnings): what it replaces, and what it costs the account window. */
 function ReRun({ command }: { command: string }) {
   return (
     <RunCommand label="Re-run" command={command} compact>
@@ -343,14 +343,14 @@ function ReRun({ command }: { command: string }) {
 }
 
 /**
- * Why it stopped (§2, Q2): infra or spec, in one tag, one headline and one
+ * Why it stopped: infra or spec, in one tag, one headline and one
  * action — the single source of truth for the account-window hint the Re-run
  * row used to carry. Under it, what the manifest already knew and never showed:
  * the string the rule fired on, the reviewer's findings when they are about the
  * diff, and the script's own log lines with that string highlighted.
  *
  * Last line: the command that acts on the action, and the logs disclosure
- * beside it (§5). A run that finished, or one still going, renders nothing —
+ * beside it. A run that finished, or one still going, renders nothing —
  * its Re-run row stands on its own instead.
  */
 function WhyStopped({ run, verdict: v, rerun }: { run: RunManifest; verdict: ReturnType<typeof classify>; rerun: ReactNode }) {
@@ -390,7 +390,7 @@ function WhyStopped({ run, verdict: v, rerun }: { run: RunManifest; verdict: Ret
 }
 
 /**
- * Where the context lives (§4, Q3). Every artefact of the run on screen, named
+ * Where the context lives. Every artefact of the run on screen, named
  * once: the spec it worked on, the branch and worktree it ran in (`cwd` /
  * `gitBranch` off the first transcript line, which the loader used to drop),
  * the run id, the manifest, the journal, the frozen script the engine actually
@@ -400,7 +400,7 @@ function WhyStopped({ run, verdict: v, rerun }: { run: RunManifest; verdict: Ret
  * which is what a terminal wants anyway. Visible without selecting a node: this
  * is about the run, not about a step.
  *
- * One line by default (§5): the three a manager reaches for — the spec, the
+ * One line by default: the three a manager reaches for — the spec, the
  * branch, the ledger row — and `more`, which unfolds the rest and is remembered.
  * As a grid of nine rows this block alone was 120 px of the 330 the header had
  * taken from the canvas.
@@ -434,7 +434,7 @@ function ContextRow({ run, entry, spec, livePath, onOpen, onAddRow }: {
         {run.git?.branch && <span className="ctx-one"><span className="muted">branch</span>
           <span className="ctx-val" title={run.git.branch}>{run.git.branch}</span><CopyButton text={run.git.branch} label="copy" /></span>}
         {/* The ledger row, and — when there is none — the one place that writes one. It used
-            to sit in the USD stat cell, where a button stood in for a figure (§4). */}
+            to sit in the USD stat cell, where a button stood in for a figure. */}
         <span className="ctx-one">
           <span className="muted">RUNS.md</span>
           {ledgerAt

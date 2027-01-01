@@ -26,11 +26,11 @@ import {
 //   lower band   each Spotify search, terracotta; a cached one is an outline,
 //                one the server turned down is grey
 //   upper band, after the last call   the check on Spotify, dotted terracotta
-// One meaning per mark (Stage 3, item 14): no texture is reused, and the key
-// lists exactly the marks the rows on screen carry (legendOf). Status is
-// never colour alone: a glyph and a word in the row and on its filter chip,
-// a ✕ or ■ where the run ended. A run past 60 s ends in an axis-break mark,
-// its true duration in Took right beside it (item 15).
+// One meaning per mark: no texture is reused, and the key lists exactly the
+// marks the rows on screen carry (legendOf). Status is never colour alone: a
+// glyph and a word in the row and on its filter chip, a ✕ or ■ where the run
+// ended. A run past 60 s ends in an axis-break mark, its true duration in
+// Took right beside it.
 
 const FILTERS: { id: StatusFilter; label: string; glyph: BookRunStatus | null }[] = [
   { id: "all", label: "All", glyph: null },
@@ -96,14 +96,13 @@ export default function Waterfall({
   const legend = legendOf(rows, now);
 
   function onKey(e: React.KeyboardEvent<HTMLButtonElement>, i: number) {
-    const go = (j: number) => {
-      const btns = listRef.current?.querySelectorAll<HTMLButtonElement>(".rw-row");
-      btns?.[Math.max(0, Math.min(rows.length - 1, j))]?.focus();
-    };
-    if (e.key === "ArrowDown") (e.preventDefault(), go(i + 1));
-    else if (e.key === "ArrowUp") (e.preventDefault(), go(i - 1));
-    else if (e.key === "Home") (e.preventDefault(), go(0));
-    else if (e.key === "End") (e.preventDefault(), go(rows.length - 1));
+    const last = rows.length - 1;
+    const moves: Record<string, number> = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: last };
+    const to = moves[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    const btns = listRef.current?.querySelectorAll<HTMLButtonElement>(".rw-row");
+    btns?.[Math.max(0, Math.min(last, to))]?.focus();
   }
 
   return (
@@ -128,13 +127,12 @@ export default function Waterfall({
           ) : null}
         </div>
         <div className="rw-tools">
-          <div className="rd-chips" role="radiogroup" aria-label="Show runs that">
+          <div className="rd-chips" role="group" aria-label="Show runs that">
             {FILTERS.map((f) => (
               <button
                 key={f.id}
                 type="button"
-                role="radio"
-                aria-checked={!focus && status === f.id}
+                aria-pressed={!focus && status === f.id}
                 className="rd-chip"
                 onClick={() => onStatus(f.id)}
                 disabled={f.id !== "all" && counts[f.id] === 0}
@@ -218,7 +216,7 @@ export default function Waterfall({
                   {r.kind === "new" ? "New" : "Refine"}
                 </span>
                 <span className="rw-start">{clock(r.startedAt)}</span>
-                {/* its own column, never over the bars (panel round 4) */}
+                {/* its own column, never over the bars */}
                 <span className="rw-prompt-col" aria-hidden="true" title={r.prompt}>
                   {r.prompt}
                 </span>

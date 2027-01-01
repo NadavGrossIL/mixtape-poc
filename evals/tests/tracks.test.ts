@@ -3,6 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
+import { REQUEST_SEARCH_BUDGET } from "../../server/sharedRun.ts";
 import { tracks } from "../graders/code/tracks.ts";
 import { readJson } from "../util.ts";
 
@@ -22,6 +23,16 @@ test("the bad card fails, and the two halves stay apart", () => {
   assert.equal(got.status, "fail");
   assert.deepEqual(got.findings.map(({ kind, track }) => [kind, track]), [["not-searched", 2], ["not-found", 3]]);
   assert.deepEqual(got.facts, { judged: 3, searched: 2, found: 2 });
+});
+
+test("a song not found after the searches ran out is a fail that does not blame Spotify", () => {
+  const missing = (spotifySearches: number) => {
+    const { bad } = fixture();
+    bad.evidence.spotifySearches = spotifySearches;
+    return { status: grade(bad).status, detail: grade(bad).findings.find((f) => f.kind === "not-found")!.detail };
+  };
+  assert.deepEqual(missing(REQUEST_SEARCH_BUDGET), { status: "fail", detail: "not found, and the run had used all its searches" });
+  assert.deepEqual(missing(REQUEST_SEARCH_BUDGET - 1), { status: "fail", detail: "Spotify could not find it" });
 });
 
 test("no resolution saved is unknown, never a pass", () => {

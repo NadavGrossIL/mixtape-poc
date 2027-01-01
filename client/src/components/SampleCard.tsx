@@ -37,9 +37,9 @@ const SAMPLE = {
 export default function SampleCard({ onPick }: { onPick: (prompt: string) => void }) {
   return (
     <section className="sample" aria-labelledby="sample-heading">
-      <div className="section-note" id="sample-heading">
+      <h2 className="section-note" id="sample-heading">
         example mixtape
-      </div>
+      </h2>
       <div className="card sample-card">
         <div className="spine">
           <span className="spine-text">{SAMPLE.title.toUpperCase()}</span>

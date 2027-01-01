@@ -60,7 +60,7 @@ export interface RunManifest {
   workflowProgress?: ProgressEntry[]
   /** Set by the plugin when the manifest came from fixtures/, not ~/.claude. */
   fixture?: boolean
-  /** Set by the plugin: something of this run moved on disk in the last 15 min (C3). */
+  /** Set by the plugin: something of this run moved on disk in the last 15 min. */
   live?: boolean
   /** Set by the plugin: the terminal manifest, the journal fallback, or a non-terminal manifest overlaid with the journal. */
   source?: 'manifest' | 'journal' | 'merged'
@@ -163,7 +163,7 @@ export interface WorkflowFile {
   kind: 'script' | 'skill' | 'agent' | 'yaml'
   path: string
   source: string
-  /** sha256 of `source`: the `base` a `POST /api/file` must carry (C4). */
+  /** sha256 of `source`: the `base` a `POST /api/file` must carry. */
   sha: string
   fixture?: boolean
   meta?: WorkflowMeta

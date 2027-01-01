@@ -6,7 +6,7 @@ import { fmtDuration, fmtTime, fmtTokens, isLive, nowAt } from './format'
 /**
  * Bottom strip: a static picture of when things ran — a tick where each phase
  * began and one bar per agent from its start to its end, coloured by how it
- * settled (IA-SPEC §7). Everything here is computed from the manifest alone,
+ * settled. Everything here is computed from the manifest alone,
  * so it needs no clock of its own: a finished run draws its final shape, a live
  * one redraws as the journal grows (an agent that never settled runs to `now`).
  * Clicking a bar selects that agent's node on the canvas.
@@ -35,7 +35,7 @@ export function Timeline({ total, start, run, phases, now, onSelect }: {
   }
 
   const following = live ? `Following the run live from the ${run?.source === 'manifest' ? 'manifest' : 'journal'} · ${nowAt(run, now) ?? 'between steps'}.` : undefined
-  const nothing = total <= 0 || markers.agents.length === 0 // a 13 ms run with no agents has nothing to draw (A20)
+  const nothing = total <= 0 || markers.agents.length === 0 // a 13 ms run with no agents has nothing to draw
   if (nothing) {
     return (
       <footer className="timeline empty">

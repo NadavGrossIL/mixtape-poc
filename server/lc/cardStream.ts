@@ -9,19 +9,14 @@
 //     characters of the arguments (JSON text).
 // So: when a chunk names our tool, start a buffer for that index; glue each
 // later piece with that index onto it; after every piece ask curator.ts's
-// brace matcher (extractCompleteTracks, 83 test cases) which track objects are
-// complete now, and report the new ones. Same reader the hand-written loop
-// uses on the raw Anthropic stream — only the source of the pieces differs.
+// brace matcher (extractCompleteTracks) which track objects are complete now,
+// and report the new ones.
 
 import { extractCompleteTracks } from "../curator.ts";
 
 type ToolCallChunk = { name?: string; args?: string; index?: number };
 
-function makeCardStream(
-  toolName: string,
-  onItem: (index: number, item: any) => void,
-  containerKey = "tracks"
-) {
+function makeCardStream(toolName: string, onItem: (index: number, item: any) => void) {
   let slot: number | undefined; // the index our tool call is being written at
   let open = false;
   let buf = "";
@@ -44,7 +39,7 @@ function makeCardStream(
         }
         if (!open || c.index !== slot || !c.args) continue;
         buf += c.args;
-        const items = extractCompleteTracks(buf, containerKey);
+        const items = extractCompleteTracks(buf);
         while (emitted < items.length) {
           onItem(emitted, items[emitted]);
           emitted++;

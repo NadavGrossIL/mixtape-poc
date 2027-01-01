@@ -92,7 +92,7 @@ sure?"; ask only when work would really be lost.
 - A variant is a modifier on the existing component, not a copy of it. The normal
   mixtape card must not change when a variant does.
 - No new fonts, hosts or UI libraries without a strong reason. The page's
-  security policy (`CSP` in `server/index.ts`) blocks unknown hosts anyway.
+  security policy (`CSP` in `server/http/security.ts`) blocks unknown hosts anyway.
 
 ## Before calling it done
 

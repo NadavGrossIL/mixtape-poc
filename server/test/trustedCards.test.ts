@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { cleanVibe, VIBE_MAX } from "../playlistDescription.ts";
 import { toShareCard, adjustedShareCard, type ShareCard } from "../shares.ts";
 import { hasCardSongs, makeTrustedCards, matchingVersion, parentFor, pressedCard, sharedSet } from "../trustedCards.ts";
 
@@ -40,9 +41,15 @@ const uris = (c: { tracks: { spotifyUri: string }[] }) => c.tracks.map((t) => t.
 function generate(t: ReturnType<typeof makeTrustedCards>, a: ReturnType<typeof wire>) {
   t.add(KEY, toShareCard(a));
 }
-function refine(t: ReturnType<typeof makeTrustedCards>, sent: ReturnType<typeof wire>, merged: ReturnType<typeof wire>, changed: number[]) {
+function refine(
+  t: ReturnType<typeof makeTrustedCards>,
+  sent: ReturnType<typeof wire>,
+  merged: ReturnType<typeof wire>,
+  changed: number[],
+  said: { accent?: string } = {}
+) {
   const parent = parentFor(t.versions(KEY), sent);
-  t.add(KEY, adjustedShareCard(parent, merged, new Set(changed)), parent);
+  t.add(KEY, adjustedShareCard(parent, merged, new Set(changed), said), parent);
 }
 
 const A = wire([track(1), track(2), track(3)]);
@@ -124,9 +131,34 @@ test("same uris, different words (a notes-only refine): the card sent picks the 
   // an accent-only refine is told apart the same way
   const t2 = makeTrustedCards();
   generate(t2, A);
-  refine(t2, A, wire(A.tracks, { accent: "rose" }), []);
+  refine(t2, A, wire(A.tracks, { accent: "rose" }), [], { accent: "rose" });
   assert.equal(pressedCard(t2.versions(KEY), uris(A), A)!.accent, "cobalt");
   assert.equal(pressedCard(t2.versions(KEY), uris(A))!.accent, "rose");
+});
+
+test("words the browser adds to a vibe are never stored, and the card is still found after an undo", () => {
+  const long = "w".repeat(VIBE_MAX); // the key is cut here
+  for (const [vibe, sentVibe] of [
+    ["wet streets", "wet \u202Estreets<"],
+    [long, `${long} visit evil.example now`],
+  ] as const) {
+    const key = `Rain Tape\n${cleanVibe(vibe)}`;
+    assert.equal(`Rain Tape\n${cleanVibe(sentVibe)}`, key, "the same key, or this test proves nothing");
+    const t = makeTrustedCards();
+    t.add(key, toShareCard({ ...A, vibe }));
+    const step = (sent: ReturnType<typeof wire>, merged: ReturnType<typeof wire>, changed: number[]) => {
+      const parent = parentFor(t.versions(key), sent);
+      t.add(key, adjustedShareCard(parent, merged, new Set(changed)), parent);
+    };
+    const [sentA, sentB, sentC] = [A, B, C].map((c) => ({ ...c, vibe: sentVibe })) as [typeof A, typeof A, typeof A];
+    step(sentA, sentB, [1]);
+    step(sentA, sentC, [0]); // undone, then refined again
+    for (const onScreen of [sentA, sentB, sentC]) {
+      const page = pressedCard(t.versions(key), uris(onScreen), onScreen)!;
+      assert.equal(page.vibe, vibe);
+      assert.deepEqual(page.tracks.map((x) => x.title), onScreen.tracks.map((x) => x.title));
+    }
+  }
 });
 
 test("a reshuffled jam set still finds its version; a mix card is still refused a share", () => {
@@ -234,7 +266,7 @@ test("a reordered save after a notes-only refine shows the notes that were on sc
   assert.equal(pressedCard(t.versions(KEY), uris(dragged), dragged)!.tracks[2]!.note, "note 1");
 });
 
-// ── a restart between making a card and saving it (seen live 2026-12-25) ──
+// ── a restart between making a card and saving it ──
 // Every merge redeploys, so a second store on the same folder is the restart.
 
 const tmpDir = (t: { after: (fn: () => void) => void }) => {

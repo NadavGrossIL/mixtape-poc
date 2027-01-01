@@ -114,9 +114,13 @@ function renderChecks(checks: Check[]): string {
     );
   }
   const failed = checks.filter((c) => !c.ok).length;
-  lines.push(failed ? `  ${failed} threshold(s) breached` : "  all thresholds met");
+  const skipped = checks.filter((c) => c.actual === null).length;
+  const met = checks.length - failed - skipped;
+  // Counts, never "all met": a skipped one was not met.
+  const parts = [failed && `${failed} threshold(s) breached`, met && `${met} met`, skipped && `${skipped} skipped (no data)`];
+  lines.push(`  ${parts.filter(Boolean).join(", ")}`);
   return lines.join("\n");
 }
 
-export { passAtK, passHatK, checkThresholds, renderChecks, getPath };
+export { passAtK, passHatK, checkThresholds, renderChecks };
 export type { Rule, Check };

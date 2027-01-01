@@ -1,4 +1,4 @@
-import type { BookRun, RunsSnapshot } from "../types.ts";
+import type { BookRun } from "../types.ts";
 import {
   STATUS_LABEL,
   callMarkOf,
@@ -14,7 +14,6 @@ import {
   partsOf,
   phaseWordsOf,
   plural,
-  runCost,
   searchMarkOf,
   searchSlots,
   tickLabel,
@@ -101,13 +100,11 @@ export default function RunDetail({
   run,
   fallback,
   now,
-  snap,
   onClose,
 }: {
   run: BookRun | null;
   fallback: BookRun | null;
   now: number;
-  snap: RunsSnapshot;
   onClose: () => void;
 }) {
   const r = run ?? fallback;
@@ -120,7 +117,6 @@ export default function RunDetail({
   }
   const p = partsOf(r, now);
   const total = elapsedOf(r, now);
-  const cost = runCost(r, snap.price);
   const cached = r.searches.filter((s) => s.cached).length;
   const failed = r.status === "failed" || r.status === "interrupted";
 
@@ -149,8 +145,8 @@ export default function RunDetail({
 
       {failed ? (
         <div className="rx-cause" role="note">
-          {/* the cause in a sentence, never its code (Stage 3, item 16); the
-              short column words would only repeat it */}
+          {/* the cause in a sentence, never its code; the short column
+              words would only repeat it */}
           <p className="rx-cause-code"><span className="rx-cause-glyph" aria-hidden="true">✕</span>{causeOf(r.code ?? (r.status === "interrupted" ? "interrupted" : "failed"))}</p>
           {phaseWordsOf(r.phase) ? <p>During {phaseWordsOf(r.phase)}.</p> : null}
         </div>
@@ -174,8 +170,8 @@ export default function RunDetail({
           <dt>Searches</dt>
           <dd>{fmtSec(p.searchMs)}</dd>
           <dd className="rx-fact-sub">
-            {/* header and rows agree (panel round 4): the listed rows are
-                what the counts describe; any asked past the kept list said */}
+            {/* the counts describe the rows listed below, so the two agree;
+                searches asked past the kept list are named apart */}
             {r.searchCount > r.searches.length
               ? `${r.searchCount} asked · ${r.searches.length} listed, ${cached} of them cached`
               : `${r.searches.length} asked · ${cached} cached`}
@@ -190,7 +186,7 @@ export default function RunDetail({
         </div>
         <div>
           <dt>Cost</dt>
-          <dd>{cost === null ? "—" : `${fmtUsd(cost)}`}</dd>
+          <dd>{r.cost === undefined ? "—" : fmtUsd(r.cost)}</dd>
           <dd className="rx-fact-sub">
             {r.tokensIn !== undefined ? `est. · ${fmtTokens(r.tokensIn)} in, ${fmtTokens(r.tokensOut)} out` : r.status === "running" ? "no tokens yet" : "no token count"}
           </dd>

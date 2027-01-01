@@ -1,7 +1,7 @@
 // The generate run's state — whether a mixtape is being made, the stream's
 // stage, the sleeve's rows, what was sent, the run's log (runLog.ts), and
 // how it ended — as one reducer, plus the waiting screen's phase, headline
-// and counts worked out from it. Kept out of the hook so all of it is
+// and phone line worked out from it. Kept out of the hook so all of it is
 // unit-tested under Node (server/test/generationRun.test.ts). useGeneration
 // dispatches these actions as the stream's events arrive; what the visitor
 // is told is worded in messages.ts.
@@ -18,38 +18,37 @@ export type Stage = "seeding" | "curating" | "resolving" | null;
 // rows, and the counts say "of 8" until the card says otherwise
 export const CARD_SLOTS = 8;
 
-// What this run was asked, as it was sent (2026-11-29). The composer stays
-// editable during a run, so its live text can say something that was never
-// sent; the waiting sleeve prints this instead, as the card will. `seed` is
-// the playlist's name: the picker's until the `seeding` event names it (a
-// pasted link knows only its id until then).
+// What this run was asked, as it was sent. The composer stays editable during
+// a run, so its live text can say something that was never sent; the waiting
+// sleeve prints this instead, as the card will. `seed` is the playlist's name:
+// the picker's until the `seeding` event names it (a pasted link knows only
+// its id until then).
 export interface Submitted {
   prompt: string;
   seed: string | null;
   // the Mixtape · Jam toggle when it was sent: the run's own mode, so a
-  // halted screen keeps its skin when the toggle moves (2026-11-29, R4)
+  // halted screen keeps its skin when the toggle moves
   mode?: "mix" | "jam";
 }
 
 // A song on the sleeve, and whether Spotify is checking it right now: a
 // `resolving` event names it, its `resolved` ends it. The server checks three
 // at a time (spotify.ts resolveTracks), so this is what lets the sleeve mark
-// those three and call the rest queued, not all eight "checking" (2026-11-29).
+// only those three "checking", not all eight.
 // The sleeve's ✓ marks are paced (useGeneration); the run log's checks are
 // not — they keep Spotify's real times.
 export type RunTrack = LogTrack & { checking?: boolean };
 
-// A run that stopped or failed after doing work (2026-11-29, design spec
-// §0.1 / §C): the screen keeps it — the sleeve as it was, the frozen trace,
-// every search — instead of dropping back to home. A design panel named
-// "never throw away the agent's work" the single most valuable change.
+// A run that stopped or failed after doing work: the screen keeps it — the
+// sleeve as it was and every step the run got through — instead of dropping
+// back to home and throwing that work away.
 export interface GenerationHalted {
   kind: "stopped" | "failed";
   notice: NoticeContent;
   written: number;
   phase: WaitPhase;
   // the server's code for a failure: "deadline" is said "Timed out" on the
-  // spine and the chart, as the Notice says it (2026-11-29, S3)
+  // spine and in the step list, as the Notice says it
   cause?: RunFailureCode | null;
 }
 
@@ -66,8 +65,8 @@ export interface GenerationState {
   // performance.now() taken just before the fetch: the run's clock origin
   startedAt: number | null;
   // `done` arrived and the sleeve is putting its ✓ marks down one at a time:
-  // the run is finished, so STOP is disabled (a stop now would throw away
-  // completed, counted work)
+  // the run is finished, so there is no STOP (it would throw away completed,
+  // counted work)
   finishing: boolean;
   halted: GenerationHalted | null;
   // a failure or stop with no work to keep: home, with this under the composer
@@ -110,9 +109,6 @@ export const generationIdle: GenerationState = {
   errorTick: 0,
 };
 
-// Did the run do work worth keeping on screen? A search asked or answered,
-// or a song written. "seeding"/"curating" alone are not: a seed playlist
-// that couldn't be read has nothing to keep.
 const RUN_CODES: RunFailureCode[] = [
   "quota",
   "curator-offline",
@@ -124,6 +120,9 @@ const RUN_CODES: RunFailureCode[] = [
   "failed",
 ];
 
+// Did the run do work worth keeping on screen? A search asked or answered,
+// or a song written. "seeding"/"curating" alone are not: a seed playlist
+// that couldn't be read has nothing to keep.
 export function didWork(run: RunLog | null): boolean {
   return !!run && (run.searches.length > 0 || run.writes.length > 0);
 }
@@ -205,18 +204,16 @@ export function generationRun(state: GenerationState, action: GenerationAction):
   }
 }
 
-// ── the waiting screen's phase, headline and counts ──
+// ── the waiting screen's phase and headline ──
 //
-// The headline is the step only, in plain words; the numbers are the counts
-// line under it (2026-11-29, design spec §A.2). Worked out only from what the
+// The headline is the step only, in plain words. Worked out only from what the
 // stream has reported: a step is never shown before its event arrives.
 //
 // `WaitPhase` is the coarse phase the halted Notice's copy reads (messages.ts:
-// "searching" there means "work was done before any song"); its members stay
-// as they are. `LiveStep` is the finer one the headline says, and it follows
-// the chart's lanes (2026-11-29, T1: the old headline said "Searching
-// Spotify" for the whole time before the first song, which was mostly the
-// MODEL working — a 20s "search" over two 0.4s searches):
+// "searching" there means "work was done before any song"). `LiveStep` is the
+// finer one the headline and the live line are worked out from. It tells the
+// model's own time from Spotify's, because most of the wait before the first
+// song is the model working, not a search:
 //   thinking   a model call is out
 //   searching  Spotify searches are in flight
 //   picking    neither is known (an older server with no model calls)
@@ -233,13 +230,7 @@ export type LiveStep =
   | "checked";
 
 type Progress = Pick<GenerationState, "stage" | "logTracks"> & {
-  // only the count is read: the run log's searches, or a list of queries
-  searches?: readonly unknown[];
   searchCount?: number;
-  // the run log's Spotify results at their true arrival. Not read since
-  // 2026-11-29 (the counts follow the sleeve's shown marks); kept so an
-  // older caller still type-checks
-  checks?: readonly { resolved: boolean }[];
   submitted?: Submitted | null;
   finishing?: boolean;
   // the run's log: its model calls and the searches still in flight
@@ -256,11 +247,10 @@ export function waitPhase({ stage, logTracks }: Pick<Progress, "stage" | "logTra
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-const searchesOf = (p: Progress) => p.run?.searchCount ?? p.searchCount ?? p.searches?.length ?? 0;
+const searchesOf = (p: Progress) => p.run?.searchCount ?? p.searchCount ?? 0;
 const writtenOf = (p: Progress) => p.logTracks.filter(Boolean).length;
-// the sleeve's ✓ marks as they are shown (paced, useGeneration): the counts
-// say what the sleeve beside them says (S1: "Finished" over rows still
-// reading "checking…" was two states at once)
+// the sleeve's ✓ marks as they are shown (paced, useGeneration), so the
+// counts never say a song is checked while its row still reads "checking"
 const shownOf = (p: Progress) => p.logTracks.filter((t) => t && t.resolved !== undefined).length;
 const missedOf = (p: Progress) => p.logTracks.filter((t) => t && t.resolved === false).length;
 
@@ -297,11 +287,11 @@ export function waitHeadline(p: Progress): string {
       return p.submitted?.seed && !p.submitted.prompt ? "Reading your playlist" : "Reading your prompt";
     case "seeding":
       return "Reading your playlist";
-    // 2026-11-29: the headline is level 1, read by a listener who knows
-    // nothing about models, and it names the phase, not the round: thinking
-    // and searching alternate several times while songs are picked, and a
-    // headline that flipped with them changed 4-5 times in 15s. The live
-    // line under it (plainRun.ts) says which of the two is happening now.
+    // The headline is read by a listener who knows nothing about models, and
+    // it names the phase, not the round: thinking and searching alternate
+    // several times while songs are picked, and a headline that followed them
+    // would change 4-5 times in 15s. The live line under it (plainRun.ts)
+    // says which of the two is happening now.
     case "thinking":
     case "searching":
     case "picking":
@@ -320,35 +310,8 @@ export function waitHeadline(p: Progress): string {
   }
 }
 
-// "model call 2 · 7 searches · 3 of 8 written", then "8 written · 3 of 8
-// checked · 1 unverified": each segment from the moment its fact exists.
-// The checked count is the sleeve's shown marks, so the line and the sleeve
-// beside it never disagree; the chart beside them keeps Spotify's true
-// times, and its readout says the card shows them one at a time.
-export function waitCounts(p: Progress): string {
-  const n = searchesOf(p);
-  const written = writtenOf(p);
-  const step = liveStep(p);
-  const calls = p.run ? callsOf(p.run) : [];
-  const parts: string[] = [];
-  if (step === "checking" || step === "checked") {
-    if (n) parts.push(plural(n, "search", "searches"));
-    parts.push(`${written} written`);
-    parts.push(`${shownOf(p)} of ${written} checked`);
-    const missed = missedOf(p);
-    if (missed) parts.push(`${missed} unverified`);
-    return parts.join(" · ");
-  }
-  if (calls.length) parts.push(`model call ${calls[calls.length - 1]!.n}`);
-  if (n) parts.push(plural(n, "search", "searches"));
-  if (written) parts.push(`${written} of ${Math.max(CARD_SLOTS, p.logTracks.length)} written`);
-  if (!parts.length) return step === "seeding" ? "reading the playlist's songs" : "waiting for the model";
-  return parts.join(" · ");
-}
-
-// The phone's log line (it has no status block, design spec §H): the step
-// in the log's voice, the counts, and the clock — "searching Spotify · 3
-// searches · 0:12".
+// The phone's log line (it has no status block): the step in the log's voice
+// and the counts — "searching Spotify · 3 searches".
 export function phoneLogLine(p: Progress): string {
   const n = searchesOf(p);
   const written = writtenOf(p);

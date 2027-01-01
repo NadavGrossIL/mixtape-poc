@@ -1,16 +1,14 @@
 #!/usr/bin/env bash
 # The gate: every free check this repo has, cheapest first, stop at the
-# first failure. `npm run gate` locally and the only job in ci.yml both run
-# this, so the two can't drift (docs/factory/plan.md, M2). Evals are NOT
-# here — they cost money and Spotify quota; selftest is the free part.
+# first failure. `npm run gate` locally and CI both run this, so the two
+# can't drift (docs/factory/plan.md, M2). Evals are NOT here — they cost
+# money and Spotify quota; selftest is the free part.
 #
-# Each step is the exact command CLAUDE.md documents, run from the same
-# directory: ask-tier check → server typecheck → client typecheck → unit
-# tests → evals selftest → workflow selftest (the never-tier factory line
-# against stub agents, scripts/workflow-selftest.mjs) → client build. The
-# build step is `vite build` alone because `tsc -b` already ran as the
-# client typecheck. Step 0 is the ask tier (scripts/protected-check.sh):
-# free, deterministic, and the one check permission rules can't do.
+# Each step but the workflow selftest is a command CLAUDE.md documents, or a part
+# of one. That selftest runs the never-tier factory line against stub agents. The
+# build step is `vite build` alone because `tsc -b` already ran as the client
+# typecheck. Step 0 is the ask tier (scripts/protected-check.sh): free,
+# deterministic, and the one check permission rules can't do.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -27,6 +25,7 @@ step() {
 }
 
 step "ask-tier check"   .      "bash scripts/protected-check.sh"
+step "lint"             .      "npm run lint"
 step "server typecheck" server "npm run typecheck"
 step "client typecheck" client "npm run typecheck"
 step "unit tests"       server "node --test"

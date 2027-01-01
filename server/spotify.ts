@@ -12,7 +12,20 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import { setTimeout as sleep } from "node:timers/promises";
+import { errorMessage, errorStatus } from "./errors.ts";
+import { UNSAFE, clip } from "./playlistDescription.ts";
 import type { SearchBudget } from "./searchBudget.ts";
+import {
+  MATCH_THRESHOLD,
+  MEMORY_ACCEPT_THRESHOLD,
+  better,
+  buildQueries,
+  normalize,
+  rank,
+  stripSuffixes,
+} from "./trackMatch.ts";
+import type { Candidate, CatalogTrack } from "./trackMatch.ts";
 
 // quotaExceeded marks the dev-mode DAILY quota (see the 429 handling below),
 // which callers must treat as a hard stop rather than a transient error.
@@ -21,6 +34,10 @@ type HttpError = Error & { status?: number; quotaExceeded?: boolean };
 const TOKENS_PATH = path.join(import.meta.dirname, ".tokens.json");
 const ACCOUNTS = "https://accounts.spotify.com";
 const API = "https://api.spotify.com/v1";
+// How long one request may take, reading the answer included. A change to an
+// account gets longer: a create that was given up on may still have worked.
+const READ_LIMIT_MS = 10_000;
+const WRITE_LIMIT_MS = 30_000;
 // Deployed, this must be the app's public https://<host>/callback and match
 // the Spotify dashboard exactly; the loopback default is for local dev.
 const REDIRECT_URI =
@@ -95,8 +112,10 @@ function loadStore(): TokenStore {
 }
 
 function loadTokens(user: string): StoredTokens | null {
-  const stored = loadStore().users[user];
-  if (stored) return stored;
+  return unsaved.get(user) ?? loadStore().users[user] ?? envLogin(user);
+}
+
+function envLogin(user: string): StoredTokens | null {
   // No stored entry (fresh container, ephemeral disk wiped on redeploy):
   // the two service identities bootstrap from env so a deployed server
   // comes back logged in. expires_at 0 forces a refresh on first use.
@@ -113,12 +132,32 @@ function loadTokens(user: string): StoredTokens | null {
   return null;
 }
 
+// A login that could not be written still works until the server stops. Without
+// this every call would ask Spotify for a new one, and fail on it again.
+const unsaved = new Map<string, StoredTokens>();
+
 function saveTokens(user: string, tokens: StoredTokens) {
+  try {
+    writeTokens(user, tokens);
+    unsaved.delete(user);
+  } catch (err) {
+    unsaved.set(user, tokens);
+    console.warn(`[spotify] a login could not be saved, so it is lost at the next restart: ${errorMessage(err)}`);
+  }
+}
+
+function writeTokens(user: string, tokens: StoredTokens) {
   // Read-modify-write of the whole store, all synchronous — no await point
   // for another user's save to interleave with. temp-then-rename: a crash
   // mid-write must never corrupt .tokens.json (a corrupt file silently
   // reads as everyone-logged-out).
   const store = loadStore();
+  // There is a file, but nobody in it could be read: it is damaged, and may
+  // hold the friends' only logins, so it is kept and not written over.
+  if (!Object.keys(store.users).length && fs.existsSync(TOKENS_PATH)) {
+    fs.renameSync(TOKENS_PATH, `${TOKENS_PATH}.bad`);
+    console.error("[spotify] .tokens.json could not be read, so it was kept as .tokens.json.bad");
+  }
   store.users[user] = tokens;
   const tmp = `${TOKENS_PATH}.tmp`;
   fs.writeFileSync(tmp, JSON.stringify(store, null, 2), { mode: 0o600 });
@@ -202,17 +241,12 @@ function parsePlaylistRef(input: unknown): string | null {
 }
 
 // The pressed playlist's name on a PUBLIC profile — the visitor's title,
-// tidied: no control characters, no runaway whitespace, Spotify's 100-char
-// limit respected, never empty. The prompt itself never goes on the playlist.
+// cleaned like the description under it, within Spotify's 100 characters,
+// never empty. The prompt itself never goes on the playlist.
 const PLAYLIST_NAME_MAX = 100;
 function sanitizePlaylistName(input: unknown): string {
-  const name = String(input || "")
-    .replace(/[\u0000-\u001f\u007f]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, PLAYLIST_NAME_MAX)
-    .trim();
-  return name || "Mixtape";
+  const name = String(input || "").replace(UNSAFE, " ").replace(/\s+/g, " ").trim();
+  return clip(name, PLAYLIST_NAME_MAX) || "Mixtape";
 }
 
 // ── OAuth (authorization code flow) ──────────────────────────
@@ -232,7 +266,13 @@ function authorizeUrl(state: string): string {
   return `${ACCOUNTS}/authorize?${params}`;
 }
 
-async function tokenRequest(body: Record<string, string>): Promise<any> {
+interface TokenResponse {
+  access_token: string;
+  refresh_token?: string; // a refresh can leave it out: the old one stays good
+  expires_in: number;
+}
+
+async function tokenRequest(body: Record<string, string>): Promise<TokenResponse> {
   const basic = Buffer.from(
     `${process.env.SPOTIFY_CLIENT_ID}:${process.env.SPOTIFY_CLIENT_SECRET}`
   ).toString("base64");
@@ -243,10 +283,15 @@ async function tokenRequest(body: Record<string, string>): Promise<any> {
       "Content-Type": "application/x-www-form-urlencoded",
     },
     body: new URLSearchParams(body),
+    signal: AbortSignal.timeout(READ_LIMIT_MS),
   });
   if (!res.ok) {
     const text = await res.text().catch(() => "");
-    throw new Error(`Spotify token endpoint ${res.status}: ${text}`);
+    const err: HttpError = new Error(`Spotify token endpoint ${res.status}: ${text}`);
+    // The login was refused, so a person has to renew it. Spotify being down
+    // gets no status: the same login may work a minute later.
+    if ([400, 401].includes(res.status) && /invalid_(grant|client)/.test(text)) err.status = 401;
+    throw err;
   }
   return res.json();
 }
@@ -264,6 +309,7 @@ async function exchangeCode(
   // spotifyFetch: that helper only serves already-stored users.
   const res = await fetch(`${API}/me`, {
     headers: { Authorization: `Bearer ${data.access_token}` },
+    signal: AbortSignal.timeout(READ_LIMIT_MS),
   });
   if (!res.ok) {
     throw new Error(`Spotify /me failed after login: ${res.status}`);
@@ -274,22 +320,38 @@ async function exchangeCode(
   const displayName = me?.display_name || null;
   saveTokens(userId, {
     access_token: data.access_token,
-    refresh_token: data.refresh_token,
+    refresh_token: data.refresh_token ?? "",
     expires_at: Date.now() + data.expires_in * 1000,
     display_name: displayName,
   });
   return { userId, displayName };
 }
 
-async function refreshAccessToken(user: string): Promise<StoredTokens> {
-  const tokens = loadTokens(user);
+// The app's own logins that Spotify refused when last asked. Nobody can make a
+// mixtape (owner) or save one (host) until a person renews the login, so
+// /healthz asks.
+const refusedLogins = new Set<string>();
+const loginRefused = (): boolean => refusedLogins.size > 0;
+
+async function refreshAccessToken(user: string, tokens = loadTokens(user)): Promise<StoredTokens> {
   if (!tokens || !tokens.refresh_token) {
     throw new Error("Not logged in to Spotify");
   }
-  const data = await tokenRequest({
-    grant_type: "refresh_token",
-    refresh_token: tokens.refresh_token,
-  });
+  let data: TokenResponse;
+  try {
+    data = await tokenRequest({
+      grant_type: "refresh_token",
+      refresh_token: tokens.refresh_token,
+    });
+  } catch (err) {
+    if (errorStatus(err) !== 401) throw err;
+    // The saved login hides a newer one that a person put in the environment.
+    const fromEnv = envLogin(user);
+    if (fromEnv && fromEnv.refresh_token !== tokens.refresh_token) return refreshAccessToken(user, fromEnv);
+    if (user === OWNER || user === HOST) refusedLogins.add(user);
+    throw err;
+  }
+  refusedLogins.delete(user);
   saveTokens(user, {
     ...tokens,
     access_token: data.access_token,
@@ -351,9 +413,9 @@ const MAX_RETRY_WAIT = 30; // seconds — the ceiling for a real rate-limit retr
 // seconds; one wasted probe an hour beats a hot loop.
 const DEFAULT_QUOTA_COOLDOWN = 60 * 60;
 
-// When the quota breaker is open, every Spotify call fails locally without
-// touching the network. A blocked app that keeps firing requests is just
-// digging — and each attempt can push the cooldown further out.
+// When the quota breaker is open, every Spotify call but /me (spotifyFetch) fails
+// locally without touching the network. A blocked app that keeps firing requests
+// is just digging — and each attempt can push the cooldown further out.
 let quotaBlockedUntil = 0;
 
 function quotaBlockedFor(): number {
@@ -418,12 +480,16 @@ async function spotifyFetch(
   // stays on catalogUser() (quota is charged per developer app either way)
   user: string = OWNER
 ): Promise<any> {
-  const blocked = quotaBlockedFor();
+  // All but /me: it tells who the owner is (getOwnerId), and a used-up quota is
+  // when they need their pages.
+  const blocked = pathname === "/me" ? 0 : quotaBlockedFor();
   if (blocked > 0) throw quotaError(blocked);
 
   const token = await getAccessToken(user);
+  const limit = AbortSignal.timeout(options.method ? WRITE_LIMIT_MS : READ_LIMIT_MS);
   const res = await fetch(`${API}${pathname}`, {
     ...options,
+    signal: options.signal ? AbortSignal.any([options.signal, limit]) : limit,
     headers: {
       Authorization: `Bearer ${token}`,
       ...(options.body ? { "Content-Type": "application/json" } : {}),
@@ -437,6 +503,8 @@ async function spotifyFetch(
   if (res.status === 429) {
     const body = await res.text().catch(() => "");
     const verdict = classify429(body, res.headers.get("retry-after"));
+    // /me goes out while the others wait, so its answer can't say how long they do
+    if (verdict.quota && pathname === "/me") throw quotaError(quotaBlockedFor() || verdict.cooldown);
     if (verdict.quota) {
       quotaBlockedUntil = Date.now() + verdict.cooldown * 1000;
       console.error(
@@ -454,7 +522,7 @@ async function spotifyFetch(
       console.warn(
         `[spotify] rate-limited on ${pathname} — retrying in ${jittered.toFixed(1)}s`
       );
-      await new Promise((resolve) => setTimeout(resolve, jittered * 1000));
+      await sleep(jittered * 1000, undefined, { signal: options.signal ?? undefined });
       return spotifyFetch(pathname, options, { ...retried, rate: true }, user);
     }
     const err: HttpError = new Error(`Spotify API 429 on ${pathname}: ${body}`);
@@ -468,98 +536,11 @@ async function spotifyFetch(
     throw err;
   }
   // 201/200 with JSON bodies everywhere we call — except DELETE
-  // /playlists/{id}/followers, which returns an empty body
-  const text = await res.text().catch(() => "");
+  // /playlists/{id}/followers, which returns an empty body. An answer that
+  // breaks off is an error: read as empty, it would be cached as "no results".
+  const text = await res.text();
   return text ? JSON.parse(text) : null;
 }
-
-// ── track resolution ─────────────────────────────────────────
-
-function normalize(s: unknown): string {
-  return String(s)
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "") // strip diacritics
-    .replace(/\(.*?\)|\[.*?\]/g, " ") // drop parentheticals like (Remastered)
-    .replace(/&/g, " and ") // "&" ≈ "and"
-    // keep every script's letters, not just a-z — a Hebrew (or Japanese, or
-    // Cyrillic) title normalized to "" scores 0 against anything, so the
-    // track can never verify no matter what Spotify returns
-    .replace(/[^\p{L}\p{N}\s]/gu, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function similarity(a: string, b: string): number {
-  const na = normalize(a);
-  const nb = normalize(b);
-  if (!na || !nb) return 0;
-  if (na === nb) return 1;
-  if (na.includes(nb) || nb.includes(na)) return 0.85;
-  const ta = new Set(na.split(" "));
-  const tb = new Set(nb.split(" "));
-  let common = 0;
-  for (const t of ta) if (tb.has(t)) common++;
-  return common / Math.max(ta.size, tb.size);
-}
-
-const MATCH_THRESHOLD = 0.55;
-
-// Strip parenthetical suffixes and trailing feat./ft./featuring/with segments.
-// "Krizz Kaliko ft. Tech N9ne" → "Krizz Kaliko"
-// "Look at Me Now (verse)"     → "Look at Me Now"
-function stripSuffixes(s: unknown): string {
-  return String(s)
-    .replace(/\(.*?\)|\[.*?\]/g, " ")
-    .replace(/\s+(?:feat\.?|ft\.?|featuring|with)\s+.*$/i, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-// Featured-artist-tolerant artist score: the curated artist counts as a match
-// if it is ANY of the candidate's artists (or the joined list), and a curated
-// "X ft. Y" also matches on its primary artist X alone.
-function artistScore(itemArtists: { name: string }[] | undefined, curatedArtist: string): number {
-  const names = (itemArtists || []).map((a) => a.name);
-  const candidates = names.length > 1 ? names.concat(names.join(" ")) : names;
-  const variants = [curatedArtist, stripSuffixes(curatedArtist)];
-  let best = 0;
-  for (const v of variants) {
-    for (const c of candidates) {
-      const s = similarity(c, v);
-      if (s > best) best = s;
-    }
-  }
-  return best;
-}
-
-// Search strategies, tried in order until one produces a confident match:
-// 1. field-filtered as curated, 2. plain free text, 3. normalized variant
-// (parenthetical / feat. suffixes and punctuation stripped).
-function buildQueries(track: { artist: string; title: string }): { strategy: string; q: string }[] {
-  // `"` inside a value terminates the field filter early and malforms the query
-  const fArtist = String(track.artist).replace(/"/g, "");
-  const fTitle = String(track.title).replace(/"/g, "");
-  const raw = [
-    { strategy: "field", q: `artist:"${fArtist}" track:"${fTitle}"` },
-    { strategy: "plain", q: `${track.artist} ${track.title}` },
-    {
-      strategy: "normalized",
-      q: `${normalize(stripSuffixes(track.artist))} ${normalize(stripSuffixes(track.title))}`.trim(),
-    },
-  ];
-  const seen = new Set<string>();
-  return raw.filter(({ q }) => {
-    if (!q.trim() || seen.has(q)) return false;
-    seen.add(q);
-    return true;
-  });
-}
-
-// A candidate must show SOME artist overlap — a perfect title with a wrong
-// artist (covers, karaoke, same-name songs) must never count as a match,
-// or hallucinated tracks silently "resolve" to the wrong record.
-const ARTIST_FLOOR = 0.3;
 
 // ── search cache ─────────────────────────────────────────────
 //
@@ -576,7 +557,8 @@ const ARTIST_FLOOR = 0.3;
 //     so a query-only cache would miss every time. Indexing the records
 //     themselves lets resolution reuse what verification already fetched.
 
-const CACHE_PATH = path.join(import.meta.dirname, ".search-cache.json");
+// Set when the cache is first used, not at import, so a test can name its folder.
+let cachePath = "";
 const CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 // Empty results get a MUCH shorter life. Caching a genuine "this track does not
 // exist" is the point — but `[]` is indistinguishable from a silently malformed
@@ -587,8 +569,7 @@ const NEGATIVE_TTL_MS = 60 * 60 * 1000;
 const CACHE_MAX_ENTRIES = 2000;
 // byTitle and byRef are fed by byQuery, and every query seeds up to 10 records,
 // so a full query cache legitimately produces ~10x as many keys here — hence
-// 20000 rather than 2000. They used to have no bound at all and grew for the
-// life of the process. Sizing them tightly would be the wrong fix: byTitle is
+// 20000 rather than 2000. Smaller would cost more than it saves: byTitle is
 // what lets resolution reuse the records verification already fetched (see the
 // two-layers note above), so an entry evicted early is a search re-paid out of
 // a daily quota measured in the low hundreds.
@@ -608,15 +589,15 @@ function evictOldest<V>(map: Map<string, V>, max: number): void {
 }
 
 interface CacheEntry {
-  items: any[];
+  items: CatalogTrack[];
   at: number;
 }
 
 let byQuery: Map<string, CacheEntry> | null = null;
-const byTitle = new Map<string, any[]>();
+const byTitle = new Map<string, CatalogTrack[]>();
 // ref → the exact record the server fetched. `ref` is the Spotify track id, so
 // it is stable, self-describing, and survives a restart via the cached entries.
-const byRef = new Map<string, any>();
+const byRef = new Map<string, CatalogTrack>();
 
 function isFresh(entry: CacheEntry | undefined): boolean {
   if (!entry) return false;
@@ -626,7 +607,7 @@ function isFresh(entry: CacheEntry | undefined): boolean {
 
 // The id half of "spotify:track:6rqhFgbbKwnb9MLmUQDhG6" — what the model quotes
 // back as `ref` to say "this exact record is the one I verified".
-function refOf(item: any): string {
+function refOf(item: { uri?: string | null } | null): string {
   return String(item?.uri || "").split(":").pop() || "";
 }
 
@@ -638,7 +619,7 @@ function refOf(item: any): string {
 // consumer must treat a missing field as null. No version bump, no
 // invalidation: the 7-day TTL self-heals, and invalidating would re-spend the
 // daily quota that already paid for these entries.
-function trimItem(item: any): any {
+function trimItem(item: any) {
   const images = item?.album?.images || [];
   return {
     name: item?.name,
@@ -656,21 +637,22 @@ function trimItem(item: any): any {
       // smallest only — that is the one resolveTrack picks for album art
       images: images.length ? [{ url: images[images.length - 1].url }] : [],
     },
-  };
+  } satisfies CatalogTrack;
 }
 
 function cacheKey(q: string): string {
   // Normalized, so 'Beyoncé Halo' and 'Beyonce Halo' share one entry. Field
   // filters normalize to a distinct shape ('artist x track y'), which is
   // correct — they return different results than the same words as free text.
-  return normalize(q) || String(q).trim().toLowerCase();
+  // The words in brackets stay: "(Taylor's Version)" asks for another record.
+  return normalize(q.replace(/[()[\]]/g, " ")) || q.trim().toLowerCase();
 }
 
 function titleKey(title: unknown): string {
   return normalize(stripSuffixes(title));
 }
 
-function rememberItems(items: any[]) {
+function rememberItems(items: CatalogTrack[]) {
   for (const item of items) {
     const ref = refOf(item);
     if (ref) {
@@ -693,8 +675,10 @@ function rememberItems(items: any[]) {
 function loadSearchCache(): Map<string, CacheEntry> {
   if (byQuery) return byQuery;
   byQuery = new Map();
+  // A volume, where there is one, keeps these paid-for searches over a redeploy.
+  cachePath = path.join(process.env.DATA_DIR || import.meta.dirname, ".search-cache.json");
   try {
-    const raw = JSON.parse(fs.readFileSync(CACHE_PATH, "utf8"));
+    const raw = JSON.parse(fs.readFileSync(cachePath, "utf8"));
     for (const [key, entry] of Object.entries<any>(raw?.entries || {})) {
       if (!isFresh(entry)) continue;
       byQuery.set(key, entry);
@@ -712,14 +696,13 @@ let cacheWriteTimer: ReturnType<typeof setTimeout> | null = null;
 function flushSearchCache() {
   if (!byQuery) return;
   try {
-    const tmp = `${CACHE_PATH}.tmp`;
-    // No secrets in here, unlike .tokens.json — but it sits in the same
-    // directory and is written the same way, so it gets the same owner-only
-    // mode rather than whatever the umask happens to be.
+    const tmp = `${cachePath}.tmp`;
+    // No secrets in here, unlike .tokens.json, but visitors' search words are
+    // nobody else's business: owner-only, whatever the umask happens to be.
     fs.writeFileSync(tmp, JSON.stringify({ entries: Object.fromEntries(byQuery) }), {
       mode: 0o600,
     });
-    fs.renameSync(tmp, CACHE_PATH);
+    fs.renameSync(tmp, cachePath);
   } catch (err: any) {
     // A read-only or full disk must degrade to an in-memory cache, not a crash.
     console.warn(`[spotify] search cache write failed: ${err.message}`);
@@ -743,19 +726,17 @@ function scheduleCacheWrite() {
 // flushSearchCache is fully synchronous, so it is safe in an exit handler.
 //
 // Only SIGINT is handled here, and it exits at once: dev ctrl-C must stay
-// instant. SIGTERM is NOT — it is handled in index.ts, which drains the open
-// SSE streams first (a redeploy used to cut in-flight curator runs that were
-// already charged to the visitor's cap) and then calls process.exit, which
-// runs the "exit" handler below, so the cache is still flushed on that path.
+// instant. SIGTERM is NOT — it is handled in index.ts, which lets the open runs
+// finish first and then calls process.exit, which runs the "exit" handler
+// below, so the cache is still flushed on that path.
 // Scripts that import this module without index.ts (evals/, scripts/) get
 // Node's default SIGTERM: immediate exit, no exit handlers — the eval
 // harness already flushes on its own error path, and nobody SIGTERMs a
 // one-shot script mid-run on purpose.
-let flushedOnExit = false;
 function flushOnce() {
-  if (flushedOnExit) return;
-  flushedOnExit = true;
-  if (cacheWriteTimer) clearTimeout(cacheWriteTimer);
+  if (!cacheWriteTimer) return; // nothing new: leave another process's file alone
+  clearTimeout(cacheWriteTimer);
+  cacheWriteTimer = null;
   flushSearchCache();
 }
 process.on("exit", flushOnce);
@@ -775,15 +756,16 @@ function isSearchCached(q: string): boolean {
 // Every Spotify search in the app goes through here.
 // limit=10 always: quota counts REQUESTS, not items, so asking for fewer buys
 // nothing and costs candidates. (10 is also the dev-mode max since Feb 2026.)
-async function searchTracks(q: string): Promise<any[]> {
+async function searchTracks(q: string, signal?: AbortSignal): Promise<CatalogTrack[]> {
   const cache = loadSearchCache();
   const key = cacheKey(q);
   const hit = cache.get(key);
   if (isFresh(hit)) return hit!.items;
 
   const params = new URLSearchParams({ q, type: "track", limit: "10" });
-  const data = await spotifyFetch(`/search?${params}`, {}, {}, catalogUser());
-  const items = (data?.tracks?.items || []).map(trimItem);
+  const data = await spotifyFetch(`/search?${params}`, { signal }, {}, catalogUser());
+  // Spotify can leave holes in a list, and the check reads every record's name
+  const items = (data?.tracks?.items || []).filter((t: any) => t?.name).map(trimItem);
 
   rememberQuery(q, items);
   scheduleCacheWrite();
@@ -793,7 +775,7 @@ async function searchTracks(q: string): Promise<any[]> {
 // File one search's results under its query, into both layers. Split out of
 // searchTracks so a test can prime the query cache without a real request —
 // resolution's "a cached query is free" rule is otherwise untestable offline.
-function rememberQuery(q: string, items: any[]) {
+function rememberQuery(q: string, items: CatalogTrack[]) {
   const cache = loadSearchCache();
   if (cache.size >= CACHE_MAX_ENTRIES) {
     // oldest-first eviction — one pass, no LRU bookkeeping needed at this size
@@ -807,27 +789,16 @@ function rememberQuery(q: string, items: any[]) {
 }
 
 // Track records already seen under this title, from any earlier search.
-function recallByTitle(title: unknown): any[] {
+function recallByTitle(title: unknown): CatalogTrack[] {
   loadSearchCache();
   return byTitle.get(titleKey(title)) || [];
 }
 
-function recallByRef(ref: unknown): any | null {
+function recallByRef(ref: unknown): CatalogTrack | null {
   if (!ref || typeof ref !== "string") return null;
   loadSearchCache();
   return byRef.get(ref) || null;
 }
-
-// A memory-only match needs a HIGHER bar than a live search.
-//
-// MATCH_THRESHOLD is calibrated for Spotify's own relevance ranking, where the
-// candidates are the ones Spotify chose for this query. The title index has no
-// such ranking — its candidates are whatever any earlier search happened to
-// surface. A grazing 0.56 from memory would permanently block a live search
-// that would have scored 0.95. Genuine memory hits (the model copied Spotify's
-// exact spelling, which is what it is instructed to do) score ~1.0, so this
-// costs essentially nothing and closes the grazing case.
-const MEMORY_ACCEPT_THRESHOLD = 0.8;
 
 // Verify a `ref` the model quoted against what it actually committed.
 //
@@ -844,55 +815,21 @@ const MEMORY_ACCEPT_THRESHOLD = 0.8;
 function verifyRef(
   ref: unknown,
   track: { artist: string; title: string }
-): { item: any; score: number } | null {
+): { item: CatalogTrack; score: number } | null {
   const item = recallByRef(ref);
   if (!item) return null;
   const { best } = rank([item], track, "ref");
   if (!best || best.score < MATCH_THRESHOLD) {
     console.warn(
       `[resolve] ref ${ref} does not match committed "${track.artist} — ${track.title}"` +
-        ` (got "${item.name}", ${best ? best.score.toFixed(2) : "below artist floor"}) — ignoring it`
+        ` (got "${item.name}", ${best ? best.score.toFixed(2) : "another artist or title"}) — ignoring it`
     );
     return null;
   }
   return { item: best.item, score: best.score };
 }
 
-// ── candidate scoring ────────────────────────────────────────
-
-interface Candidate {
-  item: any;
-  score: number;
-  strategy: string;
-}
-
-// Score a batch of search results against a curated track. Pure — the caller
-// merges. `best` respects ARTIST_FLOOR; `bestAny` ignores it and exists only so
-// a failure can be logged honestly ("best 0.42") instead of as "no results".
-function rank(
-  items: any[],
-  track: { artist: string; title: string },
-  strategy: string
-): { best: Candidate | null; bestAny: Candidate | null } {
-  let best: Candidate | null = null;
-  let bestAny: Candidate | null = null;
-  for (const item of items) {
-    const titleScore = similarity(item.name, track.title);
-    const aScore = artistScore(item.artists, track.artist);
-    const score = 0.6 * titleScore + 0.4 * aScore;
-    if (!bestAny || score > bestAny.score) bestAny = { item, score, strategy };
-    if (aScore >= ARTIST_FLOOR && (!best || score > best.score)) {
-      best = { item, score, strategy };
-    }
-  }
-  return { best, bestAny };
-}
-
-function better(a: Candidate | null, b: Candidate | null): Candidate | null {
-  if (!a) return b;
-  if (!b) return a;
-  return b.score > a.score ? b : a;
-}
+// ── track resolution ─────────────────────────────────────────
 
 // The fields resolution adds to a curated track.
 interface ResolvedFields {
@@ -914,7 +851,9 @@ interface ResolvedFields {
 // step 3 and the reasoning in searchBudget.ts.
 async function resolveTrack<T extends { artist: string; title: string; ref?: string }>(
   track: T,
-  budget?: SearchBudget
+  budget?: SearchBudget,
+  signal?: AbortSignal,
+  asked: { answered: number; error?: unknown } = { answered: 0 }
 ): Promise<T & ResolvedFields> {
   const label = `"${track.artist} — ${track.title}"`;
   let best: Candidate | null = null; // best candidate meeting the artist floor
@@ -949,22 +888,24 @@ async function resolveTrack<T extends { artist: string; title: string; ref?: str
       //     comes back resolved:false, which the card already renders and the
       //     product already reads as "we could not find it", rather than
       //     failing the whole mixtape.
-      // No budget passed = unbounded, exactly as before, which is what the
-      // evals harness and any other four-argument caller get.
+      // No budget passed = unbounded. Only tests do that.
       if (!isSearchCached(q) && budget && !budget.spend()) {
         console.log(
           `[resolve] search budget exhausted — leaving ${label} unresolved (at ${strategy})`
         );
         break;
       }
-      let items: any[] = [];
+      let items: CatalogTrack[] = [];
       try {
-        items = await searchTracks(q);
+        items = await searchTracks(q, signal);
+        asked.answered++;
       } catch (err: any) {
-        // 401 = login problem, 429 = rate limit or exhausted quota — all must
-        // surface as errors, never as "unresolved" (which the product reads as
-        // a hallucination).
-        if (err.status === 401 || err.status === 429) throw err;
+        // 401 = login problem, 429 = rate limit or exhausted quota, aborted =
+        // the visitor left — all must surface as errors, never as "unresolved"
+        // (which the product reads as a hallucination). A timeout is like a
+        // 5xx: this query failed, the next one may not.
+        if (signal?.aborted || err.status === 401 || err.status === 429) throw err;
+        asked.error = err;
         console.warn(`[resolve] search error (${strategy}) for ${label}: ${err.message}`);
         continue;
       }
@@ -986,12 +927,11 @@ async function resolveTrack<T extends { artist: string; title: string; ref?: str
   }
 
   const { item, score, strategy } = best;
-  const matchedName = `${(item.artists || []).map((a: any) => a.name).join(", ")} — ${item.name}`;
+  const matchedName = `${(item.artists || []).map((a) => a.name).join(", ")} — ${item.name}`;
   console.log(
     `[resolve] ✓ ${label} via ${strategy} → "${matchedName}" (${score.toFixed(2)})`
   );
-  const images = item.album?.images || [];
-  const albumArt = images.length ? images[images.length - 1].url : null; // smallest
+  const albumArt = item.album?.images?.at(-1)?.url ?? null; // smallest
   return {
     ...track,
     resolved: true,
@@ -1039,14 +979,14 @@ const MAX_CATALOG_FIELD_CHARS = 200;
 // on absent fields staying absent, and an empty string is not the same as no
 // key. The ellipsis is visible on purpose — without it the model reads a
 // truncated title as the complete one and writes it into a note.
-function clipField(value: any): any {
+function clipField<T>(value: T): T | string {
   if (typeof value !== "string" || value.length <= MAX_CATALOG_FIELD_CHARS) {
     return value;
   }
   return value.slice(0, MAX_CATALOG_FIELD_CHARS - 1) + "…";
 }
 
-function catalogRow(item: any): {
+function catalogRow(item: CatalogTrack): {
   ref: string;
   artist: string;
   title: string;
@@ -1055,11 +995,11 @@ function catalogRow(item: any): {
   length?: string;
   position?: string;
 } {
-  const trackNo = item.track_number;
-  const totalTracks = item.album?.total_tracks;
+  const trackNo = item.track_number ?? 0;
+  const totalTracks = item.album?.total_tracks ?? 0;
   return {
     ref: refOf(item),
-    artist: clipField((item.artists || []).map((a: any) => a.name).join(", ")),
+    artist: clipField((item.artists || []).map((a) => a.name).join(", ")),
     title: clipField(item.name),
     album: clipField(item.album?.name || ""),
     year: String(item.album?.release_date || "").slice(0, 4),
@@ -1083,10 +1023,11 @@ async function searchCatalog(query: string): Promise<ReturnType<typeof catalogRo
 
 // Resolve all tracks with a small concurrency pool (respects rate limits).
 // onProgress(event, payload) fires per track: "resolving", then "resolved".
-// signal (optional): an aborted signal stops the pool between tracks — the
-// caller checks it and discards the partial results.
+// signal (optional): an abort cuts the search in flight, which throws; between
+// tracks it stops the pool — the caller checks it and discards the partial
+// results.
 // budget (optional): the request's remaining search allowance, shared with the
-// curator loop that ran before this. Omitted = unbounded, the old behaviour.
+// curator loop that ran before this. Omitted = no limit.
 async function resolveTracks<T extends { artist: string; title: string }>(
   tracks: T[],
   concurrency = 3,
@@ -1097,6 +1038,7 @@ async function resolveTracks<T extends { artist: string; title: string }>(
   const results: (T & ResolvedFields)[] = new Array(tracks.length);
   let next = 0;
   let failed = false; // one worker throwing must stop the others, not orphan them
+  const asked: { answered: number; error?: unknown } = { answered: 0 };
   async function worker() {
     while (!failed && !signal?.aborted && next < tracks.length) {
       const i = next++;
@@ -1108,7 +1050,7 @@ async function resolveTracks<T extends { artist: string; title: string }>(
         });
       }
       try {
-        results[i] = await resolveTrack(tracks[i]!, budget);
+        results[i] = await resolveTrack(tracks[i]!, budget, signal, asked);
       } catch (err) {
         failed = true;
         throw err;
@@ -1127,6 +1069,9 @@ async function resolveTracks<T extends { artist: string; title: string }>(
   await Promise.all(
     Array.from({ length: Math.min(concurrency, tracks.length) }, worker)
   );
+  // Spotify answered no search and no song was known: an outage, not a card of
+  // songs that don't exist.
+  if (asked.error && !asked.answered && !results.some((t) => t?.resolved)) throw asked.error;
   return results;
 }
 
@@ -1191,11 +1136,11 @@ async function listPlaylists(user: string = OWNER) {
 }
 
 // A playlist's name and size, for a pasted link the picker never saw.
-async function getPlaylistMeta(playlistId: string, user: string = OWNER) {
+async function getPlaylistMeta(playlistId: string, user: string = OWNER, signal?: AbortSignal) {
   try {
     const p = await spotifyFetch(
       `/playlists/${encodeURIComponent(playlistId)}`,
-      {},
+      { signal },
       {},
       user
     );
@@ -1219,7 +1164,7 @@ async function getPlaylistMeta(playlistId: string, user: string = OWNER) {
 // wrong fields path silently returns nothing instead of erroring.
 // The caller's token, not the owner's — the seed is often one of THEIR
 // private playlists.
-async function getSeedTracks(playlistId: string, user: string = OWNER) {
+async function getSeedTracks(playlistId: string, user: string = OWNER, signal?: AbortSignal) {
   const tracks: { artist: string; title: string }[] = [];
   let total: number | null = null;
   for (let offset = 0; offset < SEED_FETCH_MAX; offset += 50) {
@@ -1228,7 +1173,7 @@ async function getSeedTracks(playlistId: string, user: string = OWNER) {
     try {
       data = await spotifyFetch(
         `/playlists/${encodeURIComponent(playlistId)}/items?${params}`,
-        {},
+        { signal },
         {},
         user
       );
@@ -1307,7 +1252,7 @@ async function createPlaylist(
       // Best-effort orphan cleanup — otherwise every retry after a failed add
       // leaves another empty playlist. There is no delete endpoint; unfollowing
       // your own playlist removes it. A failed cleanup must not mask the
-      // original error.
+      // original error, and only the owner can remove what it left.
       try {
         await spotifyFetch(
           `/playlists/${playlist.id}/followers`,
@@ -1315,9 +1260,10 @@ async function createPlaylist(
           {},
           user
         );
-      } catch (cleanupErr: any) {
-        console.warn(
-          `[playlist] cleanup of orphaned ${playlist.id} failed: ${cleanupErr.message}`
+      } catch (cleanupErr) {
+        console.error(
+          `[playlist] an empty playlist stayed in the account, remove it by hand: ` +
+            `https://open.spotify.com/playlist/${playlist.id} (${errorMessage(cleanupErr)})`
         );
       }
       throw err;
@@ -1340,6 +1286,7 @@ async function followPlaylist(playlistId: string, user: string): Promise<void> {
 export {
   credentialsConfigured,
   isLoggedIn,
+  loginRefused,
   getDisplayName,
   getOwnerId,
   parseTokenStore, // pure, exported for tests
@@ -1359,15 +1306,7 @@ export {
   getSeedTracks,
   SEED_TRACK_CAP,
   sampleTracks, // pure, exported for tests
-  // pure matching internals, exported for tests only
-  normalize,
-  similarity,
-  artistScore,
-  buildQueries,
-  rank,
-  better,
   trimItem,
-  stripSuffixes,
   formatDuration,
   formatClock,
   catalogRow,
@@ -1388,7 +1327,4 @@ export {
   CACHE_TTL_MS,
   MAX_RETRY_WAIT,
   DEFAULT_QUOTA_COOLDOWN,
-  MEMORY_ACCEPT_THRESHOLD,
-  ARTIST_FLOOR,
-  MATCH_THRESHOLD,
 };

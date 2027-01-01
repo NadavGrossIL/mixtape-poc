@@ -8,7 +8,7 @@ import { type Playlist } from "../types";
 
 // One static placeholder that names the three prompt axes and stops there:
 // the example chips carry the "what can I type" teaching, so the box itself
-// holds still — a fifth example here read as a twin of the 2am-drive chip.
+// holds still: one more example in it would read as a twin of a chip.
 // A second variant takes over when a seed playlist is armed — the prompt is
 // optional in that mode and the placeholder is where that contract is stated.
 const PLACEHOLDER = "a mood, a moment, an era…";
@@ -56,16 +56,15 @@ interface ComposerProps {
   jamOffered: boolean;
   jam: boolean;
   onJamChange: (jam: boolean) => void;
-  // the primary button's words when not running (2026-11-29): the halted
-  // screen's "TRY AGAIN" while the text is what was sent
+  // the primary button's words when not running: the halted screen's "TRY
+  // AGAIN" while the text is what was sent
   submitLabel?: string;
   // focus the box on mount; default: on a pointer device (above). The halted
   // panel passes false, so its remount doesn't pull focus off the Notice.
   autoFocus?: boolean;
-  // `done` arrived and the card is being put down: the run is over, so STOP
-  // is gone, not left there doing nothing (2026-11-29, S2: on a phone and in
-  // a jam run this was the one STOP, and it was live while doing nothing)
-  finishing?: boolean;
+  // `done` arrived and the card is being put down: there is nothing left to
+  // stop, so STOP goes. On a phone and in a jam run it is the only STOP.
+  finishing: boolean;
 }
 
 export default function Composer({
@@ -86,7 +85,7 @@ export default function Composer({
   onJamChange,
   submitLabel = "MAKE THE MIXTAPE",
   autoFocus = AUTOFOCUS_PROMPT,
-  finishing = false,
+  finishing,
 }: ComposerProps) {
   const hintId = useId();
   // `loading` too: the box shows again when a laptop's run ends
@@ -121,14 +120,14 @@ export default function Composer({
           }}
           placeholder={seed ? SEEDED_PLACEHOLDER : PLACEHOLDER}
           rows={2}
+          dir="auto"
           className="prompt-input"
           aria-label="Playlist prompt"
         />
       </div>
       {/* While a laptop's run goes the whole composer is hidden (not
           unmounted, composer.css): STOP is in the run panel's status row and
-          the prompt is printed on the sleeve. The header-band line that
-          repeated the prompt there is gone (2026-11-29). */}
+          the prompt is printed on the sleeve. */}
       {/* the card's control row: attached-context trigger on the
           left, the one primary action on the right */}
       <div className="composer-bar">
@@ -151,9 +150,7 @@ export default function Composer({
           <span aria-hidden />
         )}
         {loading && finishing ? (
-          <span className="composer-done" role="status">
-            done — checking on Spotify
-          </span>
+          <span className="composer-done">done — checking on Spotify</span>
         ) : (
           <button
             onClick={loading ? onStop : () => onSubmit()}
@@ -164,13 +161,9 @@ export default function Composer({
         )}
       </div>
       {/* Mixtape · Jam: two buttons, one pressed. A jam set is songs to
-          play together, each row linking to chords, tabs and lyrics. */}
-      {/* labelled in words (R4: on the halted screen it sat under TRY AGAIN
-          with nothing saying what it switched) */}
-      {/* 2026-11-29: "make a Mixtape Jam" didn't say what Jam makes. The
-          second option names the thing ("Jam set") and one quiet line beside
-          the pair says what the pressed one is for — on a phone it wraps to
-          one line under them, never more */}
+          play together, each row linking to chords, tabs and lyrics. "Jam"
+          alone doesn't say what it makes, so the button says "Jam set" and
+          one quiet line beside the pair says what the pressed one is for. */}
       {jamOffered && (
         <div className="mode-toggle" role="group" aria-label="What to make" aria-describedby={hintId}>
           <span className="mode-toggle-label" aria-hidden>

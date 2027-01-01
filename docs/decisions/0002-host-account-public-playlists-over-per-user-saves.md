@@ -16,14 +16,15 @@ Every mixtape is pressed into a dedicated **Mixtape host account**
 (`SPOTIFY_HOST_REFRESH_TOKEN`, owner fallback) as a *public* playlist; the
 visitor keeps it with one tap (**Open in Spotify → +**). Guests never log
 in: a signed `anon:` cookie identifies them and the daily caps
-(`server/caps.ts`) are the protection, so `APP_SECRET` became optional.
+(`server/runCaps.ts`) are the protection, so `APP_SECRET` became optional.
 The 5 allowlisted accounts still connect their own Spotify and get a 0-tap
 follow into their library — the same code path, a different id.
 
 ## Consequences
 
 - The prompt is never written to the playlist (public profile); only the
-  curator's title, sanitized.
+  curator's title, sanitized. Since 2026-11-21 the card's one-line vibe is
+  written too, as the description (`server/playlistDescription.ts`).
 - Never delete or privatize a pressed playlist: both revoke it from every
   library it was saved to.
 - `GUEST_TOTAL_DAILY_CAP` is sized to the Spotify search quota (~12/day),

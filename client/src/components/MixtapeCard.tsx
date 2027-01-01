@@ -1,4 +1,4 @@
-import { type CSSProperties, Fragment, useEffect, useRef } from "react";
+import { type CSSProperties, Fragment, useEffect, useRef, useState } from "react";
 import TrackList from "./TrackList";
 import StudioChatter, { type ChatterPool } from "./StudioChatter";
 import useJamNow from "../hooks/useJamNow";
@@ -30,6 +30,7 @@ export default function MixtapeCard({
   onReorder,
   onSwap,
   arrived = true,
+  cutAt = null,
   announce = () => {},
   refined = null,
   traced,
@@ -39,7 +40,7 @@ export default function MixtapeCard({
   chatter = null,
 }: {
   // a running refine's joke line, as a margin note at the card's foot (a
-  // laptop; panel round 4: never beside the status)
+  // laptop). Beside the status it would read as agent activity
   chatter?: ChatterPool | null;
   card: MixCard;
   editable: boolean;
@@ -58,13 +59,15 @@ export default function MixtapeCard({
   // false for a card restored after Back or a reload (currentCard.ts): the
   // browser puts the visitor back where they were, so focus doesn't move
   arrived?: boolean;
+  // when the card was made, for the CUT stamp. Not known on the share page,
+  // so no stamp there
+  cutAt?: number | null;
   // App's polite live region: a jam card says which song the room is on
   announce?: (line: string) => void;
-  // the refine notes behind the take on the card (App's takes, refineRun.ts;
-  // 2026-11-29 spec §F): the prompt line adds "refined: …". Display only —
-  // nothing is added to the card object, which a refine sends back to the
-  // model. No "TAKE 2" stamp (2026-11-30, inspector plan item 7): the take
-  // tab and the refine's outcome line already say it.
+  // the refine notes behind the take on the card (App's takes, refineRun.ts):
+  // the prompt line adds "refined: …". Display only — nothing is added to the
+  // card object, which a refine sends back to the model. No "TAKE 2" stamp:
+  // the take tab and the refine's outcome line already say it.
   refined?: string | null;
   // the run panel's linked hover and each row's provenance (TrackList)
   traced?: readonly string[];
@@ -77,25 +80,15 @@ export default function MixtapeCard({
   const accentInk = accentInkFor(card);
   const titleRef = useRef<HTMLHeadingElement | null>(null);
 
-  // Move focus to the result when it lands, so keyboard and
-  // screen-reader users aren't stranded back at the prompt. Only when a card
-  // arrives where there was none: a reorder, a swap or a refine is a new
-  // card object too, and focusing the title on those jumped the page away
-  // from the row the visitor was working on.
-  //
-  // A mount effect, replacing App's hadCardRef and its effect on [card].
-  // Same trigger: App renders this exactly while `card` is non-null, at a
-  // fixed place in the tree, so it mounts exactly when a card arrives where
-  // there was none, and a reorder, swap or refine re-renders this same
-  // instance. Never give it (or TrackList) a `key` such as the title: a
-  // refine would then remount it, steal focus to the title and drop
-  // TrackList's pending keyboard-drop refocus. On the arrival commit
-  // TrackList's [tracks] effect runs first (child before parent) but has no
-  // pending row, so only this one moves focus. Mount-only is safe because
-  // there is no StrictMode (main.tsx); under it this would run twice.
+  // Move focus to the title when a card arrives where there was none, so
+  // keyboard and screen-reader users aren't left at the prompt. On mount only:
+  // a reorder, a swap or a refine must not take the focus from the row in
+  // hand, so never give this card a `key` that changes with it. A refine also
+  // turns `arrived` true on a restored card: what counts is its value on mount.
+  const [justMade] = useState(arrived);
   useEffect(() => {
-    if (arrived) titleRef.current?.focus();
-  }, []);
+    if (justMade) titleRef.current?.focus();
+  }, [justMade]);
   const jam = card.mode === "jam";
   const playing = useJamNow(card, announce);
   const wake = useWakeLock();
@@ -151,13 +144,10 @@ export default function MixtapeCard({
               keep screen on
             </button>
           )}
-          {/* the right-hand stamp: the cut date, on every take (2026-11-30:
-              a "TAKE 2" here said the take a third time, after its tab and
-              the refine's outcome line) */}
-          {!jam && (
+          {!jam && cutAt !== null && (
             <span>
               {"CUT " +
-                new Date()
+                new Date(cutAt)
                   .toLocaleDateString("en-GB", {
                     day: "2-digit",
                     month: "short",
@@ -167,47 +157,49 @@ export default function MixtapeCard({
             </span>
           )}
         </div>
-        <h2 className="card-title" tabIndex={-1} ref={titleRef}>
+        {/* a Hebrew mixtape reads right to left: the title and the vibe turn
+            with their own text, and what the visitor typed keeps its own order
+            inside an English line */}
+        <h2 className="card-title" dir="auto" tabIndex={-1} ref={titleRef}>
           {card.title}
         </h2>
-        <div className="vibe" style={jam ? undefined : { borderColor: accentInk }}>
+        <div className="vibe" dir="auto" style={jam ? undefined : { borderColor: accentInk }}>
           “{card.vibe}”
         </div>
         <div className="prompt-line">
           {card.prompt && (
             <>
-              prompted: <em>{card.prompt}</em>
+              prompted: <em><bdi>{card.prompt}</bdi></em>
             </>
           )}
           {card.prompt && card.seed && " · "}
           {card.seed && (
             <>
-              in the spirit of: <em>{card.seed.name}</em>
+              in the spirit of: <em><bdi>{card.seed.name}</bdi></em>
             </>
           )}
           {refined && (
             <>
               {(card.prompt || card.seed) && " · "}
-              refined: <em>{refined}</em>
+              refined: <em><bdi>{refined}</bdi></em>
             </>
           )}
         </div>
 
-        {/* how the list works, said before the list. It used to be the
-            card's last line, under eight rows — read after the fact,
-            if at all. */}
+        {/* how the list works, said before the list: under eight rows it
+            would be read after the fact, if at all */}
         <div className="card-legend">
           {/* keyed to "not saved yet", not to `editable`: that goes
               false the moment save is tapped, and the shorter text
               shifted the whole list up a line on a phone. A jam card
               names every site its chips open, so no tap surprises. */}
-          {/* Spotify's check, first and kept (card.ts foundOnSpotify): the
-              waiting screen's "✓ on Spotify" ticks used to vanish with it
-              (2026-11-29). Here because the legend already wraps freely;
-              the eyebrow's no-wrap stamps would have added a phone line. */}
+          {/* Spotify's check, first (card.ts foundOnSpotify): the waiting
+              screen's "✓ on Spotify" ticks are gone once the card arrives,
+              so the card says the result itself. Here because the legend
+              wraps freely; another no-wrap stamp in the eyebrow would add a
+              line on a phone. */}
           <span className="card-found">{foundOnSpotify(card.tracks)}</span>
-          {/* "click" on a laptop, "tap" on a phone (card.css): the demo is
-              the laptop, where "tap" was a phone word (2026-11-29) */}
+          {/* "click" on a laptop, "tap" on a phone (card.css) */}
           {jam ? (
             " · " + JAM_LEGEND
           ) : (
@@ -217,9 +209,9 @@ export default function MixtapeCard({
               <span className="card-legend-tap">tap</span> to play
             </>
           )}
-          {/* every interaction says what it does (the owner's rule): the
-              drag gets its shortest hint. Its own unbreakable phrase: the
-              longer legend broke it as "drag ⋮⋮ to / reorder" */}
+          {/* every interaction says what it does: the drag gets its shortest
+              hint. Its own unbreakable phrase, so a line never ends in
+              "drag ⋮⋮ to" */}
           {!saved && (
             <>
               {" · "}
@@ -253,7 +245,7 @@ export default function MixtapeCard({
           sourceOf={sourceOf}
         />
 
-        {chatter && <StudioChatter pool={chatter} variant="margin" />}
+        {chatter && <StudioChatter pool={chatter} />}
         <div className="card-footer">
           <span className="footer-brand">
             {BRAND} · {jam ? "JAM NIGHT" : "STEREO"}

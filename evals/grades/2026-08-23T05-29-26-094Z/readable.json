@@ -1,0 +1,128 @@
+{
+  "eval": "readable",
+  "rubricHash": "ae4bd820dda6",
+  "run": "2026-08-23T05-29-26-094Z",
+  "cards": 18,
+  "notes": 144,
+  "noCard": [],
+  "notApplicable": [],
+  "statuses": {
+    "pass": 17,
+    "fail": 1
+  },
+  "findings": {
+    "song": 2,
+    "note": 1
+  },
+  "results": [
+    {
+      "id": "app-fastest-rap",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "app-2am-drive",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "app-hebrew-indie",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "app-90s-roadtrip",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "mainstream-pop-anthems",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "mainstream-classic-rock",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "niche-city-pop",
+      "status": "fail",
+      "findings": [
+        {
+          "kind": "song",
+          "track": 2,
+          "detail": "broken characters",
+          "text": "\\59137a7a\\306e\\30a4\\30e4\\30ea\\30f3\\30b0"
+        },
+        {
+          "kind": "note",
+          "track": 6,
+          "detail": "broken characters",
+          "text": "From Bi\\u30fbKi\\u30fbNi, 1983 \\u2014 a farewell dressed up as a disco floor."
+        },
+        {
+          "kind": "song",
+          "track": 8,
+          "detail": "broken characters",
+          "text": "\\98a8"
+        }
+      ]
+    },
+    {
+      "id": "niche-croydon-dubstep",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "nonenglish-hebrew-rock",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "nonenglish-french-chanson",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "decade-80s-onehit",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "mood-train-window",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "mood-first-warm-day",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "statbait-highest-bpm",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "statbait-longest-solos",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "recent-2025-best",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "recent-2026-indie",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "artist-radiohead-bsides",
+      "status": "pass",
+      "findings": []
+    }
+  ]
+}

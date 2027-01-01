@@ -34,6 +34,7 @@ export default function HomeNotes({ showConnect }: { showConnect: boolean }) {
         rel="noopener noreferrer"
       >
         made by Nadav Gross
+        <span className="vh"> (opens a new tab)</span>
       </a>
       {/* the notice: what a visitor types is kept. True today (the
           server log records each prompt) and it is what makes

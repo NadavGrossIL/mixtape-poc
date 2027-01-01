@@ -1,5 +1,8 @@
 # Architecture review — 2026-08-14
 
+> **Historical.** This describes the code of August 2026, before guests could make a
+> mixtape and before the current curator. For the app today, read [architecture.md](../architecture.md).
+
 Pre-scaling / pre-production architecture assessment. Produced by a dedicated review agent reading the full codebase; consolidated by the orchestrating session. Companion: `2026-08-14-code-review.md`.
 
 **Framing decision that drives everything below:** the Spotify 5-user dev-mode cap means "production" can never be "users sign in with Spotify." The only viable production shape is **owner-generates / anyone-views**: the authenticated generator stays a single-owner tool (you + ≤4 allowlisted friends), and growth happens through shareable read-only card pages whose track links are plain `open.spotify.com` deep links (which work for everyone, no auth). Viewers can even *play* the mixtape if saved playlists are created public instead of `public: false` (server/spotify.js:341). Every framework recommendation below is sized to that shape — a one-owner generator plus a public read-only card viewer — not to a hypothetical multi-tenant SaaS.

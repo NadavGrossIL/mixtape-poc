@@ -2,7 +2,7 @@
 //
 // The LangChain curator remembers each card's conversation under a thread id.
 // The id travels to the browser on the card and comes back with an adjust
-// request — so it is caller-supplied text, and a card can be shared. Two rules:
+// request — so it is caller-supplied text, and a card can be shared. Three rules:
 //   1. a thread is continued only for the visitor who made it; anyone else
 //      (or an id we do not know, e.g. after a restart) starts fresh from the
 //      card they sent. Knowing an id is never enough.
@@ -47,10 +47,11 @@ function makeThreadBook({
       return typeof threadId === "string" && book.get(threadId)?.owner === owner;
     },
     // One more adjust was made on this thread (it also becomes the newest).
-    // An unknown id is ignored: it may have been evicted while the run ran.
-    adjusted(threadId: string) {
+    // False for an id the book does not hold: it was let go while the run ran.
+    adjusted(threadId: string): boolean {
       const entry = book.get(threadId);
       if (entry) keep(threadId, { ...entry, adjusts: entry.adjusts + 1 });
+      return entry !== undefined;
     },
     // True when the thread has had all the adjusts it is allowed.
     spent(threadId: string): boolean {

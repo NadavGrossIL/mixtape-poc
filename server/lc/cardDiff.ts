@@ -35,7 +35,7 @@ function sameTrack(a: Partial<TrackLike> | undefined, b: Partial<TrackLike> | un
 }
 
 // Old card vs new card → only what changed. Positions past the end of the old
-// card are ignored: index.ts writes each change into the listener's card by
+// card are ignored: sharedRun.ts writes each change into the listener's card by
 // index, so a change it has no row for must not reach it.
 function diffCards(before: CardLike, after: CardLike): AdjustDiff {
   const changes: AdjustDiff["changes"] = [];
@@ -73,18 +73,14 @@ function isEmptyDiff(diff: AdjustDiff): boolean {
 // Everything in the card came back from the browser, so every string in it is
 // text a caller chose — it goes inside fences, as in curator.ts.
 //
-// Carried over from the hand-written adjust this replaced (its
-// adjustUserContent and ADJUST_SYSTEM). That one told the model which rows Spotify could not verify
-// and to swap those first; without the flag "replace the ones that aren't
-// real" is a guess, because every row looks the same. `resolved` is forced to
-// a boolean here, so it is the one field in the card that is not caller text.
+// Each row says whether Spotify could verify it: without that, "replace the ones
+// that aren't real" is a guess, because every row looks the same. `resolved` is
+// forced to a boolean here, so it is the one field in the card that is not caller
+// text.
 //
-// The rules below are ADJUST_SYSTEM's, reworded for a model that hands back
-// the whole card instead of a list of changes. Two of them have no meaning
-// here and are left out: "never re-emit an unchanged track" and "omit its
-// index" — this model MUST re-emit them, and diffCards drops the unchanged
-// ones. Their purpose survives as "copy exactly": a kept row that comes back
-// reworded is reported as a change and loses its Spotify match.
+// The model hands back the whole card, and diffCards drops the rows that did not
+// change. Hence "copy exactly": a kept row that comes back reworded counts as a
+// change and loses its Spotify match.
 function adjustMessage(card: CardLike, adjustment: string): string {
   const current = {
     title: card.title,

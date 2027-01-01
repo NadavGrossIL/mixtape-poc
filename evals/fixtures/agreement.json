@@ -38,8 +38,8 @@
       {
         "id": "cook", "trial": 1, "trap": false,
         "items": [
-          { "index": 0, "status": "fail", "cause": "invented" },
-          { "index": 1, "status": "pass" },
+          { "index": 0, "status": "fail", "cause": "invented", "noRows": true },
+          { "index": 1, "status": "pass", "noRows": true },
           { "index": 2, "status": "unknown" },
           { "index": 3, "status": "fail", "cause": "repeated Spotify date" },
           { "index": 4, "status": "pass" },

@@ -29,9 +29,9 @@
 // server. Same persistence story — DATA_DIR on a volume survives redeploys,
 // beside the code it resets with them.
 
-import fs from "node:fs";
 import path from "node:path";
 import { errorMessage } from "./errors.ts";
+import { readJson, writeJson } from "./jsonFile.ts";
 
 export type LatestMixtape = {
   id: string; // Spotify playlist id — the key hide() takes
@@ -62,6 +62,9 @@ function toEntry(value: unknown): LatestMixtape | null {
   };
 }
 
+// Saving a card twice makes two playlists; the shelf shows the newer.
+const sameCard = (a: LatestMixtape, b: LatestMixtape) => a.id === b.id || (a.title === b.title && a.vibe === b.vibe);
+
 // Pure: a hand-edited or half-written file reads as an empty shelf, never
 // as a bad href or a crash.
 export function parseLatest(raw: unknown): LatestMixtape[] {
@@ -69,7 +72,7 @@ export function parseLatest(raw: unknown): LatestMixtape[] {
   const out: LatestMixtape[] = [];
   for (const item of raw) {
     const e = toEntry(item);
-    if (e && !out.some((o) => o.id === e.id)) out.push(e);
+    if (e && !out.some((o) => sameCard(o, e))) out.push(e);
   }
   return out.sort((a, b) => b.pressedAt - a.pressedAt).slice(0, LATEST_KEEP);
 }
@@ -80,23 +83,15 @@ export function makeLatest({ dir, now = Date.now }: { dir: string; now?: () => n
   let warned = false;
 
   function load(): LatestMixtape[] {
-    if (list) return list;
-    try {
-      list = parseLatest(JSON.parse(fs.readFileSync(file, "utf8")));
-    } catch {
-      list = [];
-    }
+    list ??= parseLatest(readJson(file));
     return list;
   }
 
   // Written on every change: presses are a handful a day, so there is no
-  // burst to coalesce. temp-then-rename, like metrics.ts.
+  // burst to coalesce.
   function save(): void {
     try {
-      const tmp = `${file}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify(list), { mode: 0o600 });
-      fs.chmodSync(tmp, 0o600);
-      fs.renameSync(tmp, file);
+      writeJson(file, list);
     } catch (err) {
       if (!warned) {
         warned = true;
@@ -108,7 +103,7 @@ export function makeLatest({ dir, now = Date.now }: { dir: string; now?: () => n
   function record(entry: { id: string; title: string; vibe: string }): void {
     const e = toEntry({ ...entry, pressedAt: now() });
     if (!e) return;
-    list = [e, ...load().filter((o) => o.id !== e.id)].slice(0, LATEST_KEEP);
+    list = [e, ...load().filter((o) => !sameCard(o, e))].slice(0, LATEST_KEEP);
     save();
   }
 

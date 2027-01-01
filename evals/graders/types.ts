@@ -93,7 +93,7 @@ export type RunInfo = {
   commit: string;
   dirty: boolean; // uncommitted changes under server/ or evals/
   model: string; // the model really used: LC_MODEL or curator.ts MODEL
-  promptHash: string; // sha256 over every system prompt and tool definition the model is sent
+  promptHash: string; // sha256 over the fixed words the model is sent (promptHash in generate-lib.ts)
   trials: number;
   stopped?: string; // why the run ended early, e.g. the Spotify quota
 };
@@ -103,7 +103,8 @@ export type RunInfo = {
 export type Era = { from: number | null; to: number | null };
 
 // What a correct result must satisfy. Only what code can check goes in the
-// typed fields; `must` says it in words for a person or a judge.
+// typed fields. `must` says it in words for the person who reads a run: no
+// grader reads it, and no judge is shown it.
 export type Case = {
   id: string;
   category: string;

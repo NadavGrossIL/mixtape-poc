@@ -7,7 +7,7 @@ import { CodeEditor, DiffEditor } from './CodeEditor'
 import { PathRow, PathText } from './Copy'
 import { readNumber, saveNumber } from './remember'
 
-// Two tabs, not five (§5). A node answers two questions and they have different
+// Two tabs, not five. A node answers two questions and they have different
 // lifetimes: what this step *is* — the prompt or skill it runs, the script it is
 // written in, all editable — and what it *did in this run*. The knobs were on
 // every node and were the same file on all of them; they are one Settings entry
@@ -35,17 +35,17 @@ const WIDTH = { min: 360, max: 720, default: 440 }
 /**
  * The node panel: the full label, what the step is for, then two tabs.
  * *Definition* is what the step is made of — the SKILL.md or agent file its
- * prompt invokes, and the script it lives in, both edited in place (plan §11.5)
- * — with the frozen copy of that script under the editor when this run used
- * one. *This run* is everything the run knows about the step: its facts, its
+ * prompt invokes, and the script it lives in, both edited in place — with the
+ * frozen copy of that script under the editor when this run used one.
+ * *This run* is everything the run knows about the step: its facts, its
  * error, its attempts, its result, the reviewer's findings where they belong to
  * it, and the transcript, which loads itself. `tick` bumps when the run's
  * journal moved; a transcript already on screen is reloaded then. `onSaved`
  * asks the page to refetch workflows so the graph re-parses the new text.
- * A flex sibling of the canvas (A10), resizable from its left edge.
+ * A flex sibling of the canvas, resizable from its left edge.
  *
  * A node that never ran in this run opens on Definition and says so in one
- * line: a twelve-row grid of "—" is not information (§5).
+ * line: a twelve-row grid of "—" is not information.
  */
 export function NodePanel({ node, info, run, tick, files, scriptPath, now = Date.now(), onClose, onSaved }: {
   node: GraphNode; info?: NodeRunInfo; run?: RunManifest; tick?: number; files: WorkflowFile[]; scriptPath?: string; now?: number; onClose: () => void; onSaved: () => void
@@ -68,10 +68,9 @@ export function NodePanel({ node, info, run, tick, files, scriptPath, now = Date
   }
   const loaded = !!detail && 'prompt' in detail
   useEffect(() => { if (loaded && tick) void load() }, [tick]) // eslint-disable-line react-hooks/exhaustive-deps
-  // "This run" loads the transcript itself (§4: it was four clicks away — run,
-  // node, tab, button — and the button is the one nobody expected to need). The
-  // button stays for a load that failed and for a run whose transcript is not on
-  // this machine.
+  // "This run" loads the transcript itself: nobody expects to need a button for
+  // it. The button is for a load that failed and for a run whose transcript is
+  // not on this machine.
   useEffect(() => { if (tab === 'run' && canLoad && !detail && !loading) void load() }, [tab, canLoad]) // eslint-disable-line react-hooks/exhaustive-deps
   const { width, grip } = usePanelWidth()
 
@@ -134,7 +133,7 @@ export function NodePanel({ node, info, run, tick, files, scriptPath, now = Date
                     <Mono tall>{node.prompt}</Mono>
                   </section>
                 : <section>
-                    {/* A journal-only node: one prompt, not two. The manifest's 80-char preview stands in until the transcript's full text arrives (A18), and `show all` opens it past twelve lines. */}
+                    {/* A journal-only node: one prompt, not two. The manifest's 80-char preview stands in until the transcript's full text arrives, and `show all` opens it past twelve lines. */}
                     <h3>prompt</h3>
                     <Mono>{promptText || dash}</Mono>
                     {!ran && <p className="muted small">{COPY.notRun}</p>}
@@ -194,10 +193,9 @@ export function NodePanel({ node, info, run, tick, files, scriptPath, now = Date
                           {live && <span className="muted small">{COPY.live}</span>}
                         </p>
                         {detail && 'error' in detail && <p className="err small">{detail.error}</p>}
-                        {/* The prompt is rendered once, under Definition ▸ Prompt (§5 merged
-                            the preview and the full text into that one editor). Repeating it
-                            here made the same text scroll past twice in one panel; this is the
-                            way back to it. */}
+                        {/* The prompt is rendered once, under Definition ▸ Prompt. Repeated
+                            here, the same text would scroll past twice in one panel; this is
+                            the way back to it. */}
                         <p className="muted small">
                           Prompt: as in Definition{' · '}
                           <button type="button" className="link" onClick={() => { setTab('def'); setSub('prompt') }}>open Definition ▸ Prompt</button>
@@ -223,10 +221,9 @@ export function NodePanel({ node, info, run, tick, files, scriptPath, now = Date
  * What the canvas header can put in the panel. `file` is one allowlisted repo
  * file, read-only (`GET /api/file`: the spec, RUNS.md, a driver result);
  * `edit` is one writable file — the Settings button's `factory.config.json`,
- * the knobs of the line, which used to be a tab on every node; `diff` is the
- * script the engine froze for this run against the live repo file — the
- * correctness note in §5, since the Script tab edits the live file and the run
- * did not necessarily use it.
+ * the knobs of the line; `diff` is the script the engine froze for this run
+ * against the live repo file, since the Script tab edits the live file and the
+ * run did not necessarily use it.
  */
 export type PanelView =
   | { kind: 'file'; path: string; title: string; note?: string; line?: number }
@@ -343,7 +340,7 @@ function FrozenScript({ frozen, livePath, frozenPath }: { frozen: string; livePa
 interface AttemptRow { key: string; attempt: string; outcome: string; duration: string; tokens: string; step: string; state: NodeState }
 
 /**
- * One row per matched agent (IA-SPEC §5): the outcome read from the agent's
+ * One row per matched agent: the outcome read from the agent's
  * `resultPreview` — a gate's `ok`, a reviewer's `verdict` with its findings
  * count, apply's `applied`/`skipped`, implement's `status` — else its settled
  * state. The failing step is a gate's `step`; for the last gate of a finished

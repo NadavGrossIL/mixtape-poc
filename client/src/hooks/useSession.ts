@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { startAnalytics } from "../analytics";
 
 // Who is looking: whether this browser has a connected Spotify (null while
 // /auth/status answers), whether it is the owner's, and whether the server
@@ -11,11 +12,17 @@ export default function useSession() {
 
   useEffect(() => {
     fetch("/auth/status")
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok) throw new Error("no answer");
+        return r.json();
+      })
       .then((d: { loggedIn?: boolean; owner?: boolean; jamMode?: boolean }) => {
         setLoggedIn(Boolean(d.loggedIn));
         setIsOwner(Boolean(d.owner));
         setJamMode(d.jamMode === true);
+        // only on a real answer: without one this could be the owner, who is
+        // never counted
+        startAnalytics({ owner: Boolean(d.owner) });
       })
       .catch(() => setLoggedIn(false));
   }, []);

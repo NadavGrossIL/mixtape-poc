@@ -50,13 +50,16 @@ test("counts land on today's row and survive a round-trip through the file", () 
   assert.strictEqual(restarted.recent().today, "2026-08-15");
 });
 
-test("a corrupt file reads as no history instead of throwing", () => {
+test("a corrupt file reads as no history, and is kept when the counters are written", (t) => {
+  t.mock.method(console, "warn", () => {});
   const { file, dir } = fresh();
   fs.writeFileSync(file, "{not json");
   const metrics = makeMetrics({ dir, today: () => "2026-08-15" });
   assert.deepStrictEqual(metrics.recent().days, []);
   metrics.count("views");
+  metrics.flush();
   assert.strictEqual(metrics.recent().totals.views, 1);
+  assert.strictEqual(fs.readFileSync(`${file}.bad`, "utf8"), "{not json");
 });
 
 test("junk keys and impossible numbers are dropped, not carried forward", () => {

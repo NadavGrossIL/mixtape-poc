@@ -2,7 +2,7 @@
 //
 // Usage:
 //   node evals/grade.ts                          # every run whose cards are in git
-//   node evals/grade.ts evals/runs/<run> ...     # only these, any path
+//   node evals/grade.ts evals/runs/<run> ...     # only these
 //   node evals/grade.ts <run dirs> --out <dir>   # write somewhere else
 //   node evals/grade.ts --out <dir>              # every run in evals/runs/, private ones too
 //
@@ -13,19 +13,19 @@
 // only when a grade moved). Judge grades will not be: add, don't overwrite.
 //
 // The repo is public. Grades quote the cards, so a run that is not in git
-// needs --out pointing outside the repo. Without names or --out such runs are
-// left out, and counted in the last line.
+// needs --out pointing outside the repo. Without --out such a run is refused when
+// it is named, and otherwise left out and counted in the last line.
 //
-// Exit 1 when a run measured nothing. A card over a limit is a result, not a
-// failure: no gate has been set.
+// Exit 1 when a run measured nothing. A card over a limit is a result here, not
+// a failure: report.ts applies the gates.
 
-import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { REPO_ROOT, RUNS_DIR, readJson, writeJson } from "./util.ts";
+import { REPO_ROOT, gradesDir, notInGit, readJson, refuseRunsFolder, writeJson } from "./util.ts";
 import { limits } from "./graders/code/limits.ts";
+import { readable } from "./graders/code/readable.ts";
 import { jamNotes } from "./graders/code/jam-notes.ts";
 import { tracks } from "./graders/code/tracks.ts";
 import { constraints } from "./graders/code/constraints.ts";
@@ -36,9 +36,8 @@ import { summarizeYearFit, yearFit } from "./graders/code/year-fit.ts";
 import { noteTruthCode } from "./graders/code/note-truth.ts";
 import type { Finding, Grade, Grader, SavedEntry } from "./graders/types.ts";
 
-const GRADES_DIR = path.join(import.meta.dirname, "grades");
 const GRADERS = [
-  limits, tracks, constraints, edits, privacy, jamNotes, yearFit, noteTruthCode, reliability,
+  limits, readable, tracks, constraints, edits, privacy, jamNotes, yearFit, noteTruthCode, reliability,
 ] as Grader<SavedEntry>[];
 // The evals whose result is more than a count per status.
 const SUMMARIES: Record<string, (entries: SavedEntry[], inputs: Record<string, unknown>) => unknown> = {
@@ -67,15 +66,16 @@ function count(names: string[]): Counts {
   return counts;
 }
 
-// What decided the grade: report.ts compares two runs only when it is the same.
+// What decided the grade: report.ts compares two runs only when it is the same,
+// and asks for new grades when it is no longer this one.
 // All of graders/code/, because the graders share code with each other.
 const CODE = path.join(import.meta.dirname, "graders", "code");
-const RUBRIC_HASH = fs
-  .readdirSync(CODE)
-  .sort()
-  .reduce((hash, file) => hash.update(file).update(fs.readFileSync(path.join(CODE, file))), createHash("sha256"))
-  .digest("hex")
-  .slice(0, 12);
+function rubricHash(dir: string): string {
+  const files = fs.readdirSync(dir).filter((file) => file.endsWith(".ts")).sort(); // Finder leaves a .DS_Store
+  const hash = files.reduce((h, file) => h.update(file).update(fs.readFileSync(path.join(dir, file))), createHash("sha256"));
+  return hash.digest("hex").slice(0, 12);
+}
+const RUBRIC_HASH = rubricHash(CODE);
 
 // Answers fetched beforehand, so grading itself stays offline (year-fit-lookup.ts).
 function readInputs(dir: string): Record<string, unknown> {
@@ -146,14 +146,6 @@ function line(name: string, grades: RunGrade[]): string {
   );
 }
 
-function refuseRunsFolder(out: string, runDirs: string[]) {
-  for (const runs of new Set([RUNS_DIR, ...runDirs.map((dir) => path.dirname(dir))])) {
-    const rel = path.relative(runs, out);
-    const inside = rel === "" || (rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel));
-    if (inside) throw new Error(`Refusing to write grades into a runs folder: ${out}`);
-  }
-}
-
 function gradeRuns(dirs: string[], outDir: string): { ok: boolean; text: string } {
   const runDirs = dirs.map((dir) => path.resolve(dir));
   const out = path.resolve(outDir);
@@ -200,29 +192,27 @@ function gradeRuns(dirs: string[], outDir: string): { ok: boolean; text: string 
   return { ok: graded > 0 && empty === 0, text: lines.join("\n") };
 }
 
-// Which runs to grade. Left to itself this writes into a public repo, so it
-// takes only runs whose cards are in git already. When git can't answer, this
-// throws: grading everything would be the leak.
-function chooseRuns(named: string[], out: string | undefined, root = REPO_ROOT): { dirs: string[]; leftOut: number } {
-  if (named.length) return { dirs: named, leftOut: 0 };
+// Every run in evals/runs/. Without --out those that are not in git are left out.
+function allRuns(out: string | undefined, root = REPO_ROOT): { dirs: string[]; leftOut: number } {
   const runs = path.join(root, "evals", "runs");
   const dirs = fs.readdirSync(runs).sort().map((run) => path.join(runs, run));
-  if (out !== undefined) return { dirs, leftOut: 0 };
-  const listed = execFileSync("git", ["--no-optional-locks", "ls-files", "-z", "--", "evals/runs"], { cwd: root, encoding: "utf8", stdio: "pipe" });
-  const inGit = new Set(listed.split("\0"));
-  const tracked = dirs.filter((dir) => inGit.has(`evals/runs/${path.basename(dir)}/cards.json`));
-  // a folder with no cards has nothing to grade, so it isn't one left out
-  const withCards = dirs.filter((dir) => fs.existsSync(path.join(dir, "cards.json")));
-  return { dirs: tracked, leftOut: withCards.filter((dir) => !tracked.includes(dir)).length };
+  const hidden = out === undefined ? notInGit(dirs, root) : [];
+  return { dirs: dirs.filter((dir) => !hidden.includes(dir)), leftOut: hidden.length };
 }
 
 if (import.meta.main) {
-  const { values, positionals } = parseArgs({ allowPositionals: true, options: { out: { type: "string" } } });
-  const { dirs, leftOut } = chooseRuns(positionals, values.out);
-  const { ok, text } = gradeRuns(dirs, values.out ?? GRADES_DIR);
-  console.log(text);
-  if (leftOut) console.log(`left out: ${leftOut} run(s) not in git. To grade one, name it and pass --out with a folder outside the repo`);
-  if (!ok) process.exitCode = 1;
+  try {
+    const { values, positionals } = parseArgs({ allowPositionals: true, options: { out: { type: "string" } } });
+    const { dirs, leftOut } = positionals.length ? { dirs: positionals, leftOut: 0 } : allRuns(values.out);
+    const { ok, text } = gradeRuns(dirs, gradesDir(dirs, values.out));
+    console.log(text);
+    if (leftOut) console.log(`left out: ${leftOut} run(s) not in git. To grade one, name it and pass --out with a folder outside the repo`);
+    if (!ok) process.exitCode = 1;
+  } catch (err) {
+    console.error(err instanceof Error ? err.message : err);
+    process.exitCode = 1;
+  }
 }
 
-export { GRADES_DIR, chooseRuns, gradeRuns };
+export { RUBRIC_HASH, rubricHash, allRuns, gradeRuns };
+export type { RunGrade };

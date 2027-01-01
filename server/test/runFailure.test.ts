@@ -7,6 +7,7 @@ import test from "node:test";
 import assert from "node:assert";
 import {
   classifyRunFailure,
+  isDoubleTap,
   noStreamErrors,
   noteStreamError,
   responseFailure,
@@ -32,6 +33,11 @@ test("a cap is a cap even when the browser says it is offline", () => {
   assert.strictEqual(failure.kind, "cap");
   assert.ok(failure.kind === "cap");
   assert.strictEqual(failure.error, cap);
+});
+
+test("a tap right after the start is the rest of a double tap; later it is a STOP", () => {
+  assert.strictEqual(isDoubleTap(1000, 1400), true);
+  assert.strictEqual(isDoubleTap(1000, 1700), false);
 });
 
 test("the browser's network TypeError is offline", () => {
@@ -148,7 +154,7 @@ test("the quota message without the flag (an older server) is still the quota", 
   assert.ok(streamFailure(acc) instanceof CapError);
 });
 
-// ── the server's code rides along (2026-11-29) ──
+// ── the server's code rides along ──
 
 test("a refusal's code is on the failure", () => {
   assert.strictEqual(classifyRunFailure(responseFailure(429, { error: "x", code: "cap-refine" }, "f"), true).code, "cap-refine");

@@ -77,8 +77,8 @@ test("an adjust makes the thread the newest; on an unknown thread it does nothin
   const book = makeThreadBook({ max: 2, maxAdjusts: 9, onEvict: (id) => evicted.push(id) });
   book.add("t1", "a");
   book.add("t2", "a");
-  book.adjusted("t1");
-  book.adjusted("gone");
+  assert.equal(book.adjusted("t1"), true);
+  assert.equal(book.adjusted("gone"), false, "and says so");
   book.add("t3", "a");
   assert.deepEqual(evicted, ["t2"]);
   assert.equal(book.size(), 2);

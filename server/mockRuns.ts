@@ -3,8 +3,8 @@
 // model or Spotify and without spending the daily run caps (runCaps.ts).
 //
 // Off unless MOCK_RUNS=1, and refused outright on a deployed host — the same
-// DEPLOYED bit index.ts already computes, passed in here rather than re-derived.
-// When on, index.ts answers the run routes and /api/playlist from this module
+// `deployed` bit config.ts already computes, passed in here rather than re-derived.
+// When on, the run routes and /api/playlist are answered from this module
 // BEFORE the curator check, the caps, usage, metrics and the runs book, so a
 // mock run counts nowhere and writes nothing to disk.
 //
@@ -341,5 +341,4 @@ export {
   replaceTarget,
   retime,
   replay,
-  abortableSleep,
 };

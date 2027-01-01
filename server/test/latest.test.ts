@@ -47,6 +47,18 @@ test("keeps only the newest LATEST_KEEP", () => {
   assert.strictEqual(list[0]!.title, `t${LATEST_KEEP + 4}`);
 });
 
+test("a card saved again takes its old place on the shelf, not a second one", () => {
+  const { latest, reopen, dir } = fresh();
+  latest.record({ id: id(1), title: "a", vibe: "v" });
+  latest.record({ id: id(2), title: "a", vibe: "another card with that title" });
+  latest.record({ id: id(3), title: "a", vibe: "v" });
+  assert.deepStrictEqual(latest.list().map((m) => m.id), [id(3), id(2)]);
+  // a shelf file from before this rule is tidied as it is read
+  const row = (n: number) => ({ id: id(n), title: "a", vibe: "v", pressedAt: n });
+  fs.writeFileSync(path.join(dir, ".latest.json"), JSON.stringify([row(9), row(8), row(7)]));
+  assert.deepStrictEqual(reopen().list().map((m) => m.id), [id(9)]);
+});
+
 test("survives a restart", () => {
   const { latest, reopen } = fresh();
   latest.record({ id: id(1), title: "a", vibe: "v" });
@@ -70,10 +82,15 @@ test("a bad id is never recorded", () => {
   assert.deepStrictEqual(latest.list(), []);
 });
 
-test("a corrupt or hostile file reads as an empty or cleaned shelf", () => {
+test("a corrupt or hostile file reads as an empty or cleaned shelf", (t) => {
+  t.mock.method(console, "warn", () => {});
   const { dir, reopen } = fresh();
-  fs.writeFileSync(path.join(dir, ".latest.json"), "{not json");
-  assert.deepStrictEqual(reopen().list(), []);
+  const file = path.join(dir, ".latest.json");
+  fs.writeFileSync(file, "{not json");
+  const latest = reopen();
+  assert.deepStrictEqual(latest.list(), []);
+  latest.record({ id: id(1), title: "a", vibe: "" });
+  assert.strictEqual(fs.readFileSync(`${file}.bad`, "utf8"), "{not json", "the next save keeps the damaged file");
   assert.deepStrictEqual(parseLatest({ nope: 1 }), []);
   const cleaned = parseLatest([
     { id: id(1), title: "ok", vibe: 3, pressedAt: 5, url: "javascript:alert(1)" },

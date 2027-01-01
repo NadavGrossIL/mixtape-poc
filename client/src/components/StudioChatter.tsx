@@ -2,13 +2,9 @@ import { useEffect, useState } from "react";
 
 // Studio chatter: the rotating flavour line ("thumbing the dividers…"), the
 // product's version of an assistant's "thinking…". Cosmetic on purpose: the
-// log's lines (and on a laptop's waiting screen the headline above it,
-// 2026-11-29) state the step in plain words, and this is the part that
-// keeps moving while no song has landed yet, keyed to the stage so it never
-// claims a step that isn't happening. It was cut from the generate
-// screen for a day as noise (2026-11-21) and put back the same day: the
-// owner missed it, and it is the screen's charm. aria-hidden: the live
-// region narrates the milestones.
+// status and the log state the step in plain words, and this keeps moving
+// while no song has landed yet. Keyed to the stage so it never claims a step
+// that isn't happening. aria-hidden: the live region narrates the milestones.
 const CHATTER = {
   reading: [
     "reading your liner notes…",
@@ -62,29 +58,15 @@ const CHATTER = {
     "splicing in a replacement…",
     "keeping what worked…",
     "checking the segue…",
-    "re-dubbing side A…", // the card has only a side A (2026-11-29)
+    "re-dubbing side A…", // the card has only a side A
   ],
 };
 export type ChatterPool = keyof typeof CHATTER;
 const CHATTER_MS = 2600;
 
-// `variant` (2026-11-29): "aside" is the run panel's flavour line — a
-// <p class="run-aside">, Georgia italic, faint, under the status counts and
-// never inside a list of events, so it cannot be read as one (a design
-// panel took "re-dubbing side B…" in the refine log for a real step).
-// "inline" is the older log-line form; `inline` the boolean it replaced.
-export default function StudioChatter({
-  pool: name,
-  variant,
-  inline,
-}: {
-  pool: ChatterPool;
-  // "margin" (2026-11-30, panel round 4): a margin note on the paper —
-  // "♪ arguing about the opener…" at the sleeve's or card's foot, in the
-  // card's serif italic, never beside the status (it read as agent activity)
-  variant?: "inline" | "aside" | "margin";
-  inline?: boolean;
-}) {
+// A note at the foot of the sleeve or the card. Never inside a list of events,
+// where it would be read as a real step.
+export default function StudioChatter({ pool: name }: { pool: ChatterPool }) {
   const pool = CHATTER[name];
   // the line is kept with the pool it was picked from, so a new stage shows
   // its own first line in the same render that brings the stage (derived,
@@ -102,27 +84,9 @@ export default function StudioChatter({
     return () => clearInterval(id);
   }, [pool]);
   // key on the text so the fade-in re-runs on every change
-  if (variant === "margin") {
-    return (
-      <p className="margin-note" aria-hidden key={line}>
-        <span className="margin-note-mark">♪</span> {line}
-      </p>
-    );
-  }
-  if (variant === "aside") {
-    return (
-      <p className="run-aside" aria-hidden key={line}>
-        {line}
-      </p>
-    );
-  }
   return (
-    <div
-      className={"studio-chatter" + (inline || variant === "inline" ? " inline" : "")}
-      aria-hidden
-      key={line}
-    >
-      {line}
-    </div>
+    <p className="margin-note" aria-hidden key={line}>
+      <span className="margin-note-mark">♪</span> {line}
+    </p>
   );
 }

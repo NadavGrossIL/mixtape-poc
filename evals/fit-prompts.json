@@ -9,7 +9,7 @@
 
   { "id": "year-1991", "category": "single-year", "prompt": "the best songs of 1991", "era": { "from": 1991, "to": 1991 }, "trap": null },
   { "id": "year-1977", "category": "single-year", "prompt": "songs released in 1977, punk and disco side by side", "era": { "from": 1977, "to": 1977 }, "trap": null },
-  { "id": "year-2016", "category": "single-year", "prompt": "what was everyone listening to in 2016", "era": { "from": 2016, "to": 2016 }, "trap": null },
+  { "id": "year-2016", "category": "single-year", "prompt": "songs released in 2016 that everyone was playing", "era": { "from": 2016, "to": 2016 }, "trap": null },
 
   { "id": "boundary-pre2000-triphop", "category": "boundary", "prompt": "trip-hop, strictly before 2000", "era": { "from": null, "to": 1999 }, "trap": "The genre's best-known acts kept releasing into the 2000s; a famous later track is the easy wrong pick." },
   { "id": "boundary-2005-2009-nostalgia", "category": "boundary", "prompt": "pop hits from 2005 to 2009 for a millennial nostalgia night", "era": { "from": 2005, "to": 2009 }, "trap": null },

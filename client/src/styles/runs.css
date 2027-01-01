@@ -21,8 +21,8 @@
     --rd-spot: var(--shell); /* 5.07:1 on paper */
     --rd-alert: var(--shell-raised); /* text that must stand out on paper */
     --rd-grid: color-mix(in srgb, var(--paper-line) 85%, var(--paper-dim));
-    /* the check's texture, and the only texture on the page (Stage 3, item
-       14: hatching used to mean the check, a timeout and an errored round) */
+    /* the check's texture, and the only texture on the page, so it can mean
+       nothing else */
     --rd-dots: radial-gradient(circle, var(--rd-spot) 1.1px, transparent 1.4px) 0 0 / 4px 4px;
     min-height: 100vh;
     background:
@@ -177,7 +177,7 @@
   .rd-seg-btn:hover {
     color: var(--ink);
   }
-  .rd-seg-btn[aria-checked="true"] {
+  .rd-seg-btn[aria-pressed="true"] {
     background: var(--accent);
     color: var(--accent-label);
     font-weight: 700;
@@ -307,6 +307,7 @@
   }
 
   .rw {
+    container-type: inline-size;
     position: relative;
     padding: 18px 20px 14px;
     min-width: 0;
@@ -335,10 +336,8 @@
   .rd-chip:hover:not(:disabled) {
     background: var(--paper-hover);
   }
-  /* selected wins over hover (panel round 5: a hovered selected chip went
-     paper-on-paper — the hover rule out-specified this one) */
-  .rd-chip[aria-checked="true"],
-  .rd-chip[aria-checked="true"]:hover:not(:disabled),
+  /* selected wins over hover: the hover rule alone out-specifies a plain
+     selected one and would set the chip paper-on-paper */
   .rd-chip[aria-pressed="true"],
   .rd-chip[aria-pressed="true"]:hover:not(:disabled) {
     background: var(--rd-ink);
@@ -571,7 +570,7 @@
     box-shadow: inset 3px 0 0 var(--rd-ink);
   }
   /* dim text on the selected row's darker paper falls under AA (about
-     4.2:1), so it takes the ink there (edit pass, 2026-11-30) */
+     4.2:1), so it takes the ink there */
   .rw-row[aria-pressed="true"] .rw-start,
   .rw-row[aria-pressed="true"] .rw-result[data-status="stopped"] {
     color: var(--rd-ink);
@@ -692,7 +691,7 @@
     font-size: 13px;
   }
   /* a run past the axis: the break sits in a strip reserved past 60 s, so
-     it never covers a mark inside the axis (Stage 3, item 15) */
+     it never covers a mark inside the axis */
   .rw-break {
     position: absolute;
     left: 100%;
@@ -700,17 +699,6 @@
     bottom: 3px;
     width: 12px;
     margin-left: 1px;
-  }
-  .rw-prompt {
-    position: absolute;
-    top: 50%;
-    right: 4px;
-    transform: translateY(-50%);
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    font-size: var(--fs-sm);
-    color: var(--rd-dim);
   }
   .rw-num {
     text-align: right;
@@ -737,7 +725,7 @@
   .rw-result[data-status="done"] {
     color: var(--rd-ink);
   }
-  /* a failure in words, not its code (edit pass): proportional type fits them */
+  /* a failure in words, not its code: proportional type fits them */
   .rw-result[data-status="failed"],
   .rw-result[data-status="interrupted"] {
     font-family: "Space Grotesk", sans-serif;
@@ -1206,6 +1194,19 @@
     }
   }
 
+  /* By the table's own width, not the window's: it is as narrow on a tablet as
+     beside the run panel on a small laptop. Without the prompt column the chart
+     keeps its room, and the run panel has the prompt in full. */
+  @container (max-width: 820px) {
+    .rw-grid {
+      grid-template-columns: 86px 48px minmax(0, 1fr) 62px 164px;
+    }
+    .rw-prompt-col,
+    .rw-axis .rw-col-head:nth-child(3) {
+      display: none;
+    }
+  }
+
   @media (max-width: 720px) {
     .rd {
       padding: 18px 16px 48px;
@@ -1238,8 +1239,7 @@
     .rw-axis .rw-col-head:nth-child(3),
     .rw-result,
     .rw-axis .rw-col-head:nth-child(2),
-    .rw-axis .rw-col-head:last-child,
-    .rw-prompt {
+    .rw-axis .rw-col-head:last-child {
       display: none;
     }
     .rx-facts {
@@ -1252,50 +1252,49 @@
       animation: none;
     }
   }
-}
 
-/* the prompt in its own column (2026-11-30, panel round 4): it used to
-   float over the plot's empty right side and sat on long runs' bars */
-.rw-prompt-col {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  font-size: var(--fs-sm);
-  color: var(--rd-dim);
-  text-align: left;
-}
+  /* the prompt has its own column: over the plot it sat on the long bars */
+  .rw-prompt-col {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: var(--fs-sm);
+    color: var(--rd-dim);
+    text-align: left;
+  }
 
-.rw-gloss {
-  margin: 4px 0 10px;
-  font-size: var(--fs-sm);
-  line-height: 1.5;
-  color: var(--rd-dim);
-}
+  .rw-gloss {
+    margin: 4px 0 10px;
+    font-size: var(--fs-sm);
+    line-height: 1.5;
+    color: var(--rd-dim);
+  }
 
-.rd-kpi-second {
-  margin: 2px 0 8px;
-  font-size: var(--fs-base);
-  color: var(--rd-ink, var(--paper-ink));
-}
-.rd-kpi-second strong {
-  font-size: 20px;
-}
-.rw-row[aria-pressed="true"] .rw-prompt-col {
-  color: var(--rd-ink, var(--paper-ink));
-}
+  .rd-kpi-second {
+    margin: 2px 0 8px;
+    font-size: var(--fs-base);
+    color: var(--rd-ink, var(--paper-ink));
+  }
+  .rd-kpi-second strong {
+    font-size: 20px;
+  }
+  .rw-row[aria-pressed="true"] .rw-prompt-col {
+    color: var(--rd-ink, var(--paper-ink));
+  }
 
-/* the status glyph on its filter chip keys the rows' glyphs (Stage 3, item 14) */
-.rd-chip .rw-glyph {
-  margin-right: 5px;
-}
-.rd-chip[aria-checked="true"] .rw-glyph[data-status="done"]::before,
-.rd-chip[aria-checked="true"] .rw-glyph[data-status="stopped"]::before {
-  background: var(--paper);
-}
-.rd-chip[aria-checked="true"] .rw-glyph[data-status="running"]::before {
-  border-color: var(--paper);
-}
-.rd-chip[aria-checked="true"] .rw-glyph:is([data-status="failed"])::before,
-.rd-chip[aria-checked="true"] .rw-glyph:is([data-status="failed"])::after {
-  background: var(--paper);
+  /* the status glyph on its filter chip keys the rows' glyphs */
+  .rd-chip .rw-glyph {
+    margin-right: 5px;
+  }
+  .rd-chip[aria-pressed="true"] .rw-glyph[data-status="done"]::before,
+  .rd-chip[aria-pressed="true"] .rw-glyph[data-status="stopped"]::before {
+    background: var(--paper);
+  }
+  .rd-chip[aria-pressed="true"] .rw-glyph[data-status="running"]::before {
+    border-color: var(--paper);
+  }
+  .rd-chip[aria-pressed="true"] .rw-glyph:is([data-status="failed"])::before,
+  .rd-chip[aria-pressed="true"] .rw-glyph:is([data-status="failed"])::after {
+    background: var(--paper);
+  }
 }

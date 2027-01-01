@@ -12,6 +12,7 @@
     "build": "npm --prefix client ci && npm --prefix client run build && npm --prefix server ci --omit=dev",
     "start": "node server/index.ts",
     "typecheck": "npm --prefix server run typecheck",
+    "lint": "server/node_modules/.bin/oxlint --report-unused-disable-directives-severity=error",
     "gate": "bash scripts/gate.sh",
     "selftest:workflows": "node scripts/workflow-selftest.mjs",
     "console": "npm --prefix tools/console run dev"

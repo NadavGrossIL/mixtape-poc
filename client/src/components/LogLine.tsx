@@ -16,7 +16,7 @@ export default function LogLine({
       {track.artist} — {track.title}
       {track.resolved === true && <span className="log-check"> ✓</span>}
       {track.resolved === false && (
-        // the card's tag's words (2026-11-29); the class keeps its name
+        // the same words as the sleeve's mark and a jam row's stamp
         <span className="log-unverified"> not on Spotify</span>
       )}
     </div>

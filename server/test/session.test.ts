@@ -3,7 +3,7 @@
 
 import test from "node:test";
 import assert from "node:assert";
-import { signUser, verifyUser, SESSION_MAX_AGE_MS } from "../session.ts";
+import { isAnon, newAnonId, signUser, verifyUser, SESSION_MAX_AGE_MS } from "../session.ts";
 import { parseTokenStore } from "../spotify.ts";
 
 const KEY = "test-signing-key";
@@ -116,8 +116,6 @@ test("garbage parses to an empty store (reads as everyone-logged-out)", () => {
 });
 
 // ── guest identities ─────────────────────────────────────────
-
-import { newAnonId, isAnon } from "../session.ts";
 
 test("guest ids are prefixed, random, and survive the cookie roundtrip", () => {
   const a = newAnonId();

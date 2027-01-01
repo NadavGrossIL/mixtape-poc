@@ -4,14 +4,10 @@ import SpotifyMark from "./SpotifyMark";
 // The save button in its sticky dock, and the one line under it that says
 // what the button makes. Presentational: the save run lives in useSave.
 //
-// 2026-11-29 (design spec §G): the note under the button said "not on
-// Spotify yet — no login needed: we make the playlist, you tap + in Spotify
-// to keep it" in every state, and a second note repeated that unverified
-// songs stay off — which the card's own legend and the button's "SAVE 7 OF 8"
-// already say. Now one line: what the press makes, for a guest or a
-// connected account. It stays up while a refine or the save runs — it is
-// still true, and blanking it left a hole under the button (panel round 3,
-// L1); `note: "none"` takes it out (a save notice stands in its place).
+// The line doesn't say that unconfirmed songs stay off: the song's own row
+// and the button's "SAVE 7 OF 8" already do. It stays up while a refine or
+// the save runs, because blanking it would leave a hole under the button;
+// `note: "none"` takes it out (a save notice stands in its place).
 //
 // On a jam card the button says both things the press does — save, and the
 // share page it makes — and `extra` (the share-without-saving button) sits
@@ -65,13 +61,13 @@ export default function SaveDock({
           {saving
             ? stage || "SAVING…"
             : jam
-              ? // capitals like every other press button (L4, 2026-11-29)
+              ? // capitals like every other press button
                 unverified === 0
                 ? "SAVE TO SPOTIFY & SHARE"
                 : `SAVE ${verified} OF ${total} TO SPOTIFY & SHARE`
               : unverified === 0
                 ? // one name for the action: Save → Saving → Saved to Spotify;
-                  // the line under it says "public playlist" (2026-11-29)
+                  // the line under it says "public playlist"
                   "SAVE TO SPOTIFY"
                 : `SAVE ${verified} OF ${total} SONGS TO SPOTIFY`}
         </button>

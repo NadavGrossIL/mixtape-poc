@@ -19,13 +19,13 @@
 // same as the tokens. Point DATA_DIR at a volume if the history matters,
 // otherwise read these as "since the last deploy".
 
-import fs from "node:fs";
 import path from "node:path";
 // The day stamp comes from caps.ts so there is exactly ONE definition of "a
 // day" in the app. A second copy here would drift from the cap reset and the
 // graph would disagree with the caps about where the day broke.
 import { today as capsToday } from "./caps.ts";
 import { errorMessage } from "./errors.ts";
+import { readJson, writeJson } from "./jsonFile.ts";
 
 // Days kept. Two months is longer than anyone will look back on a POC and
 // still a file measured in kilobytes.
@@ -79,14 +79,8 @@ function makeMetrics({ dir, today = capsToday }: MetricsOptions) {
   let warnedWriteFailure = false;
 
   function load(): Record<string, Day> {
-    if (state) return state;
-    try {
-      const parsed = JSON.parse(fs.readFileSync(metricsPath, "utf8"));
-      state = parsed && typeof parsed === "object" ? sanitize(parsed) : {};
-    } catch {
-      state = {};
-    }
-    return state!;
+    state ??= sanitize(readJson(metricsPath));
+    return state;
   }
 
   function flush(): void {
@@ -95,15 +89,8 @@ function makeMetrics({ dir, today = capsToday }: MetricsOptions) {
       pending = null;
     }
     if (!state) return;
-    // temp-then-rename, like the token store and the usage ledger — a crash
-    // mid-write must leave the old file, never a truncated one.
     try {
-      const tmp = `${metricsPath}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify(state, null, 2), { mode: 0o600 });
-      // Not redundant with the mode above: that applies on create only, so a
-      // .tmp left by a crash under a wider umask is reused at its old mode.
-      fs.chmodSync(tmp, 0o600);
-      fs.renameSync(tmp, metricsPath);
+      writeJson(metricsPath, state);
     } catch (err) {
       // A read-only or missing directory must not take the app down over
       // analytics. Say it once per instance and keep counting in memory.
@@ -149,10 +136,11 @@ function makeMetrics({ dir, today = capsToday }: MetricsOptions) {
   return { count, recent, flush };
 }
 
-// A hand-edited or half-written file must read as "no history", never as
-// NaN arithmetic that then gets written back.
-function sanitize(raw: Record<string, unknown>): Record<string, Day> {
+// No file, or a hand-edited one, must read as "no history", never as NaN
+// arithmetic that then gets written back.
+function sanitize(raw: unknown): Record<string, Day> {
   const out: Record<string, Day> = {};
+  if (!raw || typeof raw !== "object") return out;
   for (const [day, row] of Object.entries(raw)) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !row || typeof row !== "object") continue;
     const clean = emptyDay();
@@ -174,5 +162,5 @@ function evictOldDays(days: Record<string, Day>): void {
   }
 }
 
-export { makeMetrics, METRICS };
+export { makeMetrics };
 export type { Metric, Day };

@@ -42,5 +42,17 @@
         { "artist": "Artist H", "title": "Song H", "note": "Never judged — the judge errored.", "resolved": true }
       ]
     }
+  },
+  {
+    "id": "fx-5",
+    "category": "fixture",
+    "prompt": "fixture prompt five",
+    "error": "synthetic: matching the songs on Spotify failed after the card came",
+    "card": {
+      "title": "Fixture Five",
+      "tracks": [
+        { "artist": "Artist I", "title": "Song I", "note": "The visitor never got this card.", "resolved": null }
+      ]
+    }
   }
 ]

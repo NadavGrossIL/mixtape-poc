@@ -1,9 +1,9 @@
 // Product analytics: what visitors click and do, via PostHog.
 //
-// server/metrics.ts already counts the funnel server-side, and it stays the
-// source of truth — it sees every visitor, ad blocker or not. This adds what
-// the server can't see: clicks, where people came from (referrer, UTM),
-// device, the path one visitor took, and session replay.
+// server/metrics.ts counts the funnel, and it stays the source of truth: it
+// sees every visitor, ad blocker or not. This adds what the server can't see:
+// clicks, where people came from (referrer, UTM), device, and the path one
+// visitor took.
 //
 // Off unless VITE_POSTHOG_KEY is set at build time (Railway service
 // variables reach the build), and off in `vite dev` unless
@@ -16,15 +16,18 @@
 //   why there is no consent banner. It ONLY works once "cookieless server
 //   hash mode" is switched on in the PostHog project settings — otherwise
 //   PostHog drops these events.
-// - every input is masked in replay, and no event carries prompt text —
-//   the same line the playlist description draws (useSave.ts): a prompt can
-//   be more personal than the visitor meant it to be.
-// - the owner's own visits are never sent: App starts this only once
-//   /auth/status has said who is looking, and not at all for the owner.
+// - nothing the visitor typed or picked is sent: a prompt can be more personal
+//   than they meant it to be (useSave.ts draws the same line). Anything
+//   clickable that shows it has the class ph-no-capture, and labels are never
+//   sent (below). e2e/analytics.spec.ts checks both.
+// - the owner's own visits are never sent: useSession starts this only once
+//   /auth/status has said who is looking, and not at all for the owner. (An
+//   owner who made a mixtape before connecting again after a redeploy is a
+//   guest until they do: docs/operations.md.)
 //
-// The "no-external" bundle ships the recorder inside our own chunk, so
-// PostHog never injects a script from its CDN and script-src stays 'self';
-// connect-src in server/index.ts admits the ingestion host.
+// The "no-external" bundle never loads a script from PostHog's CDN, so
+// script-src stays 'self'; connect-src in server/http/security.ts admits the
+// ingestion host.
 
 type Props = Record<string, string | number | boolean | null>;
 
@@ -52,21 +55,21 @@ export function startAnalytics({ owner }: { owner: boolean }): void {
     queue.length = 0;
     return;
   }
-  import("posthog-js/dist/module.full.no-external")
+  import("posthog-js/dist/module.no-external")
     .then(({ default: posthog }) => {
       posthog.init(KEY!, {
         api_host: HOST,
         defaults: "2025-05-24",
         cookieless_mode: "always",
         person_profiles: "identified_only",
-        autocapture: true,
+        // some labels quote the visitor: a take's tab has their refine note
+        autocapture: { element_attribute_ignorelist: ["aria-label", "title"] },
         capture_pageview: true,
         capture_pageleave: true,
         respect_dnt: true,
         disable_surveys: true,
-        session_recording: { maskAllInputs: true },
       });
-      client = posthog as unknown as PostHogLike;
+      client = posthog;
       for (const [event, props] of queue.splice(0)) client.capture(event, props);
     })
     .catch(() => {

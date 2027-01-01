@@ -86,7 +86,7 @@ function allowedOriginsFromUrls(urls: (string | null | undefined)[]): string[] {
 }
 
 // Does this URL point somewhere off this machine? Used to decide whether the
-// process is internet-reachable (index.ts, DEPLOYED). Unparseable reads as
+// process is internet-reachable (config.ts, `deployed`). Unparseable reads as
 // "don't know" → false, because the other DEPLOYED signals are the reliable
 // ones and guessing "deployed" off a typo would lock a developer out of their
 // own logs.

@@ -1,9 +1,9 @@
-// "Use take N" (2026-11-30): each take's card is kept beside its run, and a
-// take's tab offers to put it back on screen only while the server still
-// holds that card among its trusted versions (trustedCards.ts) — so Save
-// still gets its share page and the next refine its right parent. The
-// replay at the end drives the real makeTrustedCards with the routes' own
-// helpers and checks the client never offers a take the server lost.
+// "Use take N": each take's card is kept beside its run, and a take's tab
+// offers to put it back on screen only while the server still holds that card
+// among its trusted versions (trustedCards.ts) — so Save still gets its share
+// page and the next refine its right parent. The replay at the end drives the
+// real makeTrustedCards with the routes' own helpers and checks the client
+// never offers a take the server lost.
 import test from "node:test";
 import assert from "node:assert/strict";
 import {

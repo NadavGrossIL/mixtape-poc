@@ -3,42 +3,29 @@ import useMediaQuery from "../hooks/useMediaQuery";
 import StudioChatter from "./StudioChatter";
 import LogLine from "./LogLine";
 import Notice from "./Notice";
-import RunStatus from "./RunStatus";
 import { type Refine } from "../hooks/useRefine";
 import { takeNotice, undoAside } from "../messages";
 import { liveNow } from "../runLog";
 import { runSteps } from "../runSteps";
 
 // The refine box beside (laptop) or under (phone) the card: the input and
-// REFINE / STOP, then one slot under it that holds exactly one thing — the
-// run's live status, its notice when it failed or was stopped, how the last
-// refine ended (with undo or redo), or nothing. On a laptop the slot keeps
-// one height whichever it holds (card.css, 2026-11-29 panel round 3 L1), so
-// the record under it never moves when a refine starts, ends, is undone or
-// redone; only a failure with a long body grows it. The only UI for useRefine, so it takes that
-// hook's whole return value as one prop. `jam`: the card on screen is a jam
-// set, so the copy speaks to a circle of players.
+// REFINE / STOP, then one slot under it that holds at most one thing. On a
+// phone that is the run's live log, its notice when it failed or was
+// stopped, or how the last refine ended (with undo or redo). On a laptop it
+// is only that notice: the live status and the outcome are in the record
+// sheet's head (RefineLiveStatus, RefineOutcome), so a refine that starts or
+// goes through doesn't move the record under this box. This is the only UI for
+// useRefine, so it takes that hook's whole return value as one prop. `jam`:
+// the card on screen is a jam set, so the copy speaks to a circle of players.
 //
-// 2026-11-29 (design spec §F): on a laptop the run's progress is a compact
-// status line — "Changing the songs · 2 changed · 0:06" over the flavour
-// aside — because the songs changing are shown where they happen: on the
-// card's rows ("being replaced → …") and in the record panel's live trace.
-// The old change lines and "changing the songs… ok" said it a third time.
-// A phone has no panel, so it keeps its log lines, with the flavour line
-// above them in its own italic voice, never inside the list of events.
-// REFINE turns into STOP beside the input that started it: the status and
-// its control together.
-//
-// The status scrolls itself into view. The save dock is sticky and, wider
-// than a phone, opaque: this panel sits right above the dock's place in the
-// page, so whenever the dock is riding the bottom of the screen the panel is
-// under it or below the fold. A refine typed with the box barely in view (a
-// keyboard user's Tab puts it exactly there) ran its whole course behind the
-// dock: no log, no STOP, a card that seemed to do nothing (2026-11-29).
+// The phone's log scrolls itself into view. The save dock is sticky and can
+// cover this panel, which sits right above the dock's place in the page:
+// without the scroll, a refine typed with the box barely in view (where a
+// keyboard user's Tab puts it) runs its whole course behind the dock.
 // card.css gives the panel's parts a scroll margin the height of the dock.
 
 // The laptop layout's width (card.css, "desk"): the running refine's status
-// is a different component there (RunStatus vs the phone's log lines), so
+// is in a different place there (RefineLiveStatus vs the phone's log lines), so
 // the panel asks the same media query the stylesheet does.
 const DESK = "(min-width: 1120px)";
 const useDesk = () => useMediaQuery(DESK);
@@ -50,21 +37,16 @@ const cursor = (
 );
 
 // The placeholder is marked as an example ("e.g."), in the dimmer
-// placeholder ink (card.css), so it can't be read as typed text — after a
-// refine it was taken for the note just sent (2026-11-29 panel, M3). One
-// wording on both layouts: the phone's "tweak it —" asked again what the
-// caption above it already asks.
+// placeholder ink (card.css), so it can't be read as typed text: after a
+// refine it could pass for the note just sent.
 function placeholderFor(jam: boolean, hasTake: boolean): string {
   if (hasTake) return "anything else? e.g. a slower ending";
   return jam ? "e.g. easier songs, more singalongs" : "e.g. less 80s, more instrumental";
 }
 
-// the live status, from the run's own events. No search count while it
-// reads the note (2026-11-29): searches are the open "How it was made"'s
-// business, not the status line's.
-// The headline is the step the step list says is running now (panel round
-// 5: "Reading your note · 0:08" sat over a list already "Reading the
-// results"): one source for both. The counts stay the refine's own.
+// the live status, from the run's own events. The headline is the step the
+// step list says is running now, so the two never disagree. No search count:
+// the searches are in the open "How it was made".
 function refineStatusOf({ stage, log, swapping, run, startedAt }: Refine): { headline: string; counts: string } {
   const changes = new Set(log.map((l) => l.index)).size;
   const checked = log.filter((l) => l.resolved !== undefined).length;
@@ -74,8 +56,7 @@ function refineStatusOf({ stage, log, swapping, run, startedAt }: Refine): { hea
   if (current) return { headline: current.sentence.replace(/…$/, ""), counts };
   if (stage === "resolving") return { headline: "Checking on Spotify", counts };
   if (changes > 0) return { headline: swapping !== null ? "Replacing the song" : "Changing the songs", counts };
-  // a replace has no note (owner, 2026-11-30): it said "Reading your note"
-  // until its first step arrived
+  // a replace has no note to read
   return { headline: swapping !== null ? "Finding another song" : "Reading your note", counts };
 }
 
@@ -83,28 +64,21 @@ function refineStatusOf({ stage, log, swapping, run, startedAt }: Refine): { hea
 // the Notice's content and its one control: "↶ Back to take 1" with its
 // tail ("· doesn't use a refine"), or "↷ Back to take 2" alone. A laptop shows it in the sheet's head
 // (RefineOutcome, in the take line's slot); a phone under the refine box.
-function useOutcomeNotice(
-  refine: Refine,
-  { limited, connected, refineLimit }: { limited: boolean; connected: boolean; refineLimit: number | null }
-) {
+function useOutcomeNotice(refine: Refine, { limited, connected }: { limited: boolean; connected: boolean }) {
   const { adjusting, outcome, changedAt } = refine;
   const noteId = useId();
-  // How the last refine ended (tone "done"; useRefine announced it once).
-  // Its control and the one note about it share a row (2026-11-29, panel
-  // round 3 L1/R5): the outcome is two lines tall at most, so it fits the
-  // slot the live status has, and the record under it stays put. The
-  // control names where it goes ("↶ Back to take 1"); its accessible name
-  // keeps the verb.
+  // The control and the one note about it share a row, so the outcome is two
+  // lines tall unless its words wrap: it fits the slot the live status has,
+  // and the record under it stays put. The control names where it goes; its
+  // accessible name keeps the verb.
   return (() => {
     if (adjusting || !outcome) return null;
     if (outcome.kind === "undone") {
       return {
-        // the link alone (panel round 6): "Back to take 1." over "↷ Back to
-        // take 2" said the way back twice, and the tabs already show it
-        // (the dot on take 1, "Take 2 undone"). The undo itself was
-        // announced once (useRefine); `bare` drops the title and its ✓
-        // (only when the link is there: with nothing to offer, the title
-        // stays, so the slot is never an empty box)
+        // the link alone: the tabs already show the undo (the dot on take 1,
+        // "Take 2 undone") and useRefine announced it. `bare` drops the title
+        // and its ✓, only when the link is there: with nothing to offer, the
+        // title stays, so the slot is never an empty box
         content: refine.redoable
           ? { ...takeNotice({ kind: "undone", backTo: outcome.parentTake }), title: "" }
           : takeNotice({ kind: "undone", backTo: outcome.parentTake }),
@@ -116,8 +90,7 @@ function useOutcomeNotice(
             onClick={refine.redo}
             aria-label={`Redo — back to take ${outcome.take}`}
           >
-            {/* one verb for both ways (2026-11-29): "Back to take 1" and
-                "Back to take 2", never "Take 2 again" */}
+            {/* one verb for both ways: "Back to take 1", "Back to take 2" */}
             <span aria-hidden>↷</span> Back to take {outcome.take}
           </button>
         ) : null,
@@ -134,7 +107,7 @@ function useOutcomeNotice(
           : takeNotice({ kind: "changed", take: outcome.take, positions: changedAt });
     // said once, beside the control it is about: only after the refine
     // itself, not after a redo; nothing for the owner
-    const note = refine.undoable && !outcome.redone ? undoAside({ limited, connected, refineLimit }) : undefined;
+    const note = refine.undoable && !outcome.redone ? undoAside({ limited, connected }) : undefined;
     return {
       content,
       // one level of undo, a real button that says where it goes back to
@@ -151,7 +124,7 @@ function useOutcomeNotice(
             <span aria-hidden>↶</span> Back to take {outcome.parentTake}
           </button>
           {/* its tail on the same line: "↶ Back to take 1 · doesn't use a
-              refine" (panel round 6) */}
+              refine" */}
           {note && (
             <span className="notice-aside refine-undo-note" id={noteId}>
               <span aria-hidden>· </span>
@@ -166,9 +139,9 @@ function useOutcomeNotice(
   })();
 }
 
-// A laptop's finished refine: its outcome and undo in the sheet head's line
-// (2026-11-29: under the box it pushed the sheet down 102px when the first
-// one landed). null on a phone, where RefinePanel keeps it under the box.
+// A laptop's finished refine: its outcome and undo in the sheet head's line,
+// because under the box it would push the sheet down 102px. null on a phone,
+// where RefinePanel keeps it under the box.
 export function RefineOutcome({
   refine,
   limited = true,
@@ -179,7 +152,7 @@ export function RefineOutcome({
   connected?: boolean;
 }) {
   const desk = useDesk();
-  const n = useOutcomeNotice(refine, { limited, connected, refineLimit: null });
+  const n = useOutcomeNotice(refine, { limited, connected });
   if (!desk || !n) return null;
   return (
     <Notice
@@ -192,11 +165,8 @@ export function RefineOutcome({
 }
 
 // A laptop's running refine, said in the record's summary-line slot (App
-// passes it to RunPanel), not in a slot of its own under the box
-// (2026-11-29, the design brief): a status that appeared under the box
-// pushed the record down 102px the moment REFINE was pressed, and the old
-// take's "Made in…" line stayed on screen over the new run. Here it takes
-// that line's place, two lines tall like it, so nothing moves. null on a
+// passes it to RunPanel). Under the box it would push the record down, and
+// the old take's "Made in…" line would stay over the new run. null on a
 // phone (its log lines stay in the refine box) and when nothing runs.
 export function RefineLiveStatus({ refine }: { refine: Refine }) {
   const desk = useDesk();
@@ -204,16 +174,13 @@ export function RefineLiveStatus({ refine }: { refine: Refine }) {
   const status = refineStatusOf(refine);
   return (
     <div className="refine-status">
-      <RunStatus
-        variant="compact"
-        headline={status.headline}
-        counts={status.counts}
-        startedAt={refine.startedAt}
-        skew={refine.run?.skew ?? 0}
-        frozenTotalMs={null}
-        // the joke line sits on the card's foot (MixtapeCard), not here
-        chatter={null}
-      />
+      <div className="run-status run-status--compact">
+        <p className="run-status-line">
+          <span className="spinner-disc run-disc run-disc--small" aria-hidden />
+          <span className="run-status-head">{status.headline}</span>
+          {status.counts && <span className="run-status-counts"> · {status.counts}</span>}
+        </p>
+      </div>
     </div>
   );
 }
@@ -224,20 +191,16 @@ export default function RefinePanel({
   hasTake = false,
   limited = true,
   connected = false,
-  refineLimit = null,
   disabled = false,
 }: {
   refine: Refine;
   jam?: boolean;
   // a refine has gone through on this card (a take beyond the first)
   hasTake?: boolean;
-  // the visitor has daily allowances: undo's aside says it still counts
+  // the visitor has daily allowances: the undo's aside says going back is free
   limited?: boolean;
-  // …toward a connected account's one total, not a guest's refines
+  // a connected account has one total for the day, not a guest's refines
   connected?: boolean;
-  // a guest's daily refines, when the client knows the number (messages.ts
-  // undoAside: it is never guessed)
-  refineLimit?: number | null;
   // a save is running: the box stays in its place, inert
   disabled?: boolean;
 }) {
@@ -258,7 +221,7 @@ export default function RefinePanel({
 
   const status = refineStatusOf(refine);
 
-  const outcomeNotice = useOutcomeNotice(refine, { limited, connected, refineLimit });
+  const outcomeNotice = useOutcomeNotice(refine, { limited, connected });
 
   return (
     <div className="refine-area">
@@ -278,8 +241,12 @@ export default function RefinePanel({
             }
           }}
           placeholder={placeholderFor(jam, hasTake)}
+          dir="auto"
           className="refine-input"
-          disabled={refine.adjusting || disabled}
+          // read-only, not disabled, while a refine runs: disabling the box
+          // drops the focus of whoever just pressed Enter in it
+          readOnly={refine.adjusting}
+          disabled={disabled}
           aria-label="Refine the mixtape"
         />
         <button
@@ -291,15 +258,15 @@ export default function RefinePanel({
           {refine.adjusting ? "STOP" : "REFINE"}
         </button>
       </div>
-      {/* the one slot: a failure or nothing; a phone's live log and
-          outcome too. A laptop's live status and outcome are in the sheet
-          head's line (RefineLiveStatus, RefineOutcome) */}
+      {/* the one slot: a failed or stopped run's notice, or nothing; on a
+          phone the live log and the outcome too. A laptop has those two in
+          the sheet head's line (RefineLiveStatus, RefineOutcome) */}
       <div className="refine-slot" ref={statusRef}>
         {refine.adjusting && desk ? null : refine.adjusting ? (
           /* the phone keeps its log lines — every line a real SSE event;
              the flavour line sits above, in its own voice */
           <div className="refine-phone">
-            <StudioChatter pool={stage === "resolving" ? "resolving" : "rewinding"} variant="margin" />
+            <StudioChatter pool={stage === "resolving" ? "resolving" : "rewinding"} />
             <div className="progress-log refine-log" aria-hidden>
               <div className="log-line refine-step">
                 {status.headline.toLowerCase()}

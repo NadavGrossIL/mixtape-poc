@@ -1,3 +1,6 @@
+// Legacy: graders/code/note-truth.ts replaces this. Kept until stage 6 of
+// docs/evals/rebuild-plan.md, then deleted.
+//
 // Eval diagnostic: were an invented note's year claims copied from the
 // Spotify metadata the model was actually shown?
 //

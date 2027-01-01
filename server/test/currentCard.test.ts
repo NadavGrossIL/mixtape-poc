@@ -44,9 +44,15 @@ function memory(): StorageLike & { data: Map<string, string> } {
   };
 }
 
-test("a card saved for this tab comes back the same, mode and playlist included", () => {
+test("a card saved for this tab comes back the same: mode, playlist and the day it was made included", () => {
   const s = memory();
-  const current = { card: card(), playlistUrl: "https://open.spotify.com/playlist/p1", savedToLibrary: true, takes: takesIdle };
+  const current = {
+    card: card(),
+    cutAt: Date.UTC(2026, 11, 24),
+    playlistUrl: "https://open.spotify.com/playlist/p1",
+    savedToLibrary: true,
+    takes: takesIdle,
+  };
   saveCurrentCard(() => s, current);
   assert.deepEqual(loadCurrentCard(() => s), current);
 });
@@ -70,7 +76,7 @@ test("the takes' run logs come back beside the card; a running or junk take is d
   assert.deepEqual(parseCurrentCard(JSON.stringify({ card: card(), playlistUrl: null }))!.takes, takesIdle);
 });
 
-test("seven takes stored: take 1 and the take on the card come back (R2, 2026-11-29)", () => {
+test("seven takes stored: take 1 and the take on the card come back", () => {
   const ended = (kind: "make" | "refine", take: number) =>
     runLogReducer(newRunLog(kind, take, kind === "make" ? "p" : `n${take}`), { type: "end", status: "done", arrival: 100 });
   const runs = [1, 2, 3, 4, 5, 6, 7].map((n) => ended(n === 1 ? "make" : "refine", n));
@@ -78,6 +84,12 @@ test("seven takes stored: take 1 and the take on the card come back (R2, 2026-11
   const got = parseCurrentCard(JSON.stringify({ card: card(), playlistUrl: null, takes }))!.takes!;
   assert.deepEqual(got.runs.map((r) => r.take), [1, 2, 3, 6, 7]);
   assert.equal(got.current, 3);
+});
+
+test("a refine's note comes back after its run was trimmed; junk among the notes does not", () => {
+  const takes = { current: 3, parents: { 2: 1, 3: 2 }, notes: { 2: "more brass", 3: "x".repeat(600), 4: 5, nope: "n" } };
+  const got = parseCurrentCard(JSON.stringify({ card: card(), playlistUrl: null, takes }))!.takes!;
+  assert.deepEqual(got.notes, { 2: "more brass", 3: "x".repeat(500) });
 });
 
 test("savedToLibrary without a pressed playlist is dropped", () => {

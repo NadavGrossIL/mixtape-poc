@@ -14,7 +14,7 @@ import { changedTrackIds, replacedSongs, type ReplacedSong } from "./card.ts";
 export type RefineStage = "adjusting" | "resolving" | null;
 
 // What failed or was stopped, shown under the refine box: one Notice
-// (messages.ts runNotice, 2026-11-29), cause and action in one voice.
+// (messages.ts runNotice), cause and action in one voice.
 export type RefineError = NoticeContent;
 
 // How the last refine ended, shown under the box until the next run.
@@ -23,7 +23,7 @@ export type RefineError = NoticeContent;
 // the run delivered, whether it was typed in the box or a row's replace, its
 // take number and the take it was made from. `redone`: it came back by redo.
 // "undone": the earlier card is back on screen; the result is kept as
-// `redo`, the very object, so redo can put it back (2026-11-29, spec §F).
+// `redo`, the very object, so redo can put it back.
 // A stopped run is a notice (`error`, tone "stopped"), not an outcome.
 export type RefineOutcome =
   | {
@@ -84,15 +84,15 @@ export const refineIdle: RefineState = {
   errorTick: 0,
 };
 
-// Whether the undo button is offered (2026-11-29), one level: after a typed
-// refine went through, while the card on screen is still the very object it
-// delivered. A drag, a row's replace or anything else that edits the card
-// makes a new object, and from then on putting the earlier card back would
-// silently throw that edit away, so the button goes. So does the next
-// refine's start, whatever its end (`started` clears the outcome): a failed,
-// capped or stopped run leaves the card as it was, but one undo button per
-// refine is the rule a visitor can predict. A replace is not undone either:
-// its row's own ↻ is the way to change that song again.
+// Whether the undo button is offered, one level: after a typed refine went
+// through, while the card on screen is still the very object it delivered. A
+// drag, a row's replace or anything else that edits the card makes a new
+// object, and from then on putting the earlier card back would silently throw
+// that edit away, so the button goes. So does the next refine's start,
+// whatever its end (`started` clears the outcome): a failed, capped or stopped
+// run leaves the card as it was, but one undo button per refine is the rule a
+// visitor can predict. A replace is not undone either: its row's own ↻ is the
+// way to change that song again.
 //
 // Undo calls nothing: the server keeps the last few trusted versions of a
 // card (server/trustedCards.ts), and save and share send the card on screen
@@ -109,25 +109,23 @@ export function canUndo(state: RefineState, card: MixCard | null): boolean {
   );
 }
 
-// Redo, one level (2026-11-29): after an undo, while the card on screen is
-// still exactly the object it went back to. It puts the refine's own result
-// back — the very object, threadId and refs intact, which is what the
-// server's trusted versions hold. Any edit (a drag, a replace, a new refine)
-// makes a new card or a new run, and the offer goes.
+// Redo, one level: after an undo, while the card on screen is still exactly
+// the object it went back to. It puts the refine's own result back — the very
+// object, threadId and refs intact, which is what the server's trusted
+// versions hold. Any edit (a drag, a replace, a new refine) makes a new card
+// or a new run, and the offer goes.
 export function canRedo(state: RefineState, card: MixCard | null): boolean {
   const o = state.outcome;
   return !state.adjusting && o?.kind === "undone" && card !== null && card === state.previous;
 }
 
 // What each row of the card is being replaced with, while a refine runs: the
-// song its `change` line names, or null. The refine log listed the incoming
-// songs while the card still showed the old ones unmarked, so the screen told
-// two stories at once (2026-11-29 design panel); this lets each row say it.
-// Positions, not identities: a change line's index is a place on the card
-// that was sent, and drag is off while a refine is in flight, so the places
-// hold. The last line for a place wins. A line naming the song already there
-// (cardDiff.ts reports a rewritten note as a change) replaces nothing, so it
-// marks nothing.
+// song its `change` line names, or null. The card still shows the old songs
+// then, so each row that is changing says so itself. Positions, not
+// identities: a change line's index is a place on the card that was sent, and
+// drag is off while a refine is in flight, so the places hold. The last line
+// for a place wins. A line naming the song already there (cardDiff.ts reports
+// a rewritten note as a change) replaces nothing, so it marks nothing.
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 export function incomingSongs(
   log: AdjustLogLine[],
@@ -159,12 +157,12 @@ export function refineRun(state: RefineState, action: RefineAction): RefineState
           l.index === action.index ? { ...l, resolved: action.resolved } : l
         ),
       };
-    // the merged card is App's; here the box empties and the run's result
-    // is kept, so the card can say what changed
+    // The merged card is App's; here the run's result is kept, so the card can
+    // say what changed. A row's replace leaves the note being typed alone.
     case "succeeded":
       return {
         ...state,
-        text: "",
+        text: action.typed ? "" : state.text,
         previous: action.before,
         outcome: {
           kind: "changed",
@@ -206,9 +204,9 @@ export function refineRun(state: RefineState, action: RefineAction): RefineState
       };
     }
     // the visitor put another take's card on screen with its tab's "Use take
-    // N" (2026-11-30): the last refine's outcome, its "new" marks and its
-    // undo/redo belong to a card no longer shown, so they go. The take tabs
-    // are the way back from here (canUseTake).
+    // N": the last refine's outcome, its "new" marks and its undo/redo belong
+    // to a card no longer shown, so they go. The take tabs are the way back
+    // from here (canUseTake).
     case "left":
       return { ...state, outcome: null, previous: null };
     case "failed":
@@ -224,7 +222,7 @@ export function refineRun(state: RefineState, action: RefineAction): RefineState
   }
 }
 
-// ── takes (2026-11-29, design spec §A.2, §F) ──
+// ── takes ──
 //
 // Every run that put a card on screen is a take: take 1 the generate run,
 // then each refine or replace that went through. App keeps their run logs
@@ -238,13 +236,10 @@ export function refineRun(state: RefineState, action: RefineAction): RefineState
 
 export const MAX_TAKES = 5;
 
-// Which runs survive the cap (2026-11-29, panel round 3 R2). It used to keep
-// the last five, so the sixth take dropped take 1 — the make run — and App's
-// take-1 effect, finding no make run, started the takes over: tabs, numbers
-// and undo gone. Always kept: the make run, the take on the card, and the
-// newest take (so the next number never repeats one already shown). The rest
-// is filled newest first, takes still in play before undone ones. Order is
-// the runs' own.
+// Which runs survive the cap. Always kept: the make run (take 1), the take on
+// the card, and the newest take (so the next number never repeats one already
+// shown). The rest is filled newest first, takes still in play before undone
+// ones. Order is the runs' own.
 export function trimTakes(runs: RunLog[], current: number, undone: readonly number[], max = MAX_TAKES): RunLog[] {
   if (runs.length <= max) return runs;
   const newest = Math.max(...runs.map((r) => r.take));
@@ -257,7 +252,7 @@ export function trimTakes(runs: RunLog[], current: number, undone: readonly numb
   return runs.filter((r) => keep.has(r.take));
 }
 
-// ── using an earlier take (2026-11-30) ──
+// ── using an earlier take ──
 //
 // Each take's card is kept beside its run (`cards`), so a take's tab can
 // offer "Use take N": that card goes back on screen, the very object, and
@@ -284,9 +279,9 @@ export interface Trust {
   any: number[];
 }
 
-export const trustIdle: Trust = { byKey: {}, any: [] };
+const trustIdle: Trust = { byKey: {}, any: [] };
 
-export function cardKey(c: { title: string; vibe: string }): string {
+function cardKey(c: { title: string; vibe: string }): string {
   const tidy = (s: string) => s.replace(/\s+/g, " ").trim();
   return `${tidy(c.title)}\n${tidy(c.vibe)}`;
 }
@@ -298,7 +293,7 @@ function pushVersion(list: readonly number[], take: number, parent: number | und
 }
 
 // What the server keeps after the make run put `card` (take 1) under its key.
-export function trustMade(t: Trust, take: number, card: MixCard): Trust {
+function trustMade(t: Trust, take: number, card: MixCard): Trust {
   const key = cardKey(card);
   return {
     byKey: { ...t.byKey, [key]: pushVersion(t.byKey[key] ?? [], take, undefined) },
@@ -310,7 +305,7 @@ export function trustMade(t: Trust, take: number, card: MixCard): Trust {
 // wrote `after` (take `take`). Its parent is the version matching the card
 // sent, else the newest under that key (trustedCards.ts parentFor); with no
 // version at all it stores nothing for the result.
-export function trustRefined(t: Trust, take: number, parent: number, before: MixCard, after: MixCard): Trust {
+function trustRefined(t: Trust, take: number, parent: number, before: MixCard, after: MixCard): Trust {
   const from = t.byKey[cardKey(before)] ?? [];
   const serverParent = from.includes(parent) ? parent : from.at(-1);
   const key = cardKey(after);
@@ -329,12 +324,15 @@ export interface Takes {
   current: number; // the take on the card now
   undone: number[];
   parents: Record<number, number>; // take → the take it was made from
+  // take → its refine note. Kept when the run is trimmed: the card still says
+  // how it was refined.
+  notes: Record<number, string>;
   // each kept take's card, as it was last on screen (a drag included)
   cards: Record<number, MixCard>;
   trust: Trust;
 }
 
-export const takesIdle: Takes = { runs: [], current: 1, undone: [], parents: {}, cards: {}, trust: trustIdle };
+export const takesIdle: Takes = { runs: [], current: 1, undone: [], parents: {}, notes: {}, cards: {}, trust: trustIdle };
 
 export type TakesAction =
   // the generate run that made take 1, as it is now (it can still gain
@@ -352,6 +350,20 @@ export type TakesAction =
 
 export function nextTake(t: Takes): number {
   return Math.max(t.current, 0, ...t.runs.map((r) => r.take)) + 1;
+}
+
+// The refine notes behind the card on screen, oldest first: from its take back
+// to take 1. An undone take is off this chain, because the next take is made
+// from the one the undo went back to.
+export function notesBehind(t: Takes): string[] {
+  const notes: string[] = [];
+  const seen = new Set<number>(); // a stored chain can be edited into a loop
+  for (let take: number | undefined = t.current; take !== undefined && !seen.has(take); take = t.parents[take]) {
+    seen.add(take);
+    const note = t.notes[take];
+    if (note) notes.unshift(note);
+  }
+  return notes;
 }
 
 // Whether a take's tab offers "Use take N": not the take on the card, still
@@ -383,7 +395,7 @@ export function takesRun(t: Takes, a: TakesAction): Takes {
       // a make run arriving after refines (its end landed late): it goes
       // first, and the takes already made stay as they are
       if (t.runs.length) return { ...t, runs: [a.run, ...t.runs], cards, trust };
-      return { runs: [a.run], current: a.run.take, undone: [], parents: {}, cards, trust };
+      return { ...takesIdle, runs: [a.run], current: a.run.take, cards, trust };
     }
     case "refined": {
       const all = [...t.runs.filter((r) => r.take !== a.run.take), a.run];
@@ -396,6 +408,7 @@ export function takesRun(t: Takes, a: TakesAction): Takes {
         current: a.run.take,
         undone: t.undone,
         parents: { ...t.parents, [a.run.take]: a.parent },
+        notes: a.run.kind === "refine" ? { ...t.notes, [a.run.take]: a.run.ask } : t.notes,
         cards: cardsOf(cards, runs),
         trust: a.before && a.after ? trustRefined(t.trust, a.run.take, a.parent, a.before, a.after) : t.trust,
       };

@@ -1,12 +1,12 @@
-// A generate run's state moves the way the waiting screen needs it to
-// (2026-11-29): a start clears the last run and its halt, and opens a new
-// run log on the run's clock; songs land on the sleeve by index in any order
-// and holes stay holes; a resolve only ticks a song that landed; `done`
-// leaves the run finishing (STOP gone) with its log ended at that
-// instant; a stop or failure after work HALTS — the sleeve, the log and a
-// Notice stay — while one before any work goes home with the Notice. The
-// waiting headline is the phase only, and the counts line holds the
-// numbers, each from the moment its fact exists.
+// A generate run's state moves the way the waiting screen needs it to: a
+// start clears the last run and its halt, and opens a new run log on the
+// run's clock; songs land on the sleeve by index in any order and holes stay
+// holes; a resolve only ticks a song that landed; `done` leaves the run
+// finishing (STOP gone) with its log ended at that instant; a stop or
+// failure after work HALTS — the sleeve, the log and a Notice stay — while one
+// before any work goes home with the Notice. The waiting headline names the
+// phase, and the counts line holds the numbers, each from the moment its fact
+// exists.
 
 import test from "node:test";
 import assert from "node:assert";
@@ -15,7 +15,6 @@ import {
   generationIdle,
   generationRun,
   phoneLogLine,
-  waitCounts,
   waitHeadline,
   waitPhase,
   liveStep,
@@ -24,7 +23,7 @@ import {
 } from "../../client/src/generationRun.ts";
 import { CapError, PlainError } from "../../client/src/sse.ts";
 import { classifyRunFailure } from "../../client/src/runFailure.ts";
-import { endWord, newRunLog, runLogReducer, type RunLogEvent } from "../../client/src/runLog.ts";
+import { newRunLog, runLogReducer, type RunLogEvent } from "../../client/src/runLog.ts";
 
 const loading = (over: Partial<GenerationState> = {}): GenerationState => ({
   ...generationIdle,
@@ -192,7 +191,7 @@ test("a failure after work halts with the failure's cause", () => {
     arrival: 12000,
   });
   assert.strictEqual(s.halted?.kind, "failed");
-  assert.strictEqual(s.halted?.notice.title, "The AI service we use is rate-limiting us — our side, not yours.");
+  assert.strictEqual(s.halted?.notice.title, "The AI service we use is busy right now — our side, not yours.");
   assert.strictEqual(s.run?.status, "failed");
 });
 
@@ -204,7 +203,7 @@ test("a stop or failure before any work goes home with the Notice: nothing to ke
   ]);
   const stop = generationRun(early, { type: "failed", failure: { kind: "aborted" }, limited: true, arrival: 2000 });
   assert.strictEqual(stop.halted, null);
-  assert.strictEqual(stop.error?.title, "Stopped before it started.");
+  assert.strictEqual(stop.error?.title, "Stopped before the first search.");
   assert.strictEqual(stop.error?.body, "It still counts toward today's mixtapes.");
   // the owner has no allowance to be told about
   const owner = generationRun(early, { type: "failed", failure: { kind: "aborted" }, limited: false, arrival: 2000 });
@@ -246,47 +245,42 @@ test("didWork: a search or a song, never seeding or curating alone", () => {
   assert.strictEqual(didWork(worked().run), true);
 });
 
-// ── the waiting headline and counts ──
+// ── the waiting headline ──
 
 const eight = (over: (i: number) => object = () => ({})) =>
   Array.from({ length: 8 }, (_, i) => ({ artist: "a", title: String(i), ...over(i) }));
 
 test("before any event the headline reads the prompt, or the playlist when that is all", () => {
-  const p = { stage: null, logTracks: [], searches: [] };
+  const p = { stage: null, logTracks: [] };
   assert.strictEqual(waitPhase(p), "starting");
   assert.strictEqual(waitHeadline(p), "Reading your prompt");
   assert.strictEqual(waitHeadline({ ...p, submitted: { prompt: "", seed: "Mine" } }), "Reading your playlist");
   assert.strictEqual(waitHeadline({ ...p, submitted: { prompt: "rain", seed: "Mine" } }), "Reading your prompt");
-  assert.strictEqual(waitCounts(p), "waiting for the model");
 });
 
 test("seeding reads the playlist", () => {
-  const p = { stage: "seeding" as const, logTracks: [], searches: [] };
+  const p = { stage: "seeding" as const, logTracks: [] };
   assert.strictEqual(waitPhase(p), "seeding");
   assert.strictEqual(waitHeadline(p), "Reading your playlist");
 });
 
-// T1 (2026-11-29, second pass): the headline names the lane doing the work.
-// Model time is never called "searching": that was the untrue label.
+// Before the first song the headline never says "searching": most of that
+// time is the model thinking, not Spotify.
 const live = (events: RunLogEvent[]) => events.reduce(runLogReducer, newRunLog("make", 1, "rain"));
 const A = (at: number) => ({ at, arrival: at + 100 });
 
 test("an older server (no model calls): before the first song the curator is picking, never 'searching'", () => {
   const p = { stage: "curating" as const, logTracks: [], searchCount: 0 };
   assert.strictEqual(waitHeadline(p), "Picking the songs");
-  assert.strictEqual(waitCounts(p), "waiting for the model");
   assert.strictEqual(waitHeadline({ ...p, searchCount: 7 }), "Picking the songs");
-  assert.strictEqual(waitCounts({ ...p, searchCount: 1 }), "1 search");
-  assert.strictEqual(waitCounts({ ...p, searchCount: 7 }), "7 searches");
 });
 
-test("a model call out is thinking; searches in flight are searching; the call is counted", () => {
+test("a model call out is thinking, and no round or search changes the headline", () => {
   const thinking = live([{ type: "curating", ...A(50) }, { type: "round", n: 1, ...A(60) }]);
   const p = { stage: "curating" as const, logTracks: [], run: thinking };
   assert.strictEqual(liveStep(p), "thinking");
   // the headline names the phase, not the round: it never flips per round
   assert.strictEqual(waitHeadline(p), "Picking the songs");
-  assert.strictEqual(waitCounts(p), "model call 1");
   const searching = live([
     { type: "round", n: 1, ...A(60) },
     { type: "rounded", n: 1, ms: 4000, searches: 2, ...A(4060) },
@@ -296,13 +290,11 @@ test("a model call out is thinking; searches in flight are searching; the call i
   ]);
   const q = { ...p, run: searching };
   assert.strictEqual(waitHeadline(q), "Picking the songs");
-  assert.strictEqual(waitCounts(q), "model call 1 · 2 searches");
   // both answered, the next call not yet out: the step about to follow holds
   const answered = runLogReducer(searching, { type: "searched", id: 2, outcome: "results", cached: true, count: 10, ...A(4500) });
   assert.strictEqual(waitHeadline({ ...p, run: answered }), "Picking the songs");
   const next = runLogReducer(answered, { type: "round", n: 2, ...A(4510) });
   assert.strictEqual(waitHeadline({ ...p, run: next }), "Picking the songs");
-  assert.strictEqual(waitCounts({ ...p, run: next }), "model call 2 · 2 searches");
 });
 
 test("a written song makes it the writing phase, counted against eight, holes not counted", () => {
@@ -310,30 +302,27 @@ test("a written song makes it the writing phase, counted against eight, holes no
   const p = { stage: "curating" as const, logTracks, searchCount: 7 };
   assert.strictEqual(waitPhase(p), "writing");
   assert.strictEqual(waitHeadline(p), "Writing the card");
-  assert.strictEqual(waitCounts(p), "7 searches · 2 of 8 written");
+  assert.strictEqual(phoneLogLine(p), "writing the card · 2 of 8");
 });
 
-// S1: the headline and counts say what the sleeve beside them shows, through
-// the paced reveal, and "Checked" only once every mark is down
-test("checking counts follow the sleeve's shown marks, found and unverified alike", () => {
+// The headline and the phone's log line say what the sleeve beside them shows.
+// Its marks go down one at a time, so the result waits for the last one.
+test("the checking count follows the sleeve's shown marks, found and unverified alike", () => {
   const logTracks = eight((i) => (i === 0 ? { resolved: true } : i === 1 ? { resolved: false } : i === 2 ? { checking: true } : {}));
   const p = { stage: "resolving" as const, logTracks, searchCount: 7 };
   assert.strictEqual(waitPhase(p), "checking");
   assert.strictEqual(waitHeadline(p), "Checking on Spotify");
-  assert.strictEqual(waitCounts(p), "7 searches · 8 written · 2 of 8 checked · 1 unverified");
-  const found = { ...p, logTracks: eight((i) => (i < 3 ? { resolved: true } : {})) };
-  assert.strictEqual(waitCounts(found), "7 searches · 8 written · 3 of 8 checked");
+  assert.strictEqual(phoneLogLine(p), "checking on Spotify · 2 of 8");
 });
 
 test("finishing: still checking while the sleeve's marks go down, checked once all are", () => {
   const half = { stage: "resolving" as const, logTracks: eight((i) => (i < 3 ? { resolved: true } : {})), searchCount: 7, finishing: true };
   assert.strictEqual(waitHeadline(half), "Checking on Spotify");
-  assert.strictEqual(waitCounts(half), "7 searches · 8 written · 3 of 8 checked");
+  assert.strictEqual(phoneLogLine(half), "checking on Spotify · 3 of 8");
   const all = { ...half, logTracks: eight(() => ({ resolved: true })) };
   assert.strictEqual(waitHeadline(all), "All 8 on Spotify");
   const missed = { ...half, logTracks: eight((i) => ({ resolved: i !== 4 })) };
   assert.strictEqual(waitHeadline(missed), "7 of 8 on Spotify");
-  assert.strictEqual(waitCounts(all), "7 searches · 8 written · 8 of 8 checked");
 });
 
 test("the phone's log line says the step in the log's voice, with the count", () => {
@@ -348,28 +337,25 @@ test("the phone's log line says the step in the log's voice, with the count", ()
   );
 });
 
-// S3: a deadline is one cause in every place: the run log ends "Timed out"
-test("a deadline failure keeps its cause on the halt and on the log's end", () => {
+// a deadline is one cause in every place
+test("a deadline failure keeps its cause on the halt and on the run's log", () => {
   const failure = classifyRunFailure(Object.assign(new Error("took too long"), { failureCode: "deadline" }), true);
   const s = steps(worked(), [{ type: "failed", failure, limited: true, arrival: 11000 }]);
   assert.strictEqual(s.halted?.cause, "deadline");
   assert.strictEqual(s.run?.cause, "deadline");
-  assert.strictEqual(endWord(s.run!), "Timed out");
   const stopped = steps(worked(), [{ type: "failed", failure: { kind: "aborted" }, limited: true, arrival: 11000 }]);
   assert.strictEqual(stopped.halted?.cause, null);
-  assert.strictEqual(endWord(stopped.run!), "Stopped");
+  assert.strictEqual(stopped.run?.status, "stopped");
 });
 
-// R4: the run keeps the mode it was sent with
 test("the run's own mode is kept with what was sent", () => {
   const s = generationRun(generationIdle, { type: "started", prompt: "rain", seed: null, at: 1, mode: "jam" });
   assert.strictEqual(s.submitted?.mode, "jam");
   assert.strictEqual(started().submitted?.mode, undefined);
 });
 
-// the design brief (2026-11-29): the headline only moves forward. A live run
-// showed a first commit the check sent back ("Chose the songs; the check
-// sent some back"): the model wrote again after Spotify's check had begun.
+// The headline only moves forward. When songs are sent back, the model writes
+// again after Spotify's check has begun.
 test("the headline never goes back: a check that sends songs back keeps it on checking", () => {
   const run = live([
     { type: "curating", ...A(0) },

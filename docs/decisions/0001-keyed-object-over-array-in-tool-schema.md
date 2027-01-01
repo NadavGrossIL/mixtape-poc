@@ -18,7 +18,8 @@ either (5/10 vs 6/10 — noise).
 `required` on object properties *is* compiled into the sampling grammar, so
 the call cannot close early. `toTrackList` rebuilds the array on arrival;
 nothing downstream changed. `cardIncompleteReason` stays: `required`
-guarantees the keys exist, not that they say anything.
+guarantees the keys exist, not that they say anything. An artist called
+"placeholder" is still a valid string.
 
 ## Consequences
 
@@ -27,5 +28,5 @@ guarantees the keys exist, not that they say anything.
   (`required`, `enum`, `type`), never one it accepts and ignores.
 - `evals/reliability.ts` keeps this measurement repeatable (pass^k).
 
-Sources: README "Constraints worth knowing"; commit `4330264`;
+Sources: commit `4330264`;
 `docs/research/second-chance-readjustment.md` (support matrix).

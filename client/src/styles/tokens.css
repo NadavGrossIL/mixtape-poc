@@ -27,11 +27,11 @@
      can only be used where no text sits (the top edge above the header),
      never as the gradient's top stop behind the wordmark. */
   --shell-top: #f3a768;
-  /* light pooling where the card sits. The mockup's alpha was 0.20; at that
-     strength the bloom lifts the wall enough to push 12px --ink-faint text
-     to 3.55:1, which breaks the one rule the glow has. 0.10, against the
-     shade layer it sits on, is the strongest value at which no point in the
-     viewport is lighter than a bare --shell — i.e. the light costs nothing. */
+  /* light pooling where the card sits. At an alpha of 0.20 the bloom lifts
+     the wall enough to push 12px --ink-faint text to 3.55:1, which breaks the
+     one rule the glow has. 0.10, against the shade layer it sits on, is the
+     strongest value at which no point in the viewport is lighter than a bare
+     --shell — i.e. the light costs nothing. */
   --glow: rgba(255, 180, 120, 0.1);
   --paper: #faf1e2;
   --paper-ink: #241407;
@@ -46,44 +46,36 @@
   --sample-paper: #e6d2b3;
   --sample-dim: #5e4837;
   --sample-line: #d3bc98;
-  /* the session sheet (2026-11-29, design-visual §3.1): the run's log as a
-     second paper on the wall, in the sample's kraft so it sits a step back
-     from the cream card and never out-shines the cream Save button */
+  /* the session sheet: the run's log as a second paper on the wall, in the
+     sample's kraft so it sits a step back from the cream card and never
+     out-shines the cream Save button */
   --sheet: var(--sample-paper);
   --sheet-ink: var(--paper-ink); /* 12.08:1 on kraft */
   --sheet-dim: var(--sample-dim); /* 5.79:1 on kraft; never --paper-dim (3.74:1) */
   --sheet-rule: color-mix(in srgb, var(--sample-dim) 35%, var(--sample-paper)); /* decorative hairlines */
   --sheet-lit: var(--paper); /* a lit row is pulled onto the card's own stock */
-  --bar-think: var(--paper-ink);
-  --bar-spotify: var(--shell-raised); /* hatched; 5.06:1 on kraft */
-  /* type scale: every font-size in the app is one of these. It had drifted
-     to 17 sizes, half-pixel steps among them (10.5, 11.5, 12.5, 14.5), which
-     read as near-misses rather than as tiers. Only the display faces (the
-     wordmark, the card and sample titles), the phone steps in the
-     max-width:520px blocks, and the log console's count badge sit outside
-     it. 11px is the floor: nothing readable goes smaller. */
+  /* type scale: the sizes for running text on the main screen. Sizes between
+     two of these read as near-misses, not as tiers. Titles and headlines, the
+     run panel's two lines, the session sheet, the runs page and the phone steps
+     in the max-width:520px blocks set their own. 11px is the floor for words:
+     only the log console's count badge goes smaller. */
   --fs-2xs: 11px; /* print furniture and colophon: eyebrow, meta, credit */
   --fs-xs: 12px; /* captions, ghost controls, the progress log */
   --fs-sm: 13px; /* controls, chips, track numbers, notes on the paper */
   --fs-md: 15px; /* list titles (tracks, shelves, recents), the vibe */
   --fs-input: 16px; /* every text field: under 16px iOS zooms on focus */
-  --fs-lg: 20px; /* the "booked" line, in the tagline's voice */
   --fs-xl: 23px; /* the tagline */
-  /* 2026-11-29, the run panel (design spec §0.4). 14px is the floor for
-     anything a person reads on the wall in the right column: the panel was
-     read on a shared screen, where 11–12px cream mono vanished. The paper
-     card keeps its own 11–13px print furniture; that is the card's art
+  /* the run panel. 14px is the floor for anything a person reads on the wall
+     in the right column: on a shared screen 11–12px cream mono vanishes. The
+     paper card keeps its own 11–13px print furniture; that is the card's art
      direction, not helper copy. */
   --fs-base: 14px;
-  /* placeholder ink: 4.1:1 on --shell-raised, visibly warmer and dimmer
-     than typed --ink-dim (≈6:1), so an example can't read as typed text */
-  --ink-placeholder: #e2b896;
-  /* the trace: every mark is one cream ink — identity is the lane, never hue */
+  /* placeholder ink: 4.59:1 on --shell-raised, visibly warmer and dimmer
+     than typed --ink-dim (6.48:1), so an example can't read as typed text */
+  --ink-placeholder: #e6c5a9;
+  /* the run panel's marks on the wall: one cream ink, never a second hue */
   --trace-mark: var(--accent);
-  --trace-span: color-mix(in srgb, var(--accent) 16%, transparent);
   --trace-grid: color-mix(in srgb, var(--line) 45%, transparent);
-  --trace-now: var(--ink);
-  --trace-hi: var(--ink);
   --panel-w: 420px;
   --desk-card-w: 560px;
   --desk-gap: 48px;

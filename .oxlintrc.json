@@ -1,0 +1,26 @@
+{
+  "$schema": "./server/node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "react", "promise", "unicorn", "import"],
+  "categories": { "correctness": "error" },
+  "rules": {
+    "import/first": "error",
+    "react/rules-of-hooks": "error",
+    "react/exhaustive-deps": "error",
+    // A leading `_` says "unused on purpose", as it does for tsc.
+    "no-unused-vars": ["error", { "argsIgnorePattern": "^_", "varsIgnorePattern": "^_" }],
+    "no-unused-expressions": ["error", { "allowShortCircuit": true, "allowTernary": true }],
+    // Express wants `.catch(next)`.
+    "promise/no-callback-in-promise": "off",
+    // Off because every report was the intended code: control characters in the
+    // text cleaners, and copies made so a caller's array is left alone.
+    "no-control-regex": "off",
+    "unicorn/no-new-array": "off",
+    "unicorn/no-useless-spread": "off",
+    "unicorn/no-useless-fallback-in-spread": "off",
+    // Rules for the React Compiler, which this app does not use.
+    "react/refs": "off",
+    "react/purity": "off",
+    "react/set-state-in-effect": "off"
+  },
+  "ignorePatterns": ["**/dist", "**/node_modules", ".claude", "docs", "evals/runs", "tools/console/fixtures"]
+}

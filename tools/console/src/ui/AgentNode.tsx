@@ -98,7 +98,7 @@ function LaneNodeView({ data }: NodeProps<LaneRFNode>) {
 }
 export const LaneNode = memo(LaneNodeView)
 
-/** The visible end: every word the script can return, the one this run returned lit, and its reason. `dim`: a killed run — every chip outlined dim (IA-SPEC §4.4). */
+/** The visible end: every word the script can return, the one this run returned lit, and its reason. `dim`: a killed run — every chip outlined dim. */
 export type OutcomeNodeData = { outcomes: string[]; achieved?: string; text: string; inY: number; dim?: boolean }
 export type OutcomeRFNode = Node<OutcomeNodeData, 'outcome'>
 function OutcomeNodeView({ data }: NodeProps<OutcomeRFNode>) {

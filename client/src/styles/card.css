@@ -98,6 +98,7 @@
   margin: 8px 0 12px;
   font-weight: 400;
   text-shadow: 0 1px 0 rgba(255, 255, 255, 0.4);
+  overflow-wrap: break-word;
 }
 
 /* focus lands here programmatically so screen readers announce the new
@@ -111,10 +112,12 @@
   font-style: italic;
   font-size: var(--fs-md);
   line-height: 1.5;
-  border-left: 3px solid;
-  padding-left: 12px;
+  /* on the side the line starts from: a Hebrew vibe has it on the right */
+  border-inline-start: 3px solid;
+  padding-inline-start: 12px;
   margin-bottom: 8px;
   max-width: 60ch;
+  overflow-wrap: break-word;
 }
 
 .prompt-line {
@@ -122,6 +125,7 @@
   font-size: var(--fs-2xs);
   color: var(--paper-dim);
   margin-bottom: 12px;
+  overflow-wrap: anywhere; /* a prompt can hold a long link */
 }
 
 /* how the list works, printed over the list it describes. Wraps freely: one
@@ -182,7 +186,7 @@
   border-top: 1px solid var(--paper-line);
   text-decoration: none;
   color: var(--paper-ink);
-  /* the run panel's linked hover inks a row in 120ms (2026-11-29) */
+  /* the run panel's linked hover inks a row in 120ms */
   transition:
     background 0.12s ease,
     box-shadow 0.12s ease,
@@ -191,11 +195,10 @@
 }
 /* the lit row's 4px ink bar (.is-traced / :hover, below) is drawn at the
    row's left edge. The row bleeds 12px into the card body's padding and
-   pads it back, so the bar lands in that bleed and the grip keeps 8px of
-   paper from it in every state, while the grip, art, number and title stay
-   exactly where they were (2026-11-30, owner: the grip's dots sat on the
-   bar). Always on, never only on hover, so a hover moves nothing. A jam
-   row lays out on its own grid (jam.css) and is left alone. */
+   pads it back, so the bar lands in that bleed and the grip's dots keep 8px
+   of paper from it in every state. Always on, never only on hover, so a
+   hover moves nothing. A jam row lays out on its own grid (jam.css) and is
+   left alone. */
 .card:not(.card--jam) .track-row {
   margin-left: -12px;
   padding-left: 12px;
@@ -208,7 +211,7 @@
 
 /* The row is an <li>; its link is the title, stretched over the whole row
    by this ::after so a click anywhere opens the song (TrackRow says why).
-   The grip, the replace button and the unverified tag sit above it
+   The grip, the replace button and the "wasn't sure" block sit above it
    (position: relative; z-index: 1). The focus ring is drawn on the overlay,
    so a focused link still rings the whole row as it did. */
 .track-title a {
@@ -252,7 +255,7 @@
   height: var(--head-line); /* on the title's first line, with the number */
   margin-right: -4px;
   color: var(--paper-dim);
-  opacity: 0.55;
+  opacity: 0.8; /* 3.3:1 on the paper */
   cursor: grab;
   touch-action: none;
   transition: opacity 0.15s ease;
@@ -267,8 +270,8 @@
   inset: -12px -10px; /* ~44px tall: on touch it is the only drag handle */
 }
 /* on a pointer screen the whole row drags, so the grip is only a hint:
-   faint until the row is hovered. On touch it is the only drag handle and
-   keeps its 0.55. */
+   faint until the row is hovered. On touch it is the only drag handle, so it
+   has to be seen. */
 @media (hover: hover) {
   .grip {
     opacity: 0.3;
@@ -332,11 +335,9 @@
   margin-top: 2px;
 }
 
-/* a small tag under the note, inside the title column — it used to sit in
-   the chrome column beside the swap button, where on a phone it squeezed
-   the title to ~110px and had to shrink to 9.5px to fit at all */
 /* a stamp on the title's line like NEW, in the paper's own ink and a
-   dashed edge — not confirmed, so not a solid mark (L3, 2026-11-29) */
+   dashed edge — not confirmed, so not a solid mark. Jam rows only: a
+   mixtape row says it in its .track-unsure block */
 .unverified {
   position: relative;
   z-index: 1; /* above the title link's overlay, so its tooltip shows */
@@ -357,12 +358,11 @@
   cursor: help;
 }
 
-/* "It wasn't sure" (TrackRow, 2026-11-30, inspector plan item 8): the one
-   block on an unconfirmed song's row. A dashed edge in the paper's ink, as
-   the old stamp had: not confirmed, so not a solid mark. 13px sans at
-   --paper-ink (12.08:1 on paper) for what was checked; the source line in
-   --sample-dim (5.79:1), as on every other row. Above the title link's
-   overlay, so its text and its button never open Spotify. */
+/* "It wasn't sure" (TrackRow): the one block on an unconfirmed song's row. A
+   dashed edge in the paper's ink: not confirmed, so not a solid mark. 13px
+   sans at --paper-ink for what was checked; the source line in --sample-dim,
+   as on every other row. Above the title link's overlay, so its text and its
+   button never open Spotify. */
 .track-unsure {
   position: relative;
   z-index: 1;
@@ -465,8 +465,7 @@ p.track-unsure-keep {
 }
 
 /* "Not quite right?" — a label for the box under it, at the panel's 14px
-   floor in sentence type (2026-11-29: it was 12px mono, unreadable on a
-   shared screen) */
+   floor in sentence type, so it reads on a shared screen */
 .refine-caption {
   font-family: "Space Grotesk", sans-serif;
   font-weight: 700;
@@ -507,8 +506,7 @@ p.track-unsure-keep {
   border-color: transparent;
 }
 
-/* the example, in its own warmer, dimmer ink (4.1:1 on the field): it read
-   as typed text in --ink-faint, which is all but --ink (2026-11-29) */
+/* the example, in its own warmer, dimmer ink, so it can't read as typed text */
 .refine-input::placeholder {
   color: var(--ink-placeholder);
   opacity: 1;
@@ -537,7 +535,7 @@ p.track-unsure-keep {
 }
 
 /* how the last refine ended, or its failure: a Notice (primitives.css),
-   left-aligned under the box. The live status (RunStatus compact, the
+   left-aligned under the box. The live status (RefineLiveStatus, the
    wait side's run-panel.css) sits in the same place while a refine runs. */
 .refine-slot,
 .refine-outcome,
@@ -575,12 +573,11 @@ p.track-unsure-keep {
   white-space: nowrap;
 }
 
-/* per-track swap: quiet print furniture on the paper */
-/* "↻ replace" under the note, as quiet as a footnote: no box, the note's
-   grey, ink and an underline on hover. A boxed button on all eight rows
-   read as a form and outshouted the liner notes (2026-11-22 UI panel). */
+/* per-track swap: "↻ replace" under the note, with no box at rest. A boxed
+   button on all eight rows would read as a form and outshout the liner
+   notes. */
 .swap-btn {
-  margin-top: 6px; /* under the note (or the unverified tag) */
+  margin-top: 6px; /* under the note */
   font-family: "Space Mono", monospace;
   font-size: var(--fs-xs);
   line-height: 1;
@@ -608,9 +605,8 @@ p.track-unsure-keep {
   letter-spacing: 0.5px;
 }
 
-/* invisible hit-area: a 34px-tall target around the 18px text. Real for
-   hit-testing, but the button's own box stays 18px — phones get a true
-   44px box in the narrow-screen block below so a finger and an audit agree */
+/* invisible hit area: a taller target than the box, sized with it further
+   down (.card .swap-btn) */
 .swap-btn::after {
   content: "";
   position: absolute;
@@ -642,10 +638,10 @@ p.track-unsure-keep {
 /* the row a replace is working on: its song is on the way out, so it
    fades, and its button stays lit to say which row is changing. The fade
    is on the button's siblings, not on .track-main, whose opacity the
-   button could not undo (it read as a 45% button, 2026-11-30). An unsure
-   row's button sits inside its "wasn't sure" block, so the block is not
-   faded whole either: its words breathe with the row, its dashed edge dims
-   once, and its button stays lit with the spinning icon. */
+   button could not undo. An unsure row's button sits inside its "wasn't
+   sure" block, so the block is not faded whole either: its words breathe
+   with the row, its dashed edge dims once, and its button stays lit with
+   the spinning icon. */
 .track-row.replacing .track-main > :not(.swap-btn, .track-unsure),
 .track-row.replacing .track-unsure > :not(.track-unsure-choice),
 .track-row.replacing .track-unsure-keep,
@@ -657,10 +653,11 @@ p.track-unsure-keep {
 .track-row.replacing .track-unsure {
   border-color: var(--paper-dim);
 }
-/* a typed refine in flight (TrackList): every row is a candidate, so the
-   whole list eases back while it runs; the rows a refine names as incoming
-   keep their own treatment below */
-.track-list.is-refining > .track-row:not(.incoming) {
+/* a typed refine in flight (TrackList): every row is a candidate, so every
+   cover eases back while it runs. Not the words: they are what there is to read
+   meanwhile, and faded they fall under 4.5:1 (docs/design.md). The rows a
+   refine names as incoming keep their own treatment below */
+.track-list.is-refining > .track-row:not(.incoming) :is(.album-art, .album-art-placeholder) {
   opacity: 0.55;
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -671,7 +668,7 @@ p.track-unsure-keep {
   .track-row.replacing .track-num,
   .track-row.replacing .album-art,
   .track-row.replacing .album-art-placeholder,
-  .track-list.is-refining > .track-row:not(.incoming) {
+  .track-list.is-refining > .track-row:not(.incoming) :is(.album-art, .album-art-placeholder) {
     animation: row-working 1.2s ease-in-out infinite alternate;
   }
 }
@@ -717,8 +714,9 @@ p.track-unsure-keep {
 }
 
 /* "was: …" under a new song's note (TrackRow): the song it replaced. The
-   incoming line's type, dimmer, since it is history, not news; one line,
-   cut short, so a phone's row grows by that line and no more. */
+   incoming line's type, dimmer, since it is history, not news. Two lines at
+   most: cut at one, a Hebrew title loses its first words, which sit on the
+   right, where the cut is. */
 .track-was {
   margin-top: 4px;
   font-family: "Space Mono", monospace;
@@ -726,18 +724,21 @@ p.track-unsure-keep {
   letter-spacing: 0.5px;
   line-height: 16px;
   color: var(--paper-dim);
-  white-space: nowrap;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
   pointer-events: none;
 }
 
-/* where the song came from (TrackRow, 2026-11-30 inspector plan item 1):
-   under the note while "How it was made" is open, no hover needed. 13px and
-   --sample-dim (5.79:1 on --paper, ≥5:1 on a traced row's wash) so it reads
-   on a shared laptop screen; the card's sans, not the note's italic serif,
-   since it is the record's voice, not the curator's. It wraps rather than
-   cut the query short. Clicks fall through to the song link, as the note's do. */
+/* where the song came from (TrackRow): under the note while "How it was
+   made" is open, no hover needed. 13px and --sample-dim (7.63:1 on --paper)
+   so it reads on a shared laptop screen; the card's sans, not the note's
+   italic serif, since it is the record's voice, not the curator's. It wraps
+   rather than cut the query short. Clicks fall through to the song link, as
+   the note's do. */
 .track-source {
   font-size: var(--fs-sm);
   line-height: 18px;
@@ -749,16 +750,18 @@ p.track-unsure-keep {
 .track-source-text {
   margin-top: 3px;
 }
+/* a part wraps to the next line whole, and inside itself only when it is wider
+   than the row */
 .track-source-part {
-  white-space: nowrap;
+  display: inline-block;
 }
 
-/* the fold (2026-11-30): a source line, and an unsure row's source, stay in
-   the DOM while "How it was made" is closed, folded to 0px and hidden from
-   everyone (aria-hidden, visibility), so they unfold with the sheet's region
-   in the same frame, on the same tokens (--hood-dur, --hood-ease,
-   run-panel.css). The text fades in a beat after the height starts, so it is
-   never seen squashed. Motion only on a laptop with motion allowed. */
+/* the fold: a source line, and an unsure row's source, stay in the DOM while
+   "How it was made" is closed, folded to 0px and hidden from everyone
+   (aria-hidden, visibility), so they unfold with the sheet's region in the
+   same frame, on the same tokens (--hood-dur, --hood-ease, run-panel.css).
+   The text fades in a beat after the height starts, so it is never seen
+   squashed. Motion only on a laptop with motion allowed. */
 .track-fold {
   display: grid;
   grid-template-rows: 0fr;
@@ -810,7 +813,7 @@ p.track-unsure-keep {
 /* ── save area ── */
 /* the one line under Save (what the press makes) and under OPEN IN
    SPOTIFY (what happened): sentences, so sentence type at the panel's
-   reading size — they were 12px mono (2026-11-29, spec §G) */
+   reading size */
 .save-note {
   font-family: "Space Grotesk", sans-serif;
   font-size: var(--fs-md);
@@ -829,31 +832,13 @@ p.track-unsure-keep {
   max-width: 560px;
 }
 
-/* the share link shown for selecting by hand: a URL is data. The link only,
-   not the notice it sits in (2026-11-29): the title stays the notice voice */
-.jam-share-link a {
+/* the link to copy by hand, when the share sheet and the clipboard both
+   refused it (ShareButton): a URL is data, so it is in the mono */
+.share-link a {
   font-family: "Space Mono", monospace;
   font-size: var(--fs-base);
+  color: var(--ink-dim);
   word-break: break-all;
-}
-
-.playlist-link {
-  margin-top: 20px;
-  font-family: "Space Mono", monospace;
-  font-size: var(--fs-sm);
-  color: var(--accent-soft);
-  text-decoration: none;
-  border: 1px solid var(--accent-soft);
-  border-radius: 4px;
-  padding: 12px 18px;
-  min-height: 44px;
-  display: inline-flex;
-  align-items: center;
-  transition: background 0.15s ease;
-}
-
-.playlist-link:hover {
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
 
 /* ── after pressing: one primary action (open it), the keep-it caption,
@@ -880,8 +865,7 @@ p.track-unsure-keep {
   margin-top: 14px;
 }
 
-/* sentences, so the body face at the 14px floor on a phone too (2026-11-29:
-   it was 12px mono here while the laptop's read at 15px) */
+/* sentences, so the body face at the 14px floor, on a phone too */
 .pressed-mine {
   margin-top: 18px;
   max-width: 560px;
@@ -960,11 +944,11 @@ p.track-unsure-keep {
   .save-dock {
     padding-top: 28px;
   }
-  /* The fade is painted across the whole window, not just the 560px column.
-     On the strip itself it was a dark box exactly as wide as the card, with
+  /* The fade is painted across the whole window, not just the 560px column:
+     on the strip itself it would be a dark box as wide as the card, with
      square edges on the wall and a sliver of the tilted card showing beside
-     it (2026-11-29). left/width, not a transform: a transformed box loses
-     `fixed` and the gradient would scroll with it. */
+     it. left/width, not a transform: a transformed box loses `fixed` and the
+     gradient would scroll with it. */
   .save-dock::before {
     content: "";
     position: absolute;
@@ -1007,22 +991,20 @@ p.track-unsure-keep {
 }
 
 /* the run record under everything (RunPanel record mode; its own
-   run-panel.css lays it out: the chart on a laptop, a closed "How it was
-   made" on a phone) */
+   run-panel.css and sheet.css lay it out) */
 .card-record {
   width: 100%;
   max-width: 560px;
   margin-top: 20px;
 }
 
-/* the run panel's linked hover (spec §B): a song the highlighted search
-   produced, or the song a card row hover is about — the paper's hover tint
-   and a bar in the card's own ink, inset so the row doesn't move */
-/* 2026-11-29 (design-visual §3.6): visible from the back of a room — a 10%
-   wash of the card's own ink, a 4px ink bar, and the track number as a
-   filled chip, the same filled numeral the session sheet lights. A direct
-   hover looks the same. No translate: the row never moves under a pointer.
-   The mix is written here, where --card-ink is inherited (never in :root). */
+/* the run panel's linked hover: a song the highlighted search produced, or
+   the song a card row hover is about. It has to be visible from the back of a
+   room, so: a 10% wash of the card's own ink, a 4px ink bar, and the track
+   number as a filled chip, the same filled numeral the session sheet lights.
+   A direct hover looks the same. No translate: the row never moves under a
+   pointer. The mix is written here, where --card-ink is inherited (never in
+   :root). */
 .track-row.is-traced,
 .track-row:hover {
   background: color-mix(in srgb, var(--card-ink, var(--paper-ink)) 10%, var(--paper));
@@ -1072,30 +1054,24 @@ p.track-unsure-keep {
   .card-wrap--desk .card {
     animation: none;
   }
-  /* Three regions, one fixed order and fixed slots in every state
-     (2026-11-29, panel round 3 L1): actions, refine, record. The round
-     before, the column was a flex list whose children came and went, so
-     the blocks below moved in every state and a blanked line left an 80px
-     hole under Save mid-refine. Now each region is a grid row with a
-     floor: the actions row is as tall as Save and its one line (a jam card
-     adds its share button), the refine row as tall as its label, box and
-     status slot. Nothing that comes and goes inside a row moves the rows
-     under it; only a save failure's notice, or a refine failure with a
-     long body, grows its row — by design, downward. Saved, the pressed
-     block's row takes the refine row's place (refine is over), so the
-     record stays exactly where it was. Rows are placed by grid-row, not the DOM:
-     the one-column page reads refine before save and must keep it (Tab
-     follows the source: refine before save). */
+  /* Three regions, one fixed order in every state: actions, refine, record.
+     Each is a grid row with a floor: the actions row is as tall as Save and
+     its one line (a jam card adds its share button), the refine row as tall
+     as its label and box. So nothing that comes and goes inside a row moves
+     the rows under it; only a save failure's notice, or a refine failure,
+     grows its row — by design, downward. Saved, the pressed block's row takes
+     the refine row's place (refine is over). Rows are placed by grid-row, not
+     the DOM: the one-column page reads refine before save and must keep it
+     (Tab follows the source). */
   .card-side {
     --side-actions-h: 86px; /* Save 56 + 8 + one 22px line */
-    /* no status slot is held under the box any more: a refine's status
-       and outcome are in the session sheet's head (2026-11-29) */
+    /* no status slot under the box: a refine's status and outcome are in the
+       session sheet's head */
     --side-refine-h: 98px; /* 24 above + label 22 − 4 + 8 + box 48 */
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(var(--side-actions-h), auto) minmax(var(--side-refine-h), auto) auto;
-    /* 32px between the actions and the refine box; the record follows the
-       status slot by 16px, since the slot's own reserved floor is space */
+    /* no gap here: each region's own margin is the space above it */
     row-gap: 0;
     align-content: start;
   }
@@ -1109,10 +1085,8 @@ p.track-unsure-keep {
     align-items: flex-start;
     min-width: 0;
   }
-  /* Saved, refine is over: its row goes, and the pressed block's row
-     takes its floor, so the record starts exactly where it did — the
-     column's skeleton is the same before and after the press. (refine-h + 16 −
-     32: the refine row and its gap, less the record's own 32px here.) */
+  /* Saved, refine is over: its row goes, and the pressed block's row is at
+     least nearly as tall as the two were, so the record doesn't jump up. */
   .card-side[data-saved] {
     grid-template-rows: minmax(calc(var(--side-actions-h) + var(--side-refine-h) - 16px), auto) 0 auto;
   }
@@ -1121,16 +1095,11 @@ p.track-unsure-keep {
     margin-top: 24px;
     align-items: flex-start;
   }
-  /* the slot under the box holds only a failure now: a laptop's live
-     status and outcome are in the session sheet's head (2026-11-29) */
   /* the record of how each take was made, under the refine box */
   .card-side > .card-record {
     grid-row: 3;
     max-width: none;
-    margin-top: 12px; /* item 10: the gap above the Take tab */
-  }
-  .card-side[data-saved] > .card-record {
-    margin-top: 12px;
+    margin-top: 12px; /* the gap above the Take tab */
   }
   /* Save: the one cream control, 56px; Refine speaks the same button
      language as Share (Archivo, outlined) at 48px, beside a 48px box */
@@ -1159,11 +1128,11 @@ p.track-unsure-keep {
   .card-side .refine-btn:hover:not(:disabled) {
     background: color-mix(in srgb, var(--accent) 12%, transparent);
   }
-  /* "+ New mixtape" (spec §G.8): a page action, not a card action, so on a
-     laptop it leaves the panel for the header band — right-aligned to the
-     panel's right edge, on the compact wordmark's line (88 − 60 = 28px from
-     the top). The panel is its containing block (relative, or sticky
-     below), so it scrolls away with the page as the header does. */
+  /* "+ New mixtape": a page action, not a card action, so on a laptop it
+     leaves the panel for the header band — right-aligned to the panel's right
+     edge, on the compact wordmark's line (88 − 60 = 28px from the top). The
+     panel is its containing block (relative, or sticky below), so it scrolls
+     away with the page as the header does. */
   .card-side {
     position: relative;
   }
@@ -1253,8 +1222,8 @@ p.track-unsure-keep {
 
 /* it follows the page only on a screen tall enough to hold all of it: the
    worst case — a refine's notice with undo, three takes, a 20-search record —
-   is about 806px (design spec §A.10), plus the 24px it sticks at. Shorter
-   screens scroll it with the page, so nothing is ever out of reach. */
+   is about 806px, plus the 24px it sticks at. Shorter screens scroll it with
+   the page, so nothing is ever out of reach. */
 @media (min-width: 1120px) and (min-height: 860px) {
   .card-side {
     position: sticky;
@@ -1363,9 +1332,20 @@ p.track-unsure-keep {
   color: var(--sample-paper);
 }
 
+/* the wall's cream ring is 1.2:1 on the kraft; this is 5:1 */
+.sample-use:focus-visible {
+  outline-color: var(--shell-raised);
+}
+
+@media (max-width: 1119.98px) {
+  .sample-use {
+    min-height: 44px;
+  }
+}
+
 @media (max-width: 520px) {
-  /* full width, and set a touch tighter so "SAVE AS A SPOTIFY PLAYLIST"
-     holds one line down to a 320px phone */
+  /* full width, and set a touch tighter so "SAVE 7 OF 8 SONGS TO
+     SPOTIFY" holds one line down to a 320px phone */
   .press-cta {
     width: 100%;
     font-size: var(--fs-xs);
@@ -1404,16 +1384,6 @@ p.track-unsure-keep {
   .grip {
     margin-right: 0;
   }
-  /* the replace button sits in a link row where a miss opens Spotify: a
-     true 44px-tall box around the 18px text, pulled back by the 13px on
-     each side so the row is laid out as if it were the text alone */
-  .swap-btn {
-    height: 44px;
-    margin: -7px 0 -13px;
-  }
-  .swap-btn::after {
-    inset: 0;
-  }
 }
 
 /* ── the share page (/m/<id>): a kicker over the card, the plain block for
@@ -1436,6 +1406,7 @@ p.track-unsure-keep {
   font-size: var(--fs-xl);
   margin: 0;
   color: var(--ink);
+  overflow-wrap: break-word;
 }
 
 .shared-vibe {
@@ -1462,10 +1433,9 @@ p.track-unsure-keep {
   padding: 32px 16px;
 }
 
-/* ── shared-screen legibility (2026-11-30, panel round 4): the card's
-   microtype — the eyebrow, "prompted:", the legend and "replace" — at 13px
-   and in --sample-dim (≈7.9:1 on the paper; --paper-dim was 3.74:1), and
-   "replace" a real small button, not a footnote ── */
+/* ── shared-screen legibility: the card's microtype — the eyebrow,
+   "prompted:" and the legend — at 13px and in --sample-dim (7.63:1 on the
+   paper, where --paper-dim is 4.92:1) ── */
 .card .eyebrow,
 .card .prompt-line,
 .card .card-legend {
@@ -1475,13 +1445,13 @@ p.track-unsure-keep {
 .card .eyebrow {
   letter-spacing: 1px;
 }
-/* panel round 6: eight outlined buttons competed with the songs. At rest
-   "replace" is quiet — no outline, the paper's muted ink (--paper-dim,
-   4.92:1 on --paper; a hovered or traced row re-inks it to --sample-dim,
-   above) — still a real 13px button. The outline comes back on the row's
-   hover and the button's own (a laptop with a pointer only: a phone's tap
-   would leave it stuck) and on keyboard focus at every width. The border
-   stays, transparent, so nothing shifts when it shows. */
+/* eight outlined buttons would compete with the songs, so at rest "replace"
+   is quiet — no outline, the paper's muted ink (--paper-dim, 4.92:1 on
+   --paper; a hovered or traced row re-inks it to --sample-dim, above) — still
+   a real 13px button. The outline comes back on the row's hover and the
+   button's own (a laptop with a pointer only: a phone's tap would leave it
+   stuck) and on keyboard focus at every width. The border stays, transparent,
+   so nothing shifts when it shows. */
 .card .swap-btn {
   padding: 0 10px;
   border: 1px solid transparent;
@@ -1518,9 +1488,8 @@ p.track-unsure-keep {
     inset: -4px;
   }
 }
-/* the phone: the same 28px box under the note (the 44px box with its
-   negative top margin ran up over the note's last line); its hit area
-   reaches 8px past each edge, 44px tall */
+/* the phone: the same 28px box under the note; its hit area reaches 8px past
+   each edge, 44px tall, since a miss in this row opens Spotify */
 @media (max-width: 520px) {
   .card .swap-btn {
     height: 28px;
@@ -1531,35 +1500,28 @@ p.track-unsure-keep {
   }
 }
 
-/* panel round 4: a disabled Save during a refine reads as paused, not
-   faded out — a flat face with the label at full ink. 2026-11-30 (inspector
-   plan item 13): the face is the palette's kraft (--sample-paper, the
-   session sheet's stock), not a 55% accent-over-clay mix that came out an
-   off-palette pink (#d5a688): label 12.2:1 on it, edge 3.85:1 on the wall. And
-   the refine placeholder on the bare wall at --ink-faint (4.63:1; the old
-   --ink-placeholder was 3.1:1 there) */
+/* a disabled Save during a refine reads as paused, not faded out — a flat
+   face with the label at full ink. The face is the palette's kraft
+   (--sample-paper, the session sheet's stock): label 12.2:1 on it, edge
+   3.85:1 on the wall. */
 .press-cta:disabled {
   opacity: 1;
   background: var(--sample-paper);
   color: var(--accent-label);
   box-shadow: none;
 }
-.card-side .refine-input::placeholder {
-  color: var(--ink-faint);
-  opacity: 1;
-}
 
-/* fewer type voices in the card's head (panel round 5): the mono stays for
-   the eyebrow's facts; "prompted:" and the legend speak in the sans, 13px */
+/* few type voices in the card's head: the mono stays for the eyebrow's
+   facts; "prompted:" and the legend speak in the sans, 13px */
 .card .prompt-line,
 .card .card-legend {
   font-family: "Space Grotesk", sans-serif;
   letter-spacing: 0;
 }
 
-/* the replace button inside the "wasn't sure" block (TrackRow, item 8): the
-   choice's first half, so it is outlined at rest in the paper's ink, not the
-   quiet footnote the other rows' replace is. After .card .swap-btn and the
+/* the replace button inside the "wasn't sure" block (TrackRow): the
+   choice's first half, so it is outlined at rest in the paper's ink, not
+   quiet like the other rows' replace. After .card .swap-btn and the
    hover/traced re-inks, and one class more specific than each. */
 .card .track-row .track-unsure .swap-btn {
   margin: 0;

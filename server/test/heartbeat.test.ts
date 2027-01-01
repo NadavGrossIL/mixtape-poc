@@ -20,7 +20,11 @@ function fakeClock() {
     pass(ms: number) {
       for (const end = t + ms; t < end; ) {
         t++;
-        for (const timer of [...timers]) if (timer.next === t) (timer.next += timer.ms, timer.fn());
+        for (const timer of [...timers]) {
+          if (timer.next !== t) continue;
+          timer.next += timer.ms;
+          timer.fn();
+        }
       }
     },
   };

@@ -11,11 +11,11 @@ export type LatestMixtape = {
 
 // rows on the shelf; the server keeps a few more so one hidden entry or this
 // browser's own presses (already under "your mixtapes") don't empty it
-export const LATEST_SHOWN = 5;
+const LATEST_SHOWN = 5;
 
 // Older than this drops off: on a quiet week "fresh off the press" over a
 // row that says "9 days ago" tells a stranger the place is empty.
-export const LATEST_MAX_AGE_MS = 7 * 86_400_000;
+const LATEST_MAX_AGE_MS = 7 * 86_400_000;
 
 // What the shelf shows: the server's list minus anything this browser
 // pressed — those are already one section up, and the same tape in two

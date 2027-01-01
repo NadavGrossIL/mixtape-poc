@@ -4,6 +4,7 @@ import { StreamDroppedError, readSSE } from "../sse";
 import {
   type FailureCode,
   classifyRunFailure,
+  isDoubleTap,
   noStreamErrors,
   noteStreamError,
   responseFailure,
@@ -23,12 +24,12 @@ import { track } from "../analytics";
 // `onCard`. `blocked` is the other runs' half of the guard (a mixtape
 // being made or saved); generate and "make another one" call `reset`.
 //
-// Since 2026-11-29 each run also keeps a RunLog (runLog.ts) on the run's one
-// clock, fed from the stream as useGeneration feeds its own, so the record
-// panel draws the refine live as "Take N · running" and keeps it as a take
-// when it goes through (`onTake`). A stopped or failed refine changed
-// nothing and is not kept. Take numbers are App's (`take`: the one this run
-// would be, `currentTake`: the one on the card it was sent).
+// Each run also keeps a RunLog (runLog.ts) on the run's one clock, fed from
+// the stream as useGeneration feeds its own, so the record panel draws the
+// refine live in a take tab of its own and keeps it as a take when it goes
+// through (`onTake`). A stopped or failed refine changed nothing and is not
+// kept. Take numbers are App's (`take`: the one this run would be,
+// `currentTake`: the one on the card it was sent).
 export type Refine = ReturnType<typeof useRefine>;
 
 // one empty list each, so a card with nothing new gets the same props every render
@@ -50,6 +51,7 @@ export default function useRefine({
   take = 2,
   currentTake = 1,
   limited = true,
+  connected = false,
 }: {
   card: MixCard | null;
   blocked: boolean;
@@ -59,8 +61,10 @@ export default function useRefine({
   // the number the next take would get, and the take on the card now
   take?: number;
   currentTake?: number;
-  // the visitor has daily allowances: a stop or an undo says it still counts
+  // the visitor has daily allowances: a stop says it still counts
   limited?: boolean;
+  // …toward a connected account's one total, not a guest's refines
+  connected?: boolean;
 }) {
   // second-chance refine — same real-SSE discipline as generate
   const [state, dispatch] = useReducer(refineRun, refineIdle);
@@ -164,9 +168,7 @@ export default function useRefine({
           noteStreamError(streamErrors, data, "adjust failed");
         }
       });
-      const streamError = streamFailure(streamErrors);
-      if (streamError) throw streamError;
-      if (!doneCard?.tracks?.length) throw new StreamDroppedError();
+      if (!doneCard?.tracks?.length) throw streamFailure(streamErrors) ?? new StreamDroppedError();
       log({ type: "end", status: "done", trace, arrival: arrival() });
       // every row's key, not only the changed ones: trace.tracks is indexed
       // by place on the card
@@ -199,7 +201,7 @@ export default function useRefine({
       if (failure.kind === "fault") console.error(e);
       // one cause, one action, the card unchanged said once (messages.ts);
       // announced here once, since the Notice has no live role
-      const notice = runNotice(runKind, failure, { limited, written: 0, phase: null });
+      const notice = runNotice(runKind, failure, { limited, connected, written: 0, phase: null });
       dispatch({ type: "failed", error: notice });
       announce(notice.title + (notice.body ? " " + notice.body : ""));
     } finally {
@@ -267,15 +269,11 @@ export default function useRefine({
     changedAt,
     // the last outcome (refineRun.ts): changed (maybe redone) or undone
     outcome: state.outcome,
-    // the card before the last refine that went through (refineRun.ts)
-    previous: state.previous,
     undoable,
     undo,
     redoable,
     redo,
     outcomeTick,
-    // the last refine went through (it may have changed only the words)
-    changed: Boolean(changed),
     text: state.text,
     setText: (text: string) => dispatch({ type: "textChanged", text }),
     adjusting: state.adjusting,
@@ -291,6 +289,7 @@ export default function useRefine({
     refine,
     swap,
     stop: () => {
+      if (isDoubleTap(startedAt, performance.now())) return;
       abortRef.current?.abort();
     },
     reset: () => dispatch({ type: "reset" }),

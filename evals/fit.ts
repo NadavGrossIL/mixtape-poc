@@ -1,3 +1,6 @@
+// Legacy: graders/code/year-fit.ts replaces this. Kept until stage 6 of
+// docs/evals/rebuild-plan.md, then deleted.
+//
 // Year fit: did each track on a card come from the year or era the listener
 // asked for? Scores cards generated from evals/fit-prompts.json, whose cases
 // carry the answer key (`era: { from, to }`, original release years).

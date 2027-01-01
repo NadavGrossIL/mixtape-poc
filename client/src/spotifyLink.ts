@@ -35,7 +35,7 @@ const FALLBACK_MS = 1500;
 
 // Touch/mobile detection: either signal is enough, since a mobile UA with a
 // mouse-ish pointer (iPad + trackpad) still lives in the same webview world.
-export function isTouchOrMobile(
+function isTouchOrMobile(
   env: { ua?: string; coarse?: boolean } = {
     ua: typeof navigator !== "undefined" ? navigator.userAgent : "",
     coarse:
@@ -51,7 +51,7 @@ export function isTouchOrMobile(
 // https://open.spotify.com/track/abc123?si=… → spotify:track:abc123
 // https://open.spotify.com/search/a%20b     → spotify:search:a%20b
 // Returns null for anything we don't recognise, which means "just use the web".
-export function toAppUri(webUrl: string): string | null {
+function toAppUri(webUrl: string): string | null {
   let url: URL;
   try {
     url = new URL(webUrl, window.location.href);
@@ -119,7 +119,7 @@ export function noteOutboundLink(): void {
 // the click (desktop: the URI hand-off is running, the caller must
 // preventDefault); false when the caller should let the native https anchor
 // navigate (phones and webviews — see the header comment).
-export function openInSpotify(webUrl: string): boolean {
+function openInSpotify(webUrl: string): boolean {
   if (isTouchOrMobile()) return false;
 
   const uri = toAppUri(webUrl);

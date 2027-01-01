@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { READ_ONLY, WRITABLE, allowed, normalizePath } from './allow'
 
-// The point of these: the read side grew in slice 4 and the write side must not
+// The point of these: the read side may grow, and the write side must not
 // have. Everything the panel can save, and everything the context row can open,
 // with the traversals that have to stay out of both.
 

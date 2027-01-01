@@ -1,6 +1,6 @@
 # Audit of the eval-harness findings — 2026-08-18
 
-Response to `eval-findings-review-prompt.md`. Every claim was rechecked against
+An audit of what an earlier session had concluded. Every claim was rechecked against
 the run artifacts, the raw logs, the search cache, and the git history before
 anything was changed. Verdicts below; changes and non-changes at the end.
 
@@ -36,7 +36,9 @@ calibrated on the measured 0.240 and remains valid.
 
 The cost numbers verify from `verdicts.json` usage: judge ≈ **$1.18/card mean**
 ($1.66 max, $12.95/run), 2.9 min/card wall clock, 10.4 searches/card — so the
-Opus web judge inline is correctly ruled out. But the session priced only the
+Opus web judge inline is correctly ruled out. (Corrected in January 2027: that is
+at $15 and $75 per million tokens. Opus 5 costs $5 and $25, so it was $0.46 a card
+and $5.08 for the run. The conclusion stands.) But the session priced only the
 shape nobody would ship. Cheaper shapes it skipped:
 
 - **$0 deterministic checks** against the ref'd search row the server already

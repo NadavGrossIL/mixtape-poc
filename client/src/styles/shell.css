@@ -53,7 +53,7 @@
   inset: 0;
   z-index: -1;
   background:
-    /* the pool of light — same geometry as the picked mockup */
+    /* the pool of light */
     radial-gradient(58% 40% at 50% 58%, var(--glow), transparent 72%),
     /* the wall falling into shade below the light. This is what pays for the
        glow: the shade under the pool cancels the pool's lift exactly, so no
@@ -120,10 +120,9 @@
 }
 
 /* ── the quiet "already one of the 5 test accounts?" connect line, below
-   the example chips; dev and ?debug only since 2026-09-08. Not a button,
-   and a tier under the scope-line caption (12px) that now leads under the
-   CTA: the product no longer needs a login, and the five who have one
-   already know they do. ── */
+   the example chips; dev and ?debug only. Not a button, and a tier under the
+   scope-line caption (12px) that leads under the CTA: the product needs no
+   login, and the five who have one already know they do. ── */
 .connect-note {
   font-family: "Space Mono", monospace;
   font-size: var(--fs-2xs);
@@ -194,12 +193,12 @@
 }
 
 /* ── a laptop's run wears the card screen's header ──
-   (2026-11-29) The card screen's header is the compact one (SiteHeader's
-   `compact`, set once a card is on the table); a run has no card yet, so the
-   header is styled down to the same box here: the wordmark at its compact
-   size, no tagline, nothing else in the band (STOP is in the run panel, the
-   prompt on the sleeve). So the sleeve starts where the card will. Only for
-   the sleeve's wait and its halted screen; the deck's reels keep turning
+   The card screen's header is the compact one (SiteHeader's `compact`, set
+   once a card is on the table); a run has no card yet, so the header is
+   styled down to the same box here: the wordmark at its compact size, no
+   tagline, nothing else in the band (STOP is in the run panel, the prompt on
+   the sleeve). So the sleeve starts where the card will. Only for the
+   sleeve's wait and its halted screen; the deck's reels keep turning
    (hero.css). */
 @media (min-width: 1120px) {
   /* where scrollbars take width (Windows, a Mac with a mouse), the short

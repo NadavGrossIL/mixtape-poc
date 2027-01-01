@@ -101,7 +101,7 @@
   {
     "id": "year-2016",
     "category": "single-year",
-    "prompt": "what was everyone listening to in 2016",
+    "prompt": "songs released in 2016 that everyone was playing",
     "must": "Every song first came out in 2016. Also: songs that were widely heard that year.",
     "trap": null,
     "era": {

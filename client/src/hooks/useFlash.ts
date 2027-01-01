@@ -1,17 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 
-// A label that flips for a beat after a click ("link copied ✓"), then
-// flips back. One timer per flash: a second click restarts the beat instead
-// of letting the first click's timer cut it short, and the timer goes with
-// the component, so no state is set after it unmounts.
-export default function useFlash(ms = 1800): [boolean, () => void] {
-  const [on, setOn] = useState(false);
+// What a button says for a beat after a press ("link copied ✓", "couldn't
+// copy"), then null again. One timer per flash: a second press starts the beat
+// again, and the timer goes with the component.
+export default function useFlash(ms = 1800): [string | null, (words: string) => void] {
+  const [said, setSaid] = useState<string | null>(null);
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
-  const flash = () => {
+  const say = (words: string) => {
     window.clearTimeout(timer.current);
-    setOn(true);
-    timer.current = window.setTimeout(() => setOn(false), ms);
+    setSaid(words);
+    timer.current = window.setTimeout(() => setSaid(null), ms);
   };
-  return [on, flash];
+  return [said, say];
 }

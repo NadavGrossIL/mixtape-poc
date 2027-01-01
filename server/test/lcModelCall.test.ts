@@ -5,12 +5,14 @@
 import test from "node:test";
 import assert from "node:assert";
 import {
+  askAgainIfBroken,
+  cachedRequest,
   closingRoundRequest,
   deliverNudge,
-  deliveryAlone,
   lastRoundNote,
   lastRoundRequest,
   modelFailure,
+  trimCalls,
 } from "../lc/modelCall.ts";
 import { classifyUpstream } from "../outage.ts";
 import { fromAnthropic } from "../curatorLoader.ts";
@@ -21,6 +23,12 @@ const request = () => ({
   toolChoice: undefined,
   tools: [{ name: "search_spotify" }, { name: "create_mixtape" }],
   systemMessage: { text: "SYSTEM", concat(extra: string) { return { text: this.text + extra }; } },
+});
+
+test("a round before those asks for the cache, and nothing the model reads changes", () => {
+  const before = { ...request(), modelSettings: { strict: true } };
+  assert.deepEqual(cachedRequest(before), { ...before, modelSettings: { strict: true, cache_control: { type: "ephemeral" } } });
+  assert.deepEqual(before.modelSettings, { strict: true }, "the original request is not edited");
 });
 
 test("last round: only the delivery tool is left", () => {
@@ -92,8 +100,20 @@ test("the original error is kept as the cause", () => {
   assert.equal(modelFailure(original)!.cause, original);
 });
 
-test("a failure with no status — an abort, a dropped socket — is left alone", () => {
+// Each way an answer can break off is in lcCurator.test.ts, over the real client.
+test("a broken-off answer is not asked for again once the run is over", async () => {
+  const asked: string[] = [];
+  const dropped = (run: string) => async () => {
+    asked.push(run);
+    throw new TypeError("terminated");
+  };
+  await assert.rejects(askAgainIfBroken(dropped("over"), AbortSignal.abort()), /terminated/);
+  assert.deepEqual(asked, ["over"]);
+});
+
+test("a failure that is not Anthropic's — an abort, a bug of ours — is left alone", () => {
   assert.equal(modelFailure(new Error("terminated")), null);
+  assert.equal(modelFailure(new TypeError("x is not a function")), null);
   assert.equal(modelFailure(Object.assign(new Error("aborted"), { name: "AbortError" })), null);
   assert.equal(modelFailure(null), null);
   assert.equal(modelFailure("oops"), null);
@@ -106,7 +126,7 @@ test("a delivery mixed with searches is kept alone, wherever it sits", () => {
     [call("create_mixtape", "d"), call("search_spotify", "s")],
     [call("search_spotify", "s"), call("create_mixtape", "d"), call("search_spotify", "s2")],
   ]) {
-    const alone = deliveryAlone({ tool_calls: calls, content: "" }, "create_mixtape")!;
+    const alone = trimCalls({ tool_calls: calls, content: "" }, "create_mixtape")!;
     assert.deepEqual(alone.tool_calls.map((c) => c.id), ["d"]);
     assert.ok(alone.dropped.every((n) => n === "search_spotify"));
     assert.equal(alone.dropped.length, calls.length - 1);
@@ -114,7 +134,7 @@ test("a delivery mixed with searches is kept alone, wherever it sits", () => {
 });
 
 test("two deliveries in one message: only the first is kept", () => {
-  const alone = deliveryAlone(
+  const alone = trimCalls(
     { tool_calls: [call("create_mixtape", "d1"), call("create_mixtape", "d2")], content: "" },
     "create_mixtape"
   )!;
@@ -122,7 +142,7 @@ test("two deliveries in one message: only the first is kept", () => {
 });
 
 test("the dropped calls' blocks leave the content too; text stays", () => {
-  const alone = deliveryAlone(
+  const alone = trimCalls(
     {
       tool_calls: [call("search_spotify", "s"), call("create_mixtape", "d")],
       content: [
@@ -139,13 +159,28 @@ test("the dropped calls' blocks leave the content too; text stays", () => {
   );
 });
 
+test("a call that cannot be read is dropped, with its block; the readable ones stay", () => {
+  const message = {
+    tool_calls: [call("search_spotify", "s")],
+    invalid_tool_calls: [{ name: "create_mixtape", id: "broken" }],
+    content: [
+      { type: "tool_use", id: "s", name: "search_spotify", input: '{"query":"a"}' },
+      { type: "tool_use", id: "broken", name: "create_mixtape", input: '{"title": nope' },
+    ],
+  };
+  const left = trimCalls(message, "create_mixtape")!;
+  assert.deepEqual(left.tool_calls.map((c) => c.id), ["s"]);
+  assert.deepEqual((left.content as any[]).map((b) => b.id), ["s"]);
+  assert.deepEqual(left.dropped, ["create_mixtape"]);
+});
+
 test("nothing to trim: a delivery on its own, searches only, or plain text", () => {
-  assert.equal(deliveryAlone({ tool_calls: [call("create_mixtape", "d")], content: "" }, "create_mixtape"), null);
+  assert.equal(trimCalls({ tool_calls: [call("create_mixtape", "d")], content: "" }, "create_mixtape"), null);
   assert.equal(
-    deliveryAlone({ tool_calls: [call("search_spotify", "a"), call("search_spotify", "b")], content: "" }, "create_mixtape"),
+    trimCalls({ tool_calls: [call("search_spotify", "a"), call("search_spotify", "b")], content: "" }, "create_mixtape"),
     null
   );
-  assert.equal(deliveryAlone({ content: "just words" }, "create_mixtape"), null);
+  assert.equal(trimCalls({ content: "just words" }, "create_mixtape"), null);
 });
 
 test("the nudge names the delivery tool", () => {

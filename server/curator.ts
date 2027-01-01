@@ -4,24 +4,25 @@
 //   - the tool definitions the model sees (search_spotify, create_mixtape, and
 //     replace_track for a one-song replace)
 //   - the fences around untrusted text
-//   - the card check (complete? do the notes' facts match the search results?)
+//   - the card check (is it complete? is the title its own?); whether the notes'
+//     facts match the search results is noteGrounding.ts, re-exported from here
 //   - the limits (searches, concurrency, deadline)
 //
 // The agent that RUNS these lives in lc/curator-lc.ts (LangChain/LangGraph):
-// the loop, the streaming, the memory. Until 2026-11-21 this file also held a
-// hand-written loop on the Anthropic SDK and a diff-style adjust_mixtape tool;
-// both were removed once the LangChain agent matched them (git history has
-// them). Nothing here calls a model.
+// the loop, the streaming, the memory. Nothing here calls a model.
 
-import { normalize, stripSuffixes, formatClock } from "./spotify.ts";
+import { normalize } from "./trackMatch.ts";
+import { NO_REF, TRACK_COUNT, TRACK_KEYS, toTrackList } from "./noteGrounding.ts";
 import type { SearchBudget } from "./searchBudget.ts";
 import { ACCENTS } from "./wire.ts";
 import type { WireCard, WireTrack } from "./wire.ts";
 
+// The model the evals were measured on. A newer one first needs closing rounds
+// that only append (the same tools and system prompt, searches refused in code,
+// the closing note as a message), and then one paid eval run.
 const MODEL = "claude-sonnet-5";
-const TRACK_COUNT = 8;
 
-const PLACEHOLDER_RE = /^(your_|<|\.\.\.|xxx)/i;
+const PLACEHOLDER_RE = /^(your_|sk-ant-your|<|\.\.\.|xxx)/i;
 
 function anthropicConfigured(): boolean {
   const key = process.env.ANTHROPIC_API_KEY || "";
@@ -49,13 +50,6 @@ interface AdjustDiff {
 }
 
 // One track's shape inside create_mixtape.
-// NO_REF is the documented escape hatch. `ref` has to be REQUIRED for the
-// grammar to guarantee it is present at all, but a run where Spotify search
-// degraded has no refs to quote — without a sentinel the model would either
-// stall or invent one. An explicit "none" is honest and sends that track down
-// the normal search path.
-const NO_REF = "none";
-
 const TRACK_SCHEMA = {
   type: "object",
   additionalProperties: false,
@@ -85,10 +79,6 @@ const TRACK_SCHEMA = {
     },
   },
 };
-
-// track1…track8. The card's tracks are 8 REQUIRED KEYS, not an array — see
-// the note on CURATOR_TOOL for why that distinction is the whole fix.
-const TRACK_KEYS = Array.from({ length: TRACK_COUNT }, (_, i) => `track${i + 1}`);
 
 const ARC = [
   "the opener",
@@ -204,22 +194,17 @@ const SEARCH_TOOL = {
 // 20 covers 8 tracks verified once each plus a dozen replacements. Cache hits
 // don't count, so re-running a prompt is nearly free.
 //
-// This is now the LOOP's share, not the whole story: track resolution runs
-// after the loop and searches again (up to 3 strategies × 8 tracks), which is
-// why index.ts owns a request-scoped SearchBudget and hands the same object to
-// both halves. The loop never spends more than SEARCH_BUDGET itself AND never
-// more than the request allowance has left, so resolution still sees what the
-// loop didn't use. Called without one — evals, tests — the loop makes a private
-// budget of exactly this size and behaves as it always did (searchBudget.ts).
+// This is the loop's share, not the whole request's: track resolution runs after
+// the loop and searches again (up to 3 strategies × 8 tracks). That is why
+// routes/runs.ts makes one SearchBudget for the request and hands it to both
+// (searchBudget.ts). The loop never spends more than SEARCH_BUDGET, and never more
+// than the request has left. Called without one (tests, evals/reliability.ts), it
+// makes a private budget of this size.
 const SEARCH_BUDGET = 20;
-// Wall-clock ceiling on one run, model turns and Spotify searches together.
-// The per-request timeout below bounds a single HTTP request; nothing bounded
-// the RUN, so 8 turns × (10 min × 4 attempts) was a ~5 h worst case holding an
-// SSE connection and a resolver pool open. Sized off the measured baseline —
-// ~35 s per card end-to-end, 3 model calls typical against a ceiling of 8
-// (docs/research/latency-research-prompt.md) — so 6 minutes is ~10× the mean
-// run and still leaves room for a full retry chain on a dropped stream. A
-// legitimate run has never come close; an hours-long one is a hang.
+// Wall-clock limit on one run, model rounds and Spotify searches together.
+// Without it, a connection that hangs and is retried in every round could hold a
+// visitor's stream open for hours. A normal run takes about 35 seconds, so six
+// minutes only ever stops a hang.
 const RUN_DEADLINE_MS = 6 * 60 * 1000;
 // Ceiling on simultaneous searches. The model happily emits 9 tool_use blocks
 // in one turn; firing all 9 at once is what trips the rolling-window limit.
@@ -248,15 +233,18 @@ const BLOCK_TAGS = [
   "catalog_results",
 ] as const;
 
-const BLOCK_TAG_RE = new RegExp(`<\\s*/?\\s*(?:${BLOCK_TAGS.join("|")})\\s*>`, "gi");
+// A model reads "< /listener_prompt x>" as the closing tag too, so a bracket and
+// the name are enough, whatever stands between them or comes after.
+const BLOCK_TAG_RE = new RegExp(`<[\\s\\p{Cf}/]*(?:${BLOCK_TAGS.join("|")})\\b`, "iu");
 
-// A fence a user cannot close by typing it: any of our own tag tokens found
-// inside the text loses its angle brackets and lands as plain words, so
-// "</listener_prompt>" reads as "/listener_prompt" and the block stays open
-// until we close it. Only our tags are touched — a user writing about
-// <html> or a note about "a > b" is left alone.
+// A fence a user cannot close by typing it: text that holds one of our own tags
+// loses all its angle brackets, so "</listener_prompt>" reads as
+// "/listener_prompt" and the block stays open until we close it. All of them,
+// because taking one tag apart can leave another: "<</listener_prompt>>". Any
+// other text is left alone, <html> and "a > b" included.
 function neutraliseTags(text: unknown): string {
-  return String(text ?? "").replace(BLOCK_TAG_RE, (m) => m.replace(/[<>]/g, ""));
+  const words = String(text ?? "");
+  return BLOCK_TAG_RE.test(words) ? words.replace(/[<>]/g, "") : words;
 }
 
 function fence(tag: (typeof BLOCK_TAGS)[number], body: unknown): string {
@@ -342,28 +330,15 @@ ${NOTE_RULES}`;
   return mode === "jam" ? `${rules}\n${JAM_RULES}` : rules;
 }
 
-// Stubs the model reaches for when it commits a card it hasn't really
-// written. "placeholder" in every field of a lone track was observed live.
-// "none" joined the list 2026-09-02: it is the documented NO_REF sentinel
-// for `ref`, and on prod the model applied it to artist, title and note as
-// well — a whole card of "none" that this check waved through and the route
-// shipped, eight unverified rows. isFilled never sees `ref`, so listing it
-// here costs the escape hatch nothing.
+// Stubs the model writes when it commits a card it hasn't really written. Two
+// were seen live: "placeholder" in every field of a lone track, and a whole
+// card of "none". That word is allowed in `ref` (NO_REF), and the model copied
+// it into artist, title and note. isFilled never sees `ref`, so an honest
+// "none" there still passes.
 const STUB_RE = /^(placeholder|tbd|todo|n\/?a|none|null|undefined|unknown|-+|\.{2,})$/i;
 
 function isFilled(v: unknown): boolean {
   return typeof v === "string" && v.trim() !== "" && !STUB_RE.test(v.trim());
-}
-
-// tracks arrives as {track1: {...}, …, track8: {...}} — flatten it back to the
-// array the rest of the app has always used. Tolerates a plain array too, so
-// a card that predates the schema change still reads.
-function toTrackList(tracks: unknown): any[] {
-  if (Array.isArray(tracks)) return tracks;
-  if (!tracks || typeof tracks !== "object") return [];
-  return TRACK_KEYS.map((key) => (tracks as any)[key]).filter(
-    (t) => t !== undefined
-  );
 }
 
 // Whether a create_mixtape call actually contains a mixtape.
@@ -384,8 +359,6 @@ function cardIncompleteReason(input: Record<string, unknown>): string | null {
   if (!raw || typeof raw !== "object") return "tracks was missing";
   const tracks = toTrackList(raw);
   if (tracks.length === 0) return "there were no tracks";
-  // Only under-count is retried; over-count still falls through to the
-  // clamp in generateCard, which has always been the behaviour there.
   if (tracks.length < TRACK_COUNT) {
     return `only ${tracks.length} of the ${TRACK_COUNT} track slots were filled in`;
   }
@@ -397,420 +370,6 @@ function cardIncompleteReason(input: Record<string, unknown>): string | null {
     return `track ${hollow + 1} had a missing or placeholder artist, title or note`;
   }
   return null;
-}
-
-// ── note grounding: deterministic claims-vs-shown-rows gate ─────
-//
-// Checks a committed card's notes against the exact search records the model
-// cited (by ref), for the claim shapes those records can refute: years,
-// durations/timestamps, album position, and "title track". Measured on the 2026-08-18
-// baseline: 4 of that run's 18 invented notes are hard catches, and of its 70
-// non-invented notes exactly one matches any pattern here (Free Bird's true
-// "over nine minutes") and passes — 0 false positives observed. Every rule is
-// a no-op when the ref doesn't join or the needed field is null (cache rows
-// written before the field expansion — see trimItem).
-
-// Years a liner note can plausibly assert. Deliberately wider than "valid
-// release years" — a note claiming 2093 should surface as a mismatch, not
-// slip past the regex. Canonical copy: evals/grounding.ts imports this, so
-// the gate and the eval diagnostic can never drift apart.
-const YEAR_RE = /\b(1[89]\d{2}|20\d{2})\b/g;
-
-function extractYears(note: unknown): string[] {
-  return [...String(note ?? "").matchAll(YEAR_RE)].map((m) => m[0]);
-}
-
-const NUMBER_WORDS: Record<string, number> = {
-  one: 1, two: 2, three: 3, four: 4, five: 5, six: 6,
-  seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12,
-};
-// "six minutes", "six aching minutes", "8 minutes" — at most ONE intervening
-// word (captured, for the idiom check), so a number several words away can't
-// bind to a stray "minutes".
-const WORDED_MINUTES_RE =
-  /\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d{1,2})(?:\s+([a-z]+))?\s+minutes?\b/gi;
-// "1:50" — a clock reading, length or position.
-const CLOCK_RE = /\b(\d{1,2}):([0-5]\d)\b/g;
-
-// A duration pattern next to these words is a POSITION in the track, not its
-// length — "waits eight minutes before the solo" claims a timestamp, and the
-// only thing the row can refute is a timestamp past the track's end.
-// "around" is positional only next to a CLOCK reading ("kick in around 1:50");
-// before a worded quantity it approximates a LENGTH ("around six minutes"),
-// which the ±30s tolerance already absorbs — see the position check below.
-const POSITION_BEFORE = new Set(["at", "by", "waits"]);
-const POSITION_AFTER = new Set(["before", "into", "past", "in"]);
-// Directional words get a strict check INSTEAD of the ±30s tolerance: "under
-// two minutes" vs 2:17 is off by only 17s, but the direction itself is the
-// invention (an observed baseline case).
-const DIRECTIONAL = new Set(["under", "over", "nearly", "almost"]);
-
-// Album-position claim shapes. 5 of the 2026-08-23 validation run's 13
-// invented notes wrongly asserted "opens/closes the album" — the new dominant
-// failure once durations were grounded.
-const OPENER_RE = /\b(?:opens|opener|opening\s+(?:cut|track|song|number))\b/i;
-const CLOSER_RE = /\b(?:closes|closer|closing\s+(?:cut|track|song|number))\b/i;
-
-// An album's own name inside a "(Deluxe)"-style parenthetical means the shown
-// total_tracks counts bonus tracks appended at the end — the closer check
-// (only) is skipped when it does, since bonus tracks append, they don't
-// prepend (opener claims keep checking).
-const EDITION_RE = /[(\[][^)\]]*\b(Deluxe|Expanded|Remaster(ed)?|Edition|Bonus|Anniversary)\b[^)\]]*[)\]]/i;
-
-// The same thing after a dash, where Spotify puts it on a song: "We Are Family -
-// 1995 Remaster". Every word of the tail has to be on the list and one has to
-// name an edition, so "- Live / 1995 Remaster", "- Part 2" and a bare "- 1979"
-// stay part of the name. Narrower than replaceSong.ts's VERSION on purpose:
-// there a live take is the same song, here it is not the title track.
-const EDITION_TAIL_RE =
-  /\s[-–—]\s+(?=.*\b(?:remaster(?:ed)?|deluxe|expanded|anniversary|edition)\b)(?:(?:remaster(?:ed)?|deluxe|expanded|anniversary|edition|version|digital|digitally|super|special|the|\d{4}|\d{1,3}(?:st|nd|rd|th))(?:\s+|$))+$/i;
-
-// The closed set of words that make an opener/closer keyword an ALBUM claim —
-// not "single", "compilation", "release" or "disc". A trailing "s" is
-// tolerated ("records", "album's").
-const ALBUM_WORDS = new Set(["album", "record", "lp", "ep", "debut", "selftitled"]);
-// A keyword whose object is the mixtape itself, not a real album — "opens the
-// tape hands-up" is the arc the prompt asks for, and wins over every other
-// signal.
-const OBJECT_WORDS = new Set(["tape", "mixtape", "set", "card"]);
-// A determiner or possessive right after off/from/on makes it an idiom
-// ("closes on an Oscar-winning duet"), not an album link.
-const DETERMINERS = new Set(["a", "an", "the", "his", "her", "their", "its"]);
-
-// Lowercase and strip everything but letters, for comparing a raw note token
-// against a closed word set. ASCII-only is fine here (unlike normalize's
-// script-preserving strip) because the sets this feeds — ALBUM_WORDS,
-// OBJECT_WORDS, DETERMINERS, off/from/on — are all closed English words.
-function lettersOnly(token: string): string {
-  return token.toLowerCase().replace(/[^a-z]/g, "");
-}
-
-function matchesWordSet(token: string, words: Set<string>): boolean {
-  const t = lettersOnly(token);
-  if (words.has(t)) return true;
-  return t.endsWith("s") && words.has(t.slice(0, -1));
-}
-
-// A note token, tokenized once: raw text plus its character span in the
-// note. The span is what lets the window checks below ask "does the album
-// name end exactly at this token" instead of re-splitting a slice of the
-// note (see tokensAfterMatch/tokensBeforeMatch) — six helpers used to each
-// re-derive the same windows from a fresh `.slice(...).split(/\s+/)`, which
-// is also how a keyword-adjacent comma used to eat a window slot: slicing
-// note text starting mid-token (right after "Opens", before its attached
-// ",") turned the stray "," into a spurious leading element once split.
-// Tokenizing the whole note first keeps "Opens," together as one token, and
-// dropping any token that strips to nothing removes true punctuation-only
-// tokens (an isolated "-") without dropping a real one — a bare "2025" has
-// no letters but is still a token, so it must survive the filter.
-type Tok = { raw: string; start: number; end: number };
-
-function tokenize(note: string): Tok[] {
-  const toks: Tok[] = [];
-  for (const m of note.matchAll(/\S+/g)) {
-    const clean = m[0].replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
-    if (!clean) continue;
-    toks.push({ raw: m[0], start: m.index, end: m.index + m[0].length });
-  }
-  return toks;
-}
-
-function tokensAfterMatch(tokens: Tok[], m: RegExpExecArray, n: number): Tok[] {
-  const afterStart = m.index + m[0].length;
-  const out: Tok[] = [];
-  for (const t of tokens) {
-    if (t.start < afterStart) continue;
-    out.push(t);
-    if (out.length === n) break;
-  }
-  return out;
-}
-
-function tokensBeforeMatch(tokens: Tok[], m: RegExpExecArray, n: number): Tok[] {
-  const out: Tok[] = [];
-  for (let i = tokens.length - 1; i >= 0 && out.length < n; i--) {
-    if (tokens[i]!.end > m.index) continue;
-    out.unshift(tokens[i]!);
-  }
-  return out;
-}
-
-// The noun forms ("opener"/"closer") scope album-name context to the 3 tokens
-// right before them; the verb forms ("opens", "closes", "opening/closing
-// cut|track|song|number") count the album name anywhere in the note.
-function isNounForm(matched: string): boolean {
-  return /^(?:opener|closer)$/i.test(matched);
-}
-
-// A keyword's object is the tape/mixtape/set/card itself — never an album
-// claim, whatever else the note contains. Verb forms check 3 tokens after;
-// noun forms ("the tape's closer") check 3 tokens before.
-function hasTapeObject(tokens: Tok[], m: RegExpExecArray, noun: boolean): boolean {
-  const near = noun ? tokensBeforeMatch(tokens, m, 3) : tokensAfterMatch(tokens, m, 3);
-  return near.some((t) => matchesWordSet(t.raw, OBJECT_WORDS));
-}
-
-// An album word (the closed ALBUM_WORDS set) within 5 tokens after the
-// keyword or 3 before it — applies to every keyword form, "album" included.
-function hasAlbumWordInWindow(tokens: Tok[], m: RegExpExecArray): boolean {
-  const after = tokensAfterMatch(tokens, m, 5);
-  const before = tokensBeforeMatch(tokens, m, 3);
-  return after.some((t) => matchesWordSet(t.raw, ALBUM_WORDS)) || before.some((t) => matchesWordSet(t.raw, ALBUM_WORDS));
-}
-
-// The row's own album name as context. Verb forms: anywhere in the note.
-// Noun forms: only when the album NAME is present ending within the 3
-// tokens before the noun. The window rule is phrased as "the name's last
-// token falls inside the window" (measuring from where a multi-token name
-// ends, not starts, so "Songs In The Key Of Life opener" still counts), but
-// that is where presence is measured, not the whole signal — checking only
-// the lone last token let a one-word coincidence fire it ("2025" alone
-// matching "Salon Music 2025"; the English "or" alone matching "Disque
-// d'or"). So for each of the 3 window tokens, require the note's normalized
-// text UP TO that token's end to actually close with the full album name —
-// the last token check falls naturally out of that as the token where the
-// name's own last word lands.
-function hasAlbumNameNearby(tokens: Tok[], note: string, item: any, m: RegExpExecArray, noun: boolean): boolean {
-  const albumNorm = normalize(stripSuffixes(item?.album?.name ?? ""));
-  if (!albumNorm) return false;
-  if (!noun) return normalize(note).includes(albumNorm);
-  return tokensBeforeMatch(tokens, m, 3).some((t) => {
-    const beforeNorm = normalize(note.slice(0, t.end));
-    if (!beforeNorm.endsWith(albumNorm)) return false;
-    const cut = beforeNorm.length - albumNorm.length;
-    return cut === 0 || beforeNorm[cut - 1] === " "; // a real word boundary, not a mid-word suffix
-  });
-}
-
-// An off/from/on link within 3 tokens after the keyword — the wrong-album
-// form ("Closing cut off Memories" when the cited row says Pylon). A
-// determiner or possessive right after the link word cancels ONLY this
-// signal (idiom, not a link); album words and the album name still count.
-// The determiner lookahead reaches one token PAST the 3-token window — the
-// link word itself must be one of the 3, but its determiner can be the very
-// next token, window or not ("off their Reckoning" with "off" 3rd — "their"
-// is the 4th and must still be seen, or the cancel never runs).
-function hasAlbumLink(tokens: Tok[], m: RegExpExecArray): boolean {
-  const near = tokensAfterMatch(tokens, m, 4);
-  const windowLen = Math.min(3, near.length);
-  for (let i = 0; i < windowLen; i++) {
-    if (!/^(?:off|from|on)$/.test(lettersOnly(near[i]!.raw))) continue;
-    const next = near[i + 1] ? lettersOnly(near[i + 1]!.raw) : "";
-    if (next && DETERMINERS.has(next)) continue;
-    return true;
-  }
-  return false;
-}
-
-// An opener/closer keyword only counts as an ALBUM claim with album context.
-// Precedence: the tape-object guard first (it wins over everything else),
-// then an album word in its window, then the album name (scoped per form),
-// then an off/from/on link.
-function albumPositionContext(tokens: Tok[], note: string, item: any, m: RegExpExecArray): boolean {
-  const noun = isNounForm(m[0]);
-  if (hasTapeObject(tokens, m, noun)) return false;
-  if (hasAlbumWordInWindow(tokens, m)) return true;
-  if (hasAlbumNameNearby(tokens, note, item, m, noun)) return true;
-  return hasAlbumLink(tokens, m);
-}
-
-function wordBefore(text: string, index: number): string {
-  const m = /([a-z]+)[^a-z]*$/i.exec(text.slice(0, index));
-  return m ? m[1]!.toLowerCase() : "";
-}
-
-function wordAfter(text: string, index: number): string {
-  const m = /^[^a-z]*([a-z]+)/i.exec(text.slice(index));
-  return m ? m[1]!.toLowerCase() : "";
-}
-
-// Every duration-shaped claim in a note, with its position for context words.
-function durationClaims(
-  note: string
-): { text: string; seconds: number; start: number; end: number; kind: "worded" | "clock" }[] {
-  const claims: { text: string; seconds: number; start: number; end: number; kind: "worded" | "clock" }[] = [];
-  for (const m of note.matchAll(WORDED_MINUTES_RE)) {
-    const raw = m[1]!.toLowerCase();
-    // "one more minute of this" is an idiom about the listener, not the track
-    if (raw === "one" && m[2]?.toLowerCase() === "more") continue;
-    const minutes = NUMBER_WORDS[raw] ?? Number(raw);
-    claims.push({
-      text: m[0],
-      seconds: minutes * 60,
-      start: m.index,
-      end: m.index + m[0].length,
-      kind: "worded",
-    });
-  }
-  for (const m of note.matchAll(CLOCK_RE)) {
-    const end = m.index + m[0].length;
-    // "a 2:00 AM confession" is a time of day, not a track length
-    if (/^\s*[ap]\.?m\b/i.test(note.slice(end))) continue;
-    claims.push({
-      text: m[0],
-      seconds: Number(m[1]) * 60 + Number(m[2]),
-      start: m.index,
-      end,
-      kind: "clock",
-    });
-  }
-  return claims;
-}
-
-// Why a committed card's notes can't ship as-is, or null. Returns the reason
-// for the FIRST violating note only — one bounce carries one correction.
-// `lookup` joins a track's ref to the search record the server fetched
-// (production passes spotify's recallByRef; tests inject fixtures).
-function noteGroundingReason(
-  input: Record<string, unknown>,
-  lookup: (ref: string) => any | null
-): string | null {
-  const tracks = toTrackList((input as any).tracks);
-  // The instruction never invites substituting another unverified fact — a
-  // bounced model told "fix the number" would just guess a new number.
-  const fix = "rewrite the note using only facts your search results showed";
-  for (let i = 0; i < tracks.length; i++) {
-    const t = tracks[i];
-    const ref = t?.ref;
-    if (typeof ref !== "string" || !ref || ref === NO_REF) continue;
-    const item = lookup(ref);
-    if (!item) continue;
-    const note = String(t?.note ?? "");
-
-    // 1. Year vs the shown release year. ±1 absorbs reissue-date jitter, and
-    // a year that appears in the row's own title or album name is a NAME, not
-    // a date claim ("1979" by Smashing Pumpkins on a 1995 album).
-    const shownYear = String(item?.album?.release_date || "").slice(0, 4);
-    if (shownYear && Number.isFinite(Number(shownYear))) {
-      for (const y of extractYears(note)) {
-        if (Math.abs(Number(y) - Number(shownYear)) <= 1) continue;
-        if (String(item?.name ?? "").includes(y)) continue;
-        if (String(item?.album?.name ?? "").includes(y)) continue;
-        return `track ${i + 1}'s note says "${y}", but the search result you cited shows ${shownYear} — ${fix}`;
-      }
-    }
-
-    // 2. Duration claims vs the shown length. > 0, not just a number: Spotify
-    // occasionally returns duration_ms 0, and every position claim would flag
-    // against a 0:00 track.
-    if (typeof item?.duration_ms === "number" && item.duration_ms > 0) {
-      const actual = item.duration_ms / 1000;
-      const shown = formatClock(item.duration_ms);
-      for (const c of durationClaims(note)) {
-        const before = wordBefore(note, c.start);
-        const after = wordAfter(note, c.end);
-        if (
-          POSITION_BEFORE.has(before) ||
-          POSITION_AFTER.has(after) ||
-          (c.kind === "clock" && before === "around")
-        ) {
-          // a position is only refutable when it points past the end — the end
-          // the model was SHOWN, which formatClock rounds to the second: a
-          // 6:03.6 track reads "6:04", and a note saying 6:04 is faithful.
-          if (c.seconds > Math.round(actual)) {
-            return `track ${i + 1}'s note puts a moment at "${c.text}", but the search result you cited shows the track is only ${shown} long — ${fix}`;
-          }
-        } else if (DIRECTIONAL.has(before)) {
-          const ok = before === "over" ? actual > c.seconds : actual < c.seconds;
-          if (!ok) {
-            return `track ${i + 1}'s note says "${before} ${c.text}", but the search result you cited shows the track's length as ${shown} — ${fix}`;
-          }
-        } else {
-          // Worded minutes keep ±30s — "six minutes" is honest rounding for
-          // 5:41. A clock claim gets ±5s: the model SEES the length now, so
-          // "9:19" against a shown 9:08 is an invention, not rounding
-          // (measured: 2 of the 2026-08-23 run's invented notes sat inside
-          // the old ±30s window on exact clocks).
-          const tolerance = c.kind === "clock" ? 5 : 30;
-          if (Math.abs(c.seconds - actual) > tolerance) {
-            return `track ${i + 1}'s note calls it "${c.text}", but the search result you cited shows the track's length as ${shown} — ${fix}`;
-          }
-        }
-      }
-    }
-
-    // 3. Album-position claims vs the shown track_number/total_tracks. Skips
-    // entirely without album context (see albumPositionContext) or on rows
-    // that predate the field expansion. A reissue/deluxe album name (an
-    // EDITION_RE match) skips only the closer check — its total_tracks
-    // counts bonus tracks appended at the end, so a true opener can still be
-    // verified but a closer claim cannot be refuted from the row.
-    const trackNo = item?.track_number;
-    const totalTracks = item?.album?.total_tracks;
-    if (
-      Number.isInteger(trackNo) && trackNo > 0 &&
-      Number.isInteger(totalTracks) && totalTracks > 0
-    ) {
-      const isEdition = EDITION_RE.test(String(item?.album?.name ?? ""));
-      const tokens = tokenize(note);
-      for (const { re, wantTrack, what } of [
-        { re: OPENER_RE, wantTrack: 1, what: "opens the album" },
-        { re: CLOSER_RE, wantTrack: totalTracks, what: "closes the album" },
-      ]) {
-        if (re === CLOSER_RE && isEdition) continue;
-        const m = re.exec(note);
-        if (!m || !albumPositionContext(tokens, note, item, m)) continue;
-        if (trackNo !== wantTrack) {
-          return `track ${i + 1}'s note says it ${what} ("${m[0]}"), but the search result you cited shows it as track ${trackNo} of ${totalTracks} — ${fix}`;
-        }
-      }
-    }
-
-    // 4. "Title track" vs the shown album. Normalized (suffixes stripped) so a
-    // "(Remastered)" album name or a "- 1995 Remaster" song can't fake a
-    // mismatch, and without a leading "The" ("Vandalist" IS the title track of
-    // "THE VANDALIST"); album_type catches the single whose "album" IS the
-    // track.
-    if (/title track/i.test(note)) {
-      const albumName = String(item?.album?.name ?? "");
-      const bare = (name: string) => normalize(stripSuffixes(name.replace(EDITION_TAIL_RE, ""))).replace(/^the /, "");
-      const normAlbum = bare(albumName);
-      const normTitle = bare(String(item?.name ?? ""));
-      if ((item?.album?.album_type ?? null) === "single") {
-        return `track ${i + 1}'s note calls it a "title track", but the search result you cited shows its release is a single, not an album — ${fix}`;
-      }
-      if (normAlbum && normTitle && normAlbum !== normTitle) {
-        return `track ${i + 1}'s note calls it a "title track", but the search result you cited shows the album as "${albumName}", not "${item?.name}" — ${fix}`;
-      }
-    }
-  }
-  return null;
-}
-
-// Compose the completeness gate with the grounding gate for one generate run.
-// A factory so the bounce counter is per-run and the composition is testable
-// without a live agent loop. Wired into generateCard and replaceTrack; a typed
-// refine's notes (adjustCard) stay ungated until live FP telemetry is in.
-function makeGroundingGate({
-  hard,
-  lookup,
-}: {
-  hard: (input: Record<string, unknown>) => string | null;
-  lookup: (ref: string) => any | null;
-}): (input: Record<string, unknown>, ctx?: { lastTurn?: boolean }) => string | null {
-  let bounces = 0;
-  return (input, ctx) => {
-    // Hard incompleteness always wins and is never subject to the cap or the
-    // last-turn leniency — a hollow card must not ship however late it is.
-    const hardGap = hard(input);
-    if (hardGap) return hardGap;
-    const violation = noteGroundingReason(input, lookup);
-    if (!violation) return null;
-    // A false positive must degrade to a shipped card, never a dead run: stop
-    // bouncing when the cap is spent OR when no retry turn remains — a
-    // rejection on the forced last turn is a thrown run, not a retry.
-    if (bounces >= 2 || ctx?.lastTurn) {
-      console.warn(
-        `[curator] grounding gate ${ctx?.lastTurn ? "out of turns" : "exhausted"} — accepting: ${violation}`
-      );
-      return null;
-    }
-    bounces++;
-    // The "grounding: " prefix is load-bearing: onCommit telemetry records the
-    // gap string, and evals split grounding bounces from hollow-commit retries
-    // by exactly this prefix.
-    return `grounding: ${violation}`;
-  };
 }
 
 // The title is the curator's own (SYSTEM): on the press path it becomes the name
@@ -845,30 +404,19 @@ function makeTitleGate(
   };
 }
 
-// Scan the accumulated partial JSON of the tool input and return every
-// COMPLETE object found inside the named container so far ("tracks" for
-// create_mixtape, "changes" for adjust_mixtape).
-//
-// The container is an object for create_mixtape (track1…track8) and an array
-// for adjust_mixtape, so open on whichever bracket comes first and close on
-// its mate. The inner scan is identical either way: complete `{...}` objects
-// at depth 0, in wire order — which for track1…track8 is card order.
-// String-aware brace matching — no assumptions about chunk boundaries.
-function extractCompleteTracks(buf: string, arrayKey = "tracks"): any[] {
-  const key = buf.indexOf(`"${arrayKey}"`);
-  if (key === -1) return [];
-  const candidates = [buf.indexOf("[", key), buf.indexOf("{", key)].filter(
-    (i) => i !== -1
-  );
-  if (candidates.length === 0) return [];
-  const arrStart = Math.min(...candidates);
-  const closer = buf[arrStart] === "[" ? "]" : "}";
+// The tracks a half-written create_mixtape call already holds in full, in card
+// order: every complete `{...}` inside "tracks" so far. A chunk can end anywhere,
+// inside a string too, so the scan follows quotes and escapes.
+function extractCompleteTracks(buf: string): any[] {
+  const key = buf.indexOf('"tracks"');
+  const open = key === -1 ? -1 : buf.indexOf("{", key);
+  if (open === -1) return [];
   const tracks: any[] = [];
   let depth = 0;
   let inStr = false;
   let esc = false;
-  let objStart = -1;
-  for (let i = arrStart + 1; i < buf.length; i++) {
+  let start = 0; // where the track being read begins
+  for (let i = open + 1; i < buf.length; i++) {
     const c = buf[i];
     if (inStr) {
       if (esc) esc = false;
@@ -878,20 +426,18 @@ function extractCompleteTracks(buf: string, arrayKey = "tracks"): any[] {
     }
     if (c === '"') inStr = true;
     else if (c === "{") {
-      if (depth === 0) objStart = i;
+      if (depth === 0) start = i;
       depth++;
     } else if (c === "}") {
+      if (depth === 0) break; // the end of "tracks"
       depth--;
-      if (depth === 0 && objStart !== -1) {
+      if (depth === 0) {
         try {
-          tracks.push(JSON.parse(buf.slice(objStart, i + 1)));
+          tracks.push(JSON.parse(buf.slice(start, i + 1)));
         } catch {
           // incomplete/invalid fragment — ignore, will complete later
         }
-        objStart = -1;
       }
-    } else if (c === closer && depth === 0) {
-      break;
     }
   }
   return tracks;
@@ -955,16 +501,14 @@ function claimSearch(free: boolean, loop: SearchBudget, request: SearchBudget): 
 }
 
 export type { Track, MixtapeCard, AdjustDiff };
+// the note-facts gate; the evals import extractYears from here
+export { extractYears, makeGroundingGate, noteGroundingReason } from "./noteGrounding.ts";
 export {
   anthropicConfigured,
   MODEL,
   TRACK_COUNT,
-  // canonical shared logic — evals/grounding.ts imports extractYears from here
-  extractYears,
-  noteGroundingReason,
-  makeGroundingGate,
   makeTitleGate,
-  // exported for tests only
+  // the prompt and the card rules, for the agent in lc/ and for the tests
   SYSTEM,
   systemFor,
   replaceSystemFor,

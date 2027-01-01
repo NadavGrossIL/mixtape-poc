@@ -22,9 +22,8 @@ export function isQuotaEvent(data: { message?: string; quota?: boolean } | null)
   return data?.quota === true || data?.message === QUOTA_MESSAGE;
 }
 
-// The stream ended with no card and no error event: the connection was cut
-// mid-run (a redeploy, a webview backgrounding the tab). Not the curator's
-// fault, and "empty" is not a detail anyone can act on.
+// The connection was lost before the stream's `done` (a redeploy, a webview
+// backgrounding the tab): not the visitor's wifi, and not a fault of the run.
 export class StreamDroppedError extends Error {
   constructor() {
     super("stream dropped");
@@ -64,7 +63,11 @@ export async function readSSE<E extends [string, unknown]>(
   const decoder = new TextDecoder();
   let buf = "";
   for (;;) {
-    const { done, value } = await reader.read();
+    const { done, value } = await reader.read().catch((e: unknown) => {
+      // STOP rejects the read too, and that is not a dropped connection
+      if (e instanceof Error && e.name === "AbortError") throw e;
+      throw new StreamDroppedError();
+    });
     if (done) break;
     buf += decoder.decode(value, { stream: true });
     let idx;
@@ -82,7 +85,7 @@ export async function readSSE<E extends [string, unknown]>(
         }
       }
       // per spec, a block with no data is no event: this is how a comment line
-      // (": ping", server/heartbeat.ts) stays unheard. sseSend always sends data.
+      // (": ping", server/heartbeat.ts) stays unheard. A real event always has data.
       if (dataLines.length === 0) continue;
       const data = dataLines.join("\n");
       let parsed: unknown = null;
@@ -95,6 +98,12 @@ export async function readSSE<E extends [string, unknown]>(
       // match the caller's declared union (unknown events fall through the
       // caller's if/else chains unhandled, exactly as before)
       onEvent(...([event, parsed] as E));
+      // Every stream ends with its `done`. Stop reading there, so a connection
+      // that breaks a moment later can't turn a finished run into a failed one.
+      if (event === "done") {
+        reader.cancel().catch(() => {});
+        return;
+      }
     }
   }
 }

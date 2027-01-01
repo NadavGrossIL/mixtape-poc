@@ -24,6 +24,8 @@ test("the same song under another spelling", () => {
     [s("שלמה ארצי", "תרקוד"), s("שלמה ארצי", "תרקוד - Live")],
     [s("!!!", "Heart of Hearts"), s("!!!", "Heart Of Hearts")],
     [s("Sigur Rós", "( )"), s("Sigur Ros", "( )")],
+    [s("Marília Mendonça", "Infiel"), s("Marília Mendonça", "Infiel - Ao Vivo")],
+    [s("Simple Minds", "Don't You (Forget About Me)"), s("Simple Minds", "Don't You Forget About Me")],
   ] as const) {
     assert.ok(sameSong(a, b), `${a.title} / ${b.title}`);
     assert.ok(sameSong(b, a), `${b.title} / ${a.title}`);
@@ -37,6 +39,9 @@ test("different songs stay different", () => {
     [s("Blue", "Blue - Part 1"), s("Blue", "Blue - Part 2")],
     [s("!!!", "Slyd"), s("???", "Slyd")],
     [s("Sigur Rós", "( )"), s("Sigur Rós", "Hoppípolla")],
+    // however many of their words are the same
+    [s("Pink Floyd", "Another Brick in the Wall, Pt. 1"), s("Pink Floyd", "Another Brick in the Wall, Pt. 2")],
+    [s("Glenn Gould", "Goldberg Variations, BWV 988: Variation No. 5"), s("Glenn Gould", "Goldberg Variations, BWV 988: Variation No. 6")],
   ] as const) {
     assert.ok(!sameSong(a, b), `${a.artist} ${a.title} / ${b.artist} ${b.title}`);
   }

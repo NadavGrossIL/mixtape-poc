@@ -1,5 +1,8 @@
 # Code review — 2026-08-14
 
+> **Historical.** This describes the code of August 2026, before guests could make a
+> mixtape and before the current curator. For the app today, read [architecture.md](../architecture.md).
+
 Thorough code review of the full codebase (all 12 source files, committed + uncommitted halves). Produced by a dedicated review agent; every finding verified against the actual code. Ranked most severe first. Companion: `2026-08-14-architecture-review.md`.
 
 ## Ranked findings

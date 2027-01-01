@@ -1,10 +1,10 @@
-// The run panel's "under the hood" preference (client/src/underTheHood.ts,
-// 2026-11-29): closed by default, remembered per browser, and blocked or
-// hand-edited storage leaves it closed instead of throwing.
+// The run panel's "under the hood" preference (client/src/underTheHood.ts):
+// closed by default, remembered per browser, and blocked or hand-edited
+// storage leaves it closed instead of throwing.
 
 import test from "node:test";
 import assert from "node:assert";
-import { HOOD_KEY, hoodLabel, readHoodOpen, writeHoodOpen } from "../../client/src/underTheHood.ts";
+import { HOOD_KEY, readHoodOpen, writeHoodOpen } from "../../client/src/underTheHood.ts";
 
 const memory = () => {
   const m = new Map<string, string>();
@@ -34,12 +34,5 @@ test("blocked or edited storage reads closed and never throws", () => {
     const s = memory();
     s.m.set(HOOD_KEY, v);
     assert.strictEqual(readHoodOpen(() => s), false, v);
-  }
-});
-
-test("the control has one name in every place and every state; the chevron says open or closed", () => {
-  for (const place of ["record", "wait", "halted"] as const) {
-    assert.strictEqual(hoodLabel(place, false), "How it was made");
-    assert.strictEqual(hoodLabel(place, true), "How it was made");
   }
 });

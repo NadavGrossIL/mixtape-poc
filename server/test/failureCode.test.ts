@@ -18,10 +18,11 @@ test("the quota breaker wins over everything", () => {
   assert.equal(runFailureCode(err, none, "check"), "quota");
 });
 
-test("Anthropic: a dead key or no credit is offline, a 429 or 5xx is busy", () => {
+test("Anthropic: a dead key, no credit or no such model is offline, a 429 or 5xx is busy", () => {
   for (const [status, message, code] of [
     [401, "invalid x-api-key", "curator-offline"],
     [400, "Your credit balance is too low", "curator-offline"],
+    [404, "model: claude-gone", "curator-offline"],
     [529, "overloaded", "curator-busy"],
     [429, "rate limited", "curator-busy"],
   ] as const) {
@@ -36,9 +37,15 @@ test("the run's own endings carry their code; a foreign `code` is not ours", () 
   assert.equal(runFailureCode(Object.assign(new Error("r"), { code: "ECONNRESET" }), none, "curate"), "failed");
 });
 
-test("a seed failure is the seed's; a Spotify 401 is the account's", () => {
-  assert.equal(runFailureCode(Object.assign(new Error("403"), { status: 403 }), none, "seed"), "seed-unreadable");
-  assert.equal(runFailureCode(Object.assign(new Error("401"), { status: 401 }), none, "check"), "spotify-auth");
+test("a playlist Spotify won't give is the seed's failure, Spotify being down is not; a 401 is the account's", () => {
+  const seed = (status?: number) => runFailureCode(Object.assign(new Error("x"), { status }), none, "seed");
+  assert.deepEqual([400, 403, 404].map(seed), ["seed-unreadable", "seed-unreadable", "seed-unreadable"]);
+  assert.deepEqual([500, 502, 503, undefined].map(seed), ["failed", "failed", "failed", "failed"]);
+  assert.equal(seed(401), "spotify-auth");
+  // the visitor's own login: no fault of ours, and the mixtape works without that playlist
+  const refused = Object.assign(new Error("401"), { status: 401 });
+  assert.equal(runFailureCode(refused, none, "seed", true), "seed-unreadable");
+  for (const phase of ["curate", "check"] as const) assert.equal(runFailureCode(refused, none, phase, true), "spotify-auth");
   assert.equal(runFailureCode(new Error("?"), none, "check"), "failed");
   assert.equal(runFailureCode("a string", none, "curate"), "failed");
 });
@@ -49,9 +56,12 @@ test("save: quota, a disconnected account, or the generic code", () => {
   assert.equal(saveFailureCode(new Error("500")), "save-failed");
 });
 
-test("a failed save: none before Spotify made one, discarded after, exists once returned", () => {
-  assert.equal(playlistLeft(null, false), "none");
-  assert.equal(playlistLeft("creating", false), "none");
-  assert.equal(playlistLeft("adding", false), "discarded");
-  assert.equal(playlistLeft("adding", true), "exists");
+test("a failed save: none when Spotify said no, discarded after it made one, exists once returned", () => {
+  const no = Object.assign(new Error("no"), { status: 503 });
+  assert.equal(playlistLeft(null, false, no), "none");
+  assert.equal(playlistLeft("creating", false, no), "none");
+  assert.equal(playlistLeft("adding", false, no), "discarded");
+  assert.equal(playlistLeft("adding", true, no), "exists");
+  // no answer at all: there may be one
+  assert.equal(playlistLeft("creating", false, new DOMException("too slow", "TimeoutError")), undefined);
 });

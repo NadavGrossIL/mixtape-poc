@@ -23,7 +23,7 @@ export const NODE_H = 112
 export const GATE_H = 144
 export const nodeSize = (kind: NodeKind) => ({ w: NODE_W, h: kind === 'gate' ? GATE_H : NODE_H })
 export const LANE_PAD = 28
-/** Lane header: title plus up to three lines of phase detail (`laneHead` grows it when a subtitle needs the third line). */
+/** Lane header: title plus two lines of phase detail. `layout` makes it taller when one needs a third. */
 export const LANE_HEAD = 70
 const HEAD_BASE = 38
 const DETAIL_LINE = 16

@@ -1,7 +1,7 @@
 // The curator agent, built on LangChain/LangGraph. Its front door is three
 // calls — generateCard(prompt, opts) → MixtapeCard,
 // adjustCard(card, adjustment, opts) → AdjustDiff and
-// replaceTrack(card, position, opts) → AdjustDiff — used by index.ts (through
+// replaceTrack(card, position, opts) → AdjustDiff — used by routes/runs.ts (through
 // ../curatorLoader.ts) and by the evals.
 //
 // What LangChain does here: the loop (model → tools → model …), the memory
@@ -10,18 +10,19 @@
 // definitions the model sees, the fences around untrusted text, the card
 // check, the search rules.
 //
-// This replaced a hand-written loop on the Anthropic SDK (removed 2026-11-21,
-// in git history). Comments below that say "the hand-written loop" mean that
-// one; they are kept where they explain why something here is the way it is.
+// Comments below that say "the hand-written loop" mean the loop on the
+// Anthropic SDK that this replaced (it is in git history). They are kept where
+// they explain why something here is the way it is.
 //
 // The small decisions live in pure files next to this one, each with a unit
 // test in ../test/:
 //   cardStream.ts  tracks one by one, read from the tool call as it is written
+//   escapes.ts     letters the model spelled out, "\u00f6" for "ö"
 //   cardDiff.ts    adjust: old card vs new card → only the changed rows
 //   replaceSong.ts replace: what the model is told, and is it the same song?
 //   searchStep.ts  one search: cache is free, two budgets, two at a time
-//   modelCall.ts   the closing rounds, marking Anthropic failures, a delivery
-//                  mixed with searches, an answer in plain words
+//   modelCall.ts   the closing rounds, the prompt cache, a call that failed or
+//                  broke off, calls that are not run, an answer in plain words
 //   threads.ts     who owns which memory thread, and how many are kept
 //   runLog.ts      the one log line per run: rounds, searches, tokens, time
 //
@@ -31,6 +32,7 @@
 import "../env.ts";
 import { AIMessage, HumanMessage, createAgent, createMiddleware, modelCallLimitMiddleware, tool } from "langchain";
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
+import { RemoveMessage } from "@langchain/core/messages";
 import { ChatAnthropic } from "@langchain/anthropic";
 import * as z from "zod";
 import { awaitAllCallbacks } from "@langchain/core/callbacks/promises";
@@ -58,11 +60,12 @@ import { makeSearchBudget } from "../searchBudget.ts";
 import { ACCENTS } from "../wire.ts";
 import type { SearchBudget } from "../searchBudget.ts";
 import { makeCardStream } from "./cardStream.ts";
+import { readEscapes } from "./escapes.ts";
 import { adjustMessage, diffCards, isEmptyDiff, sameTrack } from "./cardDiff.ts";
 import { replaceMessage, replacementGap } from "./replaceSong.ts";
 import { makeSearchStep } from "./searchStep.ts";
 import type { SearchObservation, SearchTiming } from "./searchStep.ts";
-import { closingRoundRequest, deliverNudge, deliveryAlone, lastRoundRequest, modelFailure } from "./modelCall.ts";
+import { CutShort, askAgainIfBroken, cachedRequest, closingRoundRequest, deliverNudge, lastRoundRequest, modelFailure, trimCalls } from "./modelCall.ts";
 import { makeThreadBook } from "./threads.ts";
 import { runSummary, tokensOf } from "./runLog.ts";
 
@@ -78,8 +81,9 @@ import { runSummary, tokensOf } from "./runLog.ts";
 //     tool call's arguments one whole top-level value at a time — and
 //     "tracks" is one value, so all eight would arrive in the same instant
 //     (measured).
-// The zod schemas next to each tool are for LangChain's own use: it checks
-// the arguments against them before running the tool.
+// The zod schemas here only check what the model wrote; it never sees them.
+// LangChain checks a search against its schema before it runs the tool. A delivery
+// is checked inside the tool (deliverTool).
 
 // The practice knobs (LC_SEARCH_LIMIT, LC_ROUND_LIMIT, LC_TEST_BOUNCE) are
 // read only when this file is run directly. Imported — by the server, by the
@@ -106,7 +110,7 @@ const CLOSING_ROUND = Math.max(2, ROUND_LIMIT - 1);
 // restart takes) and the old thread is deleted.
 const MAX_ADJUSTS_PER_THREAD = 5;
 
-// Memory. The checkpointer is the notebook — after every step the whole
+// Memory. The checkpointer is the notebook — when a run ends the whole
 // conversation is saved in it, under a thread id. Run again with the same
 // thread id and the agent continues that conversation. MemorySaver keeps it
 // in this process only (gone on restart).
@@ -120,42 +124,30 @@ const threads = makeThreadBook({
   onEvict: (id) => void memory.deleteThread(id).catch(() => {}),
 });
 
-// The card, for LangChain's argument check. The model does not read these
-// descriptions — it reads CURATOR_TOOL's (see above) — so they stay short.
+// The card, as deliverTool checks it. The model reads CURATOR_TOOL's
+// descriptions (see above), never these, so there are none here.
 const Track = z.object({
-  ref: z
-    .string()
-    .describe(
-      'The "ref" value, copied character for character, from the search result you verified this track against. Use "none" only if you genuinely did not verify this track with search_spotify.'
-    ),
-  artist: z.string().describe("The artist's name, exactly as the search result shows it."),
-  title: z.string().describe("The track title, exactly as the search result shows it."),
-  note: z
-    .string()
-    .describe(
-      "One concrete reason this track earns its place. No unseen numbers, remembered lyrics, or guessed credits. Max 18 words. Never generic."
-    ),
+  ref: z.string(),
+  artist: z.string(),
+  title: z.string(),
+  note: z.string(),
 });
 
 // Eight named slots, not a list (ADR 0001): a list can close after one track.
 const Card = z.object({
-  title: z.string().describe("Short evocative playlist title, max 5 words. Public: your own words, no name the prompt dictates, and no hint of anyone's private life."),
-  vibe: z.string().describe("One-line dedication, like a record sleeve note. Max 14 words. Public: your own words, no name the prompt dictates, and no hint of anyone's private life."),
-  accent: z
-    .enum(ACCENTS)
-    .describe("Accent color matching the mood."),
-  tracks: z
-    .object({
-      track1: Track,
-      track2: Track,
-      track3: Track,
-      track4: Track,
-      track5: Track,
-      track6: Track,
-      track7: Track,
-      track8: Track,
-    })
-    .describe("All 8 tracks, ordered like a DJ set with an arc."),
+  title: z.string(),
+  vibe: z.string(),
+  accent: z.enum(ACCENTS),
+  tracks: z.object({
+    track1: Track,
+    track2: Track,
+    track3: Track,
+    track4: Track,
+    track5: Track,
+    track6: Track,
+    track7: Track,
+    track8: Track,
+  }),
 });
 type CardInput = z.infer<typeof Card>;
 type TrackInput = z.infer<typeof Track>;
@@ -174,6 +166,8 @@ type Delivery<T> = {
   accepted: string;
   // the closing-round notes' words for it (modelCall.ts); its own when absent
   lastRound?: string;
+  // the check refuses a song from memory (replaceSong.ts replacementGap)
+  needsResult?: boolean;
 };
 
 // `mode` picks the rules: SYSTEM, or the jam prompt (curator.ts systemFor).
@@ -193,6 +187,7 @@ const oneSong = (mode: "mix" | "jam"): Delivery<TrackInput> => ({
   sentBack: (problem) => `The track was not accepted: ${problem}. Then call ${REPLACE_TOOL.name} again.`,
   accepted: "Track accepted.",
   lastRound: "single track you can pick",
+  needsResult: true,
 });
 
 // What one run shares between its parts.
@@ -204,7 +199,7 @@ type Run<T> = {
   budget: SearchBudget; // the request-wide search allowance
   onCommit?: (attempt: number, gap: string | null) => void;
   // Told each query as the model asks for it, before the search runs, so the
-  // waiting screen can show what the agent is doing (index.ts sends it on as
+  // waiting screen can show what the agent is doing (routes/runs.ts sends it on as
   // a "search" event). Nothing the model is sent changes.
   // `id` numbers this run's searches 1, 2, 3 … in the order the model asked
   // for them. onSearched is told what became of search `id` (searchStep.ts),
@@ -220,8 +215,10 @@ type Run<T> = {
   onModelAnswer?: (n: number, a: ModelAnswer) => void;
   searchesAsked: number;
   rounds: number; // model calls so far in THIS run (the thread may hold older ones)
+  cutOff: boolean; // the newest answer ran out of tokens
   // For the run's log line (runLog.ts).
   tokensIn: number;
+  tokensCached: number;
   tokensOut: number;
   liveSearches: SearchBudget; // this run's own search cap; spent() = quota used
   delivered?: T; // set only when the check accepted it
@@ -278,6 +275,8 @@ function searchTool<T>(run: Run<T>) {
       run.fatal = err;
       run.stop.abort();
     },
+    needsResult: run.delivery.needsResult,
+    round: () => run.rounds,
     signal: run.signal,
   });
   return tool(
@@ -290,34 +289,44 @@ function searchTool<T>(run: Run<T>) {
       return step(query, (o, timing) => run.onSearched?.(id, o, timing));
     },
     {
-    name: SEARCH_TOOL.name,
-    description: SEARCH_TOOL.description,
-      schema: z.object({ query: z.string().describe("Free-text search") }),
+      name: SEARCH_TOOL.name,
+      description: SEARCH_TOOL.description,
+      schema: z.object({ query: z.string() }),
       extras: { providerToolDefinition: SEARCH_TOOL },
     }
   );
 }
 
-// Tool 2: delivering the card is a TOOL, as in the hand-written loop — not the model's
-// final answer in a fixed shape (responseFormat: providerStrategy). That was
-// tried first and measured: 3 of 6 eval runs, twice, spent all 8 rounds on
-// searches like "placeholder" and never delivered (evals/runs 2026-11-20,
-// 2026-11-21). Nothing is forced: tool choice stays "auto", so this also works
-// on models that reject forcing.
+// Tool 2: delivering the card is a TOOL, not the model's final answer in a
+// fixed shape (responseFormat: providerStrategy). With a fixed shape, 3 of 6
+// eval runs spent all 8 rounds on searches like "placeholder" and never
+// delivered (measured twice, 2026-11-20 and 2026-11-21). Nothing is forced:
+// tool choice stays "auto", so this also works on models that reject forcing.
 //
 // The check runs inside the tool:
 //   - problem → the tool throws; LangChain hands the message back to the model
 //     as a failed tool result, and the loop goes on
 //   - no problem → returnDirect ends the run
+// So does the check for missing fields, which LangChain would do before the tool
+// runs: the evals count how often the first try is accepted, and would never hear
+// of a card that came without half its songs.
 function deliverTool<T>(run: Run<T>) {
   const { tool: definition, schema, sentBack, accepted } = run.delivery;
   let attempt = 0;
+  const problemWith = (input: z.ZodSafeParseResult<T>, lastTurn: boolean): string | null => {
+    // LangChain closes the JSON of an answer that was cut off, so the card can
+    // pass the check with its last note half written.
+    if (run.cutOff && !(input.success && lastTurn)) return "it was cut off before the end — write it in full";
+    if (!input.success) return `${input.error.issues.map((i) => i.path.join(".")).join(", ")} missing or wrong`;
+    return run.check(input.data, { lastTurn });
+  };
   return tool(
-    async (input: T) => {
+    async (written: Record<string, unknown>) => {
       attempt++;
+      const input = schema.safeParse(readEscapes(written, recallByRef));
       // No round left to fix anything in: tell the check, so a soft problem
       // is accepted instead of bounced into the round limit.
-      let problem = run.check(input, { lastTurn: run.rounds >= ROUND_LIMIT });
+      let problem = problemWith(input, run.rounds >= ROUND_LIMIT);
       // Test switch: reject the first card once, to watch a send-back.
       if (LESSON.LC_TEST_BOUNCE && attempt === 1 && !problem) {
         problem = "test: this is a practice rejection, the card is fine";
@@ -327,13 +336,13 @@ function deliverTool<T>(run: Run<T>) {
         console.warn(`[curator-lc] ${definition.name} sent back (${problem})`);
         throw new Error(sentBack(problem));
       }
-      run.delivered = input;
+      run.delivered = input.data;
       return accepted;
     },
     {
       name: definition.name,
       description: definition.description,
-      schema,
+      schema: z.looseObject({}),
       returnDirect: true,
       extras: { providerToolDefinition: definition },
     }
@@ -344,7 +353,8 @@ function deliverTool<T>(run: Run<T>) {
 function makeAgent<T>(run: Run<T>) {
   const deliver = run.delivery.tool.name;
   return createAgent({
-    // Same request settings as the hand-written loop: 4000 tokens of room, three retries.
+    // The model's thinking and the card share maxTokens. It is a ceiling, not a
+    // target: 4000 could cut a card short.
     // LC_MODEL=claude-opus-5-5 node lc/curator-lc.ts tries another model.
     // (LC_MODEL is honoured everywhere, not only in practice runs: the evals
     // use it to measure another model.)
@@ -352,7 +362,7 @@ function makeAgent<T>(run: Run<T>) {
       run.seams.model ??
       new ChatAnthropic({
         model: process.env.LC_MODEL || MODEL,
-        maxTokens: 4000,
+        maxTokens: 16000,
         maxRetries: 3,
       }),
     tools: [searchTool(run), deliverTool(run)],
@@ -374,8 +384,8 @@ function makeAgent<T>(run: Run<T>) {
           // Watched for the browser's trace: from just before the request
           // leaves to the whole answer being back — the model's thinking AND
           // its writing (the card streams inside the delivering round), plus
-          // any retries ChatAnthropic makes (maxRetries). The round limit
-          // stops a run before this hook (modelCallLimitMiddleware's
+          // any retries (ChatAnthropic's maxRetries, and ours below). The
+          // round limit stops a run before this hook (modelCallLimitMiddleware's
           // beforeModel), so every start here is a real model call.
           observe(() => run.onModelCall?.(n));
           let response;
@@ -383,72 +393,87 @@ function makeAgent<T>(run: Run<T>) {
             // The last two rounds: only the delivery tool is left, and the
             // model is told so (modelCall.ts). Not forced.
             const what = run.delivery.lastRound;
-            response = await handler(
+            const send =
               n >= ROUND_LIMIT
                 ? lastRoundRequest(request, deliver, what)
                 : n >= CLOSING_ROUND
                   ? closingRoundRequest(request, deliver, what)
-                  : request
-            );
+                  : cachedRequest(request);
+            response = await askAgainIfBroken(async () => {
+              const answer = await handler(send);
+              if (AIMessage.isInstance(answer) && !answer.additional_kwargs.stop_reason) {
+                throw new CutShort("Anthropic's answer ended without a stop reason");
+              }
+              return answer;
+            }, run.signal);
           } catch (err) {
             // An Anthropic failure (dead key, no credit, overloaded) is marked
-            // here so index.ts can tell the visitor "our side, not yours".
+            // here so the route can tell the visitor "our side, not yours".
             run.fatal ??= modelFailure(err) ?? undefined;
             observe(() => run.onModelAnswer?.(n, { failed: true }));
             throw err;
           }
-          // A delivery written next to other tool calls is handled alone —
-          // otherwise the run crashes (modelCall.ts, part 3).
           if (!AIMessage.isInstance(response)) {
             observe(() => run.onModelAnswer?.(n, {}));
             return response;
           }
-          const alone = deliveryAlone(response, deliver);
-          const kept = (alone?.tool_calls ?? response.tool_calls ?? []) as { name: string }[];
+          // Some calls are not run: the ones beside a delivery, and any that
+          // cannot be read (modelCall.ts, part 4).
+          const trimmed = trimCalls(response, deliver);
+          const kept = (trimmed?.tool_calls ?? response.tool_calls ?? []) as { name: string }[];
           observe(() =>
             run.onModelAnswer?.(n, {
               searches: kept.filter((c) => c.name === SEARCH_TOOL.name).length,
               committed: kept.some((c) => c.name === deliver),
             })
           );
-          if (!alone) return response;
-          console.warn(
-            `[curator-lc] ${deliver} came with ${alone.dropped.join(",")} — handling the delivery alone`
-          );
+          if (!trimmed) return response;
+          console.warn(`[curator-lc] not run: ${trimmed.dropped.join(", ")}`);
           return new AIMessage({
             id: response.id,
             name: response.name,
-            content: alone.content as any,
-            tool_calls: alone.tool_calls,
+            content: trimmed.content as any,
+            tool_calls: trimmed.tool_calls,
             additional_kwargs: response.additional_kwargs,
             response_metadata: response.response_metadata,
             usage_metadata: response.usage_metadata,
           });
         },
         afterModel: {
-          canJumpTo: ["model"],
+          canJumpTo: ["model", "end"],
           hook: (state) => {
             run.rounds++;
             observe(() => run.onRound?.(run.rounds));
-            const used = tokensOf(state.messages.at(-1));
+            const answer = state.messages.at(-1) as any;
+            const used = tokensOf(answer);
             run.tokensIn += used.in;
+            run.tokensCached += used.cached;
             run.tokensOut += used.out;
-            const calls = ((state.messages.at(-1) as any)?.tool_calls ?? []) as { name: string }[];
-            // Why it stopped, for words and for anything cut off: "max_tokens"
+            const calls = (answer?.tool_calls ?? []) as { name: string }[];
+            // Why it stopped, unless it stopped to use its tools: "max_tokens"
             // is an answer that ran out of room, not a choice.
-            const stop = (state.messages.at(-1) as any)?.additional_kwargs?.stop_reason ?? "no stop reason";
+            const stop = answer?.additional_kwargs?.stop_reason;
+            run.cutOff = stop === "max_tokens";
             console.log(
               `[curator-lc] round ${run.rounds}: ` +
                 (calls.map((c) => `tool:${c.name}`).join(",") || "text only") +
-                (calls.length === 0 || stop === "max_tokens" ? ` (${stop})` : "")
+                (calls.length === 0 || stop !== "tool_use" ? ` (${stop})` : "")
             );
+            // Anthropic would not go on with this conversation, and would not
+            // next time either. Nothing in such an answer is to be run.
+            if (stop === "refusal") return { jumpTo: "end" as const };
             // Plain words instead of a tool call would end the run with no
             // card. As the hand-written loop did: say "deliver now" and go on. Not after
             // the last round — there is no round left to answer in, and the
             // run ends with its error.
             if (calls.length === 0 && run.rounds < ROUND_LIMIT) {
               return {
-                messages: [new HumanMessage(deliverNudge(deliver))],
+                messages: [
+                  // An answer without words is taken out of the conversation:
+                  // Anthropic rejects one with an empty turn in it.
+                  ...(answer.text.trim() ? [] : [new RemoveMessage({ id: answer.id })]),
+                  new HumanMessage(deliverNudge(deliver)),
+                ],
                 jumpTo: "model" as const,
               };
             }
@@ -486,9 +511,9 @@ type RunOpts = {
 } & Seams;
 
 // Throw away everything the notebook holds for a thread — the book's entry
-// (if it has one) and the checkpoints. Used when a run fails: MemorySaver
-// saves after every step, so a failed run has already written pages that
-// nothing would ever continue or evict.
+// (if it has one) and the checkpoints. Used when a run fails: LangGraph saves
+// the conversation of a failed run too, and nothing would ever continue or
+// evict it.
 async function forget(threadId: string) {
   threads.drop(threadId);
   await memory.deleteThread(threadId).catch(() => {});
@@ -518,8 +543,8 @@ async function runAgent<T>(
     delivery,
     remember: threadId !== null,
     check,
-    // Called without a budget — evals, the demo below — the run makes a
-    // private one of its own size and behaves as if it were alone.
+    // Called without a budget (tests, evals/reliability.ts, the demo below), the run
+    // makes a private one of its own size and behaves as if it were alone.
     budget: budget ?? makeSearchBudget(SEARCH_LIMIT),
     onCommit,
     onSearch,
@@ -529,7 +554,9 @@ async function runAgent<T>(
     onModelAnswer,
     searchesAsked: 0,
     rounds: 0,
+    cutOff: false,
     tokensIn: 0,
+    tokensCached: 0,
     tokensOut: 0,
     liveSearches: makeSearchBudget(SEARCH_LIMIT),
     stop,
@@ -546,6 +573,7 @@ async function runAgent<T>(
         rounds: run.rounds,
         liveSearches: run.liveSearches.spent(),
         tokensIn: run.tokensIn,
+        tokensCached: run.tokensCached,
         tokensOut: run.tokensOut,
         ms: Date.now() - started,
       })
@@ -560,7 +588,7 @@ async function runAgent<T>(
       })
     );
   };
-  const reader = makeCardStream(delivery.tool.name, (i, t) => onItem?.(i, t));
+  const reader = makeCardStream(delivery.tool.name, (i, t) => onItem?.(i, readEscapes(t, recallByRef)));
   try {
     // stream, not invoke: with streamMode "messages" every small piece the
     // model writes arrives here as [piece, info]. The pieces of the delivery
@@ -571,6 +599,9 @@ async function runAgent<T>(
         streamMode: "messages",
         // Which page of the notebook this run reads and writes.
         ...(threadId !== null ? { configurable: { thread_id: threadId } } : {}),
+        // Saved once, at the end. By default every step saves a full copy of
+        // the conversation, and no run is ever picked up halfway.
+        durability: "exit",
         // LangGraph's own step counter (default 25). Every node is a step —
         // the model, the tools, each middleware hook — about 5 per round here,
         // so the default would cut a run at round 5. ROUND_LIMIT is the real
@@ -587,7 +618,7 @@ async function runAgent<T>(
     // The real reason first: Spotify's quota or an Anthropic failure, not the
     // abort or the wrapper it surfaced as.
     if (run.fatal) throw run.fatal;
-    // A visitor who left wins over the deadline: index.ts recognises its own
+    // A visitor who left wins over the deadline: the route recognises its own
     // signal and stops quietly. A deadline alone becomes a named error.
     if (deadline.aborted && !signal?.aborted) {
       // `code`: which way the run ended, for the route's failure code
@@ -631,7 +662,7 @@ function toCard(card: CardInput, threadId: string): MixtapeCard {
 }
 
 // Make a card. `owner` is the visitor this card's memory thread belongs to
-// (index.ts passes the session identity).
+// (routes/runs.ts passes the session identity).
 // The returned card carries its `threadId`.
 async function generateCard(
   prompt: string,
@@ -734,8 +765,10 @@ async function adjustCard(
     throw err;
   }
   // A continued thread has one adjust more behind it; a new one starts at 0.
-  if (remembered) threads.adjusted(threadId);
-  else threads.add(threadId, owner);
+  // One that was let go while this run used it (a second refine of the card
+  // failed) was saved again just now, and nothing would evict it.
+  if (!remembered) threads.add(threadId, owner);
+  else if (!threads.adjusted(threadId)) await forget(threadId);
   const diff = diffCards(card, toCard(next, threadId));
   if (threadId !== card.threadId) diff.threadId = threadId;
   return diff;

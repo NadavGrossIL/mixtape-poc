@@ -1,7 +1,7 @@
 ---
 id: NNNN
 title:
-status: draft            # draft → ready (human approves) → done | escalated
+status: draft            # draft → ready (human approves) → implemented (gate passed) → done | escalated
 touches_prompt: false    # true = one eval run after review, human-read
 flag:                    # env var that turns it off, or "none"
 ---
@@ -17,8 +17,8 @@ One paragraph. What a user can do after this that they couldn't before.
 ## Files touched, by tier
 
 - free:
-- ask (identity, caps, tokens — a headless run stops here):
-- never (thresholds, runs, CI, CLAUDE.md, .claude, .env — humans only): none
+- ask (identity, caps, tokens, `scripts/**`, any `package.json`, `factory.config.json`, `CLAUDE.md` — a headless run stops here):
+- never (thresholds, runs, CI, .claude, .env — humans only): none
 
 ## Acceptance checks (each one runnable)
 

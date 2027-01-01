@@ -1,17 +1,18 @@
 // The small decisions made around every model call of the LangChain curator.
 // Pure, so they are tested without a model.
 
+import { errorMessage, errorStatus, messageOf } from "../errors.ts";
+
 // ── 1. the closing rounds ──────────────────────────────────────────
 //
-// The run has a round limit. The hand-written loop this replaced FORCED the delivery tool
-// on its last round (tool_choice), so a run cannot end without a card. Newer
-// Claude models reject forced tool choice, so here the last TWO rounds do
-// the next best thing: every other tool is taken away, and the model is told
-// why. It can still answer in plain words, and on the last round that ends the
-// run with an error. One closing round was not enough: a run that searched for
-// seven rounds answered the eighth in words and the visitor got no mixtape
-// (evals run 2026-12-25). With two, words or a rejected card on the first
-// still leave a round to deliver in.
+// The run has a round limit. Forcing the delivery tool on the last round
+// (tool_choice) would guarantee a card, but newer Claude models reject that, so
+// the last TWO rounds do the next best thing: every other tool is taken away,
+// and the model is told why. It can still answer in plain words, and on the
+// last round that ends the run with an error. One closing round is not enough:
+// a run that searched for seven rounds answered the eighth in words and made no
+// mixtape (evals run 2026-12-25). With two, words or a rejected card on the
+// first still leave a round to deliver in.
 
 // `what` is the thing to deliver: a full card, or one song (a replace).
 function lastRoundNote(toolName: string, what = "full card you can build"): string {
@@ -50,80 +51,128 @@ function closingRoundRequest<T extends RoundRequest>(request: T, toolName: strin
   return deliveryOnly(request, toolName, closingRoundNote(toolName, what));
 }
 
-// ── 2. "our side, not yours" ───────────────────────────────────
+// ── 2. the rounds before them ──────────────────────────────────
 //
-// outage.ts tells the visitor "our side" and turns /healthz red when the
-// Anthropic key is dead or the credit is gone. It needs to be told the error
-// came from Anthropic, and index.ts used to know by `instanceof APIError`.
-// That check is always false here: @langchain/anthropic ships its own, newer
-// copy of the Anthropic SDK, so its errors are a different class. LangChain
-// also glues a "Troubleshooting URL" paragraph onto some messages.
+// Each round sends the whole conversation again. Anthropic is asked to keep what
+// it has read for five minutes. That costs a quarter more, once. The next round,
+// or a refine made in that time, pays a tenth for the same part. Not on the
+// closing rounds: tools and system prompt come first in what is compared, and
+// those rounds change both, so they would pay for a copy that nothing reads.
+function cachedRequest<T extends { modelSettings?: Record<string, unknown> }>(request: T): T {
+  return { ...request, modelSettings: { ...request.modelSettings, cache_control: { type: "ephemeral" } } };
+}
+
+// ── 3. a call that failed ──────────────────────────────────────
 //
-// So the error is marked where it happens — inside the model call, the one
-// place where a failure with an HTTP status can only be Anthropic's.
-// Returns null for anything without a status (an abort, a dropped socket):
-// those pass through untouched.
+// outage.ts has to be told that an error is Anthropic's, and `instanceof
+// APIError` cannot tell: @langchain/anthropic ships its own copy of the SDK. So
+// the error is marked where it happens, inside the model call, where one with an
+// HTTP status can only be Anthropic's. (LangChain glues a "Troubleshooting URL"
+// paragraph onto some messages; it is cut off.)
+//
+// An answer that breaks off while it streams comes without a status, and neither
+// LangChain nor the SDK asks for it again. It is given the status it would have
+// had, one that outage.ts calls busy, and it is asked for once more.
+
+// An answer that ended without saying why: the connection was closed early.
+class CutShort extends Error {}
+
+// The types of an `error` event in the stream.
+const STREAM_ERRORS: Record<string, number> = { overloaded_error: 529, rate_limit_error: 429, api_error: 500 };
+// fetch's error for a socket that dropped, and LangChain's for one that closed
+// before the first event.
+const LOST = ["TypeError: terminated", "Error: Received empty response from chat model call."];
+
+// The status of an answer that broke off. Undefined for every other error: one
+// that has a status, a run that was stopped, a bug of ours.
+function brokenStatus(err: unknown): number | undefined {
+  if (!(err instanceof Error) || errorStatus(err) !== undefined) return undefined;
+  if (["APIError", "APIConnectionError", "APIConnectionTimeoutError"].includes(err.name)) {
+    return ("type" in err && STREAM_ERRORS[String(err.type)]) || 502;
+  }
+  return err instanceof CutShort || LOST.includes(String(err)) ? 502 : undefined;
+}
+
+async function askAgainIfBroken<T>(ask: () => Promise<T>, signal: AbortSignal): Promise<T> {
+  try {
+    return await ask();
+  } catch (err) {
+    if (signal.aborted || brokenStatus(err) === undefined) throw err;
+    console.warn(`[curator-lc] the answer broke off, asking once more: ${errorMessage(err)}`);
+    return ask();
+  }
+}
+
+// The error, marked, or null when it is not Anthropic's.
 function modelFailure(err: unknown): (Error & { status: number; fromAnthropic: true }) | null {
-  if (typeof err !== "object" || err === null) return null;
-  const status = "status" in err ? err.status : undefined;
-  if (typeof status !== "number") return null;
-  const message = String(("message" in err ? err.message : undefined) ?? "").split("\n\nTroubleshooting URL:")[0]!;
+  const status = errorStatus(err) ?? brokenStatus(err);
+  if (status === undefined) return null;
+  const message = (messageOf(err) ?? "").split("\n\nTroubleshooting URL:")[0]!;
   return Object.assign(new Error(message, { cause: err }), {
     status,
     fromAnthropic: true as const,
   });
 }
 
-// ── 3. a delivery mixed with other tool calls ──────────────────
+// ── 4. calls that are not run ──────────────────────────────────
 //
 // The model sometimes writes create_mixtape AND a search in one message.
 // LangChain runs each tool call as its own task and decides where to go next
 // once PER TASK: the accepted delivery says "finish", the search says "back
 // to the model". Both happen in the same step, both write the round counter,
-// and the run dies with InvalidUpdateError — the thread unreadable after it.
-// (Even without the crash, an accepted card followed by a search result
-// would not end the run: only the LAST tool message is looked at.)
+// and the run dies with InvalidUpdateError. So a delivery is handled alone: the
+// first one is kept, and every other call in that message is dropped.
 //
-// So a delivery is always handled alone: the first delivery call is kept,
-// every other call in that message is dropped before any tool runs. The hand-written loop
-// does the same on an accepted card (it returns without running the
-// searches). On a rejected card it differs a little: that loop still ran
-// the searches, here the model has to ask for them again.
+// A call whose arguments LangChain could not read is dropped too: nothing will
+// run it, and Anthropic rejects a conversation with a call that has no result.
 //
-// Returns the trimmed `tool_calls` and `content` (Anthropic repeats each tool
-// call as a block inside content, and a block without its call would be sent
-// back to Anthropic on the next adjust), or null when there is nothing to trim.
+// Returns what is left of the calls, and of `content`, where Anthropic repeats
+// each one as a block. Null when there is nothing to drop.
 type ToolCallLike = { name: string; id?: string };
 
-function deliveryAlone<C extends ToolCallLike>(
-  message: { tool_calls?: C[]; content: unknown },
+const isCallBlock = (b: unknown): b is { type: string; id?: unknown } =>
+  typeof b === "object" &&
+  b !== null &&
+  "type" in b &&
+  typeof b.type === "string" &&
+  ["tool_use", "tool_call", "tool_call_chunk"].includes(b.type);
+
+function trimCalls<C extends ToolCallLike>(
+  message: { tool_calls?: C[]; invalid_tool_calls?: { name?: string }[]; content: unknown },
   toolName: string
 ): { tool_calls: C[]; content: unknown; dropped: string[] } | null {
   const calls = message.tool_calls ?? [];
   const delivery = calls.find((c) => c.name === toolName);
-  if (!delivery || calls.length === 1) return null;
-  const isCallBlock = (b: unknown): b is { type: string; id?: unknown } =>
-    typeof b === "object" &&
-    b !== null &&
-    "type" in b &&
-    typeof b.type === "string" &&
-    ["tool_use", "tool_call", "tool_call_chunk"].includes(b.type);
+  const kept = delivery ? [delivery] : calls;
+  const dropped = [...calls.filter((c) => !kept.includes(c)), ...(message.invalid_tool_calls ?? [])];
+  if (dropped.length === 0) return null;
   return {
-    tool_calls: [delivery],
+    tool_calls: kept,
     content: Array.isArray(message.content)
-      ? message.content.filter((b) => !isCallBlock(b) || b.id === delivery.id)
+      ? message.content.filter((b) => !isCallBlock(b) || kept.some((c) => c.id === b.id))
       : message.content,
-    dropped: calls.filter((c) => c !== delivery).map((c) => c.name),
+    dropped: dropped.map((c) => c.name ?? "a call with no name"),
   };
 }
 
-// ── 4. an answer in plain words ────────────────────────────────
+// ── 5. an answer in plain words ────────────────────────────────
 //
-// A turn with no tool call would end the run without a card. The hand-written loop
-// answers it with one line and carries on; these are its words, plus the
-// "by calling" a model that has just narrated instead of acting needs.
+// A turn with no tool call would end the run without a card. So it is answered
+// with this line, and the run goes on. The line names the tool because the model
+// has just answered in words instead of calling it.
 function deliverNudge(toolName: string): string {
   return `Record the final result now by calling ${toolName}.`;
 }
 
-export { closingRoundRequest, deliverNudge, deliveryAlone, lastRoundNote, lastRoundRequest, modelFailure };
+export {
+  CutShort,
+  askAgainIfBroken,
+  cachedRequest,
+  closingRoundNote,
+  closingRoundRequest,
+  deliverNudge,
+  lastRoundNote,
+  lastRoundRequest,
+  modelFailure,
+  trimCalls,
+};

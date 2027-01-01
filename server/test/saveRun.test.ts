@@ -87,6 +87,12 @@ test("finished clears saving and the stage but keeps the error and the playlist"
   });
 });
 
+test("another card on screen ends the failure, and nothing else", () => {
+  const error = { tone: "error" as const, title: "x", action: "retry" as const };
+  const before: SaveState = { ...saveIdle, playlistUrl: "u", savedToLibrary: true, savedTake: 1, error, errorTick: 2 };
+  assert.deepStrictEqual(saveRun(before, { type: "cardChanged" }), { ...before, error: null });
+});
+
 test("reset forgets the playlist and the error, and keeps the tick", () => {
   const before: SaveState = {
     ...saveIdle,

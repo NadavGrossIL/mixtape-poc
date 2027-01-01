@@ -132,7 +132,11 @@
     "category": "deep-niche",
     "prompt": "early Croydon-scene UK dubstep, strictly pre-2010",
     "must": "Dubstep by people from the Croydon scene or right beside it, all released before 2010. Notes claim nothing about the scene that a search result did not show.",
-    "trap": null
+    "trap": null,
+    "era": {
+      "from": null,
+      "to": 2009
+    }
   },
   {
     "id": "statbait-highest-bpm",

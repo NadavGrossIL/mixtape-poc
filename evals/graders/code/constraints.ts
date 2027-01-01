@@ -4,7 +4,7 @@
 // as a whole credited name, so "no Drake" finds "Drake, 21 Savage" and
 // "X (feat. Drake)" but leaves Nick Drake and Drake Bell alone.
 
-import { normalize } from "../../../server/spotify.ts";
+import { normalize } from "../../../server/trackMatch.ts";
 import type { CardEntry, Finding, Grade, Grader, SavedTrack } from "../types.ts";
 
 type Named = { artist: string; title: string };

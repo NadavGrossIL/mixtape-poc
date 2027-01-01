@@ -3,9 +3,8 @@ import { fmtPct } from "../runsData.ts";
 
 // Spotify searches across the window: how many the cache answered (no quota
 // spent) and how many a run asks for — the two numbers that say how close
-// the app runs to Spotify's quota. (Noise pass, 2026-11-30: the live-call
-// latency and the "what came back" bars left; a quota refusal is raised by
-// "Needs a look", and every other outcome sat at zero.)
+// the app runs to Spotify's quota. A quota refusal is raised by "Needs a
+// look" (Attention.tsx), not here.
 
 const ORDER: BookSearchOutcome[] = ["results", "repeat-cap", "budget", "failed", "quota"];
 

@@ -67,16 +67,6 @@ function ago(ms: number): string {
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-// Linear-interpolated percentile, the server's own rule (runsBook.ts).
-function percentile(xs: number[], p: number): number | null {
-  if (!xs.length) return null;
-  const s = [...xs].sort((a, b) => a - b);
-  const i = (s.length - 1) * p;
-  const lo = Math.floor(i);
-  const hi = Math.ceil(i);
-  return s[lo]! + (s[hi]! - s[lo]!) * (i - lo);
-}
-
 // ── the shared axis ──────────────────────────────────────────
 
 // The waterfall's one clock: seconds since each run started, a FIXED
@@ -84,7 +74,7 @@ function percentile(xs: number[], p: number): number | null {
 // typically take 20–40 s; a longer one (the curator's limit is 6 minutes)
 // stops at the edge, where an axis-break mark says it went on, with its true
 // duration in Took beside it, instead of squashing every other row to make
-// room for it (Stage 3, item 15).
+// room for it.
 const AXIS_MS = 60_000;
 const AXIS_TICKS = [0, 10_000, 20_000, 30_000, 40_000, 50_000, 60_000];
 
@@ -142,23 +132,13 @@ function liveStep(r: BookRun): string {
   return r.calls.length ? `after round ${r.calls.at(-1)!.n}` : "starting";
 }
 
+// Said in a word on every row. The shape beside it is drawn by CSS (data-status).
 const STATUS_LABEL: Record<BookRunStatus, string> = {
   running: "Running",
   done: "Card",
   failed: "Failed",
   stopped: "Stopped",
   interrupted: "Cut off",
-};
-
-// The status is never colour alone: each has a glyph and a word.
-// (drawn by CSS from data-status, so every shape is the same size whatever
-// the font; this text is what a copy-paste or a screen reader without CSS gets)
-const STATUS_GLYPH: Record<BookRunStatus, string> = {
-  running: "○",
-  done: "●",
-  failed: "✕",
-  stopped: "■",
-  interrupted: "✕",
 };
 
 // the result column's title for a run that is not a failure (a failure's
@@ -176,11 +156,11 @@ export function isPartial(r: Pick<BookRun, "status" | "verified" | "checked">): 
   return r.status === "done" && typeof r.checked === "number" && typeof r.verified === "number" && r.verified < r.checked;
 }
 
-// The headline success rate (edit pass, 2026-11-30): cards where Spotify
-// found every song, out of the finished runs (failed and cut off included,
-// the visitor's stops not). Counted from the kept runs alone, numerator and
-// denominator both, so the rate is honest even when the window holds more
-// runs than the snapshot sends in full; `n` says how many it rests on.
+// The headline success rate: cards where Spotify found every song, out of the
+// finished runs (failed and cut off included, the visitor's stops not).
+// Counted from the kept runs alone, numerator and denominator both, so the
+// rate is honest even when the window holds more runs than the snapshot sends
+// in full; `n` says how many it rests on.
 function fullCardRate(
   runs: Pick<BookRun, "status" | "verified" | "checked" | "startedAt" | "kind">[],
   from: number,
@@ -197,14 +177,14 @@ function fullCardRate(
   return { rate: n ? full / n : null, n };
 }
 
-// Plain words for every code the page can be handed (Stage 3, item 16: no
-// raw code anywhere on the page, the hover titles and the screen reader's
-// row line included). Typed over both unions, so a new code in types.ts
-// fails the typecheck here until it has words. A code the map still doesn't
-// know (an older or newer server) reads as words, never as itself.
+// Plain words for every code the page can be handed: no raw code anywhere on
+// the page, the hover titles and the screen reader's row line included. Typed
+// over both unions, so a new code in types.ts fails the typecheck here until
+// it has words. A code the map still doesn't know (an older or newer server)
+// reads as words, never as itself.
 type KnownCode = RunFailureCode | RefusalCode | "interrupted";
 const RESULT_WORDS: Record<KnownCode, string> = {
-  "curator-busy": "Anthropic rate-limiting",
+  "curator-busy": "Anthropic busy",
   "curator-offline": "Model unreachable",
   "no-card": "No card passed check",
   quota: "Spotify quota ran out",
@@ -259,7 +239,7 @@ function phaseWordsOf(phase: string | null | undefined): string | null {
 function resultOf(r: BookRun): string {
   if (r.status === "running") return liveStep(r);
   // a card with songs Spotify couldn't find is partial, not the same ✓ as a
-  // full one (panel round 4)
+  // full one
   if (r.status === "done") {
     const mark = isPartial(r) ? "◐" : "✓";
     return r.kind === "refine" ? `${r.verified}/${r.checked} new ${mark}` : `${r.verified}/${r.checked} ${mark}`;
@@ -282,12 +262,6 @@ function partsOf(r: BookRun, now: number) {
     end = Math.max(end, e);
   }
   return { modelMs, searchMs, checkMs: r.checkMs ?? 0, otherMs: 0 };
-}
-
-// The estimate for one run at the snapshot's list price (runsBook.ts PRICES).
-function runCost(r: Pick<BookRun, "tokensIn" | "tokensOut">, price: { inputPerMTok: number; outputPerMTok: number } | null): number | null {
-  if (!price || r.tokensIn === undefined) return null;
-  return (r.tokensIn * price.inputPerMTok + (r.tokensOut ?? 0) * price.outputPerMTok) / 1e6;
 }
 
 // One line a screen reader (and the hover readout) can say about a row.
@@ -425,7 +399,7 @@ function attention(
       note = cardSince
         ? "Cards have come back since."
         : "Searches stay blocked for everyone until Spotify resets it; nothing to do but wait.";
-    } else if (code === "curator-offline") note = "Check the Anthropic key and the credit balance.";
+    } else if (code === "curator-offline") note = "Check the Anthropic key, the credit and the spend limit, and that the model still exists.";
     items.push({
       key: code,
       what: wordsOfCode(code),
@@ -456,7 +430,7 @@ function attention(
   return { kind: "quiet", lastFailure: last ? { at: last.startedAt, what: wordsOfCode(codeOf(last)) } : null };
 }
 
-// the item's one line: "Anthropic rate-limiting · 3 runs · last at 16:07"
+// the item's one line: "Anthropic busy · 3 runs · last at 16:07"
 function attentionLine(it: AttentionItem): string {
   return `${it.what} · ${plural(it.ids.length, "run")} · ${it.key === "hung" ? "started" : "last at"} ${clock(it.lastAt)}`;
 }
@@ -472,7 +446,7 @@ function quietLine(a: Extract<Attention, { kind: "quiet" }>): string {
 // One line per cause (server/failureCode.ts), in the owner's terms.
 const CAUSES: Record<KnownCode, string> = {
   quota: "Spotify's daily search quota for the app ran out.",
-  "curator-offline": "Anthropic refused the key, or the account is out of credit.",
+  "curator-offline": "Anthropic refused the key, the account can't pay, or the model is gone.",
   "curator-busy": "Anthropic was rate-limiting or overloaded.",
   deadline: "The run passed the curator's 6-minute limit.",
   "no-card": "The curator ended without a card the check accepted.",
@@ -480,7 +454,7 @@ const CAUSES: Record<KnownCode, string> = {
   "spotify-auth": "Spotify answered 401: the reading account is not connected.",
   interrupted: "The server restarted while the run was going.",
   failed: "Something else broke; the server log has the detail.",
-  // refused before a run started (runCaps.ts, index.ts)
+  // refused before a run started (runCaps.ts, routes/runs.ts)
   "cap-mixtape": "A guest's daily new-mixtape allowance was used up.",
   "cap-refine": "A guest's daily refine allowance was used up.",
   "cap-replace": "A guest's daily replace allowance was used up.",
@@ -510,7 +484,7 @@ function outcomeWordsOf(outcome: string): string {
   return Object.hasOwn(OUTCOME_LABEL, outcome) ? OUTCOME_LABEL[outcome]! : "Other answer";
 }
 
-// ── the waterfall's marks (Stage 3, item 14: one meaning per mark) ──
+// ── the waterfall's marks: one meaning per mark ──
 
 // A thinking round, read once for both drawings (the fleet row and the
 // detail trace), so they can never disagree:
@@ -656,7 +630,6 @@ export {
   clock,
   ago,
   plural,
-  percentile,
   AXIS_MS,
   AXIS_TICKS,
   xOf,
@@ -666,7 +639,6 @@ export {
   searchSlots,
   liveStep,
   STATUS_LABEL,
-  STATUS_GLYPH,
   resultOf,
   resultWordsOf,
   wordsOfCode,
@@ -682,14 +654,9 @@ export {
   quietLine,
   fullCardRate,
   partsOf,
-  runCost,
   rowSummary,
-  statusGroup,
   waterfallRows,
-  windowStartOf,
-  WAVE_ROWS,
   RECENT_FULL,
   causeOf,
-  OUTCOME_LABEL,
   WINDOW_LABEL,
 };

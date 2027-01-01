@@ -3,12 +3,10 @@
 // model rounds it took, how long each phase took — and, for every song on
 // the finished card, which of THIS run's searches returned it.
 //
-// Why it exists: the waiting screen listed the searches and the card listed
-// the songs, with nothing joining them, so the trail read as decoration
-// (design panel 2026-11-29, A3). The join is already true on the server:
-// every search row carries a `ref` (the Spotify track id) and the curator
-// copies that ref onto each track it commits. This module keeps the rows'
-// refs per search and answers "which searches returned this song".
+// Only the server can join a song to the searches that returned it: every
+// search row carries a `ref` (the Spotify track id) and the curator copies
+// that ref onto each track it commits. This module keeps the rows' refs per
+// search and answers "which searches returned this song".
 //
 // Only for the browser, never the model: nothing here is sent to it.
 // Bounded: queries are cut to 80 characters and at most MAX_TRACED_SEARCHES
@@ -130,16 +128,10 @@ type RunTraceReport = {
 
 type TrackLike = { index: number; ref?: unknown; resolved?: unknown; spotifyUri?: unknown };
 
-// The refs in a search's rows. The curator's search returns an array of
-// catalog rows with a `ref` each (spotify.ts catalogRow); anything else —
-// a test's stand-in — counts as no rows known.
-function refsOf(found: unknown): string[] | null {
-  const rows = rowRefs(found);
-  return rows && rows.filter((r): r is string => r !== null);
-}
-
 // The ref of every row, in order, null where a row has none — so a row's
-// place is its rank among the rows the model was sent.
+// place is its rank among the rows the model was sent. The curator's search
+// returns an array of rows (spotify.ts catalogRow); anything else, such as a
+// test's stand-in, counts as no rows known.
 function rowRefs(found: unknown): (string | null)[] | null {
   if (!Array.isArray(found)) return null;
   return found
@@ -264,4 +256,4 @@ function makeRunTrace(now: () => number = Date.now) {
 }
 
 export type { SearchAsked, SearchAnswered, SearchFact, TrackSource, RunTraceReport, Phase, RoundStarted, RoundEnded, CallFact };
-export { makeRunTrace, refsOf, MAX_QUERY_CHARS, MAX_TRACED_SEARCHES };
+export { makeRunTrace, MAX_QUERY_CHARS, MAX_TRACED_SEARCHES };

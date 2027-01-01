@@ -2,7 +2,7 @@
 // date Spotify showed? Whether a note is true is for the judge.
 //
 // The server already refuses a wrong year, and wrong lengths, "opens the
-// album" and "title track" claims (noteGroundingReason in server/curator.ts).
+// album" and "title track" claims (noteGroundingReason in server/noteGrounding.ts).
 // The year rule is repeated here for the notes that get past it:
 //   - a new card or a replace is let through after two refusals, or on the
 //     last turn

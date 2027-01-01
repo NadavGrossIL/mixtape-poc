@@ -1,5 +1,5 @@
 // Jam mode: which curator rules a run gets, and when a jam run is refused.
-// Pure (ADR 0003); the two stream routes in index.ts only call it.
+// Pure (ADR 0003); http/gate.ts and routes/runs.ts only call it.
 //
 // The mode belongs to the card, not the request: generate reads it from the
 // body (that is where a card is born), adjust reads it from the card and
@@ -26,7 +26,7 @@ function jamEnabled(env: string | undefined): boolean {
 // JAM_MODE=1 turns jam on for every visitor. JAM_INVITE=<secret> turns it on
 // only for a browser that has opened `/?jam=<secret>` once: that visit sets a
 // cookie holding a hash of the secret (never the secret itself, like the site
-// gate's cookie in index.ts), and every later request carrying it may use jam.
+// gate's cookie in http/gate.ts), and every later request carrying it may use jam.
 // A short secret is guessable, so under MIN_INVITE characters it is ignored
 // (jam stays off) rather than half-protecting anything.
 

@@ -1,6 +1,11 @@
 # Evals rebuild — plan
 
-**Status:** stages 1 to 3 and 5 built; stage 4 started; waiting for the owner's labels · **Date:** 2026-12-15 · **Branch:** `feat/evals-rebuild`
+**Status, 2027-01-01:** on `main` since 2026-12-25 (PR 76). Stages 1 to 3 and 5
+are built. Stage 4 has run in part: 32 of the 59 cases are left, and 12 privacy
+flags wait for a person. Stage 6 has started: the owner set four gates (PR 80), and
+nothing is deleted. Still waiting for the 40 labels, the goals, and a place in git
+for the December runs ·
+**Written:** 2026-12-15
 
 **Changed since the review:** replace now returns one song (PR #65, merged
 2026-12-15). Code puts it in the row and refuses repeats and songs Spotify
@@ -221,7 +226,8 @@ against a quota of about 10–30 runs a day shared with the live site, so check
 the quota first and spread it over days.
 *Done when* every failure is marked as the curator's, the grader's or a bad
 case.
-*Started 2026-12-16.* The two-trial run is done: 6 of 6 cards delivered on the
+*Started 2026-12-16.* None of these runs are in git, so the counts can't be
+checked yet. The two-trial run is done: 6 of 6 cards delivered on the
 first try, 25 Spotify searches, about 54 cents. Every code grader passed, but
 one vibe line named the neighbours the request talked about: the curator's
 fault, missed because the case said so only in words. It is checked now.
@@ -234,7 +240,13 @@ delivered. Failures, by cause:
   was sent back.
 - Not sorted: a "closer" note sent back, because rejected notes are not saved.
 
-12 new-card cases are still to run.
+12 new-card cases were left after that. On 2026-12-19, with PR 73's prompt, ten of
+them ran once, in a run of 14: all delivered, 12 on the first try.
+`niche-croydon-dubstep` and `statbait-highest-bpm` have not run on the new evals.
+On 2026-12-25 the six privacy cases ran twice: 12 requests, and 1 got no mixtape.
+PR 78 changed the last rounds because of it, and no live rerun is recorded. The
+counts of both days are in `evals/README.md`. Their 12 privacy flags wait for a
+person.
 
 **5. Judges and report.** Write `note-truth`, `request-fit` and `report.ts`,
 and bring the year-fit checker into the repo. Rubrics, reasoning first,
@@ -244,8 +256,8 @@ some bad items so misses can be counted. Tune on half, measure on the rest.
 *Done when* missed and wrongly flagged counts are recorded for each judge, and
 the owner has decided whether either may block a change.
 *Code built 2026-12-15*, before stage 4 so that its cards can be judged at once.
-note-truth has judged one card, to see that it works. No judge is checked
-against labels yet.
+note-truth has judged one whole card and the 40 notes of the label sheet. No judge
+is checked against labels yet.
 
 **6. Switch over.** The owner sets goals and gates. Check every item in "Lessons
 to carry forward" against the new code, then delete the replaced files and
@@ -253,8 +265,9 @@ update the docs and protected files below.
 *Done when* no live code, playbook, `README.md`, `CLAUDE.md` or `.claude/` file
 names a deleted script, and the gate passes. History (ADRs, research, old
 specs) keeps the old names.
-*Not started.* The checklist, with wording for the protected files, is
-`docs/evals/switch-over.md`.
+*Started 2026-12-25:* gates are set for tracks, constraints, edits and privacy. The
+goals are open, and nothing is deleted. The checklist, with wording for the
+protected files, is `docs/evals/switch-over.md`.
 
 **Later: `taste`.** Before the next big prompt or model change, the owner
 compares about 10 old and new cards without knowing which is which.
@@ -264,10 +277,9 @@ compares about 10 old and new cards without knowing which is which.
 `adjustCard` (a typed refine) and `replaceTrack` (one song, at a position
 counted from 0) can be called from `generate.ts`, with care:
 
-- Both return only what changed. The route resolves and merges the new tracks
-  (`server/index.ts`, after the agent call). Share that code; a copy would
-  drift. For a replace it includes `resolvedGap`, the last check for a repeat
-  or a song Spotify can't find.
+- Both return only what changed. `server/sharedRun.ts` resolves and merges the new
+  tracks, for the routes and for `generate.ts`. For a replace it includes
+  `resolvedGap`, the last check for a repeat or a song Spotify can't find.
 - Saved cards carry no `prompt` or `mode`; both sit on the run entry. Add them,
   or jam cards are edited with mixtape rules.
 - A refine of a saved card starts a fresh thread, while visitors usually
@@ -285,14 +297,14 @@ counted from 0) can be called from `generate.ts`, with care:
 - `util.ts` finds the repo, `server/.env` and `runs/` relative to itself. Moving
   it fails quietly: runs land in the wrong place and keys are not found.
 - `--prompts` in `generate.ts` accepts only a file name beside the script.
-- `selftest.ts` never loads `generate.ts`, so the gate can't see it break.
-  `node evals/generate.ts --only __none__` loads it and exits before any paid
-  call.
+- `node evals/generate.ts --only __none__` loads everything and exits before any
+  paid call. `evals/tests/generate.test.ts` runs it, so the gate sees it break.
 - The 21 year-fit checker verdicts exist only in
   `runs/2026-11-22T08-43-36-477Z/fit.json`, and rerunning `fit.ts` there
   overwrites them. Copy them to `grades/` first. Nothing says a person made
   them, so don't file them as human labels.
-- `thresholds.json` uses the keys `aggregate` and `reliability`.
+- `thresholds.json` uses the keys `aggregate` and `reliability` for the old scripts,
+  and `report` for the new ones.
 - `onSearched` fires for cached searches and for edits. It gives an id and rows;
   join it with `onSearch` to get the query. The rows have no `album_type`, so
   the "title track on a single" check can't be replayed from them.
@@ -306,7 +318,7 @@ counted from 0) can be called from `generate.ts`, with care:
 **Best before stage 1:** `.claude/rules/evals.md` says anything with one right
 answer is a unit test, "not an eval". Read strictly, that forbids code graders.
 Suggested wording: "Anything with one right answer *for a fixed input* is a unit
-test. Code may still grade what the model produced."
+test. Code may still grade what the model produced." *Applied.*
 
 **In stage 6, when old paths disappear:** `.claude/rules/evals.md`,
 `.claude/rules/curator.md`, `.claude/skills/spec/SKILL.md`,
@@ -343,16 +355,17 @@ Separate from this rebuild; each needs its own decision.
 
 ## Open questions for the owner
 
-1. Commit the 14 untracked runs to this public repo, or back them up privately?
-2. What are the goals for each eval? Not needed before stage 6.
+1. Commit the runs that are not in git (14 on 2026-12-15, more since) to this
+   public repo, or back them up privately?
+2. What are the goals for each eval? A proposal: `docs/evals/goals-proposal.md`.
 3. How many missed or wrongly flagged notes are acceptable before a judge can
    block a change? The proposals suggested at least 90% caught and at most 10%
-   wrongly flagged; that is a suggestion, not a measured number.
+   wrongly flagged; that is a suggestion, not a measured number. The 40 labels are
+   too few to prove it: see "Check the judge" in `evals/README.md`.
 
 ## Where everything is
 
 - **Rules:** `docs/playbooks/design-an-eval.md`
-- **Visual version of the rules:** https://claude.ai/artifact/TMbkgBFbiHQ8fav793zUXS (private to the owner)
 - **Raw research:** `docs/research/evals-2026-12-15/` — its README says how much
   weight each file deserves
 - **Why tests and evals are separate:** `docs/decisions/0003-tests-vs-evals-split.md`

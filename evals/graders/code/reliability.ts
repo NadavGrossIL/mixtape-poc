@@ -13,7 +13,7 @@ import { passAtK, passHatK } from "../../metrics.ts";
 import type { Action, CardEntry, Evidence, Finding, Grade, Grader, SavedEntry } from "../types.ts";
 
 // The server's prefix on a rejection about a liner note; every other rejection
-// is about the card itself (makeGroundingGate in server/curator.ts).
+// is about the card itself (makeGroundingGate in server/noteGrounding.ts).
 const NOTE_FACTS = "grounding: ";
 
 // A card can be saved next to an error: the curator delivered, then matching

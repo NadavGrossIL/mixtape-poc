@@ -1,4 +1,5 @@
-// Keeps docs/product.md, docs/design.md and docs/security.md true.
+// Keeps docs/product.md, design.md, security.md and architecture.md true, the
+// settings in operations.md, and the links in the pages people start from.
 //
 // Those files are read before a change is made, so a stale line in them is
 // worse than none. A test can't judge a principle, but it can catch the ways
@@ -14,54 +15,74 @@ import path from "node:path";
 import { CURATOR_TOOL, REPLACE_TOOL, SEARCH_TOOL } from "../curator.ts";
 
 const ROOT = path.join(import.meta.dirname, "..", "..");
-const DOCS = ["docs/product.md", "docs/design.md", "docs/security.md"];
+const DOCS = ["docs/product.md", "docs/design.md", "docs/security.md", "docs/architecture.md"];
+// These also name commands and settings of other programs, so only their links are checked.
+const START_PAGES = ["README.md", "SECURITY.md", "evals/README.md", "docs/operations.md"];
 const read = (file: string) => fs.readFileSync(path.join(ROOT, file), "utf8");
 
 function sourceUnder(dir: string, ext: RegExp): string {
   return fs
     .readdirSync(path.join(ROOT, dir), { recursive: true, encoding: "utf8" })
-    .filter((f) => ext.test(f) && !/(^|\/)(node_modules|test)\//.test(f))
+    .filter((f) => ext.test(f) && !/(^|\/)(node_modules|test|test-support)\//.test(f))
     .map((f) => read(path.join(dir, f)))
     .join("\n");
 }
 
 const STYLES = sourceUnder("client/src/styles", /\.css$/);
 const SOURCE = [sourceUnder("server", /\.ts$/), sourceUnder("client/src", /\.tsx?$/), STYLES].join("\n");
-const INDEX = read("server/index.ts");
 
-for (const doc of DOCS) {
-  const text = read(doc);
+// The HTTP layer (server/app.ts, http/, routes/), one text per file.
+const HTTP = [
+  read("server/app.ts"),
+  ...["server/http", "server/routes"].flatMap((dir) => fs.readdirSync(path.join(ROOT, dir)).map((f) => read(path.join(dir, f)))),
+];
 
+for (const doc of [...DOCS, ...START_PAGES]) {
   test(`${doc}: every relative link opens a file`, () => {
-    for (const [, target] of text.matchAll(/\]\(([^)#]+)[^)]*\)/g)) {
+    for (const [, target] of read(doc).matchAll(/\]\(([^)#]+)[^)]*\)/g)) {
       if (/^https?:/.test(target!)) continue;
       const file = path.join(ROOT, path.dirname(doc), target!);
       assert.ok(fs.existsSync(file), `${doc} links to ${target}, which is gone`);
     }
   });
+}
 
+for (const doc of DOCS) {
   test(`${doc}: every name in backticks still exists`, () => {
-    for (const [, name] of text.matchAll(/`([^`\n]+)`/g)) {
+    for (const [, name] of read(doc).matchAll(/`([^`\n]+)`/g)) {
       const exists = fs.existsSync(path.join(ROOT, name!)) || SOURCE.includes(name!.replace(/\*$/, ""));
       assert.ok(exists, `${doc} mentions \`${name}\`, which is no longer in the repo`);
     }
   });
 }
 
+// ── operations.md ────────────────────────────────────────────
+
+test("operations.md: names every setting the code reads", () => {
+  const page = read("docs/operations.md");
+  const settings = new Set([...SOURCE.matchAll(/\benv\.([A-Z][A-Z_]{3,})/g)].map((m) => m[1]!));
+  settings.delete("LC_ADJUST"); // the demo at the end of lc/curator-lc.ts, not the server
+  assert.ok(settings.size > 20, "found too few: this test no longer reads the code correctly");
+  assert.deepEqual([...settings].filter((name) => !page.includes("`" + name)), [], "add a row to docs/operations.md");
+});
+
 // ── security.md ──────────────────────────────────────────────
 
-// Each route's own text: from its app.get/app.post to the next one.
-const routes = INDEX.split(/^\s*(?=app\.(?:get|post|put|patch|delete)\()/m)
-  .slice(1)
-  .map((body) => {
-    const [, method, route] = body.match(/^app\.(\w+)\(\s*["'`]([^"'`]+)/) ?? [];
+// What a route does is tested for real in routes.test.ts. These read the source
+// instead, because they are about the route nobody has written a test for yet.
+//
+// Each route's own text: from its router.get/router.post to the next one.
+const routes = HTTP.flatMap((file) => file.split(/^\s*(?=(?:app|router)\.(?:get|post|put|patch|delete|all)\()/m).slice(1)).map(
+  (body) => {
+    const [, method, route] = body.match(/^\w+\.(\w+)\(\s*["'`]([^"'`]+)/) ?? [];
     assert.ok(method && route, `could not read this route: ${body.slice(0, 80)}`);
     return { name: `${method.toUpperCase()} ${route}`, method, route, body };
-  });
+  }
+);
 
 test("security.md: every state-changing /api route refuses other sites", () => {
   const writes = routes.filter((r) => r.method !== "get" && r.route.startsWith("/api/"));
-  assert.ok(writes.length > 0, "found no routes: this test no longer reads index.ts correctly");
+  assert.ok(writes.length > 0, "found no routes: this test no longer reads the route files correctly");
   for (const r of writes) assert.match(r.body.split("=>")[0]!, /sameOriginOnly/, `${r.name} lacks sameOriginOnly`);
 });
 
@@ -91,21 +112,10 @@ test("security.md: a route is owner-only or a known open one", () => {
   assert.deepEqual(open.sort(), OPEN_TO_STRANGERS, "review docs/security.md, then update this list");
 });
 
-test("security.md: guest routes that spend check a cap", () => {
-  const cap: Record<string, RegExp> = {
-    "POST /api/generate/stream": /capExceeded\(/,
-    "POST /api/adjust/stream": /capExceeded\(/,
-    "POST /api/playlist": /pressExceeded\(/,
-  };
-  for (const [name, check] of Object.entries(cap)) {
-    assert.match(routes.find((r) => r.name === name)?.body ?? "", check, `${name} no longer checks a cap`);
-  }
-});
-
 test("security.md: the shelf lists only a curated card's own songs", () => {
-  const save = routes.find((r) => r.name === "POST /api/playlist")!.body;
-  assert.match(save, /if \(hasCardSongs\(versions, uris\)\) \{\s*latest\.record\(/);
-  assert.equal(INDEX.match(/latest\.record\(/g)?.length, 1, "the shelf is written from one place");
+  const http = HTTP.join("\n");
+  assert.match(http, /if \(hasCardSongs\(versions, uris\)\) \{\s*latest\.record\(/);
+  assert.equal(http.match(/latest\.record\(/g)?.length, 1, "the shelf is written from one place");
 });
 
 test("security.md: the curator can only search and deliver", () => {

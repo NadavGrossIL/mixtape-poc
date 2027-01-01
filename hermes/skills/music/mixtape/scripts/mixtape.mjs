@@ -5,7 +5,8 @@
 // generate stream, the SSE adjust stream, and the playlist press. No API key —
 // the server hands out a signed guest cookie on the first call, and this
 // script keeps it in a jar so one Hermes install counts as one guest for the
-// daily caps (5 per guest, 10 per IP, 12 for all guests together).
+// daily limits: 2 new mixtapes and 2 adjusts a guest, 20 runs an IP address,
+// 12 runs for all guests together (the defaults in server/runCaps.ts).
 //
 //   node mixtape.mjs generate "rainy drive through the negev"   → card, no press
 //   node mixtape.mjs generate "..." --press                     → card + public playlist link
@@ -84,7 +85,7 @@ async function drainSSE(res, onEvent) {
 function describe(card) {
   const lines = [`🎧 ${card.title}`, card.vibe ? `_${card.vibe}_` : null, ""];
   card.tracks.forEach((t, i) => {
-    const mark = t.resolved ? "" : "  (unverified — not on Spotify)";
+    const mark = t.resolved ? "" : "  (couldn't match it on Spotify)";
     lines.push(`${i + 1}. ${t.artist} — ${t.title}${mark}`);
     if (t.note) lines.push(`   ${t.note}`);
   });
@@ -94,7 +95,11 @@ function describe(card) {
 async function doPress(card) {
   const uris = card.tracks.filter((t) => t.resolved && t.spotifyUri).map((t) => t.spotifyUri);
   if (uris.length === 0) throw new Error("nothing verified to press");
-  const res = await post("/api/playlist", { title: card.title, uris }, "application/json");
+  // What the web page sends (client/src/hooks/useSave.ts). The server finds its
+  // own copy of the card by title and vibe, so without the vibe the mixtape gets
+  // no share page. The prompt stays here: nothing there reads it.
+  const body = { title: card.title, vibe: card.vibe, uris, card: { ...card, prompt: undefined } };
+  const res = await post("/api/playlist", body, "application/json");
   const out = await res.json();
   return out.playlistUrl;
 }

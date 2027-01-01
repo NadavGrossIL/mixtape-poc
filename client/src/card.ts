@@ -24,12 +24,12 @@ export function changedTrackIds(before: MixCard, after: MixCard): string[] {
     .map(trackId);
 }
 
-// The song each of those rows replaced, for the row's "was:" line
-// (2026-11-29). Paired by position at the moment the refine lands — the only
-// moment positions hold, since the card was sent and came back in the same
-// order — and kept by the new song's identity, so the line follows its row
-// through a later drag the way the "new" tag does. A row `before` did not
-// have replaced nothing and gets no pair.
+// The song each of those rows replaced, for the row's "was:" line. Paired by
+// position at the moment the refine lands — the only moment positions hold,
+// since the card was sent and came back in the same order — and kept by the
+// new song's identity, so the line follows its row through a later drag the
+// way the "new" tag does. A row `before` did not have replaced nothing and
+// gets no pair.
 export interface ReplacedSong {
   id: string;
   was: { artist: string; title: string };
@@ -42,12 +42,10 @@ export function replacedSongs(before: MixCard, after: MixCard): ReplacedSong[] {
   });
 }
 
-// What the card says about Spotify's check, said once and on the card itself
-// (2026-11-29): the waiting screen ticks each row "✓ on Spotify", then the
-// card used to land with that proof gone. From the tracks' own `resolved`
-// flags, so a restored or shared card says it too. With an unverified song it
-// also says what that means for the playlist (messages.ts foundLegend) — the
-// note that used to sit under the save button said it a second time.
+// What the card says about Spotify's check, said once and on the card itself:
+// the waiting screen ticks each row "✓ on Spotify", and this keeps that proof
+// once the card lands. From the tracks' own `resolved` flags, so a restored or
+// shared card says it too.
 export function foundOnSpotify(tracks: Track[]): string {
   return foundLegend(verifiedCount(tracks), tracks.length);
 }
@@ -79,6 +77,26 @@ export function reorderTracks(card: MixCard, activeId: string, overId: string): 
   return { ...card, tracks };
 }
 
+// What a screen reader hears during a drag (TrackList): the song and its
+// place, where dnd-kit alone would read out the ids above. dnd-kit reports
+// the row's own place right after the pick-up, so both say the same sentence
+// and it is read once.
+type DragRow = { id: string | number };
+export function dragAnnouncements(tracks: Track[]) {
+  const ids = tracks.map(sortableId);
+  const say = (verb: string, row: DragRow, over?: DragRow | null) => {
+    const t = tracks[ids.indexOf(String(row.id))];
+    const place = ids.indexOf(String((over ?? row).id)) + 1;
+    return t && `${verb} ${t.artist} — ${displayTitle(t.title, t.artist)}, song ${place} of ${tracks.length}.`;
+  };
+  return {
+    onDragStart: ({ active }: { active: DragRow }) => say("Holding", active),
+    onDragOver: ({ active, over }: { active: DragRow; over: DragRow | null }) => say("Holding", active, over),
+    onDragEnd: ({ active, over }: { active: DragRow; over: DragRow | null }) => say("Dropped", active, over),
+    onDragCancel: ({ active }: { active: DragRow }) => say("Put back", active),
+  };
+}
+
 // The card's tracks as plain lines — for anyone who wants to own a copy
 // (paste into a new playlist, or search them on another service).
 export function trackListText(tracks: Track[]): string {
@@ -95,7 +113,12 @@ export const spotifySearchUrl = (t: Track) =>
 // how many of the tracks Spotify confirmed
 export const verifiedCount = (tracks: Track[]) => tracks.filter((t) => t.resolved).length;
 
-// ── takes and the run record (2026-11-29, design spec §A–B) ──
+// those tracks' Spotify uris in the card's order: what a save makes a playlist
+// of, and what a set shared without one is found by
+export const verifiedUris = (tracks: Track[]): string[] =>
+  tracks.flatMap((t) => (t.resolved && t.spotifyUri ? [t.spotifyUri] : []));
+
+// ── takes and the run record ──
 // Run logs live beside the card in App state (runLog.ts says why); these
 // read them against the card on screen.
 
@@ -119,8 +142,8 @@ export function tracedKeys(runs: readonly RunLog[], h: Highlight): string[] {
   const log = runs.find((r) => r.take === h.take);
   if (!log?.sources) return [];
   // a source whose index isn't a real song place, or whose `from` isn't a
-  // list, lights nothing (2026-11-29): an unchecked index is where the panel's
-  // "NaN" came from. Same rule as runLog.ts's yieldsOf.
+  // list, lights nothing: an unchecked index could print as "NaN". Same rule
+  // as runLog.ts's yieldsOf.
   const keys = log.sources
     .filter((s) => s.source === "search" && isSongIndex(s.index) && Array.isArray(s.from) && s.from.includes(h.id))
     .flatMap((s) => (typeof log.trackKeys[s.index] === "string" ? [log.trackKeys[s.index]!] : []));
@@ -129,27 +152,9 @@ export function tracedKeys(runs: readonly RunLog[], h: Highlight): string[] {
 
 const isSongIndex = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0 && v < 64;
 
-// The refine notes behind the card on screen, oldest first: the chain of
-// takes from take 1 to `current` (`parents`: each take's parent), refines
-// only (a replace has no note). Undone takes are off the chain by
-// construction — a take made after an undo has the undone-to take as parent.
-export function refinesBehind(
-  runs: readonly RunLog[],
-  current: number,
-  parents: Readonly<Record<number, number>>
-): string[] {
-  const notes: string[] = [];
-  const seen = new Set<number>();
-  for (let t: number | undefined = current; t !== undefined && t > 1 && !seen.has(t); t = parents[t]) {
-    seen.add(t);
-    const log = runs.find((r) => r.take === t);
-    if (log?.kind === "refine" && log.ask.trim()) notes.unshift(log.ask.trim());
-  }
-  return notes;
-}
-
-// the prompt line's tail for those notes: "more instrumental";
-// "“a”, then “b”"; beyond two, the oldest dropped as "+1 earlier"
+// the prompt line's tail for the refine notes behind the card (notesBehind in
+// refineRun.ts): "more instrumental"; "“a”, then “b”"; beyond two, the oldest
+// dropped as "+1 earlier"
 export function refinedLine(notes: readonly string[]): string | null {
   if (!notes.length) return null;
   if (notes.length === 1) return notes[0]!;

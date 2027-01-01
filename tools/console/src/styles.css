@@ -146,7 +146,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .banner { margin: 10px 48px 0; padding: 10px 14px; font-size: 13px; color: var(--warn); border: 1px solid var(--warn); border-radius: 10px; background: color-mix(in srgb, var(--warn) 10%, transparent); overflow-wrap: anywhere; }
 .foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; overflow-wrap: anywhere; }
 
-/* run header, kept under ~170 px so the canvas is the page (§5): name, badges, stats and Settings;
+/* run header, kept under ~170 px so the canvas is the page: name, badges, stats and Settings;
    the run in one sentence; then either the Re-run row or the "why it stopped" block that carries it;
    then one line of context. With no run selected the same slot holds the definition view (.wfdef):
    the flow in the workflow's own words, capped to the same budget. */
@@ -367,7 +367,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .rail-empty p { margin: 0; overflow-wrap: anywhere; } .rail-empty .dir { font-family: var(--mono); font-size: 11px; }
 .rail-empty code { display: block; font: 12px/1.5 var(--mono); background: var(--bg-2); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
 
-/* node panel: a flex sibling of the canvas (A10), 440 px by default, dragged from its left edge; no slide (A21) */
+/* node panel: a flex sibling of the canvas, 440 px by default, dragged from its left edge; no slide */
 .panel { flex: none; display: flex; min-width: 0; min-height: 0; background: var(--bg-2); border-left: 1px solid var(--line); }
 .panel-grip { flex: none; width: 6px; cursor: col-resize; background: transparent; }
 .panel-grip:hover, .panel-grip:focus-visible { background: var(--accent-dim); }
@@ -422,7 +422,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .agent-bar:hover { filter: brightness(1.25); }
 .agent-bar:disabled { cursor: default; }
 
-/* node panel tabs and the file editor (C4): sentence case, wrap to a second line rather than clip (A9) */
+/* node panel tabs and the file editor: sentence case, wrap to a second line rather than clip */
 .tabs { display: flex; flex-wrap: wrap; gap: 2px; margin: 14px 0 10px; border-bottom: 1px solid var(--line); }
 .tab { background: none; border: 0; border-bottom: 2px solid transparent; padding: 6px 10px; font-size: 13px; color: var(--muted); margin-bottom: -1px; }
 .tab:hover { color: var(--text); } .tab[data-on] { color: var(--accent); border-bottom-color: var(--accent); }
@@ -456,5 +456,5 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .cm-diff-body .cm-mergeViewEditor:first-child .cm-editor { border-right: 1px solid var(--line); }
 .cm-diff-body .cm-merge-revert { background: var(--bg-2); border-inline: 1px solid var(--line); }
 
-/* keyboard: one focus ring everywhere (IA-SPEC §9); nothing here removes an outline without a replacement */
+/* keyboard: one focus ring everywhere; nothing here removes an outline without a replacement */
 .run:focus-visible, .tab:focus-visible, .btn:focus-visible, .filter:focus-visible, .group-head:focus-visible, .agent-bar:focus-visible, .mono-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }

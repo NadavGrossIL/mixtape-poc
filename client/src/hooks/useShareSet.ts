@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { type MixCard } from "../types";
-import { shareNotice, type NoticeContent } from "../messages";
+import { verifiedUris } from "../card";
+import { shareFailureOf, shareNotice, type NoticeContent, type ShareFailure } from "../messages";
 
 // Sharing a jam set without saving it to Spotify: POST /api/share makes its
 // page (/m/<23-char id>, server/shares.ts) from the curator's own copy of the
@@ -8,9 +9,9 @@ import { shareNotice, type NoticeContent } from "../messages";
 // for, so a second tap shares at once — a phone can refuse the share sheet
 // or the clipboard when a network wait sat between the tap and the share,
 // and then the second tap is the one that works. A different card (a
-// reorder, a swap, a refine) asks again. A failure is one Notice
-// (messages.ts shareNotice, 2026-11-29) under the button, with "Try again";
-// announced once here, since a Notice has no live role.
+// reorder, a swap, a refine) asks again. A failure is one Notice under the
+// button (messages.ts shareNotice), announced once here, since a Notice has no
+// live role.
 export default function useShareSet({
   card,
   announce = () => {},
@@ -19,14 +20,14 @@ export default function useShareSet({
   announce?: (line: string) => void;
 }) {
   const made = useRef<{ card: MixCard; url: string } | null>(null);
-  const [error, setError] = useState<NoticeContent | null>(null);
+  const [failure, setFailure] = useState<{ card: MixCard | null; notice: NoticeContent } | null>(null);
   const [errorTick, setErrorTick] = useState(0);
-  // the link, shown on screen when neither the sheet nor the clipboard took it
-  const [shownUrl, setShownUrl] = useState<string | null>(null);
+  // a failure is about the card it was for, and goes when that changes
+  if (failure && failure.card !== card) setFailure(null);
 
-  const fail = (kind: "no-songs" | "failed") => {
+  const fail = (kind: ShareFailure) => {
     const notice = shareNotice(kind);
-    setError(notice);
+    setFailure({ card, notice });
     setErrorTick((n) => n + 1);
     announce(notice.title);
   };
@@ -34,9 +35,8 @@ export default function useShareSet({
   const link = async (): Promise<string | null> => {
     if (!card) return null;
     if (made.current?.card === card) return made.current.url;
-    setError(null);
-    setShownUrl(null);
-    const uris = card.tracks.filter((t) => t.resolved).map((t) => t.spotifyUri);
+    setFailure(null);
+    const uris = verifiedUris(card.tracks);
     if (!uris.length) {
       fail("no-songs");
       return null;
@@ -47,12 +47,12 @@ export default function useShareSet({
         headers: { "Content-Type": "application/json" },
         // `card`: the card on screen, to pick among the server's trusted
         // versions (useSave says why); without its prompt, which nothing
-        // there reads (2026-11-29)
+        // there reads
         body: JSON.stringify({ title: card.title, vibe: card.vibe, uris, card: { ...card, prompt: undefined } }),
       });
-      const data: { id?: string; error?: string } = await response.json().catch(() => ({}));
+      const data: { id?: string; code?: string } = await response.json().catch(() => ({}));
       if (!response.ok || !data.id) {
-        fail("failed");
+        fail(shareFailureOf(response.status, data.code));
         return null;
       }
       // this page's own origin, not the server's idea of its host: in dev
@@ -67,16 +67,5 @@ export default function useShareSet({
     }
   };
 
-  return {
-    link,
-    error,
-    errorTick,
-    shownUrl,
-    showUrl: setShownUrl,
-    reset: () => {
-      made.current = null;
-      setError(null);
-      setShownUrl(null);
-    },
-  };
+  return { link, error: failure?.notice ?? null, errorTick };
 }

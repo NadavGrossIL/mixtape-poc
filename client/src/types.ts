@@ -92,9 +92,8 @@ export interface AdjustLogLine {
 }
 
 // ── the run trace (server/runTrace.ts) ──
-// Every field below is new since 2026-11-29 and optional, so a client that
-// ignores it keeps working. Times are the server's clock: `at` is ms since
-// the stream started, `ms` a duration.
+// A client that ignores these still works. Times are the server's clock: `at`
+// is ms since the stream started, `ms` a duration.
 
 // What became of one search (server/lc/searchStep.ts):
 //   results    answered — `count` rows came back
@@ -239,7 +238,7 @@ type RunError = {
 
 // SSE payloads, per stream, as [event, data] tuples — a discriminated tuple
 // union, so narrowing on the event name types the data in the callback.
-// Events the client ignores ("seeded", "resolving") are listed for honesty.
+// "seeded" is listed although the client ignores it.
 export type GenerateStreamEvent =
   | ["seeding", { name?: string } | null]
   | ["seeded", { count: number; total: number } | null]
@@ -332,6 +331,8 @@ export type BookRun = {
   verified: number;
   tokensIn?: number;
   tokensOut?: number;
+  model?: string;
+  cost?: number;
   split?: BookSplit;
 };
 export type BookDist = { n: number; p50: number | null; p95: number | null; max: number | null };

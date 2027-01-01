@@ -28,7 +28,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { parseArgs } from "node:util";
-import { RUNS_DIR, loadServerEnv, readJson, requireAnthropic } from "../../util.ts";
+import { gradesDir, loadServerEnv, readJson, refuseRunsFolder, requireAnthropic } from "../../util.ts";
 import { MODEL } from "../../../server/curator.ts";
 import { readKey } from "../human/agreement.ts";
 import type { CardEntry, SavedEntry } from "../types.ts";
@@ -40,7 +40,6 @@ import { noteTruth } from "./note-truth.ts";
 import { requestFit } from "./request-fit.ts";
 import { yearFit } from "./year-fit.ts";
 
-const GRADES_DIR = path.join(import.meta.dirname, "..", "..", "grades");
 const JUDGES: JudgeEval[] = [noteTruth, requestFit, yearFit];
 // This many failures in a row is our problem, not the cards'.
 const MAX_FAILURES = 3;
@@ -98,12 +97,6 @@ function rubricHash(judge: JudgeEval): string {
   return createHash("sha256").update(JSON.stringify([requests, judge.sample, judge.rules])).digest("hex").slice(0, 12);
 }
 
-function refuseRunsFolder(out: string, runDir: string) {
-  for (const runs of [RUNS_DIR, path.dirname(runDir)]) {
-    if (out === runs || out.startsWith(runs + path.sep)) throw new Error(`Refusing to write grades into a runs folder: ${out}`);
-  }
-}
-
 // Runs made before run.json existed used whatever MODEL was then, which nobody
 // wrote down. So say it's unknown, but still refuse today's MODEL as the judge:
 // it is the likeliest one.
@@ -152,7 +145,7 @@ async function runJudge(options: Options): Promise<{ ok: boolean; file: string |
   const out = path.resolve(options.out);
   const run = path.basename(runDir);
   const grades = path.join(out, run);
-  refuseRunsFolder(out, runDir);
+  refuseRunsFolder(out, [runDir]);
 
   const curator = curatorModelOf(runDir);
   if (bareModel(curator.notAllowedToJudge) === bareModel(judgeModel)) {
@@ -340,7 +333,7 @@ async function main() {
     judge,
     runDir,
     sheet: values.sheet ? readJson(values.sheet) : undefined,
-    out: values.out ?? GRADES_DIR,
+    out: gradesDir([runDir], values.out),
     only: values.only?.split(",").map((id) => id.trim()).filter(Boolean),
     limit: positive("limit", values.limit),
     maxCost: positive("max-cost", values["max-cost"]),
@@ -363,5 +356,5 @@ if (import.meta.main) {
   });
 }
 
-export { GRADES_DIR, latestFile, rubricHash, runJudge };
+export { latestFile, rubricHash, runJudge };
 export type { FailedCard, JudgeFile, JudgedCard };

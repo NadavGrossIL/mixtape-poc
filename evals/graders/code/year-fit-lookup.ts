@@ -16,13 +16,12 @@
 import fs from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { RUNS_DIR, readJson, sleep, writeJson } from "../../util.ts";
+import { gradesDir, readJson, refuseRunsFolder, sleep, writeJson } from "../../util.ts";
 import { arrived } from "./reliability.ts";
 import { bareTitle, earliestYear, eraOf, trackKey } from "./year-fit.ts";
 import type { Checks, Lookups } from "./year-fit.ts";
 import type { SavedEntry, SavedTrack } from "../types.ts";
 
-const GRADES_DIR = path.join(import.meta.dirname, "..", "..", "grades");
 const USER_AGENT = "playlist-year-check/0.1"; // says nothing about who is asking
 const WAIT_MS = 1100; // MusicBrainz allows one request a second
 const TRIES = 3;
@@ -67,13 +66,9 @@ async function lookupYear(artist: string, title: string, net: Net = online): Pro
 
 // --- files --------------------------------------------------------------------------
 
-function inputsDir(runDir: string, gradesDir: string): string {
-  const run = path.resolve(runDir);
-  const out = path.resolve(gradesDir);
-  for (const runs of [RUNS_DIR, path.dirname(run)]) {
-    if (out === runs || out.startsWith(runs + path.sep)) throw new Error(`Refusing to write into a runs folder: ${out}`);
-  }
-  return path.join(out, path.basename(run), "inputs");
+function inputsDir(runDir: string, out: string): string {
+  refuseRunsFolder(out, [runDir]);
+  return path.join(path.resolve(out), path.basename(path.resolve(runDir)), "inputs");
 }
 
 const readOr = <T>(file: string, empty: T): T => (fs.existsSync(file) ? readJson(file) : empty);
@@ -87,8 +82,8 @@ function tracksOf(runDir: string): { key: string; oldKey: string; track: SavedTr
   return tracks;
 }
 
-async function lookUpRun(runDir: string, gradesDir: string, net: Net = online): Promise<{ asked: number; failed: number; kept: number }> {
-  const dir = inputsDir(runDir, gradesDir);
+async function lookUpRun(runDir: string, out: string, net: Net = online): Promise<{ asked: number; failed: number; kept: number }> {
+  const dir = inputsDir(runDir, out);
   const file = path.join(dir, "year-fit-lookups.json");
   const tracks = tracksOf(runDir);
   const lookups = readOr<Lookups>(file, {});
@@ -109,8 +104,8 @@ async function lookUpRun(runDir: string, gradesDir: string, net: Net = online): 
 
 // A null year in fit.json can also be a request that failed: the old script
 // didn't tell them apart. Harmless, since null only ever means "unsettled".
-function convertFit(runDir: string, gradesDir: string, fitFile: string): { lookups: number; checks: number } {
-  const dir = inputsDir(runDir, gradesDir);
+function convertFit(runDir: string, out: string, fitFile: string): { lookups: number; checks: number } {
+  const dir = inputsDir(runDir, out);
   const files = { lookups: path.join(dir, "year-fit-lookups.json"), checks: path.join(dir, "year-fit-checks.json") };
   const lookups = readOr<Lookups>(files.lookups, {});
   const checks = readOr<Checks>(files.checks, {});
@@ -136,17 +131,14 @@ function convertFit(runDir: string, gradesDir: string, fitFile: string): { looku
   return added;
 }
 
-if (import.meta.main) {
+async function main() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: { out: { type: "string" }, "from-fit": { type: "string" } },
   });
   const [runDir, extra] = positionals;
-  if (!runDir || extra) {
-    console.error("Usage: node evals/graders/code/year-fit-lookup.ts <run dir> [--out <grades dir>] [--from-fit <fit.json>]");
-    process.exit(1);
-  }
-  const out = values.out ?? GRADES_DIR;
+  if (!runDir || extra) throw new Error("Usage: year-fit-lookup.ts <run dir> [--out <grades dir>] [--from-fit <fit.json>]");
+  const out = gradesDir([runDir], values.out);
   if (values["from-fit"]) {
     const added = convertFit(runDir, out, values["from-fit"]);
     console.log(`[year-fit-lookup] copied ${added.lookups} lookups and ${added.checks} checker verdicts`);
@@ -155,6 +147,13 @@ if (import.meta.main) {
     console.log(`[year-fit-lookup] asked ${asked}, already had ${kept}${failed ? `, ${failed} FAILED: run it again to retry them` : ""}`);
     if (failed) process.exitCode = 1;
   }
+}
+
+if (import.meta.main) {
+  main().catch((err) => {
+    console.error(err instanceof Error ? err.message : err);
+    process.exitCode = 1;
+  });
 }
 
 export { convertFit, lookUpRun, lookupYear };

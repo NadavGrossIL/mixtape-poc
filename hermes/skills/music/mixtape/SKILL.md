@@ -40,7 +40,7 @@ All three steps are one script. `$SKILL_DIR` is this skill's directory
    taste you were not told.
 2. **Adjust** a mixtape they reacted to:
    `node $SKILL_DIR/scripts/mixtape.mjs adjust "<their reaction>"`
-   Only the changed tracks go through the model; the rest stay identical.
+   Tracks the reaction doesn't touch stay exactly as they were.
 3. **Press** when they're happy (or straight away if they asked for a
    playlist, not a card): add `--press` to generate/adjust, or run
    `node $SKILL_DIR/scripts/mixtape.mjs press` for the last card.
@@ -50,9 +50,8 @@ All three steps are one script. `$SKILL_DIR` is this skill's directory
 
 - Send the script's output as-is: title, one-line vibe, numbered tracks with
   their notes. It is already chat-shaped. Do not re-summarise it.
-- Tracks marked *unverified* are ones the curator invented that don't exist
-  on Spotify. Leave the mark in — it's honest, and it's the app's whole point.
-  They are not pressed.
+- A track marked *couldn't match it on Spotify* may be one the curator made up,
+  or one Spotify doesn't carry. Leave the mark in. The playlist skips it.
 - After a press, the link is the answer. One line, no ceremony.
 
 ## Memory
@@ -64,10 +63,10 @@ mixtape better than the first.
 
 ## Limits — say these plainly when they bite
 
-- The app is capped for everyone: 5 mixtapes per guest per day, 12 for all
-  guests together. When the script prints *"today's mixtapes are all taken"*
-  that is the whole answer — tomorrow.
+- The app has daily limits: 2 new mixtapes and 2 adjusts per guest, and 12
+  runs for all guests together. When the script prints *"today's mixtapes are
+  all taken"*, or that today's are used up, that is the whole answer: tomorrow.
 - A playlist is public on the Mixtape account and can never be deleted or
   made private (that would revoke it from everyone who kept it). Don't offer
   to.
-- The playlist carries only the title, never the prompt.
+- The playlist carries the title and the one-line vibe, never the prompt.

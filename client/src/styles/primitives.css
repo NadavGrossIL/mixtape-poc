@@ -72,10 +72,10 @@
   border-color: var(--ink-faint);
 }
 
-/* a secondary action said as words, not a box (2026-11-30, inspector plan
-   item 11: the halted run's Start over and Copy the songs sat in boxes the
-   weight of TRY AGAIN). --ink-dim (≥4.5:1 on the shell), underlined so it
-   reads as a control; a 40px-tall hit area all the same. */
+/* a secondary action said as words, not a box: the halted run's Start over
+   and Copy the songs must not weigh as much as TRY AGAIN. --ink-dim (≥4.5:1
+   on the shell), underlined so it reads as a control; a 40px-tall hit area
+   all the same. */
 .btn-quiet {
   font-family: "Space Grotesk", sans-serif;
   font-size: var(--fs-base);
@@ -151,10 +151,6 @@
   color: var(--ink-faint);
 }
 
-.log-ok {
-  color: var(--ink-faint);
-}
-
 .log-arrow,
 .log-check {
   color: var(--accent-soft);
@@ -176,17 +172,15 @@
   border-color: var(--line);
 }
 
-/* ── the notice (Notice.tsx, 2026-11-29) ─────────────────────────
-   One message style for every failure, cap, stop, note and outcome. It
-   replaced three: small mono, the big serif "booked" cap line and a boxed
-   banner — a cap is a limit, the same size as any other message, in words.
-   Since panel round 3 (L2) every tone is the same box: a mark in a fixed
-   20px column (✓ i ! – ■), the text beside it, one type scale and one
-   spacing. The mark's ring is the only thing a tone changes, and only in
-   ink weight — everything here sits on the clay shell, so only the cream
-   band of inks is available anyway. The owner-only detail line is the
-   server's own words, so a failure's real cause is never locked in a
-   dashboard. */
+/* ── the notice (Notice.tsx) ─────────────────────────────────────
+   One message style for every failure, cap, stop, note and outcome: a cap is
+   a limit, the same size as any other message, in words. Every tone is the
+   same box: a mark in a fixed 20px column (✓ i ! – ■), the text beside it,
+   one type scale and one spacing. The mark's ring is the only thing a tone
+   changes, and only in ink weight — everything here sits on the clay shell,
+   so only the cream band of inks is available anyway. The owner-only detail
+   line is the server's own words, so a failure's real cause is never locked
+   in a dashboard. */
 .notice {
   width: 100%;
   text-align: left;
@@ -224,15 +218,15 @@
 }
 /* focused only so a screen reader lands on it (focusKey); it is not a
    control, so no ring — after an Enter in the prompt the browser counts
-   that programmatic focus as :focus-visible and drew one (2026-11-29) */
+   that programmatic focus as :focus-visible and draws one */
 .notice:focus,
 .notice:focus-visible {
   outline: none;
 }
 .notice-title {
   margin: 0;
-  /* the spec's 600: index.html loads Space Grotesk 400/500/700 only, so a
-     600 renders as the 700 cut anyway — said here as what it is */
+  /* not 600: index.html loads Space Grotesk 400/500/700 only, so a 600
+     would render as the 700 cut anyway */
   font-weight: 700;
   font-size: var(--fs-input);
   line-height: 1.35;
@@ -277,20 +271,20 @@
 }
 
 /* the extras' wrapper exists only to come and go with the screen: its
-   children lay out as main-col's own, as they did before it (2026-11-29) */
+   children lay out as main-col's own */
 .home-extras {
   display: contents;
 }
 
 /* a laptop's halted screen is the two columns alone; the home extras
-   (chips, recent, sample) follow a halted run on a phone only (spec §H) */
+   (chips, recent, sample) follow a halted run on a phone only */
 @media (min-width: 1120px) {
   .app[data-screen="halted"] .home-extras {
     display: none;
   }
   /* ...so the composer's "start from a playlist" goes with them: its panel
-     lives in the extras, and a button that opens nothing is a dead control
-     (2026-11-30). Hidden, not removed: the bar keeps its layout. */
+     lives in the extras, and a button that opens nothing is a dead control.
+     Hidden, not removed: the bar keeps its layout. */
   .app[data-screen="halted"] .seed-entry {
     visibility: hidden;
   }
@@ -310,6 +304,11 @@
   gap: 6px;
   text-decoration: none;
 }
+@media (max-width: 1119.98px) {
+  .btn-ghost.btn-ghost--text {
+    min-height: 44px;
+  }
+}
 
 @media (prefers-reduced-motion: no-preference) {
   .cursor {
@@ -320,17 +319,4 @@
   .log-track {
     animation: lnfade 0.35s ease;
   }
-}
-
-/* read by a screen reader, not drawn (the step list's "led to song") */
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-  border: 0;
 }

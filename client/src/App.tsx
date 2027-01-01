@@ -1,21 +1,15 @@
 import { useEffect, useReducer, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { type MixCard } from "./types";
-import { accentInkFor, cardTrackLabel, refinedLine, refinesBehind, reorderTracks, trackId, tracedKeys, verifiedCount } from "./card";
+import { accentInkFor, cardTrackLabel, refinedLine, reorderTracks, trackId, tracedKeys, verifiedCount } from "./card";
 import { SHOW_LOGS } from "./debug";
 import { loadCurrentCard, saveCurrentCard } from "./currentCard";
-import { canUseTake, nextTake, takesIdle, takesRun } from "./refineRun";
+import { canUseTake, nextTake, notesBehind, takesIdle, takesRun } from "./refineRun";
 import { UNVERIFIED_CLAUSE, provenanceOf, type Highlight } from "./runLog";
-import { SHARE_LINK_BY_HAND, START_OVER_CONFIRM, undoAside } from "./messages";
+import { START_OVER_CONFIRM, undoAside } from "./messages";
 import { madeLine, songOrigin } from "./plainRun";
 import { readHoodOpen, writeHoodOpen } from "./underTheHood";
-
-// a getter, not a value: reading `window.sessionStorage` itself can throw
-// (blocked storage); currentCard.ts catches that
-const tabStorage = () => window.sessionStorage;
-// the run panel's "under the hood" choice lasts across visits on this browser
-const browserStorage = () => window.localStorage;
-import { startAnalytics } from "./analytics";
+import useAnnouncer from "./hooks/useAnnouncer";
 import useSession from "./hooks/useSession";
 import useLatestShelf from "./hooks/useLatestShelf";
 import useRecentMixtapes from "./hooks/useRecentMixtapes";
@@ -45,6 +39,12 @@ import LogConsole from "./components/LogConsole";
 import RunPanel from "./components/RunPanel";
 import { HoodOpenContext } from "./components/UnderTheHood";
 
+// a getter, not a value: reading `window.sessionStorage` itself can throw
+// (blocked storage); currentCard.ts catches that
+const tabStorage = () => window.sessionStorage;
+// the run panel's "under the hood" choice lasts across visits on this browser
+const browserStorage = () => window.localStorage;
+
 // The one screen, as a composition root: it owns what several concerns
 // share (the prompt and its hint, the card, the live region, the prompt's
 // focus, the takes behind the card and the run panel's highlight), calls one
@@ -53,7 +53,7 @@ import { HoodOpenContext } from "./components/UnderTheHood";
 // its component (components/), and the decisions worth unit-testing in pure
 // modules beside this file (card.ts, seed.ts, the *Run.ts reducers…).
 //
-// The screen (2026-11-29, design spec §0.1), read from exactly these:
+// The screen, read from exactly these:
 //   card    a card is on screen
 //   wait    a mixtape is being made
 //   halted  a run stopped or failed after doing work: its partial work
@@ -70,10 +70,6 @@ export default function App() {
   const latest = useLatestShelf();
   const recent = useRecentMixtapes();
   usePageView();
-  // analytics waits for /auth/status so the owner is never counted
-  useEffect(() => {
-    if (loggedIn !== null) startAnalytics({ owner: isOwner });
-  }, [loggedIn, isOwner]);
   // a guest has daily allowances; the owner has none, so the lines that say
   // what counts toward today's would be noise for them
   const limited = !isOwner;
@@ -87,25 +83,27 @@ export default function App() {
   // (currentCard.ts): read once here, written by the effect below.
   const [restored] = useState(() => loadCurrentCard(tabStorage));
   const [card, setCard] = useState<MixCard | null>(restored?.card ?? null);
+  // when that card was made, for its CUT stamp: a refine or an undo keeps it
+  const [cutAt, setCutAt] = useState<number | null>(restored?.cutAt ?? null);
   // The takes behind the card (refineRun.ts): every run that put a card on
   // screen, which one is on it now, which were undone. Beside the card,
   // never on it — the card is sent back to the model on a refine.
   const [takes, dispatchTakes] = useReducer(takesRun, restored?.takes ?? takesIdle);
-  // the run panel's linked hover across the two columns (spec §B): a card
-  // row lights its search, a search lights the rows it produced
+  // the run panel's linked hover across the two columns: a card row lights
+  // its search, a search lights the rows it produced
   const [highlight, setHighlight] = useState<Highlight>(null);
   // the record tab the visitor picked; null → the take on the card
   const [shownChoice, setShownChoice] = useState<number | null>(null);
-  // The run panel's detail, "under the hood" (2026-11-29): closed by
-  // default, remembered per browser, one choice for the wait and the card
-  // alike — open it once and it stays open (underTheHood.ts).
+  // The run panel's detail, "under the hood": closed by default, remembered
+  // per browser, one choice for the wait and the card alike
+  // (underTheHood.ts).
   const [hoodOpen, setHoodOpenState] = useState(() => readHoodOpen(browserStorage));
   const setHoodOpen = (open: boolean) => {
     setHoodOpenState(open);
     writeHoodOpen(browserStorage, open);
   };
   const [inputHint, setInputHint] = useState<string | null>(null);
-  const [announce, setAnnounce] = useState(""); // screen-reader milestones
+  const [announce, setAnnounce] = useAnnouncer(); // screen-reader milestones
   // the composer's Mixtape · Jam toggle (shown only when the server offers
   // jam mode). It shapes the NEXT generate only: a card on screen keeps its
   // own mode, and that is what its rows and its refines follow.
@@ -130,6 +128,7 @@ export default function App() {
     card,
     // the take on the card when Save is pressed: the record marks it "saved"
     take: takes.current,
+    connected: loggedIn === true,
     announce: setAnnounce,
     onSaved: ({ title, url }) => {
       recent.record({ title, url, pressedAt: Date.now() });
@@ -147,9 +146,9 @@ export default function App() {
   useEffect(() => {
     saveCurrentCard(
       tabStorage,
-      card ? { card, playlistUrl: save.playlistUrl, savedToLibrary: save.savedToLibrary, takes } : null
+      card ? { card, cutAt, playlistUrl: save.playlistUrl, savedToLibrary: save.savedToLibrary, takes } : null
     );
-  }, [card, save.playlistUrl, save.savedToLibrary, takes]);
+  }, [card, cutAt, save.playlistUrl, save.savedToLibrary, takes]);
 
   // making a mixtape. Called before useRefine, whose guard needs
   // gen.loading; onStart reaches clearDraft (below), which needs refine.
@@ -165,6 +164,7 @@ export default function App() {
     onStart: () => clearDraft(),
     onCard: (doneCard) => {
       setCard(doneCard);
+      setCutAt(Date.now());
       // The card records the seed (card.seed, printed on the sleeve); the
       // armed seed must not silently ride along into the next generation.
       // A failed run keeps it, so "try the same prompt again" stays true.
@@ -186,15 +186,13 @@ export default function App() {
     dispatchTakes({ type: "make", run: gen.run, card });
   }
 
-  // the mode the last generate run was started in (2026-11-29, panel round
-  // 3 R4): the wait and halted screens follow the run, not the toggle — a
-  // toggle flipped afterwards re-skinned a halted run as the other mode.
-  // Read off what the run sent (useGeneration's `submitted`), not kept as a
-  // second copy in state.
+  // the mode the last generate run was started in: the wait and halted
+  // screens follow the run, not the toggle. Read off what the run sent
+  // (useGeneration's `submitted`), not kept as a second copy in state.
   const runJam = gen.submitted?.mode === "jam";
 
   // a halted run's TRY AGAIN retries it as it was: the toggle is not on that
-  // screen (R4), so it is put back to the run's own mode. Set during render
+  // screen, so it is put back to the run's own mode. Set during render
   // when a new halt lands (HoodRegion's pattern), not in an effect that
   // paints the halted screen once with the wrong mode first.
   const [haltSeen, setHaltSeen] = useState(gen.halted);
@@ -218,8 +216,8 @@ export default function App() {
     take: nextTake(takes),
     currentTake: takes.current,
     limited,
+    connected: loggedIn === true,
   });
-
 
   // the record's tab follows the card: a new take, an undo or a running
   // refine shows that take again, whatever was picked before. Reset during
@@ -264,7 +262,6 @@ export default function App() {
     setCard(null);
     save.reset();
     refine.reset();
-    shareSet.reset();
     dispatchTakes({ type: "reset" });
     setHighlight(null);
     setShownChoice(null);
@@ -278,16 +275,16 @@ export default function App() {
   };
 
   // "make another one" / "+ New mixtape": asks first if the card was never
-  // pressed
+  // pressed. The composer comes back as the card goes, so focus waits a frame
+  // for its box.
   const startOver = () => {
     if (unsavedCard && !window.confirm(START_OVER_CONFIRM)) return;
     clearDraft();
-    focusPrompt();
+    requestAnimationFrame(focusPrompt);
   };
 
   // the halted screen's "Start over": the notice and the kept work go, and
-  // so does the prompt — home, empty. The composer remounts in its home
-  // place, so focus waits a frame for its box.
+  // so does the prompt — home, empty. Focus waits a frame here too.
   const startOverFromHalt = () => {
     gen.dismiss();
     setPrompt("");
@@ -302,6 +299,10 @@ export default function App() {
     focusPrompt();
   };
 
+  // a refine is about to change the card, or a save is sending it: nothing
+  // else may save it, share it or clear it
+  const busy = refine.adjusting || save.saving;
+
   // reorder is a pure client-side edit; the save flow reads card.tracks in
   // order, so the pressed playlist follows whatever order is on the card
   const editable = Boolean(card) && !save.playlistUrl && !save.saving;
@@ -315,13 +316,11 @@ export default function App() {
 
   const screen = card ? "card" : gen.loading ? "wait" : gen.halted ? "halted" : "home";
 
-  // TRY AGAIN on the halted screen (2026-11-29, panel round 3 R3): the
-  // composer moves out of the halted panel as the wait starts, so the button
-  // that had focus is gone and focus fell to <body>. GeneratingProgress puts
-  // focus on the status headline once per run (its effect is keyed on the
-  // run's clock origin; a laptop's mixtape). Where that effect doesn't (a
-  // jam run, a phone), focus goes to STOP, which is the composer's own
-  // button there.
+  // TRY AGAIN on the halted screen: the composer moves out of the halted
+  // panel as the wait starts, so the button that had focus is gone and focus
+  // falls to <body>. For a mixtape on a laptop GeneratingProgress puts it on
+  // the status headline. For a jam run or a phone it goes to STOP here,
+  // which is the composer's own button there.
   const lastScreen = useRef(screen);
   useEffect(() => {
     const from = lastScreen.current;
@@ -335,11 +334,11 @@ export default function App() {
     });
   }, [screen]);
 
-  // The one Composer instance (spec §C.3): on home and (hidden on a laptop)
-  // during the wait in its own place; moved into the run panel on the
-  // halted screen, prefilled with what was sent, where it reads TRY AGAIN
-  // until the text or the seed changes. Moving it remounts it, so there it
-  // doesn't take focus: the Notice has it.
+  // The one Composer instance: on home and (hidden on a laptop) during the
+  // wait in its own place; moved into the run panel on the halted screen,
+  // prefilled with what was sent, where it reads TRY AGAIN until the text or
+  // the seed changes. Moving it remounts it, so there it doesn't take focus:
+  // the Notice has it.
   const asked = gen.submitted;
   const unchanged =
     asked !== null && prompt.trim() === asked.prompt.trim() && (seed.armed?.name ?? null) === (asked.seed ?? null);
@@ -353,6 +352,7 @@ export default function App() {
       onSubmit={() => onGenerate()}
       onStop={gen.stop}
       loading={gen.loading}
+      finishing={gen.finishing}
       seed={seed.armed}
       onClearSeed={seed.clear}
       showSeedEntry={!gen.loading && seed.canOffer}
@@ -360,7 +360,7 @@ export default function App() {
       onToggleSeed={seed.toggle}
       inputRef={inputRef}
       seedEntryRef={seedEntryRef}
-      // not on the halted screen (R4): TRY AGAIN retries the run in its own
+      // not on the halted screen: TRY AGAIN retries the run in its own
       // mode; another mode is "Start over"
       jamOffered={jamMode && screen !== "halted"}
       jam={jam}
@@ -368,7 +368,7 @@ export default function App() {
       submitLabel={screen === "halted" && unchanged ? "TRY AGAIN" : undefined}
       // only home's composer takes focus on mount: the halted panel's would
       // pull it off the Notice, and the wait's (hidden on a laptop) would
-      // drop it on a box nobody can see (R3)
+      // drop it on a box nobody can see
       autoFocus={screen === "home" ? undefined : false}
     />
   );
@@ -381,34 +381,28 @@ export default function App() {
   // the takes on the record panel: every kept take, and the refine in
   // flight as its own running tab
   const recordRuns = refine.run ? [...takes.runs, refine.run] : takes.runs;
-  // a click wins over the running take (2026-11-29): `refine.run` stays up
-  // about a second after the run ends while the card finishes, and pinning
-  // the tab to it then made a take's tab or row do nothing. A run's start
-  // still clears the pick (the reset above), so a new run shows itself.
+  // a click wins over the running take: pinned to the run, the other takes'
+  // tabs would do nothing. A run's start clears the pick (the reset above),
+  // so a new run shows itself.
   const shownTake = shownChoice ?? (refine.run ? refine.run.take : takes.current);
   const traced = tracedKeys(recordRuns, highlight);
-  const refined = refinedLine(refinesBehind(takes.runs, takes.current, takes.parents));
+  const refined = refinedLine(notesBehind(takes));
   // a card row's hidden description; the row adds what "unverified" means
   // itself, so the line's own unverified clause would say it twice
   const rowProvenance = (key: string, artist: string) => {
-    const line = provenanceOf(takes.runs, key, artist)?.line ?? null;
+    const line = provenanceOf(takes.runs, key, artist);
     return line?.endsWith(UNVERIFIED_CLAUSE) ? line.slice(0, -UNVERIFIED_CLAUSE.length) : line;
   };
-  // level 1 beside the card (plainRun.ts): the take on the card in one line.
-  // A hover no longer swaps it for the song's origin (2026-11-30, inspector
-  // plan item 2): that line sits under each row while "How it was made" is
-  // open, and the hover only lights the row's search and chip.
   const numbered = takes.runs.length > 1;
-  // never "Take 2 made in…": the take tab and the refine's outcome already
-  // say which take it is (2026-11-29 deletion pass)
+  // the take on the card in one line (plainRun.ts). Never "Take 2 made in…":
+  // the take tab and the refine's outcome already say which take it is
   const made = madeLine(
     takes.runs.find((r) => r.take === takes.current),
     { numbered: false }
   );
-  // each card row's source line, shown only while "How it was made" is open
-  // (inspector plan item 1); closed, the card stays as quiet as it was. Built
-  // either way: the row keeps the line folded (HoodOpenContext) so it can
-  // unfold in step with the sheet's region instead of popping in
+  // each card row's source line, shown only while "How it was made" is open.
+  // Built either way: the row keeps the line folded (HoodOpenContext) so it
+  // can unfold in step with the sheet's region instead of popping in
   const rowSource =
     card
       ? (key: string) =>
@@ -417,17 +411,15 @@ export default function App() {
             currentTake: takes.current,
           })
       : undefined;
-  // a card row's hover or focus lights its search; leaving clears it
-  // flushSync (2026-11-29): a pointer enter is a "continuous" event, so React
-  // rendered the highlight a frame late (~12ms, measured); the linked hover
-  // must land in the next frame
+  // a card row's hover or focus lights its search; leaving clears it.
+  // flushSync: a pointer enter is a "continuous" event, so without it React
+  // renders the highlight a frame late (~12ms, measured)
   const onRowTrace = (key: string | null) => flushSync(() => setHighlight(key ? { kind: "track", key } : null));
 
   return (
-    // data-screen: which of the four screens is up (spec §0.1). data-busy
-    // stays on the wait screen so the existing selectors keep working.
+    // data-screen: which of the four screens is up
     <HoodOpenContext.Provider value={hoodOpen}>
-    <div className="app" data-screen={screen} data-busy={screen === "wait" ? "" : undefined}>
+    <div className="app" data-screen={screen}>
       {/* screen-reader milestones: one line per stage, never per token */}
       <div className="vh" role="status" aria-live="polite">
         {announce}
@@ -459,9 +451,9 @@ export default function App() {
 
         {(screen === "wait" || screen === "halted") && (
           <GeneratingProgress
-            // not keyed by the run (2026-11-29): a remount per run replayed
-            // the sleeve's deal-in on TRY AGAIN, over the sleeve already
-            // there; it focuses the new run's headline itself (R3)
+            // not keyed by the run: a remount on TRY AGAIN would replay the
+            // sleeve's deal-in over the sleeve already there. It focuses the
+            // new run's headline itself
             stage={gen.stage}
             logTracks={gen.logTracks}
             submitted={gen.submitted}
@@ -484,7 +476,6 @@ export default function App() {
             }
             highlight={highlight}
             onHighlight={setHighlight}
-            limited={limited}
             hoodOpen={hoodOpen}
             onHoodOpen={setHoodOpen}
             isOwner={isOwner}
@@ -492,8 +483,8 @@ export default function App() {
         )}
 
         {loggedIn !== null && (screen === "home" || screen === "halted") && (
-          // the home extras; on a phone they follow a halted run too (spec
-          // §H), on a laptop the halted screen is the two columns alone
+          // the home extras; on a phone they follow a halted run too, on a
+          // laptop the halted screen is the two columns alone
           <div className="home-extras">
             {/* the seed picker, opened from the composer-bar trigger; a
                 chosen playlist collapses into the token docked on the
@@ -519,7 +510,12 @@ export default function App() {
 
             {/* this browser's presses, so a guest who didn't tap + in
                 Spotify can get back to one */}
-            <RecentMixtapes recent={recent.recent} showAll={recent.showAll} onToggle={recent.toggleShowAll} />
+            <RecentMixtapes
+              recent={recent.recent}
+              showAll={recent.showAll}
+              onToggle={recent.toggleShowAll}
+              announce={setAnnounce}
+            />
 
             {/* proof before more ways in */}
             <SampleCard onPick={pickPrompt} />
@@ -530,6 +526,7 @@ export default function App() {
               ownUrls={recent.recent.map((m) => m.url)}
               isOwner={isOwner}
               onHide={latest.hide}
+              announce={setAnnounce}
             />
 
             <HomeNotes showConnect={loggedIn === false && SHOW_LOGS} />
@@ -562,6 +559,7 @@ export default function App() {
               onSwap={refine.swap}
               // the restored card itself mounts quietly; a new one doesn't
               arrived={card !== restored?.card}
+              cutAt={cutAt}
               announce={setAnnounce}
               refined={refined}
               traced={traced}
@@ -571,17 +569,15 @@ export default function App() {
             />
 
             {/* everything that acts on the card. On a laptop this is the
-                panel beside the card (card.css, "desk"), three regions in one
-                fixed order and fixed slots in every state (2026-11-29, panel
-                round 3 L1): actions (Save and its one line; once saved, OPEN
-                IN SPOTIFY and Share), refine (label, box, one status slot),
-                record (how each take was made). Narrower, the panel and its
-                regions have no box of their own (display: contents) and the
-                page is the one column it always was. MixtapeCard stays
-                outside it, first in .card-wrap: see its note on remounting.
-                The laptop places the regions by grid row (card.css); the DOM
-                keeps refine first, which the one-column page reads top to
-                bottom. */}
+                panel beside the card (card.css, "desk"), three regions in the
+                same order in every state: actions (Save and its one line;
+                once saved, OPEN IN SPOTIFY and Share), refine, record (how
+                each take was made). Narrower, the panel has no box of its
+                own (display: contents) and the page is one column. The
+                laptop places the regions by grid row; the DOM keeps refine
+                first, which the one-column page reads top to bottom.
+                MixtapeCard stays outside, first in .card-wrap: see its note
+                on remounting. */}
             <div
               className="card-side"
               data-saved={save.playlistUrl ? "" : undefined}
@@ -599,8 +595,6 @@ export default function App() {
                   hasTake={takes.current > 1}
                   limited={limited}
                   connected={loggedIn === true}
-                  // /auth/status doesn't say it yet; never guessed
-                  refineLimit={null}
                 />
               )}
 
@@ -614,7 +608,7 @@ export default function App() {
                     stage={save.stage}
                     verified={verifiedCount(card.tracks)}
                     total={card.tracks.length}
-                    disabled={save.saving || refine.adjusting}
+                    disabled={busy}
                     loggedIn={loggedIn}
                     onSave={save.save}
                     jam={card.mode === "jam"}
@@ -626,15 +620,15 @@ export default function App() {
                         <ShareButton
                           title={card.title}
                           url={shareSet.link}
+                          card={card}
                           kind="set"
                           where="card"
                           className="btn-share jam-share-set"
-                          // capitals like every other press button (L4)
+                          // capitals like every other press button
                           label="SHARE THE SET — NO SPOTIFY NEEDED"
                           ariaLabel="Share the set — no Spotify needed"
                           announce={setAnnounce}
-                          disabled={save.saving || refine.adjusting}
-                          onOutcome={(outcome, url) => shareSet.showUrl(outcome === "failed" ? url : null)}
+                          disabled={busy}
                         />
                       )
                     }
@@ -649,7 +643,7 @@ export default function App() {
                     aside={save.error.aside}
                     actions={
                       save.error.action === "retry" ? (
-                        <button type="button" className="btn-ghost btn-ghost--text" onClick={save.save}>
+                        <button type="button" className="btn-ghost btn-ghost--text" disabled={busy} onClick={save.save}>
                           Try saving again
                         </button>
                       ) : save.error.action === "open" && save.error.playlistUrl ? (
@@ -658,27 +652,17 @@ export default function App() {
                           href={save.error.playlistUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          aria-label="Open the playlist in Spotify (opens a new tab)"
                         >
                           Open it in Spotify <span aria-hidden>↗</span>
+                          <span className="vh"> (opens a new tab)</span>
                         </a>
                       ) : undefined
                     }
                   />
                 )}
-                {/* the link itself, when neither the share sheet nor the
-                    clipboard would take it: select it by hand. A note in the
-                    one message style (L2), not a bare line */}
-                {!save.playlistUrl && shareSet.shownUrl && (
-                  <Notice
-                    {...SHARE_LINK_BY_HAND}
-                    className="share-notice jam-share-link"
-                    actions={<a href={shareSet.shownUrl}>{shareSet.shownUrl}</a>}
-                  />
-                )}
                 {!save.playlistUrl && shareSet.error && (
                   // no "Try again" of its own: the share button is right above
-                  // it, and a second control for one action is noise (2026-11-29)
+                  // it, and a second control for one action is noise
                   <Notice {...shareSet.error} className="share-notice" focusKey={shareSet.errorTick} />
                 )}
                 {save.playlistUrl && (
@@ -698,9 +682,7 @@ export default function App() {
                   phone it stays here, under the card, as it always was */}
               <button
                 onClick={startOver}
-                // disabled while adjusting or saving: the in-flight refine or
-                // press would land its result right back on the cleared state
-                disabled={refine.adjusting || save.saving}
+                disabled={busy}
                 className="btn-ghost card-again"
               >
                 <span className="card-again-desk">+ New mixtape</span>
@@ -721,10 +703,9 @@ export default function App() {
                   highlight={highlight}
                   onHighlight={setHighlight}
                   trackLabel={(key) => cardTrackLabel(card, key)}
-                  restored={recordRuns.length === 0 && Boolean(restored)}
                   savedTake={save.playlistUrl ? save.savedTake : null}
-                  // a running refine's clock: the trace's now-line moves on
-                  // its own between events (R1, 2026-11-29)
+                  // where a running refine's clock began: it places the
+                  // running step on the run's timeline
                   startedAt={refine.startedAt ?? undefined}
                   hoodOpen={hoodOpen}
                   onHoodOpen={setHoodOpen}
@@ -749,13 +730,10 @@ export default function App() {
         )}
       </main>
 
-      {/* the server's log tail — the answer to "check the server logs".
-          A permanent "logs" pill reads as part of the product to a first-time
-          visitor, so it only renders in dev or behind ?debug. */}
+      {/* the server's log tail, for the owner. A permanent "logs" pill reads as
+          part of the product to a first-time visitor, so it only renders in dev
+          or behind ?debug. */}
       {SHOW_LOGS && <LogConsole />}
-
-      {/* the thread (Stage C), unmounted 2026-11-30 (inspector plan item 3): to bring the lines back, restore
-          `import Thread from "./components/Thread"` and <Thread log={card ? (recordRuns.find((r) => r.take === shownTake) ?? recordRuns[recordRuns.length - 1] ?? null) : (gen.run ?? null)} highlight={highlight} hoodOpen={hoodOpen} /> here */}
     </div>
     </HoodOpenContext.Provider>
   );

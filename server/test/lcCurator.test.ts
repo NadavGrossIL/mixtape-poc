@@ -4,6 +4,7 @@
 // narrates is nudged, the round limit holds, a failed run leaves nothing in
 // memory, and a thread is continued only by its owner and only so many times.
 
+import "../test-support/noNetwork.ts";
 import test from "node:test";
 import assert from "node:assert";
 import { AIMessage, HumanMessage, fakeModel } from "langchain";

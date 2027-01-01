@@ -4,6 +4,7 @@
 // Anthropic failure must be recognised, or /healthz stays green through a
 // dead key.
 
+import "../test-support/noNetwork.ts";
 import test from "node:test";
 import assert from "node:assert";
 import {

@@ -99,7 +99,7 @@ function repeatOf(card: MixtapeCard, position: number, ref: string, names: Named
 // names rows by slot and quotes nothing from the card.
 //
 // `input` is { tracks } with only `position` filled in: the shape the
-// note-facts gate reads (curator.ts makeGroundingGate), so its reasons name
+// note-facts gate reads (noteGrounding.ts), so its reasons name
 // the right track number. `lookup` finds the record behind a ref: the model
 // can write one song and quote another's ref, so both are compared.
 //

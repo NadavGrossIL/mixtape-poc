@@ -120,42 +120,30 @@ const threads = makeThreadBook({
   onEvict: (id) => void memory.deleteThread(id).catch(() => {}),
 });
 
-// The card, for LangChain's argument check. The model does not read these
-// descriptions — it reads CURATOR_TOOL's (see above) — so they stay short.
+// The card, for LangChain's argument check. The model reads CURATOR_TOOL's
+// descriptions (see above), never these, so there are none here.
 const Track = z.object({
-  ref: z
-    .string()
-    .describe(
-      'The "ref" value, copied character for character, from the search result you verified this track against. Use "none" only if you genuinely did not verify this track with search_spotify.'
-    ),
-  artist: z.string().describe("The artist's name, exactly as the search result shows it."),
-  title: z.string().describe("The track title, exactly as the search result shows it."),
-  note: z
-    .string()
-    .describe(
-      "One concrete reason this track earns its place. No unseen numbers, remembered lyrics, or guessed credits. Max 18 words. Never generic."
-    ),
+  ref: z.string(),
+  artist: z.string(),
+  title: z.string(),
+  note: z.string(),
 });
 
 // Eight named slots, not a list (ADR 0001): a list can close after one track.
 const Card = z.object({
-  title: z.string().describe("Short evocative playlist title, max 5 words. Public: your own words, no name the prompt dictates, and no hint of anyone's private life."),
-  vibe: z.string().describe("One-line dedication, like a record sleeve note. Max 14 words. Public: your own words, no name the prompt dictates, and no hint of anyone's private life."),
-  accent: z
-    .enum(ACCENTS)
-    .describe("Accent color matching the mood."),
-  tracks: z
-    .object({
-      track1: Track,
-      track2: Track,
-      track3: Track,
-      track4: Track,
-      track5: Track,
-      track6: Track,
-      track7: Track,
-      track8: Track,
-    })
-    .describe("All 8 tracks, ordered like a DJ set with an arc."),
+  title: z.string(),
+  vibe: z.string(),
+  accent: z.enum(ACCENTS),
+  tracks: z.object({
+    track1: Track,
+    track2: Track,
+    track3: Track,
+    track4: Track,
+    track5: Track,
+    track6: Track,
+    track7: Track,
+    track8: Track,
+  }),
 });
 type CardInput = z.infer<typeof Card>;
 type TrackInput = z.infer<typeof Track>;
@@ -290,9 +278,9 @@ function searchTool<T>(run: Run<T>) {
       return step(query, (o, timing) => run.onSearched?.(id, o, timing));
     },
     {
-    name: SEARCH_TOOL.name,
-    description: SEARCH_TOOL.description,
-      schema: z.object({ query: z.string().describe("Free-text search") }),
+      name: SEARCH_TOOL.name,
+      description: SEARCH_TOOL.description,
+      schema: z.object({ query: z.string() }),
       extras: { providerToolDefinition: SEARCH_TOOL },
     }
   );

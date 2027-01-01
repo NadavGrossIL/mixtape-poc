@@ -175,16 +175,20 @@ echo "   origin/main: $(git -C "$ROOT" rev-parse --short origin/main)"
 BRANCH="factory/${NNNN}-${SLUG}"
 say "worktree: $WT on $BRANCH (from origin/main)"
 # The worktree and the branch are both made again below. A finished run ends
-# uncommitted, and a commit that was never pushed is on that branch only.
+# uncommitted, and a commit that was never pushed is on that branch only, or on
+# none.
 LEFT=""
+WHERE=$WT
 if git -C "$ROOT" worktree list --porcelain | grep -qx "worktree $WT"; then
   LEFT=$(git -C "$WT" status --porcelain 2>/dev/null || true)
+  [ -n "$LEFT" ] || LEFT=$(git -C "$WT" log --oneline HEAD --not --branches --remotes 2>/dev/null || true)
 fi
 if [ -z "$LEFT" ] && git -C "$ROOT" show-ref --verify --quiet "refs/heads/$BRANCH"; then
   LEFT=$(git -C "$ROOT" log --oneline "$BRANCH" --not --remotes)
+  WHERE="branch $BRANCH"
 fi
 if [ -n "$LEFT" ] && [ "$DISCARD_PREVIOUS" != "1" ]; then
-  echo "   the last run's work is only on this machine ($WT, branch $BRANCH):" >&2
+  echo "   the last run's work is only on this machine ($WHERE):" >&2
   printf '%s\n' "$LEFT" | sed 's/^/   /' >&2
   echo "   commit and push it, or run this again with --discard-previous to delete it" >&2
   exit 2

@@ -17,8 +17,8 @@ edits `main`.
 2. **Worktree.** `../mixtape-poc.wt` on branch `factory/NNNN-slug` from
    `origin/main`; a previous worktree at that path is removed first, a
    stale local branch of that name is deleted. A finished run ends
-   uncommitted, so if the worktree still holds changes, or the branch holds
-   commits that were never pushed, the script stops (exit 2): commit and
+   uncommitted, so if the worktree still holds changes, or it or the branch
+   holds commits that were never pushed, the script stops (exit 2): commit and
    push them, or pass `--discard-previous`. `npm ci` runs
    in `server/` and `client/` — the gate needs both, and a real install (a
    second or two from the npm cache) keeps anything the implementer installs

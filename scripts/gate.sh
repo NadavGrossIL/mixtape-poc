@@ -4,11 +4,11 @@
 # can't drift (docs/factory/plan.md, M2). Evals are NOT here — they cost
 # money and Spotify quota; selftest is the free part.
 #
-# Each step is a command CLAUDE.md documents, or a part of one. The workflow
-# selftest runs the never-tier factory line against stub agents. The build step is
-# `vite build` alone because `tsc -b` already ran as the client typecheck. Step 0
-# is the ask tier (scripts/protected-check.sh): free, deterministic, and the one
-# check permission rules can't do.
+# Each step but the workflow selftest is a command CLAUDE.md documents, or a part
+# of one. That selftest runs the never-tier factory line against stub agents. The
+# build step is `vite build` alone because `tsc -b` already ran as the client
+# typecheck. Step 0 is the ask tier (scripts/protected-check.sh): free,
+# deterministic, and the one check permission rules can't do.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

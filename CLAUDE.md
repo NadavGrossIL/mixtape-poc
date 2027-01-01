@@ -78,7 +78,8 @@ file is a map. The reasoning lives next to the code as comments; read those.
   Back) `jamLinks.ts` `jamNow.ts` and the run reducers `generationRun.ts`
   `refineRun.ts` `saveRun.ts` · `debug.ts` is the `?debug` switch for the
   log console · `analytics.ts` (2026-11-23) is PostHog product analytics:
-  clicks, replay and the named run events, off unless `VITE_POSTHOG_KEY`
+  clicks and the named run events (no session replay: it does not work
+  without cookies), off unless `VITE_POSTHOG_KEY`
   is set at build time, cookieless, never sends prompt text, never counts
   the owner; `server/metrics.ts` stays the funnel's source of truth. `src/types.ts` declares the card on its own instead of
   importing `server/wire.ts`: the production build compiles the client
@@ -93,7 +94,8 @@ file is a map. The reasoning lives next to the code as comments; read those.
   8888, where a real server would start a paid run.
 - `evals/` — rebuilt December 2026; `evals/README.md` has one entry per
   eval and `docs/evals/rebuild-plan.md` the plan. Make cards once, grade
-  many times: `generate.ts` runs the real curator over `cases/*.json` and
+  many times: `generate.ts --cases <names>` runs the real curator over those
+  files in `cases/` (without `--cases` it runs the old `prompts.json`) and
   saves every card with its searches, tries, time and tokens in `runs/`
   (costs money and the live site's Spotify quota); `grade.ts` runs the
   `graders/code/` graders for free into `grades/`; `graders/judge/` are the
@@ -101,8 +103,10 @@ file is a map. The reasoning lives next to the code as comments; read those.
   (`graders/human/`); `report.ts` prints counts, never one overall score.
   `tests/` are the graders' own tests, run by `selftest.ts` (offline, in the
   gate). Until stage 6 the old scripts — `judge.ts` `aggregate.ts`
-  `grounding.ts` `reliability.ts` `fit.ts` over `prompts.json` — still
-  work, and `thresholds.json` (the gates) is read only by them.
+  `grounding.ts` `reliability.ts` over `prompts.json`, `fit.ts` over
+  `fit-prompts.json` — still work. `thresholds.json` holds the gates of
+  both: the old scripts read its `aggregate` and `reliability` keys,
+  `report.ts` reads `report` (four gates, and one failure makes it exit 1).
 - `docs/` — `reviews/` (2026-08-14 audit) · `research/` · `decisions/`
   (ADRs) · `playbooks/` (how we do X) · `factory/plan.md` (this workflow).
 - `specs/` — feature tickets, from `specs/_template.md`.
@@ -144,20 +148,22 @@ are not in CI — they cost money (`docs/playbooks/change-the-curator-prompt.md`
   it in the moment (moved off **never** 2026-09-01, so a capability that
   ships also lands in the map above instead of waiting to be noticed).
   `scripts/**`, `package.json` and `factory.config.json` joined the tier on
-  2026-09-01: `npm run gate` is the one command the factory's Bash allowlist
-  admits and it runs `scripts/gate.sh`, so a free-tier `gate.sh` (or an npm
-  script it invokes) is an arbitrary shell out of the one allowed command —
+  2026-09-01: `npm run gate` is one of the seven commands the factory's Bash
+  allowlist admits and it runs `scripts/gate.sh`, so a free-tier `gate.sh` (or
+  an npm script it invokes) is an arbitrary shell out of an allowed command —
   including `cat server/.env` — and the same edit disables step 0, since
   `gate.sh` is what calls it. `factory.config.json` sets the *next* run's
   `permissionMode` and budget, which no in-run check would ever see.
   Both layers — the `scripts/protected-check.sh` gate check and the matching
   `Edit(...)` rules in `.claude/settings.json` — are in place since
-  2026-09-01 (`d768ccf`); the only thing still owed from that pass is the
-  eval run (`docs/factory/security-never-tier-patches-2026-09-01.md`).
+  2026-09-01 (`d768ccf`). That pass left one eval run half done
+  (`docs/factory/security-never-tier-patches-2026-09-01.md`); its cards came
+  from the hand-written curator removed on 2026-11-21 (`4dde7f7`), so
+  grading them says nothing about today's.
   Ask rules stop the Edit
   tool only — a Bash redirect walks past them — so `npm run gate` step 0
-  fails when any of them differs from `origin/main`; a human passes it
-  with `FACTORY_ASK_OK=1`. It runs in CI too, but only because
+  fails when any of them except `CLAUDE.md` differs from `origin/main`; a
+  human passes it with `FACTORY_ASK_OK=1`. It runs in CI too, but only because
   `.github/workflows/ci.yml` sets `fetch-depth: 0` — the default shallow
   checkout has no `origin/main` to diff against and the check silently
   passes whatever the PR touches (it did, until #11). Factory runs: `--permission-mode acceptEdits`

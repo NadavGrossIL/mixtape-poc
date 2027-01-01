@@ -65,5 +65,5 @@ gates, from a measured run.
   `evals/jam-prompts.json`. Change both files, or the self-test fails.
 - `evals/prompts.json` holds the 19 prompts of the old judge, as
   `{ "id", "category", "prompt" }`. Add one there only if that judge must see it,
-  for about $1.18 a card. The commands are in
+  for about 46 cents a card. The commands are in
   `docs/playbooks/change-the-curator-prompt.md`.

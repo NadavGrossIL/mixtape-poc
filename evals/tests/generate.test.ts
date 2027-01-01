@@ -302,6 +302,16 @@ test("a dead key stops the run instead of failing every case after it", async (t
   assert.strictEqual(saved.length, 1);
 });
 
+test("a login Spotify refuses stops the run too", async (t) => {
+  const { deps } = fakes([says(search("a")), says(deliver())]);
+  deps.seams.search = async () => {
+    throw Object.assign(new Error("Spotify token endpoint 400: invalid_grant"), { status: 401 });
+  };
+  const { saved, stopped } = await go(tmp(t), [fresh, { ...fresh, id: "two" }], deps);
+  assert.match(stopped!, /Spotify refused the login/);
+  assert.strictEqual(saved.length, 1);
+});
+
 test("the search cap is never passed: a run starts only if its whole allowance fits", async (t) => {
   const turns = () => Array.from({ length: 4 }, () => says(deliver()));
   const cases = ["a", "b", "c", "d"].map((id) => ({ ...fresh, id }));
@@ -395,8 +405,8 @@ test("an edit delivered but not matched is saved as unmerged, and survives a wor
 });
 
 const deadSearch = async () => {
-  // spotify.ts throws the token endpoint's refusal without a status
-  throw new Error("Spotify token endpoint 400: invalid_grant");
+  // spotify.ts gives a Spotify that is down no status
+  throw new Error("Spotify token endpoint 503: ");
 };
 
 test("Spotify answering none of a run's searches is an error and stops everything", async (t) => {

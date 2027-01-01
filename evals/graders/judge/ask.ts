@@ -16,12 +16,12 @@ const MAX_PAUSES = 8;
 
 // --- money ------------------------------------------------------------------------
 
-// USD per million tokens, from the Claude API price table of 2026-11-03.
+// USD per million tokens, from Anthropic's pricing page, checked 2027-01-01.
 const PRICES: Record<string, { input: number; output: number; cacheWrite: number; cacheRead: number }> = {
   "claude-opus-5-5": { input: 4, output: 20, cacheWrite: 5, cacheRead: 0.2 },
 };
-// USD per web search: $10 per 1,000 on the pricing page, checked 2026-12-31. A
-// search that fails is not billed.
+// USD per web search: $10 per 1,000 on the same page. A search that fails is not
+// billed.
 const SEARCH_USD = 0.01;
 
 // What web checking took per note in the old judge's five runs (63 cards,

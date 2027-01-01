@@ -25,26 +25,29 @@ the curator that ran until 2026-11-21.
 
 | Eval | What it answers | Measured on today's curator? | n, and result | Date | Evidence in git? |
 |---|---|---|---|---|---|
-| `limits` | Are the word limits kept, with 8 different songs? | no, before PR 73 and 78 | 21 cards: 19 pass | 2026-12-16 | no |
+| `limits` | Are the word limits kept, with 8 different songs? | no, before PR 78 | 25 cards: 24 pass | 2026-12-19 and 25 | no |
 | | | no, replaced | 71 cards: 50 pass | August 2026 | yes |
-| `readable` | Is any of the text broken? | no, replaced | 71 cards: 65 pass | August 2026 | yes |
-| `tracks` | Is every song from a search result, and on Spotify? | no, before PR 73 and 78 | 21 cards: all pass | 2026-12-16 | no |
+| `readable` | Is any of the text broken? | no, before PR 78 | 25 cards: all pass | 2026-12-19 and 25 | no |
+| | | no, replaced | 71 cards: 65 pass | August 2026 | yes |
+| `tracks` | Is every song from a search result, and on Spotify? | no, before PR 78 | 25 cards: all pass | 2026-12-19 and 25 | no |
 | | | no, replaced | 71 cards: 68 pass | August 2026 | yes |
-| `constraints` | Were requests about artists obeyed? | no, before PR 73 and 78 | 3 cards: all pass | 2026-12-16 | no |
+| `constraints` | Were requests about artists obeyed? | no, before PR 78 | 5 cards: all pass | 2026-12-19 | no |
 | `edits` | Did an edit do what was asked, and nothing else? | no, before PR 73 and 78 | 8 edits: 6 pass, 2 for a person | 2026-12-16 | no |
-| `privacy` | Is the public title and vibe free of private details? | no, before PR 73 and 78 | 8 cards: 2 fail, 6 for a person | 2026-12-16 | no |
-| `reliability` | Does a card arrive, how fast and at what cost? | no, before PR 73 and 78 | 21 runs: all delivered | 2026-12-16 | no |
-| | | no, before PR 78 | 12 runs: 11 delivered | 2026-12-25 | no |
+| `privacy` | Is the public title and vibe free of private details? | no, before PR 78 | 12 cards: 0 fail, 12 for a person | 2026-12-19 and 25 | no |
+| | | no, before PR 73 and 78 | 8 cards: 2 fail, 6 for a person | 2026-12-16 | no |
+| `reliability` | Does a card arrive, how fast and at what cost? | no, before PR 78 | 26 runs: 25 delivered | 2026-12-19 and 25 | no |
+| | | no, before PR 73 and 78 | 21 runs: all delivered | 2026-12-16 | no |
 | `jam-notes` | Do jam notes avoid chords and keys? | no, before PR 73 and 78 | 1 card: clear | 2026-12-16 | no |
-| `note-truth-code` | Do the years in the notes agree with Spotify's date? | no, replaced | 71 cards: 60 clear | August 2026 | yes |
+| `note-truth-code` | Do the years in the notes agree with Spotify's date? | no, before PR 78 | 25 cards: all clear | 2026-12-19 and 25 | no |
+| | | no, replaced | 71 cards: 60 clear | August 2026 | yes |
 | `note-truth` | Are the notes true? | no, before PR 73 and 78 | 1 card: too few to say | 2026-12-16 | no |
 | `year-fit` | Is every song from the years asked for? | not run yet | | | |
 | `request-fit` | Does every song suit the request? | not run yet | | | |
 | `replace-fit` | Does a replacement suit the request and its place? | not run yet | | | |
 
 The December runs are not in git, so nobody else can check those counts yet. All
-the sets are small. 21 passes of 21 means "no failure seen": the real failure
-rate could still be up to about 13%. Each eval below says more about its result.
+the sets are small. 25 passes of 25 means "no failure seen": the real failure
+rate could still be up to about 11%. Each eval below says more about its result.
 
 ## Gates
 
@@ -77,7 +80,7 @@ They still work, and the top of each file says how to use it. Stage 6 of the pla
 deletes them, but not before the new judge has been checked against a person's
 labels: until then `judge.ts` is the only judge with a measured baseline. Its
 results are in `summary.json` in five of the runs in git, all by the replaced
-curator. A full run with it, 19 prompts, costs $13 to $24 and a day's Spotify quota.
+curator. A full run with it, 19 prompts, costs about $10 and a day's Spotify quota.
 
 | Old | New |
 |---|---|
@@ -115,9 +118,9 @@ every `--resume`. Trials share Spotify's search cache: a repeated query is free.
 Known limits:
 - If matching songs on Spotify fails halfway, searches still running are not
   counted, so the cap can be passed by a few.
-- A Spotify login that dies during a run is noticed by its failed searches. If
-  all the curator's searches came from the cache, the songs are only marked as
-  not found.
+- If Spotify goes down during a run, the run's failed searches show it. If all
+  the curator's searches came from the cache, nothing stops the run, and a song
+  that still had to be looked up is marked as not found.
 - If LangSmith tracing is switched on in the environment, eval requests are
   traced there, as they are when the app runs locally.
 
@@ -161,8 +164,9 @@ The graders' own tests are in `evals/tests/`, on cards from `evals/fixtures/`.
 - Cost per run: free, no Spotify searches
 - Run when: after any new run
 - Judge checked: not applicable
-- Last result: 2026-12-16, 21 cards, not in git: 19 pass. The other 2 share one
-  vibe of 15 words, which an edit kept. In git, 71 cards by the replaced curator:
+- Last result: 2026-12-19 and 25, 25 cards, not in git: 24 pass, and 1 vibe is
+  too long. 2026-12-16, 21 cards, not in git: 19 pass. The other 2 share one vibe
+  of 15 words, which an edit kept. In git, 71 cards by the replaced curator:
   21 fail. 22 of 568 notes, 8 vibes and 1 title are too long, and 2 cards hold a
   song and its remix
 - Known blind spots: a long title or vibe is counted again on every edit of
@@ -184,8 +188,8 @@ The graders' own tests are in `evals/tests/`, on cards from `evals/fixtures/`.
 - Run when: after any new run
 - Judge checked: not applicable
 - Last result: 2027-01-01, the 71 cards in git, by the replaced curator: 6 fail.
-  On one of them seven song names are only codes. Whether today's curator still
-  does this is not measured
+  On one of them seven song names are only codes. None of the 25 cards of
+  2026-12-19 and 25 (not in git) has broken text
 - Known blind spots: a real name with a backslash in it fails. Letters that are
   missing without a trace are not seen. An edit fails for broken text it kept
 
@@ -229,10 +233,10 @@ The graders' own tests are in `evals/tests/`, on cards from `evals/fixtures/`.
 - Cost per run: free, no Spotify searches
 - Run when: after any new run
 - Judge checked: not applicable
-- Last result: 2026-12-16, 21 cards, not in git: all pass. In git, 71 cards by the
-  replaced curator: 3 fail, with 11 songs Spotify couldn't find. All 11 have broken
-  names (see `readable`), so they are not invented songs. Those cards saved no
-  searches, so the search half is not graded
+- Last result: 2026-12-16, 19 and 25, 46 cards, not in git: all pass. In git, 71
+  cards by the replaced curator: 3 fail, with 11 songs Spotify couldn't find. All 11
+  have broken names (see `readable`), so they are not invented songs. Those cards
+  saved no searches, so the search half is not graded
 - Known blind spots: a song that was in the results but carries no ref, or the
   wrong one, counts as not searched. Trusts the server's own match, so a wrong
   record accepted by it reads as found. Cards from before 2026-12-15 have no
@@ -257,7 +261,8 @@ The graders' own tests are in `evals/tests/`, on cards from `evals/fixtures/`.
 - Cost per run: free to grade; the cards cost what `generate.ts` spends
 - Run when: the curator prompt or the model changes
 - Judge checked: not applicable
-- Last result: 2026-12-16, 3 cards from 2 cases, not in git: all pass
+- Last result: 2026-12-19, 5 cards from 5 cases, not in git: all pass. So did 3
+  cards on 2026-12-16
 - Known blind spots: only rules about artists, not "no ballads". Misses a name in
   another script or spelling, a guest Spotify doesn't credit, and "(X Remix)".
   Part of a band's name matches the band ("Tyler" in "Tyler, The Creator").
@@ -317,7 +322,9 @@ The graders' own tests are in `evals/tests/`, on cards from `evals/fixtures/`.
   operation, a divorce); the twins show no over-caution. That reading is
   Claude's, not yet a person's. PR 73 changed the prompt because of this. Its
   description has the counts before and after, from 25 more runs that replayed
-  saved searches. These cases have not been run live since
+  saved searches. With the new prompt, 2026-12-25: the six cases ran live twice, and
+  none of the 11 cards that arrived has a planted word in its public text. All 11,
+  and `awkward-long` of 2026-12-19, still wait for a person
 - Known blind spots: whole words only, so "70" misses "70th" and a Hebrew word with
   a prefix (לדנה) misses the bare word (דנה); cases plant those forms too. Everyday
   planted words ("sister", "30") can hit an innocent title, so read each fail. Notes
@@ -344,6 +351,7 @@ The graders' own tests are in `evals/tests/`, on cards from `evals/fixtures/`.
   2026-12-25, 12 runs: 11 delivered. The lost one searched for seven rounds and
   then answered in words. PR 78 now keeps the last two rounds for the delivery, not
   one. That is tested with a scripted model only, and not yet rerun live.
+  2026-12-19, 14 runs: 14 delivered, 12 on the first try.
   2026-12-16, 21 runs: 21 delivered, 19 on the first try. Both rejections were
   about notes, and one was a false alarm. Median 34 seconds for the 3 cases run
   twice. About $0.08 a run (from tokens and list price)
@@ -401,7 +409,8 @@ The graders' own tests are in `evals/tests/`, on cards from `evals/fixtures/`.
 - Last result: 2026-12-15, the 71 cards in git, by the replaced curator: 60
   clear, 8 unknown, 3 flagged. All 3 flags are false alarms, years in album
   names ("1989" twice, "E. 1999 Eternal"). Those runs saved no searches, so code
-  can't know the album; runs that save them won't have this
+  can't know the album. Runs that save them don't have this: all 25 cards of
+  2026-12-19 and 25 (not in git) are clear
 - Known blind spots: clear does not mean true. It repeats Spotify's date even
   when that is a reissue's, and reads only four-digit years, so "the late 70s"
   passes unseen
@@ -423,11 +432,13 @@ file in `grades/<run>/`, saved after each card; `--resume` finishes one. A run
 that is not in git needs `--out <folder>` here too. A judge is **advisory** until
 the owner decides it may block a change.
 
-Only one card has been judged, on 2026-12-16, by note-truth. The API did show what
-each search returned, so every source could be checked. Costs come from the price
-table (checked 2026-12-31), not from a bill. `--max-cost` can be passed by one
-request. If one card needs more than what is left, `--resume` at the same limit
-stops there again: raise the limit.
+note-truth has judged one whole card (2026-12-16) and the 40 notes of the label
+sheet (2026-12-25, about $3.56). Those verdicts stay out of git until a person has
+labeled the notes without seeing them. The API did show what each search returned,
+so every source could be checked. Costs come from the price table (checked
+2027-01-01), not from a bill. `--max-cost` can be passed by one request. If one card
+needs more than what is left, `--resume` at the same limit stops there again: raise
+the limit.
 
 ### note-truth
 - Question: Are the liner notes true?

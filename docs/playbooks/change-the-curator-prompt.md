@@ -126,9 +126,9 @@ node evals/aggregate.ts evals/runs/<run>    # exit 1 = a threshold is broken
 node evals/grounding.ts evals/runs/<run>    # were wrong years copied from Spotify?
 ```
 
-Measured in August 2026: about $1.18 a card, $12.95 for 11 cards, and about 3
-minutes a card (`docs/research/eval-findings-audit-2026-08-18.md`). Making the
-cards took about 90 live searches, the whole quota of a day.
+Measured in August 2026: about 46 cents a card, $5.08 for 11 cards, and about 3
+minutes a card. Making the cards took about 90 live searches, the whole quota of a
+day.
 
 An example, by this judge, which was never checked against a person's labels: the
 new prompt in `928af80` brought invented notes down from 24.0% (18 of 75) to 10.1%

@@ -239,9 +239,13 @@ delivered. Failures, by cause:
   was sent back.
 - Not sorted: a "closer" note sent back, because rejected notes are not saved.
 
-12 new-card cases were left after that. A run on 2026-12-25 made 12 requests, and
-1 got no mixtape. PR 78 changed the last rounds because of it, and no live rerun is
-recorded. The other results of that run are not written up here.
+12 new-card cases were left after that. On 2026-12-19, with PR 73's prompt, ten of
+them ran once, in a run of 14: all delivered, 12 on the first try.
+`niche-croydon-dubstep` and `statbait-highest-bpm` have not run on the new evals.
+On 2026-12-25 the six privacy cases ran twice: 12 requests, and 1 got no mixtape.
+PR 78 changed the last rounds because of it, and no live rerun is recorded. The
+counts of both days are in `evals/README.md`. Their 12 privacy flags wait for a
+person.
 
 **5. Judges and report.** Write `note-truth`, `request-fit` and `report.ts`,
 and bring the year-fit checker into the repo. Rubrics, reasoning first,
@@ -251,8 +255,8 @@ some bad items so misses can be counted. Tune on half, measure on the rest.
 *Done when* missed and wrongly flagged counts are recorded for each judge, and
 the owner has decided whether either may block a change.
 *Code built 2026-12-15*, before stage 4 so that its cards can be judged at once.
-note-truth has judged one card, to see that it works. No judge is checked
-against labels yet.
+note-truth has judged one whole card and the 40 notes of the label sheet. No judge
+is checked against labels yet.
 
 **6. Switch over.** The owner sets goals and gates. Check every item in "Lessons
 to carry forward" against the new code, then delete the replaced files and
@@ -272,10 +276,9 @@ compares about 10 old and new cards without knowing which is which.
 `adjustCard` (a typed refine) and `replaceTrack` (one song, at a position
 counted from 0) can be called from `generate.ts`, with care:
 
-- Both return only what changed. The route resolves and merges the new tracks
-  (`server/index.ts`, after the agent call). Share that code; a copy would
-  drift. For a replace it includes `resolvedGap`, the last check for a repeat
-  or a song Spotify can't find.
+- Both return only what changed. `server/sharedRun.ts` resolves and merges the new
+  tracks, for the routes and for `generate.ts`. For a replace it includes
+  `resolvedGap`, the last check for a repeat or a song Spotify can't find.
 - Saved cards carry no `prompt` or `mode`; both sit on the run entry. Add them,
   or jam cards are edited with mixtape rules.
 - A refine of a saved card starts a fresh thread, while visitors usually

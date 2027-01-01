@@ -10,8 +10,8 @@
       that saved their searches. The 40 notes come from cards that didn't, so they
       can't show whether the judge is right to trust a saved Spotify row. Needed
       before this judge may block anything
-- [ ] The first paid run is done (stage 4) and every failure was sorted. The run of
-      2026-12-25 is not written up yet
+- [ ] The first paid run is done (stage 4) and every failure was sorted. The privacy
+      flags of 2026-12-19 and 2026-12-25 wait for a person
 - [x] The owner said which evals may block a change: tracks, constraints, edits and
       privacy, 2026-12-25. reliability waits for a live rerun of PR 78
 - [ ] The owner set the goals (`goals-proposal.md`)
@@ -30,7 +30,7 @@ Little is measured yet, so each is still cheap to change.
 | "Cool jazz *recorded* in the 1950s" is graded on the first *release* | `cases/year-fit.json` | Spotify and MusicBrainz give release dates. A 1959 session out in 1960 fits the request and fails the case |
 | A year verdict without a source counts as unsure, a person's too | `graders/code/year-fit.ts` | The 21 old checker verdicts all have one |
 | A fact the judge calls wrong without a source counts as unknown, even when a saved Spotify row contradicts it | `graders/judge/note-truth.ts` | A real invention can hide there. `report.ts` counts these facts |
-| `grade.ts` with no run named skips runs that are not in git | `grade.ts` | It writes into this public repo |
+| A run that is not in git is not graded without `--out` | `util.ts` | Grades quote the cards, and this repo is public |
 | `generate.ts` refuses to run without Spotify | `generate.ts` | It used to make cards from memory, for grading notes only |
 | A card made again for an edit, when that fails, counts as a failed new card | `generate-lib.ts` | It is a real failure, but shows up under "new" |
 | A song and its remix count as a repeat | `graders/code/limits.ts` | Replace already refuses it; a new card doesn't |
@@ -117,17 +117,16 @@ them into `grades/` before `fit.ts` goes.
 ## Needs approval in the moment
 
 - [x] `CLAUDE.md`: the `evals/` entry, and `sharedRun.ts` in the server map
-- [ ] `CLAUDE.md`: it says only the old scripts read `thresholds.json`, but
-      `report.ts` reads its `report` key. Add `evals/cases/*.json` to the line about
-      adding a case
+- [x] `CLAUDE.md` says who reads which key of `thresholds.json`, and names
+      `evals/cases/*.json` in the line about adding a case
 - [ ] `scripts/eval-baseline.sh`: delete it, or call the new commands
 
 ## Free to update
 
 - [x] `README.md`, `docs/playbooks/add-an-eval-case.md`,
       `docs/playbooks/change-the-curator-prompt.md`, `docs/playbooks/design-an-eval.md`.
-      Two playbooks have a part called "Until stage 6", and `README.md` links to
-      `evals/reliability.ts`: change those when the scripts go
+      Two playbooks have a part called "Until stage 6": change those when the scripts
+      go
 - [x] The layout note in `design-an-eval.md`
 - [ ] The artifact made from `design-an-eval.md`
 

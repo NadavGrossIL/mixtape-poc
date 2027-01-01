@@ -328,23 +328,24 @@ const failed = (err: unknown): Outcome => ({
 function stopReason(err: unknown): string | null {
   if (isQuotaError(err)) return "Spotify's daily quota is used up";
   const anthropic = (err as { fromAnthropic?: unknown } | null)?.fromAnthropic === true;
-  if (classifyUpstream(err, anthropic).persistent) return "Anthropic refused the key, or the account has no credit";
+  if (classifyUpstream(err, anthropic).persistent) return "Anthropic refused the key, the account can't pay, or the model is gone";
   if (!anthropic && errorStatus(err) === 401) return "Spotify refused the login";
   return null;
 }
 
-// spotify.ts throws a refused token without a status, and both the curator and
-// the matching go on without Spotify: the run would pass for a finished one,
-// its songs from memory. A search that was never answered (no callMs) says
-// nothing about Spotify: the run was cut off.
-const NO_ANSWER = "Spotify answered none of the run's searches. Is the login still good?";
+// A refused login ends the run by itself (a 401, above). When Spotify is down the
+// curator goes on without it, its songs from memory, and that says nothing about
+// what a visitor gets on another day. A search that was never answered (no callMs)
+// says nothing about Spotify: the run was cut off.
+const NO_ANSWER = "Spotify answered none of the run's searches. Is it down?";
 function spotifyIsDead({ evidence }: Outcome): boolean {
   const sent = evidence?.searches.filter((s) => !s.cached && s.callMs !== undefined) ?? [];
   return sent.length > 0 && sent.every((s) => s.outcome === "failed");
 }
 
-// The release date each new row was shown with: the search cache outlives no
-// run, so the file must carry it. A row the edit didn't touch keeps its own.
+// The release date each new row was shown with: the search cache forgets a
+// record after a week, so the file must carry it. A row the edit didn't touch
+// keeps its own.
 const dated = (tracks: SavedTrack[], deps: Deps, kept: Map<number, SavedTrack> = new Map()): SavedTrack[] =>
   tracks.map((t, i) => ({ ...t, shownReleaseDate: kept.get(i)?.shownReleaseDate ?? deps.releaseDate(t.ref) }));
 

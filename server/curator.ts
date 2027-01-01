@@ -406,24 +406,18 @@ function makeTitleGate(
 }
 
 // The tracks a half-written create_mixtape call already holds in full, in card
-// order: every complete `{...}` inside "tracks" so far, be it the keyed object or
-// a plain array. A chunk can end anywhere, inside a string too, so the scan
-// follows quotes and escapes.
+// order: every complete `{...}` inside "tracks" so far. A chunk can end anywhere,
+// inside a string too, so the scan follows quotes and escapes.
 function extractCompleteTracks(buf: string): any[] {
   const key = buf.indexOf('"tracks"');
-  if (key === -1) return [];
-  const candidates = [buf.indexOf("[", key), buf.indexOf("{", key)].filter(
-    (i) => i !== -1
-  );
-  if (candidates.length === 0) return [];
-  const arrStart = Math.min(...candidates);
-  const closer = buf[arrStart] === "[" ? "]" : "}";
+  const open = key === -1 ? -1 : buf.indexOf("{", key);
+  if (open === -1) return [];
   const tracks: any[] = [];
   let depth = 0;
   let inStr = false;
   let esc = false;
-  let objStart = -1;
-  for (let i = arrStart + 1; i < buf.length; i++) {
+  let start = 0; // where the track being read begins
+  for (let i = open + 1; i < buf.length; i++) {
     const c = buf[i];
     if (inStr) {
       if (esc) esc = false;
@@ -433,20 +427,18 @@ function extractCompleteTracks(buf: string): any[] {
     }
     if (c === '"') inStr = true;
     else if (c === "{") {
-      if (depth === 0) objStart = i;
+      if (depth === 0) start = i;
       depth++;
     } else if (c === "}") {
+      if (depth === 0) break; // the end of "tracks"
       depth--;
-      if (depth === 0 && objStart !== -1) {
+      if (depth === 0) {
         try {
-          tracks.push(JSON.parse(buf.slice(objStart, i + 1)));
+          tracks.push(JSON.parse(buf.slice(start, i + 1)));
         } catch {
           // incomplete/invalid fragment — ignore, will complete later
         }
-        objStart = -1;
       }
-    } else if (c === closer && depth === 0) {
-      break;
     }
   }
   return tracks;

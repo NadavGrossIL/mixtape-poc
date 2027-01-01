@@ -16,71 +16,54 @@ import { makeSearchBudget } from "../searchBudget.ts";
 const TRACK = (artist: string, title: string, note = "n") =>
   `{"artist":${JSON.stringify(artist)},"title":${JSON.stringify(title)},"note":${JSON.stringify(note)}}`;
 
-test("returns [] before the tracks array appears", () => {
+// This is what shows one song after another while the model still writes. If it
+// breaks, all eight appear at once at the end.
+
+test("returns [] before the tracks appear", () => {
   assert.deepStrictEqual(extractCompleteTracks(""), []);
   assert.deepStrictEqual(extractCompleteTracks('{"title":"Mix"'), []);
   assert.deepStrictEqual(extractCompleteTracks('{"title":"Mix","tracks":'), []);
 });
 
-test("extracts each complete object, ignoring the partial tail", () => {
-  const buf = `{"title":"Mix","tracks":[${TRACK("A", "One")},${TRACK("B", "Two")},{"artist":"C","ti`;
-  const tracks = extractCompleteTracks(buf);
-  assert.strictEqual(tracks.length, 2);
-  assert.deepStrictEqual(tracks[0], { artist: "A", title: "One", note: "n" });
-  assert.deepStrictEqual(tracks[1], { artist: "B", title: "Two", note: "n" });
+test("extracts each complete track in order, ignoring the partial tail", () => {
+  const buf = `{"title":"Mix","tracks":{"track1":${TRACK("A", "One")},"track2":${TRACK("B", "Two")},"track3":{"artist":"C","ti`;
+  assert.deepStrictEqual(extractCompleteTracks(buf), [
+    { artist: "A", title: "One", note: "n" },
+    { artist: "B", title: "Two", note: "n" },
+  ]);
 });
 
 test("braces inside string values do not open or close objects", () => {
-  const buf = `{"tracks":[${TRACK("A", "Song {with} braces", "note } stray")}]`;
+  const buf = `{"tracks":{"track1":${TRACK("A", "Song {with} braces", "note } stray")}}`;
   const tracks = extractCompleteTracks(buf);
   assert.strictEqual(tracks.length, 1);
   assert.strictEqual(tracks[0].title, "Song {with} braces");
 });
 
 test("escaped quotes inside strings do not end the string", () => {
-  const buf = `{"tracks":[{"artist":"A","title":"Say \\"Hi\\" {now}","note":"n"}]`;
+  // the brace stands between the two quotes, where a reader that misses them counts it
+  const buf = `{"tracks":{"track1":{"artist":"A","title":"Say \\"{Hi\\" now","note":"n"}}`;
   const tracks = extractCompleteTracks(buf);
   assert.strictEqual(tracks.length, 1);
-  assert.strictEqual(tracks[0].title, 'Say "Hi" {now}');
+  assert.strictEqual(tracks[0].title, 'Say "{Hi" now');
 });
 
 test("escaped backslash before a closing quote ends the string correctly", () => {
   // title is `back\` — the \\ is one literal backslash, the quote after it is real
-  const buf = `{"tracks":[{"artist":"A","title":"back\\\\","note":"n"}]`;
+  const buf = `{"tracks":{"track1":{"artist":"A","title":"back\\\\","note":"n"}}`;
   const tracks = extractCompleteTracks(buf);
   assert.strictEqual(tracks.length, 1);
   assert.strictEqual(tracks[0].title, "back\\");
 });
 
-test("stops at the array close — objects after ] are not tracks", () => {
-  const buf = `{"tracks":[${TRACK("A", "One")}],"extra":{"artist":"X","title":"Y","note":"n"}}`;
+test("stops at the end of the tracks — later objects are not tracks", () => {
+  const buf = `{"tracks":{"track1":${TRACK("A", "One")}},"extra":{"x":${TRACK("X", "Y")}}}`;
   const tracks = extractCompleteTracks(buf);
   assert.strictEqual(tracks.length, 1);
   assert.strictEqual(tracks[0].artist, "A");
 });
 
-// create_mixtape streams tracks as an OBJECT (track1…track8) now, so the
-// extractor has to open on `{` as readily as `[`. This is the live
-// track-by-track reveal in the UI — if it regresses, the card fills in one
-// jump at the end instead of a track at a time.
-
-test("extracts tracks from the keyed object container, in wire order", () => {
-  const buf = `{"title":"Mix","tracks":{"track1":${TRACK("A", "One")},"track2":${TRACK("B", "Two")},"track3":{"artist":"C","ti`;
-  const tracks = extractCompleteTracks(buf);
-  assert.strictEqual(tracks.length, 2);
-  assert.strictEqual(tracks[0].artist, "A");
-  assert.strictEqual(tracks[1].artist, "B");
-});
-
-test("stops at the keyed container's close — later objects are not tracks", () => {
-  const buf = `{"tracks":{"track1":${TRACK("A", "One")}},"extra":{"artist":"X","title":"Y","note":"n"}}`;
-  const tracks = extractCompleteTracks(buf);
-  assert.strictEqual(tracks.length, 1);
-  assert.strictEqual(tracks[0].artist, "A");
-});
-
-test("a brace inside the title before the container does not misplace the open", () => {
-  // the scan opens on whichever of [ or { comes first AFTER the tracks key
+test("a brace inside the title before the tracks does not misplace the open", () => {
   const buf = `{"title":"Mix {live}","tracks":{"track1":${TRACK("A", "One")}}`;
   const tracks = extractCompleteTracks(buf);
   assert.strictEqual(tracks.length, 1);

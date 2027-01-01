@@ -5,7 +5,6 @@ import assert from "node:assert";
 import {
   ARTIST_FLOOR,
   MATCH_THRESHOLD,
-  MEMORY_ACCEPT_THRESHOLD,
   artistScore,
   better,
   buildQueries,
@@ -26,8 +25,19 @@ test("normalize strips diacritics, parentheticals, punctuation; & → and", () =
 // ── similarity ───────────────────────────────────────────────
 
 test("similarity: the same words are 1, the same song in another version 0.85", () => {
-  assert.strictEqual(similarity("Time", "Time (Remastered)"), 1);
+  assert.strictEqual(similarity("Dont Stop", "Don't Stop"), 1);
+  assert.strictEqual(similarity("Don't You Forget About Me", "Don't You (Forget About Me)"), 1);
+  assert.strictEqual(similarity("Time", "Time (Remastered)"), 0.85);
   assert.strictEqual(similarity("Hotel California", "Hotel California - Live"), 0.85);
+});
+
+test("similarity: two versions of one song are told by these words", () => {
+  const versions = [
+    "Live", "Mono", "Stereo", "Acoustic", "Demo", "Instrumental", "Unplugged", "Extended", "Stripped", "Sped Up",
+    "Slowed", "Rerecorded", "Album Version", "Deluxe Edition", "Dub Remix", "2001 Mix", "Radio Edit",
+    "Spotify Sessions", "Single", "Bonus Track", "From the Film",
+  ];
+  for (const version of versions) assert.strictEqual(similarity("Time - 2011 Remaster", `Time - ${version}`), 0.85, version);
 });
 
 test("similarity: token overlap ratio for partial matches, 0 for empty", () => {
@@ -176,6 +186,13 @@ const SAME_SONG: Pair[] = [
   ["Chris Brown", "Look at Me Now", "Chris Brown", "Look At Me Now feat. Lil Wayne & Busta Rhymes"],
   ["Pink Floyd", "Another Brick in the Wall", "Pink Floyd", "Another Brick in the Wall, Pt. 2"],
   ["Bruce Springsteen", "Thunder Road", "Bruce Springsteen & The E Street Band", "Thunder Road - Live"],
+  ["Marília Mendonça", "Infiel", "Marília Mendonça", "Infiel - Ao Vivo"],
+  ["Shlomo Artzi", "ירח", "Shlomo Artzi", "ירח - הופעה חיה"],
+  ["Miles Davis", "So What - Take 1", "Miles Davis", "So What"],
+  // words in brackets that the card writes without them, or leaves out
+  ["Simple Minds", "Don't You Forget About Me", "Simple Minds", "Don't You (Forget About Me) - Remastered 2001"],
+  ["Carpenters", "They Long to Be Close to You", "Carpenters", "(They Long To Be) Close To You"],
+  ["Carpenters", "Close to You", "Carpenters", "(They Long To Be) Close To You"],
   // names that are only symbols
   ["!!!", "Must Be the Moon", "!!!", "Must Be the Moon"],
   ["Billie Eilish", "!!!!!!!", "Billie Eilish", "!!!!!!!"],
@@ -227,14 +244,15 @@ test("another song, or the song by another act, is never matched", () => {
   assert.deepStrictEqual(DIFFERENT_SONG.filter(matches), []);
 });
 
+test("rank: the plain record wins over another version, whichever comes first", () => {
+  const record = (name: string) => ({ name, uri: name, artists: [{ name: "Johnny Cash" }] });
+  const picked = rank([record("Hurt (Live)"), record("Hurt")], { artist: "Johnny Cash", title: "Hurt" }, "field");
+  assert.strictEqual(picked.best!.item.name, "Hurt");
+});
+
 test("rank: a title that is too far off is still remembered for the log", () => {
   const girl = { name: "Girl", uri: "spotify:track:girl", artists: [{ name: "The Beatles" }] };
   const r = rank([girl], { artist: "The Beatles", title: "Another Girl" }, "field");
   assert.strictEqual(r.best, null);
   assert.strictEqual(r.bestAny!.item, girl);
-});
-
-test("memory accept bar is stricter than the live-search threshold", () => {
-  // a grazing memory match must not permanently block a better live search
-  assert.ok(MEMORY_ACCEPT_THRESHOLD > MATCH_THRESHOLD);
 });

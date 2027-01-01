@@ -72,7 +72,7 @@ function stripSuffixes(s: unknown): string {
 const primaryArtist = (artist: string) => stripSuffixes(artist.replace(/\s+with\s+.*$/i, ""));
 
 // The words that make Spotify's dash tail a version, "Harvest - 2009 Remaster".
-// Any other tail is part of the title, "Blue - Part 2".
+// Any other tail can be part of the title, "Blue - Part 2".
 const VERSION =
   /\b(?:remaster\w*|version|edition|remix|mix|edit|live|mono|stereo|acoustic|demo|instrumental|unplugged|sessions?|singles?|bonus|from|extended|stripped|sped up|slowed|(?:re-?)?recorded)\b/i;
 
@@ -83,13 +83,27 @@ function songTitle(title: string): string {
   return stripSuffixes(parts.join("")) || title;
 }
 
-// How close two titles are. 1: the same words. 0.85: the same song in another
-// version, or with its guests named. Else the words they share, which is all
-// that one title inside another gets: "Girl" is not "Another Girl".
+// The words in brackets count too: they can be half of the name, "Don't You
+// (Forget About Me)". A name of brackets only, "( )", stays as it is.
+const withBracketWords = (title: string) => title.replace(/[()[\]]/g, " ").trim() || title;
+
+// A title up to its dash. A numbered part belongs to the name, "Blue - Part 2".
+const beforeDash = (title: string) => title.split(/ [-–—] (?!(?:part|pt)\b)/i)[0]!;
+
+// The same song, in another version or with its guests named. If only one of the
+// two has a dash tail, any tail will do: "Infiel - Ao Vivo" is "Infiel".
+function sameSong(a: string, b: string): boolean {
+  return sameName(songTitle(a), songTitle(b)) || sameName(a, beforeDash(b)) || sameName(beforeDash(a), b);
+}
+
+// How close two titles are. 1: the same words. 0.85: the same song. Else the
+// words they share, which is all that one title inside another gets: "Girl" is
+// not "Another Girl".
 function similarity(a: string, b: string): number {
-  if (sameName(a, b)) return 1;
-  const [songA, songB] = [songTitle(a), songTitle(b)];
-  return sameName(songA, songB) ? 0.85 : sharedWords(songA, songB);
+  const [wholeA, wholeB] = [withBracketWords(a), withBracketWords(b)];
+  if (sameName(wholeA, wholeB)) return 1;
+  if (sameSong(a, b) || sameSong(wholeA, wholeB)) return 0.85;
+  return sharedWords(songTitle(a), songTitle(b));
 }
 
 const MATCH_THRESHOLD = 0.55;

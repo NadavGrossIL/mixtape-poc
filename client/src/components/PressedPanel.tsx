@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import useFlash from "../hooks/useFlash";
 import SpotifyMark from "./SpotifyMark";
 import { followSpotifyLink } from "../spotifyLink";
@@ -35,11 +35,12 @@ export default function PressedPanel({
   // This mounts when a save lands: the save button goes and this block comes
   // in under the card, on a phone below the fold. Bring it up, with the focus
   // on its one action, or nothing says that the save worked.
+  const [justSaved] = useState(arrived); // as it was on mount
   useEffect(() => {
-    if (arrived && pressedRef.current && pressedOpenRef.current) {
+    if (justSaved && pressedRef.current && pressedOpenRef.current) {
       bringIntoView(pressedRef.current, pressedOpenRef.current);
     }
-  }, []);
+  }, [justSaved]);
 
   // Clipboard feedback is the button's own label for a beat, not a toast.
   const copyText = async (text: string) => {

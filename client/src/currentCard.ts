@@ -247,7 +247,7 @@ function toTrust(v: unknown): Trust {
   return { byKey, any: nums(t.any, SERVER_VERSIONS) };
 }
 
-export function parseTakes(v: unknown): Takes {
+function parseTakes(v: unknown): Takes {
   if (!v || typeof v !== "object") return takesIdle;
   const t = v as Record<string, unknown>;
   const all = (Array.isArray(t.runs) ? t.runs : []).map(toRunLog).filter((r): r is RunLog => r !== null).slice(-16);

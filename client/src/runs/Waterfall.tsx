@@ -96,14 +96,13 @@ export default function Waterfall({
   const legend = legendOf(rows, now);
 
   function onKey(e: React.KeyboardEvent<HTMLButtonElement>, i: number) {
-    const go = (j: number) => {
-      const btns = listRef.current?.querySelectorAll<HTMLButtonElement>(".rw-row");
-      btns?.[Math.max(0, Math.min(rows.length - 1, j))]?.focus();
-    };
-    if (e.key === "ArrowDown") (e.preventDefault(), go(i + 1));
-    else if (e.key === "ArrowUp") (e.preventDefault(), go(i - 1));
-    else if (e.key === "Home") (e.preventDefault(), go(0));
-    else if (e.key === "End") (e.preventDefault(), go(rows.length - 1));
+    const last = rows.length - 1;
+    const moves: Record<string, number> = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: last };
+    const to = moves[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    const btns = listRef.current?.querySelectorAll<HTMLButtonElement>(".rw-row");
+    btns?.[Math.max(0, Math.min(last, to))]?.focus();
   }
 
   return (

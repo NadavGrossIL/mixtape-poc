@@ -162,5 +162,5 @@ function evictOldDays(days: Record<string, Day>): void {
   }
 }
 
-export { makeMetrics, METRICS };
+export { makeMetrics };
 export type { Metric, Day };

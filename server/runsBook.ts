@@ -665,6 +665,5 @@ export {
   windowStart,
   MAX_RUNS,
   MAX_PROMPT_CHARS,
-  MAX_SEARCHES,
   RECENT_FULL,
 };

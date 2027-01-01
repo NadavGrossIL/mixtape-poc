@@ -1,4 +1,4 @@
-import { type CSSProperties, Fragment, useEffect, useRef } from "react";
+import { type CSSProperties, Fragment, useEffect, useRef, useState } from "react";
 import TrackList from "./TrackList";
 import StudioChatter, { type ChatterPool } from "./StudioChatter";
 import useJamNow from "../hooks/useJamNow";
@@ -84,10 +84,12 @@ export default function MixtapeCard({
   // Move focus to the title when a card arrives where there was none, so
   // keyboard and screen-reader users aren't left at the prompt. On mount only:
   // a reorder, a swap or a refine must not take the focus from the row in
-  // hand, so never give this card a `key` that changes with it.
+  // hand, so never give this card a `key` that changes with it. A refine also
+  // turns `arrived` true on a restored card: what counts is its value on mount.
+  const [justMade] = useState(arrived);
   useEffect(() => {
-    if (arrived) titleRef.current?.focus();
-  }, []);
+    if (justMade) titleRef.current?.focus();
+  }, [justMade]);
   const jam = card.mode === "jam";
   const playing = useJamNow(card, announce);
   const wake = useWakeLock();

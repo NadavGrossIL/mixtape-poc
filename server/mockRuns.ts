@@ -341,5 +341,4 @@ export {
   replaceTarget,
   retime,
   replay,
-  abortableSleep,
 };

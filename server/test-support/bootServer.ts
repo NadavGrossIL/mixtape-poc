@@ -26,7 +26,7 @@ function copyServer(): string {
       const rel = path.relative(SERVER, from);
       if (rel === "") return true;
       if (/^(node_modules|test|test-support|shares|cards)(\/|$)/.test(rel) || path.basename(rel).startsWith(".")) return false;
-      return fs.statSync(from).isDirectory() || /\.ts$/.test(rel) || rel === "package.json" || rel.startsWith("mock/");
+      return fs.statSync(from).isDirectory() || rel.endsWith(".ts") || rel === "package.json" || rel.startsWith("mock/");
     },
   });
   fs.symlinkSync(path.join(SERVER, "node_modules"), path.join(to, "node_modules"), "dir");

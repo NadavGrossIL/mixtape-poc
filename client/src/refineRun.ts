@@ -284,9 +284,9 @@ export interface Trust {
   any: number[];
 }
 
-export const trustIdle: Trust = { byKey: {}, any: [] };
+const trustIdle: Trust = { byKey: {}, any: [] };
 
-export function cardKey(c: { title: string; vibe: string }): string {
+function cardKey(c: { title: string; vibe: string }): string {
   const tidy = (s: string) => s.replace(/\s+/g, " ").trim();
   return `${tidy(c.title)}\n${tidy(c.vibe)}`;
 }
@@ -298,7 +298,7 @@ function pushVersion(list: readonly number[], take: number, parent: number | und
 }
 
 // What the server keeps after the make run put `card` (take 1) under its key.
-export function trustMade(t: Trust, take: number, card: MixCard): Trust {
+function trustMade(t: Trust, take: number, card: MixCard): Trust {
   const key = cardKey(card);
   return {
     byKey: { ...t.byKey, [key]: pushVersion(t.byKey[key] ?? [], take, undefined) },
@@ -310,7 +310,7 @@ export function trustMade(t: Trust, take: number, card: MixCard): Trust {
 // wrote `after` (take `take`). Its parent is the version matching the card
 // sent, else the newest under that key (trustedCards.ts parentFor); with no
 // version at all it stores nothing for the result.
-export function trustRefined(t: Trust, take: number, parent: number, before: MixCard, after: MixCard): Trust {
+function trustRefined(t: Trust, take: number, parent: number, before: MixCard, after: MixCard): Trust {
   const from = t.byKey[cardKey(before)] ?? [];
   const serverParent = from.includes(parent) ? parent : from.at(-1);
   const key = cardKey(after);

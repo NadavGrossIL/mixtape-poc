@@ -250,7 +250,7 @@ const isId = (v: unknown): v is number => typeof v === "number" && Number.isInte
 
 // The trace's sources, kept only where they make sense: a real card
 // position, real search ids, a rank that is a place in its search's rows.
-export function cleanSources(v: unknown): TrackSource[] | null {
+function cleanSources(v: unknown): TrackSource[] | null {
   if (!Array.isArray(v)) return null;
   const KINDS = ["search", "earlier", "no-ref", "unmatched"];
   const out: TrackSource[] = [];
@@ -554,7 +554,7 @@ export function modelMs(log: RunLog, now?: number): number | null {
 
 // The check's wall time: from the check starting to its last answer — the
 // span the chart's check block draws, and the one figure printed for it.
-export function checkSpan(log: RunLog): { start: number; end: number } | null {
+function checkSpan(log: RunLog): { start: number; end: number } | null {
   if (!log.checks.length) return null;
   const ats = log.checks.map((c) => c.at);
   const first = Math.min(...ats);
@@ -598,7 +598,7 @@ export const songName = (w: { artist?: string; title?: string }) =>
 
 // case- and diacritic-folded words, "&" read as "and", punctuation dropped
 // (an apostrophe joins: "D'Angelo" is "dangelo")
-export function foldWords(s: string): string[] {
+function foldWords(s: string): string[] {
   return (s ?? "")
     .normalize("NFD")
     .replace(/\p{M}/gu, "")

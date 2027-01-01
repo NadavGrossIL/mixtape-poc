@@ -128,7 +128,7 @@ const CLOSER_RE = /\b(?:closes|closer|closing\s+(?:cut|track|song|number))\b/i;
 // "(Deluxe)" and the like in an album's name: its total_tracks counts bonus
 // tracks at the end, so a claim about the closer cannot be checked. One about
 // the opener still can.
-const EDITION_RE = /[(\[][^)\]]*\b(Deluxe|Expanded|Remaster(ed)?|Edition|Bonus|Anniversary)\b[^)\]]*[)\]]/i;
+const EDITION_RE = /[([][^)\]]*\b(Deluxe|Expanded|Remaster(ed)?|Edition|Bonus|Anniversary)\b[^)\]]*[)\]]/i;
 
 // The same thing after a dash, where Spotify puts it on a song: "We Are Family -
 // 1995 Remaster". Every word of the tail has to be on the list and one has to

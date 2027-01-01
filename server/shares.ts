@@ -286,7 +286,7 @@ export function makeShares({ dir }: { dir: string }) {
 // index.html with its title and preview tags rewritten for this mixtape. The
 // image stays the site's og.png: a per-mixtape image is a renderer we don't
 // have.
-export function escapeHtml(s: string): string {
+function escapeHtml(s: string): string {
   return s
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")

@@ -159,4 +159,4 @@ function makeSearchStep({
 }
 
 export type { SearchObservation, SearchObserver, SearchTiming };
-export { makeLimiter, makeSearchStep, MAX_CACHED_SEARCHES };
+export { makeLimiter, makeSearchStep };

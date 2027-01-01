@@ -1,6 +1,29 @@
 // Is this Spotify record the song on the card? Everything pure about that
 // question: how names are compared, what counts as a match, and what to search
-// for. spotify.ts does the searching and re-exports all of this.
+// for. spotify.ts does the searching.
+
+// One Spotify record as the search cache keeps it (trimItem in spotify.ts).
+// Only the name is certain: a record cached before a field was added lacks it.
+interface CatalogTrack {
+  name: string;
+  uri?: string;
+  artists?: { name: string }[];
+  external_urls?: { spotify?: string | null };
+  duration_ms?: number | null;
+  isrc?: string | null;
+  track_number?: number | null;
+  album?: {
+    name?: string;
+    release_date?: string;
+    album_type?: string | null;
+    total_tracks?: number | null;
+    images?: { url: string }[];
+  };
+}
+
+// Hebrew points, Arabic vowel marks and emoji variation selectors: the same
+// word is written with or without them. The Hebrew hyphen (U+05BE) is not one.
+const OPTIONAL_MARKS = /[\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7\u064b-\u0652\ufe00-\ufe0f]/g;
 
 function normalize(s: unknown): string {
   return String(s)
@@ -9,38 +32,79 @@ function normalize(s: unknown): string {
     .replace(/[\u0300-\u036f]/g, "") // strip diacritics
     .replace(/\(.*?\)|\[.*?\]/g, " ") // drop parentheticals like (Remastered)
     .replace(/&/g, " and ") // "&" ≈ "and"
-    // keep every script's letters, not just a-z — a Hebrew (or Japanese, or
-    // Cyrillic) title normalized to "" scores 0 against anything, so the
-    // track can never verify no matter what Spotify returns
-    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .replace(OPTIONAL_MARKS, "")
+    .normalize("NFC") // NFD also took apart whole letters: ガ, أ, all of Korean
+    // keep every script's letters and vowel signs (marks, in Hindi and Thai),
+    // not just a-z — a Hebrew (or Japanese, or Cyrillic) title normalized to ""
+    // can never verify, no matter what Spotify returns
+    .replace(/[^\p{L}\p{M}\p{N}\s]/gu, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
 
-function similarity(a: string, b: string): number {
-  const na = normalize(a);
-  const nb = normalize(b);
-  if (!na || !nb) return 0;
-  if (na === nb) return 1;
-  if (na.includes(nb) || nb.includes(na)) return 0.85;
-  const ta = new Set(na.split(" "));
-  const tb = new Set(nb.split(" "));
+// One name, however it is spelled: "Don't" and "Dont", "T.N.T." and "TNT". A
+// name of symbols only ("!!!") normalizes to nothing and is compared as written.
+const nameKey = (s: string) => normalize(s).replace(/ /g, "") || s.trim().toLowerCase();
+const sameName = (a: string, b: string) => nameKey(a) !== "" && nameKey(a) === nameKey(b);
+
+// The share of words two names have in common. Symbols are not words.
+function sharedWords(a: string, b: string): number {
+  const words = (s: string) => new Set(normalize(s).split(" ").filter(Boolean));
+  const ta = words(a);
+  const tb = words(b);
   let common = 0;
   for (const t of ta) if (tb.has(t)) common++;
-  return common / Math.max(ta.size, tb.size);
+  return common / Math.max(ta.size, tb.size, 1);
 }
 
-const MATCH_THRESHOLD = 0.55;
-
-// Strip parenthetical suffixes and trailing feat./ft./featuring/with segments.
+// Strip parenthetical suffixes and trailing feat./ft./featuring segments.
 // "Krizz Kaliko ft. Tech N9ne" → "Krizz Kaliko"
 // "Look at Me Now (verse)"     → "Look at Me Now"
 function stripSuffixes(s: unknown): string {
   return String(s)
     .replace(/\(.*?\)|\[.*?\]/g, " ")
-    .replace(/\s+(?:feat\.?|ft\.?|featuring|with)\s+.*$/i, " ")
+    .replace(/\s+(?:feat\.?|ft\.?|featuring)\s+.*$/i, " ")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+// "with" names a guest in an artist's name only: "Stay With Me" is a whole title.
+const primaryArtist = (artist: string) => stripSuffixes(artist.replace(/\s+with\s+.*$/i, ""));
+
+// The words that make Spotify's dash tail a version, "Harvest - 2009 Remaster".
+// Any other tail is part of the title, "Blue - Part 2".
+const VERSION =
+  /\b(?:remaster\w*|version|edition|remix|mix|edit|live|mono|stereo|acoustic|demo|instrumental|unplugged|sessions?|singles?|bonus|from|extended|stripped|sped up|slowed|(?:re-?)?recorded)\b/i;
+
+// The song without its version and its guests.
+function songTitle(title: string): string {
+  const parts = title.split(/(?= [-–—] )/);
+  while (parts.length > 1 && VERSION.test(parts.at(-1)!)) parts.pop();
+  return stripSuffixes(parts.join("")) || title;
+}
+
+// How close two titles are. 1: the same words. 0.85: the same song in another
+// version, or with its guests named. Else the words they share, which is all
+// that one title inside another gets: "Girl" is not "Another Girl".
+function similarity(a: string, b: string): number {
+  if (sameName(a, b)) return 1;
+  const [songA, songB] = [songTitle(a), songTitle(b)];
+  return sameName(songA, songB) ? 0.85 : sharedWords(songA, songB);
+}
+
+const MATCH_THRESHOLD = 0.55;
+
+// A tribute act carries the name of the act it plays.
+const TRIBUTE = /\b(?:tribute|karaoke|covers?)\b/;
+
+// How close two artist names are. One inside the other counts as whole words
+// ("The Beatles", "Beatles"), never as part of a word: "Sia" is in "Asia".
+function artistSimilarity(a: string, b: string): number {
+  if (sameName(a, b)) return 1;
+  const [na, nb] = [normalize(a), normalize(b)];
+  if (!na || !nb || TRIBUTE.test(na) !== TRIBUTE.test(nb)) return 0;
+  if (` ${na} `.includes(` ${nb} `) || ` ${nb} `.includes(` ${na} `)) return 0.85;
+  return sharedWords(a, b);
 }
 
 // Featured-artist-tolerant artist score: the curated artist counts as a match
@@ -49,11 +113,11 @@ function stripSuffixes(s: unknown): string {
 function artistScore(itemArtists: { name: string }[] | undefined, curatedArtist: string): number {
   const names = (itemArtists || []).map((a) => a.name);
   const candidates = names.length > 1 ? names.concat(names.join(" ")) : names;
-  const variants = [curatedArtist, stripSuffixes(curatedArtist)];
+  const variants = [curatedArtist, primaryArtist(curatedArtist)];
   let best = 0;
   for (const v of variants) {
     for (const c of candidates) {
-      const s = similarity(c, v);
+      const s = artistSimilarity(c, v);
       if (s > best) best = s;
     }
   }
@@ -72,7 +136,7 @@ function buildQueries(track: { artist: string; title: string }): { strategy: str
     { strategy: "plain", q: `${track.artist} ${track.title}` },
     {
       strategy: "normalized",
-      q: `${normalize(stripSuffixes(track.artist))} ${normalize(stripSuffixes(track.title))}`.trim(),
+      q: `${normalize(primaryArtist(track.artist))} ${normalize(stripSuffixes(track.title))}`.trim(),
     },
   ];
   const seen = new Set<string>();
@@ -87,6 +151,9 @@ function buildQueries(track: { artist: string; title: string }): { strategy: str
 // artist (covers, karaoke, same-name songs) must never count as a match,
 // or hallucinated tracks silently "resolve" to the wrong record.
 const ARTIST_FLOOR = 0.3;
+// The same for titles: the right artist alone is worth 0.4, so another of their
+// songs that shares two small words would pass MATCH_THRESHOLD.
+const TITLE_FLOOR = 0.6;
 
 // A memory-only match needs a HIGHER bar than a live search.
 //
@@ -102,16 +169,16 @@ const MEMORY_ACCEPT_THRESHOLD = 0.8;
 // ── candidate scoring ────────────────────────────────────────
 
 interface Candidate {
-  item: any;
+  item: CatalogTrack;
   score: number;
   strategy: string;
 }
 
 // Score a batch of search results against a curated track. Pure — the caller
-// merges. `best` respects ARTIST_FLOOR; `bestAny` ignores it and exists only so
+// merges. `best` respects both floors; `bestAny` ignores them and exists only so
 // a failure can be logged honestly ("best 0.42") instead of as "no results".
 function rank(
-  items: any[],
+  items: CatalogTrack[],
   track: { artist: string; title: string },
   strategy: string
 ): { best: Candidate | null; bestAny: Candidate | null } {
@@ -122,7 +189,7 @@ function rank(
     const aScore = artistScore(item.artists, track.artist);
     const score = 0.6 * titleScore + 0.4 * aScore;
     if (!bestAny || score > bestAny.score) bestAny = { item, score, strategy };
-    if (aScore >= ARTIST_FLOOR && (!best || score > best.score)) {
+    if (titleScore >= TITLE_FLOOR && aScore >= ARTIST_FLOOR && (!best || score > best.score)) {
       best = { item, score, strategy };
     }
   }
@@ -135,9 +202,11 @@ function better(a: Candidate | null, b: Candidate | null): Candidate | null {
   return b.score > a.score ? b : a;
 }
 
-export type { Candidate };
+export type { Candidate, CatalogTrack };
 export {
   normalize,
+  nameKey,
+  songTitle,
   similarity,
   stripSuffixes,
   artistScore,

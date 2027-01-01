@@ -11,7 +11,7 @@
 // The agent that RUNS these lives in lc/curator-lc.ts (LangChain/LangGraph):
 // the loop, the streaming, the memory. Nothing here calls a model.
 
-import { normalize } from "./spotify.ts";
+import { normalize } from "./trackMatch.ts";
 import { NO_REF, TRACK_COUNT, TRACK_KEYS, toTrackList } from "./noteGrounding.ts";
 import type { SearchBudget } from "./searchBudget.ts";
 import { ACCENTS } from "./wire.ts";

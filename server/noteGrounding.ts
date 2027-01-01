@@ -8,7 +8,8 @@
 //
 // curator.ts re-exports all of this, so this file must not import curator.ts.
 
-import { normalize, stripSuffixes, formatClock } from "./spotify.ts";
+import { formatClock } from "./spotify.ts";
+import { normalize, stripSuffixes } from "./trackMatch.ts";
 
 // ── how a delivered card holds its tracks ──
 

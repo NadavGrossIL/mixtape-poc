@@ -1,94 +1,10 @@
-// Pure matching internals of the resolver — the hallucination gate's scoring.
+// The Spotify module, offline: what a 429 means, the search cache, what the
+// model is shown of a record, and when a quoted ref counts.
 
+import "../test-support/noNetwork.ts";
 import test from "node:test";
 import assert from "node:assert";
-import {
-  normalize,
-  similarity,
-  artistScore,
-  buildQueries,
-  ARTIST_FLOOR,
-} from "../spotify.ts";
-
-// ── normalize ────────────────────────────────────────────────
-
-test("normalize strips diacritics, parentheticals, punctuation; & → and", () => {
-  assert.strictEqual(normalize("Beyoncé"), "beyonce");
-  assert.strictEqual(normalize("Time (Remastered 2011)"), "time");
-  assert.strictEqual(normalize("Simon & Garfunkel"), "simon and garfunkel");
-  assert.strictEqual(normalize("Don't Stop Me Now!"), "don t stop me now");
-});
-
-// ── similarity ───────────────────────────────────────────────
-
-test("similarity: exact (post-normalize) is 1, containment is 0.85", () => {
-  assert.strictEqual(similarity("Time", "Time (Remastered)"), 1);
-  assert.strictEqual(similarity("Hotel California", "Hotel California - Live"), 0.85);
-});
-
-test("similarity: token overlap ratio for partial matches, 0 for empty", () => {
-  // "night moves" vs "night drives" — 1 common token of 2 → 0.5
-  assert.strictEqual(similarity("night moves", "night drives"), 0.5);
-  assert.strictEqual(similarity("", "anything"), 0);
-  assert.strictEqual(similarity("abc", "xyz"), 0);
-});
-
-// ── artistScore ──────────────────────────────────────────────
-
-test("artistScore: wrong artist scores 0 even when the title would be perfect", () => {
-  // ARTIST_FLOOR exists exactly for this: covers/karaoke/same-name songs must
-  // never fake-resolve on title alone.
-  const s = artistScore([{ name: "Karaoke All Stars" }], "Adele");
-  assert.strictEqual(s, 0);
-  assert.ok(s < ARTIST_FLOOR);
-});
-
-test("artistScore: exact artist scores 1", () => {
-  assert.strictEqual(artistScore([{ name: "Adele" }], "Adele"), 1);
-});
-
-test("artistScore: curated primary artist matches any of the item's artists", () => {
-  const itemArtists = [{ name: "Tech N9ne" }, { name: "Krizz Kaliko" }];
-  assert.strictEqual(artistScore(itemArtists, "Krizz Kaliko"), 1);
-});
-
-test("artistScore: curated 'X ft. Y' matches on primary artist X alone", () => {
-  assert.strictEqual(
-    artistScore([{ name: "Krizz Kaliko" }], "Krizz Kaliko ft. Tech N9ne"),
-    1
-  );
-});
-
-test("artistScore: empty artist list scores 0", () => {
-  assert.strictEqual(artistScore([], "Adele"), 0);
-  assert.strictEqual(artistScore(undefined, "Adele"), 0);
-});
-
-// ── buildQueries ─────────────────────────────────────────────
-
-test("buildQueries: three strategies in order, field-filtered first", () => {
-  const qs = buildQueries({ artist: "Adele", title: "Hello" });
-  assert.deepStrictEqual(
-    qs.map((x) => x.strategy),
-    ["field", "plain", "normalized"]
-  );
-  assert.strictEqual(qs[0]!.q, 'artist:"Adele" track:"Hello"');
-});
-
-test('buildQueries: strips " from values in the field filter', () => {
-  const qs = buildQueries({ artist: 'The "Fake" Band', title: 'Say "Hi"' });
-  const field = qs.find((x) => x.strategy === "field")!;
-  // only the four delimiting quotes survive — none from the values
-  assert.strictEqual(field.q, 'artist:"The Fake Band" track:"Say Hi"');
-  assert.strictEqual((field.q.match(/"/g) || []).length, 4);
-});
-
-test("buildQueries: drops empty and duplicate queries", () => {
-  // already-normalized input: plain and normalized collapse to one query
-  const qs = buildQueries({ artist: "adele", title: "hello" });
-  const plain = qs.filter((x) => x.q === "adele hello");
-  assert.strictEqual(plain.length, 1);
-});
+import { MATCH_THRESHOLD, buildQueries, rank } from "../trackMatch.ts";
 
 // ── sampleTracks ─────────────────────────────────────────────
 
@@ -129,13 +45,10 @@ import {
   classify429,
   MAX_RETRY_WAIT,
   DEFAULT_QUOTA_COOLDOWN,
-  rank,
-  better,
   trimItem,
   formatDuration,
   rememberItems,
   recallByTitle,
-  MATCH_THRESHOLD,
 } from "../spotify.ts";
 
 const QUOTA_BODY =
@@ -182,47 +95,6 @@ test("formatDuration: hours read as hours, not 69785s", () => {
   assert.strictEqual(formatDuration(69785), "19.4h");
   assert.strictEqual(formatDuration(30), "30s");
   assert.strictEqual(formatDuration(600), "10m");
-});
-
-// ── rank / better ────────────────────────────────────────────
-
-const ADELE_HELLO = {
-  name: "Hello",
-  uri: "spotify:track:adele",
-  artists: [{ name: "Adele" }],
-};
-const KARAOKE_HELLO = {
-  name: "Hello",
-  uri: "spotify:track:karaoke",
-  artists: [{ name: "Karaoke All Stars" }],
-};
-
-test("rank: the artist floor still gates, and bestAny records the near-miss", () => {
-  const r = rank([KARAOKE_HELLO], { artist: "Adele", title: "Hello" }, "field");
-  assert.strictEqual(r.best, null); // floor rejected it
-  assert.ok(r.bestAny); // but it is remembered for honest logging
-  assert.strictEqual(r.bestAny!.item.uri, "spotify:track:karaoke");
-});
-
-test("rank: picks the highest scorer that clears the floor", () => {
-  const r = rank(
-    [KARAOKE_HELLO, ADELE_HELLO],
-    { artist: "Adele", title: "Hello" },
-    "field"
-  );
-  assert.strictEqual(r.best!.item.uri, "spotify:track:adele");
-  assert.strictEqual(r.best!.score, 1);
-  assert.strictEqual(r.best!.strategy, "field");
-});
-
-test("better: keeps the higher score, tolerates nulls on either side", () => {
-  const lo = { item: ADELE_HELLO, score: 0.4, strategy: "a" };
-  const hi = { item: ADELE_HELLO, score: 0.9, strategy: "b" };
-  assert.strictEqual(better(lo, hi), hi);
-  assert.strictEqual(better(hi, lo), hi);
-  assert.strictEqual(better(null, lo), lo);
-  assert.strictEqual(better(lo, null), lo);
-  assert.strictEqual(better(null, null), null);
 });
 
 // ── the memory path (what actually saves the quota) ──────────
@@ -446,7 +318,6 @@ import {
   isFresh,
   NEGATIVE_TTL_MS,
   CACHE_TTL_MS,
-  MEMORY_ACCEPT_THRESHOLD,
 } from "../spotify.ts";
 
 test("refOf: the id half of a track uri, empty for junk", () => {
@@ -499,11 +370,6 @@ test("verifyRef: an invented ref cannot resolve a hallucinated track", () => {
     title: "Song That Was Never Recorded",
   });
   assert.strictEqual(v, null);
-});
-
-test("memory accept bar is stricter than the live-search threshold", () => {
-  // a grazing memory match must not permanently block a better live search
-  assert.ok(MEMORY_ACCEPT_THRESHOLD > MATCH_THRESHOLD);
 });
 
 // ── negative-result TTL ──────────────────────────────────────
@@ -568,8 +434,18 @@ test("parsePlaylistRef rejects everything that is not a playlist", () => {
 // degrades to unresolved instead of throwing, and no budget means no change.
 // All offline: every query below is either cached or never issued.
 
-import { resolveTracks, rememberQuery } from "../spotify.ts";
+import { isSearchCached, resolveTracks, rememberQuery } from "../spotify.ts";
 import { makeSearchBudget } from "../searchBudget.ts";
+
+test("two searches share a cache entry only when they ask for the same thing", () => {
+  const cached = (asked: string, then: string) => {
+    rememberQuery(asked, []);
+    return isSearchCached(then);
+  };
+  assert.strictEqual(cached("Beyoncé Wexlar", "beyonce wexlar"), true);
+  assert.strictEqual(cached("taylor swift love story", "taylor swift love story (taylor's version)"), false);
+  assert.strictEqual(cached("दिल", "दुल"), false);
+});
 
 test("resolveTracks: a spent budget issues no search and leaves tracks unresolved", async () => {
   const budget = makeSearchBudget(0);

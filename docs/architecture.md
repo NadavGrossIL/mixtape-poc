@@ -59,7 +59,8 @@ A POST to `/api/generate/stream`, handled in `server/routes/runs.ts`:
    is better than no mixtape.
 7. **Look up every song on Spotify,** three at a time. First the search result the
    model cited, then results Spotify already returned for that title, then up to
-   three new searches. A song that can't be confirmed stays on the card, marked.
+   three new searches. `server/trackMatch.ts` says when a result is the same song.
+   A song that can't be confirmed stays on the card, marked.
 8. **End once.** The server keeps its own copy of the card and sends one `done`
    with it, or one `error` with a machine-readable `code`
    (`server/failureCode.ts`).

@@ -14,18 +14,15 @@ import path from "node:path";
 import crypto from "node:crypto";
 import type { SearchBudget } from "./searchBudget.ts";
 import {
-  ARTIST_FLOOR,
   MATCH_THRESHOLD,
   MEMORY_ACCEPT_THRESHOLD,
-  artistScore,
   better,
   buildQueries,
   normalize,
   rank,
-  similarity,
   stripSuffixes,
 } from "./trackMatch.ts";
-import type { Candidate } from "./trackMatch.ts";
+import type { Candidate, CatalogTrack } from "./trackMatch.ts";
 
 // quotaExceeded marks the dev-mode DAILY quota (see the 429 handling below),
 // which callers must treat as a hard stop rather than a transient error.
@@ -533,15 +530,15 @@ function evictOldest<V>(map: Map<string, V>, max: number): void {
 }
 
 interface CacheEntry {
-  items: any[];
+  items: CatalogTrack[];
   at: number;
 }
 
 let byQuery: Map<string, CacheEntry> | null = null;
-const byTitle = new Map<string, any[]>();
+const byTitle = new Map<string, CatalogTrack[]>();
 // ref → the exact record the server fetched. `ref` is the Spotify track id, so
 // it is stable, self-describing, and survives a restart via the cached entries.
-const byRef = new Map<string, any>();
+const byRef = new Map<string, CatalogTrack>();
 
 function isFresh(entry: CacheEntry | undefined): boolean {
   if (!entry) return false;
@@ -551,7 +548,7 @@ function isFresh(entry: CacheEntry | undefined): boolean {
 
 // The id half of "spotify:track:6rqhFgbbKwnb9MLmUQDhG6" — what the model quotes
 // back as `ref` to say "this exact record is the one I verified".
-function refOf(item: any): string {
+function refOf(item: { uri?: string | null } | null): string {
   return String(item?.uri || "").split(":").pop() || "";
 }
 
@@ -563,7 +560,7 @@ function refOf(item: any): string {
 // consumer must treat a missing field as null. No version bump, no
 // invalidation: the 7-day TTL self-heals, and invalidating would re-spend the
 // daily quota that already paid for these entries.
-function trimItem(item: any): any {
+function trimItem(item: any) {
   const images = item?.album?.images || [];
   return {
     name: item?.name,
@@ -581,21 +578,22 @@ function trimItem(item: any): any {
       // smallest only — that is the one resolveTrack picks for album art
       images: images.length ? [{ url: images[images.length - 1].url }] : [],
     },
-  };
+  } satisfies CatalogTrack;
 }
 
 function cacheKey(q: string): string {
   // Normalized, so 'Beyoncé Halo' and 'Beyonce Halo' share one entry. Field
   // filters normalize to a distinct shape ('artist x track y'), which is
   // correct — they return different results than the same words as free text.
-  return normalize(q) || String(q).trim().toLowerCase();
+  // The words in brackets stay: "(Taylor's Version)" asks for another record.
+  return normalize(q.replace(/[()[\]]/g, " ")) || q.trim().toLowerCase();
 }
 
 function titleKey(title: unknown): string {
   return normalize(stripSuffixes(title));
 }
 
-function rememberItems(items: any[]) {
+function rememberItems(items: CatalogTrack[]) {
   for (const item of items) {
     const ref = refOf(item);
     if (ref) {
@@ -700,7 +698,7 @@ function isSearchCached(q: string): boolean {
 // Every Spotify search in the app goes through here.
 // limit=10 always: quota counts REQUESTS, not items, so asking for fewer buys
 // nothing and costs candidates. (10 is also the dev-mode max since Feb 2026.)
-async function searchTracks(q: string): Promise<any[]> {
+async function searchTracks(q: string): Promise<CatalogTrack[]> {
   const cache = loadSearchCache();
   const key = cacheKey(q);
   const hit = cache.get(key);
@@ -718,7 +716,7 @@ async function searchTracks(q: string): Promise<any[]> {
 // File one search's results under its query, into both layers. Split out of
 // searchTracks so a test can prime the query cache without a real request —
 // resolution's "a cached query is free" rule is otherwise untestable offline.
-function rememberQuery(q: string, items: any[]) {
+function rememberQuery(q: string, items: CatalogTrack[]) {
   const cache = loadSearchCache();
   if (cache.size >= CACHE_MAX_ENTRIES) {
     // oldest-first eviction — one pass, no LRU bookkeeping needed at this size
@@ -732,12 +730,12 @@ function rememberQuery(q: string, items: any[]) {
 }
 
 // Track records already seen under this title, from any earlier search.
-function recallByTitle(title: unknown): any[] {
+function recallByTitle(title: unknown): CatalogTrack[] {
   loadSearchCache();
   return byTitle.get(titleKey(title)) || [];
 }
 
-function recallByRef(ref: unknown): any | null {
+function recallByRef(ref: unknown): CatalogTrack | null {
   if (!ref || typeof ref !== "string") return null;
   loadSearchCache();
   return byRef.get(ref) || null;
@@ -758,14 +756,14 @@ function recallByRef(ref: unknown): any | null {
 function verifyRef(
   ref: unknown,
   track: { artist: string; title: string }
-): { item: any; score: number } | null {
+): { item: CatalogTrack; score: number } | null {
   const item = recallByRef(ref);
   if (!item) return null;
   const { best } = rank([item], track, "ref");
   if (!best || best.score < MATCH_THRESHOLD) {
     console.warn(
       `[resolve] ref ${ref} does not match committed "${track.artist} — ${track.title}"` +
-        ` (got "${item.name}", ${best ? best.score.toFixed(2) : "below artist floor"}) — ignoring it`
+        ` (got "${item.name}", ${best ? best.score.toFixed(2) : "another artist or title"}) — ignoring it`
     );
     return null;
   }
@@ -837,7 +835,7 @@ async function resolveTrack<T extends { artist: string; title: string; ref?: str
         );
         break;
       }
-      let items: any[] = [];
+      let items: CatalogTrack[] = [];
       try {
         items = await searchTracks(q);
       } catch (err: any) {
@@ -866,12 +864,11 @@ async function resolveTrack<T extends { artist: string; title: string; ref?: str
   }
 
   const { item, score, strategy } = best;
-  const matchedName = `${(item.artists || []).map((a: any) => a.name).join(", ")} — ${item.name}`;
+  const matchedName = `${(item.artists || []).map((a) => a.name).join(", ")} — ${item.name}`;
   console.log(
     `[resolve] ✓ ${label} via ${strategy} → "${matchedName}" (${score.toFixed(2)})`
   );
-  const images = item.album?.images || [];
-  const albumArt = images.length ? images[images.length - 1].url : null; // smallest
+  const albumArt = item.album?.images?.at(-1)?.url ?? null; // smallest
   return {
     ...track,
     resolved: true,
@@ -919,14 +916,14 @@ const MAX_CATALOG_FIELD_CHARS = 200;
 // on absent fields staying absent, and an empty string is not the same as no
 // key. The ellipsis is visible on purpose — without it the model reads a
 // truncated title as the complete one and writes it into a note.
-function clipField(value: any): any {
+function clipField<T>(value: T): T | string {
   if (typeof value !== "string" || value.length <= MAX_CATALOG_FIELD_CHARS) {
     return value;
   }
   return value.slice(0, MAX_CATALOG_FIELD_CHARS - 1) + "…";
 }
 
-function catalogRow(item: any): {
+function catalogRow(item: CatalogTrack): {
   ref: string;
   artist: string;
   title: string;
@@ -935,11 +932,11 @@ function catalogRow(item: any): {
   length?: string;
   position?: string;
 } {
-  const trackNo = item.track_number;
-  const totalTracks = item.album?.total_tracks;
+  const trackNo = item.track_number ?? 0;
+  const totalTracks = item.album?.total_tracks ?? 0;
   return {
     ref: refOf(item),
-    artist: clipField((item.artists || []).map((a: any) => a.name).join(", ")),
+    artist: clipField((item.artists || []).map((a) => a.name).join(", ")),
     title: clipField(item.name),
     album: clipField(item.album?.name || ""),
     year: String(item.album?.release_date || "").slice(0, 4),
@@ -1239,15 +1236,7 @@ export {
   getSeedTracks,
   SEED_TRACK_CAP,
   sampleTracks, // pure, exported for tests
-  // pure matching internals, exported for tests only
-  normalize,
-  similarity,
-  artistScore,
-  buildQueries,
-  rank,
-  better,
   trimItem,
-  stripSuffixes,
   formatDuration,
   formatClock,
   catalogRow,
@@ -1268,7 +1257,4 @@ export {
   CACHE_TTL_MS,
   MAX_RETRY_WAIT,
   DEFAULT_QUOTA_COOLDOWN,
-  MEMORY_ACCEPT_THRESHOLD,
-  ARTIST_FLOOR,
-  MATCH_THRESHOLD,
 };

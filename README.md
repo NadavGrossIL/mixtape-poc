@@ -53,8 +53,10 @@ where state lives, and what happens when something breaks.
   ([evals/graders/code/reliability.ts](evals/graders/code/reliability.ts)).
 - **Doubtful songs are shown, not hidden.** A model can name a song that doesn't
   exist. Such a song keeps its place on the card with a tag, and the playlist leaves
-  it out. [docs/product.md](docs/product.md), `resolveTrack` in
-  [server/spotify.ts](server/spotify.ts).
+  it out. What counts as the same song is in
+  [server/trackMatch.ts](server/trackMatch.ts), and
+  [its test](server/test/trackMatch.test.ts) is a table of real songs.
+  [docs/product.md](docs/product.md).
 - **Spending limits for strangers.** Nobody signs in, so anyone can spend the owner's
   money. There are daily limits for each visitor, each network and all guests
   together. The last one is sized to the Spotify search quota that the whole app

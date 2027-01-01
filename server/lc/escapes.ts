@@ -3,7 +3,8 @@
 // them, and Spotify has no such song: 10 of the 11 songs it could not find in
 // the saved eval runs were this.
 
-import { ARTIST_FLOOR, artistScore } from "../spotify.ts";
+import { ARTIST_FLOOR, artistScore } from "../trackMatch.ts";
+import type { CatalogTrack } from "../trackMatch.ts";
 
 const ESCAPE = /\\u([0-9a-f]{4})/gi;
 // One that lost its "u" as well. Where it ends is anyone's guess, so it cannot
@@ -13,7 +14,7 @@ const DAMAGED = /\\[0-9a-f]{4}/i;
 // `delivery` with every string decoded, however deep. A track whose title is
 // still damaged takes the title of the record behind its ref, if that is by the
 // same artist. `lookup` finds the record.
-function readEscapes<T>(delivery: T, lookup: (ref: string) => any | null): T {
+function readEscapes<T>(delivery: T, lookup: (ref: string) => CatalogTrack | null): T {
   return JSON.parse(JSON.stringify(delivery), (_key, value) => {
     if (typeof value === "string") {
       return value.replace(ESCAPE, (_, hex) => String.fromCharCode(parseInt(hex, 16)));

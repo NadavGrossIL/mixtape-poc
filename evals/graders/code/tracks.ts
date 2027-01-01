@@ -8,7 +8,7 @@
 import { NO_REF } from "../../../server/curator.ts";
 import { sameTrack } from "../../../server/lc/cardDiff.ts";
 import { REQUEST_SEARCH_BUDGET } from "../../../server/sharedRun.ts";
-import { MATCH_THRESHOLD, rank } from "../../../server/spotify.ts";
+import { MATCH_THRESHOLD, rank } from "../../../server/trackMatch.ts";
 import { changedRows } from "./edits.ts";
 import type { CardEntry, Evidence, Finding, Grade, Grader, SavedCard, SavedTrack } from "../types.ts";
 

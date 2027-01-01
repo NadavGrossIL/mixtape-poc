@@ -3,7 +3,9 @@
 
 import { NO_REF, fence, isFilled, toTrackList } from "../curator.ts";
 import type { MixtapeCard } from "../curator.ts";
-import { MAX_CATALOG_FIELD_CHARS, normalize, refOf, stripSuffixes } from "../spotify.ts";
+import { MAX_CATALOG_FIELD_CHARS, refOf } from "../spotify.ts";
+import { nameKey, songTitle } from "../trackMatch.ts";
+import type { CatalogTrack } from "../trackMatch.ts";
 
 // What the pick depends on and no more: the request, the mood, and the songs in
 // order (what not to repeat, and the neighbors to fit between). The notes stay
@@ -34,30 +36,22 @@ function replaceMessage(card: MixtapeCard, position: number): string {
 //
 // The song, not the record: one song has a ref per release, and the same
 // title comes back re-capitalised, without its accents, or with a version
-// glued on. normalize and stripSuffixes (spotify.ts) cover case, accents,
-// brackets and "feat."; what they leave is Spotify's dash tail, "Harvest -
-// 2009 Remaster". A tail that names no version ("Blue - Part 2") is part of
-// the title and stays.
+// glued on. trackMatch.ts knows which of those are one title.
 //
 // The artist has to overlap too, so a cover by somebody else is a different
 // song. When in doubt this says "same": a wrong yes costs one more pick, a
 // wrong no puts a song on the card twice.
-const VERSION =
-  /( [-–—] (?:(?! [-–—] ).)*\b(?:remaster\w*|version|edition|remix|mix|edit|live|mono|stereo|acoustic|demo|instrumental|unplugged|sessions?|singles?|bonus|from|extended|stripped|sped up|slowed|(?:re-?)?recorded)\b(?:(?! [-–—] ).)*)+$/i;
 const CREDIT = /[,;&+()[\]]|\s(?:and|x|vs\.?|with|feat\.?|ft\.?|featuring)\s/i;
 
 type Named = { artist: string; title: string };
 
-// Spaces go as well ("Don't" / "Dont"). A name that is all punctuation ("!!!")
-// normalizes to nothing and is compared as written.
-const key = (s: string) => normalize(s).replace(/ /g, "") || s.trim().toLowerCase();
-const titleKey = (title: string) => key(stripSuffixes(title.replace(VERSION, "")) || title);
+const titleKey = (title: string) => nameKey(songTitle(title));
 const artistKeys = (artist: string) =>
   artist
     .split(CREDIT)
     .map((name) => name.trim().replace(/^the\s+/i, ""))
     .filter(Boolean)
-    .map(key);
+    .map(nameKey);
 
 // The card's text is the browser's and the patterns above are quadratic on
 // crafted input (seconds at the body limit), so names are cut first, at the
@@ -109,7 +103,7 @@ function replacementGap(
   card: MixtapeCard,
   position: number,
   input: Record<string, unknown>,
-  lookup: (ref: string) => any | null
+  lookup: (ref: string) => CatalogTrack | null
 ): string | null {
   const t = toTrackList(input.tracks)[position];
   if (!t || !isFilled(t.artist) || !isFilled(t.title) || !isFilled(t.note)) {
@@ -119,7 +113,7 @@ function replacementGap(
   const record = ref ? lookup(ref) : null;
   const names: Named[] = [t];
   if (record) {
-    names.push({ artist: (record.artists ?? []).map((a: any) => a.name).join(", "), title: String(record.name ?? "") });
+    names.push({ artist: (record.artists ?? []).map((a) => a.name).join(", "), title: String(record.name ?? "") });
   }
   return (
     repeatOf(card, position, ref, names) ??

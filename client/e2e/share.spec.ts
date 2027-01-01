@@ -73,6 +73,33 @@ test("when nothing can be copied, the link is written out and every other button
   await expect(page.getByRole("link", { name: `/m/${ID}` })).toHaveCount(0);
 });
 
+test("a copied link is said once each time, the same words twice in a row too", async ({ page }) => {
+  // every live region, followed the way a screen reader does
+  await page.addInitScript(`
+    Object.defineProperty(navigator, "share", { value: undefined });
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: () => Promise.resolve() } });
+    window.heard = [];
+    new MutationObserver((changes) => {
+      const spoke = changes.map((c) => c.target.parentElement?.closest("[aria-live=polite], [role=status], [role=alert]"));
+      for (const region of new Set(spoke)) if (region) window.heard.push(region.textContent.trim());
+    }).observe(document, { subtree: true, characterData: true });
+  `);
+  await serve(page, {
+    "/api/generate/stream": (route) => route.fulfill(stream(RUN)),
+    "/api/playlist": (route) => route.fulfill(stream([{ event: "done", data: { playlistUrl: PLAYLIST, saved: false } }])),
+  });
+  await page.goto("/");
+  await ask(page, "late night drive");
+  await page.getByRole("button", { name: "SAVE TO SPOTIFY" }).click();
+  const share = page.getByRole("button", { name: "Share this mixtape" });
+  await share.click();
+  await expect(share).toHaveText("link copied ✓");
+  await share.click();
+  await expect(said(page)).toHaveText("Link copied.");
+  const heard = await page.evaluate<string[]>("window.heard");
+  expect(heard.filter((line) => /copied/.test(line))).toEqual(["Link copied.", "Link copied."]);
+});
+
 test("sharing a jam set is about the set on screen: its error and its link go when a song moves", async ({ page }) => {
   await page.addInitScript(REFUSE_BOTH);
   const tracks = CARD.tracks.map((t, i) => (i === 5 ? { ...t, resolved: false, spotifyUri: null } : t));

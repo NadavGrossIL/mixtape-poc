@@ -6,6 +6,7 @@ import ShareButton from "./ShareButton";
 import { followSpotifyLink } from "../spotifyLink";
 import { track } from "../analytics";
 import { SHARED_FAILED, SHARED_GONE } from "../messages";
+import useAnnouncer from "../hooks/useAnnouncer";
 import useSession from "../hooks/useSession";
 import usePageView from "../hooks/usePageView";
 import { type MixCard } from "../types";
@@ -27,7 +28,7 @@ export default function SharedMixtape({ id }: { id: string }) {
   usePageView();
 
   const [state, setState] = useState<"loading" | "missing" | "failed" | Shared>("loading");
-  const [announce, setAnnounce] = useState("");
+  const [announce, setAnnounce] = useAnnouncer();
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     // an answer for an id no longer shown is dropped, title and event too
@@ -57,7 +58,7 @@ export default function SharedMixtape({ id }: { id: string }) {
     return () => {
       ignore = true;
     };
-  }, [id, attempt]);
+  }, [id, attempt, setAnnounce]);
 
   const tryAgain = () => {
     setState("loading");

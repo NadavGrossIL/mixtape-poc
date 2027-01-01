@@ -44,7 +44,7 @@ export default function ShareButton({
   className: string;
   label?: string;
   ariaLabel?: string;
-  announce?: (line: string) => void;
+  announce: (line: string) => void;
   disabled?: boolean;
 }) {
   const [said, say] = useFlash();
@@ -67,10 +67,10 @@ export default function ShareButton({
     setByHand(outcome === "failed" && !inRow ? { link, card } : null);
     if (outcome === "copied") {
       say("link copied ✓");
-      announce?.("Link copied.");
+      announce("Link copied.");
     } else if (outcome === "failed") {
       if (inRow) say("couldn't copy");
-      else announce?.(SHARE_LINK_BY_HAND.title);
+      announce(inRow ? "Couldn't copy the link." : SHARE_LINK_BY_HAND.title);
     }
     // "shared" / "dismissed": the sheet was the feedback — nothing to report
   };
@@ -83,8 +83,7 @@ export default function ShareButton({
         onClick={onShare}
         disabled={disabled}
       >
-        {/* the label is the feedback; aria-live so a screen reader hears it */}
-        <span aria-live="polite">{said ?? label}</span>
+        {said ?? label}
       </button>
       {byHand && byHand.card === card && (
         <Notice

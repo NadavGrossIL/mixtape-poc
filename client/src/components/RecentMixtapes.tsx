@@ -22,10 +22,12 @@ export default function RecentMixtapes({
   recent,
   showAll,
   onToggle,
+  announce,
 }: {
   recent: RecentMixtape[];
   showAll: boolean;
   onToggle: () => void;
+  announce: (line: string) => void;
 }) {
   if (recent.length === 0) return null;
   return (
@@ -55,6 +57,7 @@ export default function RecentMixtapes({
               spotifyUrl={m.url}
               where="recent"
               className="row-share"
+              announce={announce}
             />
           </li>
         ))}

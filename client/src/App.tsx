@@ -9,6 +9,7 @@ import { UNVERIFIED_CLAUSE, provenanceOf, type Highlight } from "./runLog";
 import { START_OVER_CONFIRM, undoAside } from "./messages";
 import { madeLine, songOrigin } from "./plainRun";
 import { readHoodOpen, writeHoodOpen } from "./underTheHood";
+import useAnnouncer from "./hooks/useAnnouncer";
 import useSession from "./hooks/useSession";
 import useLatestShelf from "./hooks/useLatestShelf";
 import useRecentMixtapes from "./hooks/useRecentMixtapes";
@@ -102,7 +103,7 @@ export default function App() {
     writeHoodOpen(browserStorage, open);
   };
   const [inputHint, setInputHint] = useState<string | null>(null);
-  const [announce, setAnnounce] = useState(""); // screen-reader milestones
+  const [announce, setAnnounce] = useAnnouncer(); // screen-reader milestones
   // the composer's Mixtape · Jam toggle (shown only when the server offers
   // jam mode). It shapes the NEXT generate only: a card on screen keeps its
   // own mode, and that is what its rows and its refines follow.
@@ -508,7 +509,12 @@ export default function App() {
 
             {/* this browser's presses, so a guest who didn't tap + in
                 Spotify can get back to one */}
-            <RecentMixtapes recent={recent.recent} showAll={recent.showAll} onToggle={recent.toggleShowAll} />
+            <RecentMixtapes
+              recent={recent.recent}
+              showAll={recent.showAll}
+              onToggle={recent.toggleShowAll}
+              announce={setAnnounce}
+            />
 
             {/* proof before more ways in */}
             <SampleCard onPick={pickPrompt} />
@@ -519,6 +525,7 @@ export default function App() {
               ownUrls={recent.recent.map((m) => m.url)}
               isOwner={isOwner}
               onHide={latest.hide}
+              announce={setAnnounce}
             />
 
             <HomeNotes showConnect={loggedIn === false && SHOW_LOGS} />

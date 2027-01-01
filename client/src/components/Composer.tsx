@@ -150,9 +150,7 @@ export default function Composer({
           <span aria-hidden />
         )}
         {loading && finishing ? (
-          <span className="composer-done" role="status">
-            done — checking on Spotify
-          </span>
+          <span className="composer-done">done — checking on Spotify</span>
         ) : (
           <button
             onClick={loading ? onStop : () => onSubmit()}

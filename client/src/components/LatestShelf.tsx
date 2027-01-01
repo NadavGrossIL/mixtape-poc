@@ -11,11 +11,13 @@ export default function LatestShelf({
   ownUrls,
   isOwner,
   onHide,
+  announce,
 }: {
   latest: LatestMixtape[];
   ownUrls: string[];
   isOwner: boolean;
   onHide: (id: string, title: string) => void;
+  announce: (line: string) => void;
 }) {
   // one clock reading per render, for the filter and every row's label
   const shelfNow = Date.now();
@@ -51,6 +53,7 @@ export default function LatestShelf({
               spotifyUrl={m.url}
               where="latest"
               className="row-share"
+              announce={announce}
             />
             {isOwner && (
               <button

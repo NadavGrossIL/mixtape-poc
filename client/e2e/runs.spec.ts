@@ -96,6 +96,8 @@ test("on a phone STOP is gone once the run is done, while the checks are shown",
   await ask(page, "late night drive");
 
   await expect(page.locator(".composer-bar")).toContainText("done — checking on Spotify");
+  // the page's one live region says so, not this line as well
+  await expect(page.getByRole("status")).toHaveCount(1);
   await expect(page.getByRole("button", { name: "STOP" })).toHaveCount(0);
   await page.clock.runFor(3_000);
   await expect(cardTitle(page)).toBeVisible();

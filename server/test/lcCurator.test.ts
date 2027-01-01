@@ -155,6 +155,27 @@ test("a rejected card goes back to the model, and the next one is accepted", asy
   assert.match(String(sentBack.content), /The card was not accepted: track 3/);
 });
 
+test("a card with something missing altogether is counted, and sent back in our words", async () => {
+  const noNote = card() as any;
+  delete noNote.tracks.track8.note;
+  const sixSongs = card() as any;
+  delete sixSongs.tracks.track7;
+  delete sixSongs.tracks.track8;
+  const cases: [written: Record<string, unknown>, reason: string][] = [
+    [noNote, "tracks.track8.note missing or wrong"],
+    [sixSongs, "tracks.track7, tracks.track8 missing or wrong"],
+    [{ ...card(), accent: "beige" }, "accent missing or wrong"],
+    [{}, "title, vibe, accent, tracks missing or wrong"],
+  ];
+  for (const [written, reason] of cases) {
+    const { model } = script(says(deliver(written)), says(deliver()));
+    const { seen, onCommit } = commits();
+    await generateCard("x", { model, search: catalog().search, owner: owner(), onCommit });
+    assert.deepEqual(seen, [[1, reason], [2, null]]);
+    assert.ok(String(model.calls[1]!.messages.at(-1)!.text).includes(`The card was not accepted: ${reason}. Fix it`), reason);
+  }
+});
+
 test("a delivery and a search in one message: the card is accepted once, no extra round", async () => {
   for (const order of ["delivery first", "search first"]) {
     const calls = order === "delivery first" ? [deliver(), search()] : [search(), search(), deliver()];
@@ -1263,7 +1284,8 @@ test("every round but the last two asks for the prompt cache, and the log line s
 });
 
 // Each way an answer can break off, and the HTTP status it would have had.
-const threeTracks: Answer = { calls: [[DELIVER, CARD.slice(0, CARD.indexOf('"track4"'))]] };
+const THREE_TRACKS = CARD.slice(0, CARD.indexOf('"track4"'));
+const threeTracks: Answer = { calls: [[DELIVER, THREE_TRACKS]] };
 const BROKEN: [how: string, answer: Answer | Error, status: number][] = [
   ["overloaded", { ...threeTracks, ends: { event: "overloaded_error" } }, 529],
   ["rate-limited", { ...threeTracks, ends: { event: "rate_limit_error" } }, 429],
@@ -1322,14 +1344,16 @@ test("a refused request and a bug of ours are not asked again", async () => {
   }
 });
 
-test("a card cut off by the token limit is sent back, not shipped with half a note", async () => {
-  const { model } = wire({ calls: [[DELIVER, CARD.slice(0, -14)]], ends: { stop: "max_tokens" } }, delivery);
-  const { seen, onCommit } = commits();
-  const made = await generateCard("x", { model, search: catalog().search, owner: owner(), onCommit });
-  assert.equal(made.tracks[7]!.note, "a reason for song 8 to be here");
-  assert.equal(seen.length, 2);
-  assert.match(seen[0]![1]!, /cut off/);
-  assert.deepEqual(seen[1], [2, null]);
+test("a card cut off by the token limit is sent back, in the middle of a note or after three songs", async () => {
+  for (const written of [CARD.slice(0, -14), THREE_TRACKS]) {
+    const { model } = wire({ calls: [[DELIVER, written]], ends: { stop: "max_tokens" } }, delivery);
+    const { seen, onCommit } = commits();
+    const made = await generateCard("x", { model, search: catalog().search, owner: owner(), onCommit });
+    assert.equal(made.tracks[7]!.note, "a reason for song 8 to be here");
+    assert.equal(seen.length, 2);
+    assert.match(seen[0]![1]!, /cut off/);
+    assert.deepEqual(seen[1], [2, null]);
+  }
 });
 
 test("on the last round a card cut off by the token limit is taken as it is", async () => {
@@ -1339,6 +1363,14 @@ test("on the last round a card cut off by the token limit is taken as it is", as
   const { seen, onCommit } = commits();
   await generateCard("x", { model, search: catalog().search, owner: owner(), onCommit });
   assert.deepEqual(seen, [[1, null]]);
+});
+
+test("on the last round a card with songs missing is still no card", async () => {
+  const looked = Array.from({ length: 7 }, () => looking);
+  const { model } = wire(...looked, { ...threeTracks, ends: { stop: "max_tokens" } });
+  const { seen, onCommit } = commits();
+  await assert.rejects(generateCard("x", { model, search: catalog().search, owner: owner(), onCommit }), { code: "no-card" });
+  assert.match(seen[0]![1]!, /cut off/);
 });
 
 test("a refused answer ends the run at once, and nothing in it is run", async () => {

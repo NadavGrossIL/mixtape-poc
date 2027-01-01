@@ -81,8 +81,9 @@ import { runSummary, tokensOf } from "./runLog.ts";
 //     tool call's arguments one whole top-level value at a time — and
 //     "tracks" is one value, so all eight would arrive in the same instant
 //     (measured).
-// The zod schemas next to each tool are for LangChain's own use: it checks
-// the arguments against them before running the tool.
+// The zod schemas here only check what the model wrote; it never sees them.
+// LangChain checks a search against its schema before it runs the tool. A delivery
+// is checked inside the tool (deliverTool).
 
 // The practice knobs (LC_SEARCH_LIMIT, LC_ROUND_LIMIT, LC_TEST_BOUNCE) are
 // read only when this file is run directly. Imported — by the server, by the
@@ -123,7 +124,7 @@ const threads = makeThreadBook({
   onEvict: (id) => void memory.deleteThread(id).catch(() => {}),
 });
 
-// The card, for LangChain's argument check. The model reads CURATOR_TOOL's
+// The card, as deliverTool checks it. The model reads CURATOR_TOOL's
 // descriptions (see above), never these, so there are none here.
 const Track = z.object({
   ref: z.string(),
@@ -305,20 +306,26 @@ function searchTool<T>(run: Run<T>) {
 //   - problem → the tool throws; LangChain hands the message back to the model
 //     as a failed tool result, and the loop goes on
 //   - no problem → returnDirect ends the run
+// So does the check for missing fields, which LangChain would do before the tool
+// runs: the evals count how often the first try is accepted, and would never hear
+// of a card that came without half its songs.
 function deliverTool<T>(run: Run<T>) {
   const { tool: definition, schema, sentBack, accepted } = run.delivery;
   let attempt = 0;
+  const problemWith = (input: z.ZodSafeParseResult<T>, lastTurn: boolean): string | null => {
+    // LangChain closes the JSON of an answer that was cut off, so the card can
+    // pass the check with its last note half written.
+    if (run.cutOff && !(input.success && lastTurn)) return "it was cut off before the end — write it in full";
+    if (!input.success) return `${input.error.issues.map((i) => i.path.join(".")).join(", ")} missing or wrong`;
+    return run.check(input.data, { lastTurn });
+  };
   return tool(
-    async (written: T) => {
+    async (written: Record<string, unknown>) => {
       attempt++;
-      const input = readEscapes(written, recallByRef);
+      const input = schema.safeParse(readEscapes(written, recallByRef));
       // No round left to fix anything in: tell the check, so a soft problem
       // is accepted instead of bounced into the round limit.
-      const lastTurn = run.rounds >= ROUND_LIMIT;
-      // LangChain closes the JSON of an answer that was cut off, so the card can
-      // pass the check with its last note half written.
-      let problem =
-        run.cutOff && !lastTurn ? "it was cut off before the end — write it in full" : run.check(input, { lastTurn });
+      let problem = problemWith(input, run.rounds >= ROUND_LIMIT);
       // Test switch: reject the first card once, to watch a send-back.
       if (LESSON.LC_TEST_BOUNCE && attempt === 1 && !problem) {
         problem = "test: this is a practice rejection, the card is fine";
@@ -328,13 +335,13 @@ function deliverTool<T>(run: Run<T>) {
         console.warn(`[curator-lc] ${definition.name} sent back (${problem})`);
         throw new Error(sentBack(problem));
       }
-      run.delivered = input;
+      run.delivered = input.data;
       return accepted;
     },
     {
       name: definition.name,
       description: definition.description,
-      schema,
+      schema: z.looseObject({}),
       returnDirect: true,
       extras: { providerToolDefinition: definition },
     }

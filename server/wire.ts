@@ -19,9 +19,9 @@
 
 import { z } from "zod";
 
-// The accent colours the curator may pick. The model's tool enum
-// (curator.ts), LangChain's argument check (curator-lc.ts) and the client's
-// ink map all come from this list.
+// The accent colours the curator may pick. The model's tool enum (curator.ts)
+// and the agent's check of a card (curator-lc.ts) come from this list. The client
+// has its own copy, and test/wire.test.ts keeps the two equal.
 const ACCENTS = ["ember", "rose", "plum", "cobalt", "forest", "rust"] as const;
 type Accent = (typeof ACCENTS)[number];
 

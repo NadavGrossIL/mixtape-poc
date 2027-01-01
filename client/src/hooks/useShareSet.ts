@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { type MixCard } from "../types";
 import { verifiedUris } from "../card";
-import { shareNotice, type NoticeContent } from "../messages";
+import { shareFailureOf, shareNotice, type NoticeContent, type ShareFailure } from "../messages";
 
 // Sharing a jam set without saving it to Spotify: POST /api/share makes its
 // page (/m/<23-char id>, server/shares.ts) from the curator's own copy of the
@@ -25,7 +25,7 @@ export default function useShareSet({
   // a failure is about the card it was for, and goes when that changes
   if (failure && failure.card !== card) setFailure(null);
 
-  const fail = (kind: "no-songs" | "failed") => {
+  const fail = (kind: ShareFailure) => {
     const notice = shareNotice(kind);
     setFailure({ card, notice });
     setErrorTick((n) => n + 1);
@@ -50,9 +50,9 @@ export default function useShareSet({
         // there reads
         body: JSON.stringify({ title: card.title, vibe: card.vibe, uris, card: { ...card, prompt: undefined } }),
       });
-      const data: { id?: string; error?: string } = await response.json().catch(() => ({}));
+      const data: { id?: string; code?: string } = await response.json().catch(() => ({}));
       if (!response.ok || !data.id) {
-        fail("failed");
+        fail(shareFailureOf(response.status, data.code));
         return null;
       }
       // this page's own origin, not the server's idea of its host: in dev

@@ -99,6 +99,14 @@ test("a replace that failed speaks of no note: the visitor wrote none", () => {
   assert.strictEqual(runNotice("replace", fromStream("failed"), home).body, "Your card is unchanged — try again.");
 });
 
+test("a used-up Spotify quota blocks the save too, so a failed refine does not offer one", () => {
+  for (const run of ["refine", "replace"] as const) {
+    const n = runNotice(run, fromStream("quota", { quota: true }), home);
+    assert.strictEqual(n.body, "Come back tomorrow — your card is unchanged and stays in this tab.");
+    assert.doesNotMatch(`${n.title} ${n.body}`, /save/i);
+  }
+});
+
 test("detail comes only from the server's detail field", () => {
   const n = runNotice("generate", fromStream("curator-busy", { outage: true, detail: "529 overloaded" }), home);
   assert.strictEqual(n.detail, "529 overloaded");
@@ -164,6 +172,16 @@ test("save: every code and playlist state", () => {
   assert.deepStrictEqual([made.title, made.action, made.playlistUrl], ["The playlist was made, but the last step failed.", "open", "https://open.spotify.com/playlist/x"]);
 });
 
+test("a save or a share refused at the door says what a run refused there says, and offers no second try", () => {
+  for (const [status, code] of [[401, "locked"], [403, "cross-site"]] as const) {
+    const run = runNotice("generate", fromRefusal(status, code), home);
+    const save = saveNotice({ kind: "failed", code }, { connected: false });
+    assert.deepStrictEqual([save.title, save.body, save.action], [run.title, run.body, null]);
+    const share = shareNotice(code);
+    assert.deepStrictEqual([share.title, share.body], [run.title, run.body]);
+  }
+});
+
 test("save: a playlist the server says nothing about is never said to be missing", () => {
   assert.strictEqual(saveNotice({ kind: "failed" }, { connected: false }).title, "Couldn't save to Spotify.");
   for (const connected of [false, true]) {
@@ -178,6 +196,8 @@ test("share", () => {
   assert.strictEqual(shareNotice("no-songs").title, "None of these songs were found on Spotify, so there's nothing to share.");
   assert.strictEqual(shareNotice("failed").title, "Couldn't make the share link.");
   assert.strictEqual(shareNotice("failed").body, "Try the share button again.");
+  // the server has no copy of this set: the same button gets the same answer
+  assert.deepStrictEqual(shareNotice("gone"), { tone: "error", title: "This set can't be shared anymore.", body: "Make it again to get a link." });
 });
 
 test("outcomes", () => {
@@ -224,14 +244,16 @@ test("saved and the share link by hand are notices too", () => {
   assert.strictEqual(SHARE_LINK_BY_HAND.tone, "info");
 });
 
-test("curator-busy says the AI service was limiting us, our side, for a make and a refine", () => {
+// The code covers a rate limit, an overload and a 5xx (server/outage.ts), and
+// the page is not told which.
+test("curator-busy says the AI service is busy, our side, and not why", () => {
   const make = runNotice("generate", fromStream("curator-busy", { outage: true }), home);
-  assert.strictEqual(make.title, "The AI service we use is rate-limiting us — our side, not yours.");
+  assert.strictEqual(make.title, "The AI service we use is busy right now — our side, not yours.");
   assert.strictEqual(make.body, "Try again in a minute.");
   const refine = runNotice("refine", fromStream("curator-busy", { outage: true }), home);
   assert.strictEqual(refine.title, make.title);
   assert.strictEqual(refine.body, "Your card is unchanged — try again in a minute.");
-  for (const n of [make, refine]) assert.ok(!/too many people/i.test(n.title));
+  for (const n of [make, refine]) assert.doesNotMatch(n.title, /too many people|rate.?limit/i);
 });
 
 // The stream's error event carries `refunded: true` only when the run was given

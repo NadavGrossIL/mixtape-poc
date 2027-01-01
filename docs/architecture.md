@@ -113,7 +113,7 @@ words the visitor reads are in `client/src/messages.ts`.
 | Spotify answers none of a run's searches | "Something broke on our side." Not given back | Spotify's own error, in the log |
 | Spotify refuses the owner's or the Mixtape account's login | "Mixtape's Spotify account isn't connected — our side." Given back | `/healthz` answers 503 until that login works again |
 | Anthropic rejects the key, no longer has the model, or a credit or spend limit is used up | "Mixtape is offline — our side, not yours." Given back | `/healthz` answers 503 until a run succeeds |
-| Anthropic is overloaded | "The AI service we use is rate-limiting us — our side, not yours." Given back | The run's cause on `/runs` |
+| Anthropic is overloaded | "The AI service we use is busy right now — our side, not yours." Given back | The run's cause on `/runs` |
 | A model call breaks off before it answers | Nothing, if the second try works. It gets one | A line in the log |
 | A run takes longer than `RUN_DEADLINE_MS` | "Timed out". Given back | The run's cause on `/runs` |
 | The model never delivers a card that passes the check | "It couldn't finish a card it was happy with." Not given back: a prompt can cause this on purpose | The run's cause on `/runs` |

@@ -260,6 +260,7 @@ test("a used-up daily quota is never retried, and stops every later call on this
   await assert.rejects(spotify.searchCatalog("hello"), { status: 429, quotaExceeded: true });
   await assert.rejects(spotify.searchCatalog("skyfall"), { quotaExceeded: true });
   await assert.rejects(spotify.listPlaylists("friend"), { quotaExceeded: true });
+  await assert.rejects(spotify.createPlaylist(PLAYLIST), { quotaExceeded: true });
   assert.equal(sent.length, 1);
 });
 

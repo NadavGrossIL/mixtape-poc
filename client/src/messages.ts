@@ -72,9 +72,9 @@ const GENERATE_BY_CODE: ByCode = {
   "cross-site": { title: "That request didn't come from this page.", body: "Reload Mixtape and try again." },
   // "Mixtape", not "the curator": visitors don't know the word "curator"
   "curator-offline": { title: "Mixtape is offline — our side, not yours.", body: "Try again later; your prompt is still here." },
-  // the real cause, in outage.ts's "our side, not yours" voice: the AI service
-  // is rate-limiting us, not too many visitors at once
-  "curator-busy": { title: "The AI service we use is rate-limiting us — our side, not yours.", body: "Try again in a minute." },
+  // the code covers a rate limit, an overload and an error of theirs
+  // (outage.ts), so it says busy, not which
+  "curator-busy": { title: "The AI service we use is busy right now — our side, not yours.", body: "Try again in a minute." },
   quota: { title: "Spotify's daily limit for this app is used up.", body: "Come back tomorrow.", tone: "limit" },
   "seed-unreadable": { title: "We couldn't read that playlist.", body: "Make sure it's public, or make the mixtape without it." },
   "spotify-auth": { title: "Mixtape's Spotify account isn't connected — our side.", body: "Try again later." },
@@ -91,7 +91,8 @@ const REFINE_BY_CODE: ByCode = {
   "cross-site": GENERATE_BY_CODE["cross-site"],
   "curator-offline": { title: "Mixtape is offline — our side, not yours.", body: "Your card is unchanged — try again later." },
   "curator-busy": { title: GENERATE_BY_CODE["curator-busy"].title, body: "Your card is unchanged — try again in a minute." },
-  quota: { title: "Spotify's daily limit for this app is used up.", body: "Your card is unchanged — you can still save it.", tone: "limit" },
+  // no offer to save: the same limit stops a save (spotify.ts)
+  quota: { title: GENERATE_BY_CODE.quota.title, body: "Come back tomorrow — your card is unchanged and stays in this tab.", tone: "limit" },
   "spotify-auth": { title: "Mixtape's Spotify account isn't connected — our side.", body: "Your card is unchanged — try again later." },
   deadline: { title: "Timed out — the run took too long, so it was stopped.", body: "Your card is unchanged — try a shorter note." },
   "seed-unreadable": { title: "That change didn't go through.", body: "Your card is unchanged — try the same note again." },
@@ -247,7 +248,14 @@ function refineNotice(run: "refine" | "replace", f: RunFailure, limited: boolean
   return out(byCode.failed.title, byCode.failed.body);
 }
 
+// A save or a share refused at the door, for the reasons a run can be: the same
+// words, and no "try again", which would get the same answer until a reload.
+type DoorCode = "locked" | "cross-site";
+const atTheDoor = (code: string | undefined): code is DoorCode => code === "locked" || code === "cross-site";
+
 // ── saving ──
+
+export type SaveFailureCode = "quota" | "spotify-auth" | "save-failed" | DoorCode;
 
 // What a failed save left behind, as the save hook knows it.
 //   no-verified  the client refused: nothing on the card was found on Spotify
@@ -262,7 +270,7 @@ export type SaveFailure =
   | { kind: "cap" }
   | {
       kind: "failed";
-      code?: "quota" | "spotify-auth" | "save-failed";
+      code?: SaveFailureCode;
       playlist?: "none" | "discarded" | "exists";
       playlistUrl?: string | null;
       message?: string | null;
@@ -314,6 +322,7 @@ export function saveNotice(f: SaveFailure, ctx: { connected: boolean }): SaveNot
           action: null,
         };
       }
+      if (atTheDoor(f.code)) return { tone: "error", ...GENERATE_BY_CODE[f.code], action: null };
       if (f.code === "spotify-auth") {
         return {
           tone: "error",
@@ -347,10 +356,26 @@ export function saveNotice(f: SaveFailure, ctx: { connected: boolean }): SaveNot
 
 // ── the jam set's share link ──
 
-export function shareNotice(kind: "no-songs" | "failed"): NoticeContent {
-  return kind === "no-songs"
-    ? { tone: "error", title: "None of these songs were found on Spotify, so there's nothing to share." }
-    : { tone: "error", title: "Couldn't make the share link.", body: "Try the share button again." };
+//   gone  the server has no copy of this set to show, and never will
+export type ShareFailure = "no-songs" | "gone" | "failed" | DoorCode;
+
+// Why POST /api/share said no, from its status and its `code`.
+export function shareFailureOf(status: number, code?: string): ShareFailure {
+  if (status === 404) return "gone";
+  return atTheDoor(code) ? code : "failed";
+}
+
+export function shareNotice(kind: ShareFailure): NoticeContent {
+  switch (kind) {
+    case "no-songs":
+      return { tone: "error", title: "None of these songs were found on Spotify, so there's nothing to share." };
+    case "gone":
+      return { tone: "error", title: "This set can't be shared anymore.", body: "Make it again to get a link." };
+    case "failed":
+      return { tone: "error", title: "Couldn't make the share link.", body: "Try the share button again." };
+    default:
+      return { tone: "error", ...GENERATE_BY_CODE[kind] };
+  }
 }
 
 // the link itself, when neither the share sheet nor the clipboard took it:
@@ -435,13 +460,13 @@ export function foundLegend(found: number, total: number): string {
   return `${found} of ${total} on Spotify`;
 }
 
-// The "it wasn't sure" block on an unconfirmed song's row: what was checked,
-// in one line, then the choice right there. "couldn't confirm", never "not
-// found": spotify.ts leaves a song unresolved both when no result matched well
-// enough and when the run's search allowance ran out, and the client can't
-// tell those apart. The keep half names what the Save button already does
+// The "it wasn't sure" block on an unconfirmed song's row: the fact in one
+// line, then the choice right there. Not "not found", and not "we looked":
+// spotify.ts leaves a song unresolved both when no result matched well enough
+// and when the run's search allowance ran out first, and the client can't tell
+// those apart. The keep half names what the Save button already does
 // ("SAVE 7 OF 8"), with no number: the row doesn't know the count.
-export const UNSURE_CHECKED = "We looked for this artist and title on Spotify and couldn't confirm it.";
+export const UNSURE_CHECKED = "We couldn't confirm this artist and title on Spotify.";
 export const UNSURE_KEEP = "or leave it — Save will skip this song.";
 export const UNSURE_KEPT = "It stays off the playlist.";
 

@@ -111,12 +111,12 @@ test("a run that fails on the server says why, and a refine that fails leaves th
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   await ask(page, "late night drive");
-  await expect(page.locator(".home-notice")).toContainText("rate-limiting us");
+  await expect(page.locator(".home-notice")).toContainText("busy right now");
 
   await ask(page, "late night drive");
   await expect(cardTitle(page)).toBeVisible();
   await ask(page, "more brass");
-  await expect(page.locator(".refine-notice")).toContainText("rate-limiting us");
+  await expect(page.locator(".refine-notice")).toContainText("busy right now");
   await expect(page.locator(".track-row").first()).toContainText(CARD.tracks[0]!.title);
 });
 

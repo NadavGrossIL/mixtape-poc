@@ -192,7 +192,7 @@ test("a failure after work halts with the failure's cause", () => {
     arrival: 12000,
   });
   assert.strictEqual(s.halted?.kind, "failed");
-  assert.strictEqual(s.halted?.notice.title, "The AI service we use is rate-limiting us — our side, not yours.");
+  assert.strictEqual(s.halted?.notice.title, "The AI service we use is busy right now — our side, not yours.");
   assert.strictEqual(s.run?.status, "failed");
 });
 

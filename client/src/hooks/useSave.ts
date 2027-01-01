@@ -3,7 +3,7 @@ import { type MixCard, type SaveStreamEvent } from "../types";
 import { verifiedUris } from "../card";
 import { StreamDroppedError, readSSE } from "../sse";
 import { classifyRunFailure } from "../runFailure";
-import { saveNotice, type SaveFailure } from "../messages";
+import { saveNotice, type SaveFailure, type SaveFailureCode } from "../messages";
 import { saveIdle, saveRun } from "../saveRun";
 import { track } from "../analytics";
 
@@ -89,7 +89,7 @@ export default function useSave({
       if (!response.ok) {
         const data: {
           error?: string;
-          code?: "quota" | "spotify-auth" | "save-failed" | "cap-save";
+          code?: SaveFailureCode | "cap-save";
           playlist?: "none" | "discarded" | "exists";
           playlistUrl?: string | null;
         } = await response.json().catch(() => ({}));

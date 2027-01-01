@@ -12,7 +12,6 @@ import {
   lastMarkAt,
   liveNow,
   mentions,
-  modelMs,
   newRunLog,
   provenanceOf,
   runLogReducer,
@@ -208,17 +207,16 @@ test("provenance wording follows the table", () => {
     { index: 2, source: "no-ref", from: [] },
     { index: 3, source: "unmatched", from: [] },
   ]);
-  const p0 = provenanceOf([log], "k0", "Toro y Moi")!;
-  assert.strictEqual(p0.line, "searched by name: “Toro y Moi”");
-  assert.deepStrictEqual(p0.searchIds, [1]);
-  const p1 = provenanceOf([log], "k1", "")!;
+  assert.strictEqual(provenanceOf([log], "k0", "Toro y Moi"), "searched by name: “Toro y Moi”");
   // the typical run's song 02 failed its check, and the line says so; two
-  // searches returned it, and only one is credited
-  assert.strictEqual(p1.line, "searched by name: “Earth Wind Fire September” · not on Spotify: it couldn't confirm this song");
-  assert.deepStrictEqual(p1.searchIds, [2]); // the one credit: the earliest, no ranks sent
-  assert.strictEqual(provenanceOf([log], "k2", "")!.line, "picked without a search");
+  // searches returned it, and only one is credited: the earliest, no ranks sent
   assert.strictEqual(
-    provenanceOf([log], "k3", "")!.line,
+    provenanceOf([log], "k1", ""),
+    "searched by name: “Earth Wind Fire September” · not on Spotify: it couldn't confirm this song"
+  );
+  assert.strictEqual(provenanceOf([log], "k2", ""), "picked without a search");
+  assert.strictEqual(
+    provenanceOf([log], "k3", ""),
     "the search result it quoted didn't match, and Spotify couldn't confirm the song"
   );
   assert.strictEqual(provenanceOf([log], "nope", ""), null);
@@ -227,7 +225,7 @@ test("provenance wording follows the table", () => {
 test("a song that came up in another search's results is said so", () => {
   const log = withSources([{ index: 1, source: "search", from: [1] }]);
   assert.strictEqual(
-    provenanceOf([log], "k1", "")!.line,
+    provenanceOf([log], "k1", ""),
     "not searched by name — it came up in the results for “Toro y Moi” · not on Spotify: it couldn't confirm this song"
   );
   assert.deepStrictEqual(yieldsOf(log, 1), [1]);
@@ -252,11 +250,11 @@ test("a refine's unchanged rows fall through to the take that wrote them; earlie
     { type: "keys", keys: ["k0", "m1", "k2", "k3"] }
   );
   const logs = [take1, take2];
-  assert.strictEqual(provenanceOf(logs, "k0", "")!.take, 1);
-  const m1 = provenanceOf(logs, "m1", "")!;
-  assert.strictEqual(m1.take, 2);
-  assert.strictEqual(m1.line, "from search results it saw in an earlier take");
-  assert.strictEqual(provenanceOf([take1], "k1", "")!.line, "from search results it had already looked up · not on Spotify: it couldn't confirm this song");
+  // k0 was never touched again: take 1 speaks for it
+  assert.strictEqual(provenanceOf(logs, "k0", ""), provenanceOf([take1], "k0", ""));
+  assert.ok(provenanceOf(logs, "k0", ""));
+  assert.strictEqual(provenanceOf(logs, "m1", ""), "from search results it saw in an earlier take");
+  assert.strictEqual(provenanceOf([take1], "k1", ""), "from search results it had already looked up · not on Spotify: it couldn't confirm this song");
 });
 
 // ── model calls and Spotify's calls ──
@@ -306,7 +304,6 @@ test("model calls are kept with their start, answer and what they asked", () => 
     ]
   );
   assert.strictEqual(done.totalMs, 12400);
-  assert.strictEqual(modelMs(done), 11400);
 });
 
 test("the trace fills what the stream never sent: calls, wait and call times, the server's sum", () => {
@@ -336,8 +333,8 @@ test("the trace fills what the stream never sent: calls, wait and call times, th
 
 test("T12: a song's place in a search's results is a fact about the results, never that it was searched for", () => {
   const done = runLogReducer(modernDone(), { type: "keys", keys: ["k0", "k1"] });
-  assert.strictEqual(provenanceOf([done], "k0", "")!.line, "searched by name: result 1 of 10 for “Nick Drake”"); // one credit per song
-  assert.strictEqual(provenanceOf([done], "k1", "")!.line, "result 6 of 10 for “Nick Drake” — not searched by name");
+  assert.strictEqual(provenanceOf([done], "k0", ""), "searched by name: result 1 of 10 for “Nick Drake”"); // one credit per song
+  assert.strictEqual(provenanceOf([done], "k1", ""), "result 6 of 10 for “Nick Drake” — not searched by name");
 });
 
 test("streamLogEvent maps the shared events and drops what it can't place", () => {
@@ -407,7 +404,7 @@ test("a hostile stream and trace (the replace whose sources had no index) prints
   for (const log of logs) {
     // the step list and the card's lines read these; runSteps.test.ts and
     // plainRun.test.ts check their words
-    const strings = [0, 1, 4, 5, -1].map((i) => sourceLine(log, i)?.line ?? "");
+    const strings = [0, 1, 4, 5, -1].map((i) => sourceLine(log, i) ?? "");
     for (const s of strings) assert.ok(!BAD.test(s), `printed: ${s}`);
     assert.ok(Number.isFinite(lastMarkAt(log)));
   }

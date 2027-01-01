@@ -70,5 +70,4 @@ test("a song with no hits reads “Picked without a search”, and every reader 
   assert.deepStrictEqual(tycho.songs, []);
   assert.match(tycho.note ?? "", /not used/);
   assert.deepStrictEqual(xx.songs, [0]);
-  assert.deepStrictEqual(xx.strangers, []);
 });

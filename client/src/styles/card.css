@@ -535,7 +535,7 @@ p.track-unsure-keep {
 }
 
 /* how the last refine ended, or its failure: a Notice (primitives.css),
-   left-aligned under the box. The live status (RunStatus compact, the
+   left-aligned under the box. The live status (RefineLiveStatus, the
    wait side's run-panel.css) sits in the same place while a refine runs. */
 .refine-slot,
 .refine-outcome,

@@ -199,14 +199,6 @@ export type Highlight =
   | { kind: "track"; key: string }
   | null;
 
-// `take` is an addition to the published contract: which run the line is
-// about, so a readout on another take's tab can prefix "Take 1 · ".
-export interface Provenance {
-  line: string;
-  searchIds: number[];
-  take?: number;
-}
-
 export function newRunLog(kind: RunKind, take: number, ask: string): RunLog {
   return {
     kind,
@@ -537,15 +529,6 @@ export const endOf = (log: RunLog, now?: number) => log.totalMs ?? Math.max(fin(
 // a model call's end on the timeline: its answer, or the run's end / now
 const callEnd = (c: LoggedCall, end: number) => (c.doneAt === null ? end : Math.min(end, c.doneAt));
 
-// The model's time: its calls added up. They run one after another, so the
-// sum is time the run spent waiting on the model. null: no calls reported.
-export function modelMs(log: RunLog, now?: number): number | null {
-  const calls = callsOf(log);
-  if (!calls.length) return null;
-  const end = endOf(log, now);
-  return calls.reduce((sum, c) => sum + Math.max(0, callEnd(c, end) - c.at), 0);
-}
-
 // the model call in progress (live), or the one a halt cut off
 export function openCall(log: RunLog): LoggedCall | null {
   const calls = callsOf(log);
@@ -674,20 +657,19 @@ export function yieldsOf(log: RunLog, id: number): number[] {
 // The line states a fact about the results ("result 6 of 10 for …"), never
 // that the search was for this song: a search for "Bruce Springsteen Born to
 // Run" can be where a Steve Winwood song came from.
-export function sourceLine(log: RunLog, index: number): Provenance | null {
-  const p = sourceLineOf(log, index);
-  if (!p) return null;
+export function sourceLine(log: RunLog, index: number): string | null {
+  const line = sourceLineOf(log, index);
+  if (!line) return null;
   // a song Spotify couldn't confirm says so here too: "result 6 of 10 for …"
   // alone reads as if it made it onto the playlist. The "unmatched" wording
   // already says what the check found.
   const src = log.sources?.find((s) => s.index === index);
   const unverified = log.checks.find((c) => c.index === index)?.resolved === false;
-  if (unverified && src?.source !== "unmatched") return { ...p, line: `${p.line}${UNVERIFIED_CLAUSE}` };
-  return p;
+  return unverified && src?.source !== "unmatched" ? line + UNVERIFIED_CLAUSE : line;
 }
 export const UNVERIFIED_CLAUSE = " · not on Spotify: it couldn't confirm this song";
 
-function sourceLineOf(log: RunLog, index: number): Provenance | null {
+function sourceLineOf(log: RunLog, index: number): string | null {
   if (!log.sources || !isIndex(index)) return null;
   const src = log.sources.find((s) => s.index === index);
   if (!src) return null;
@@ -707,28 +689,19 @@ function sourceLineOf(log: RunLog, index: number): Provenance | null {
           : `not searched by name — it came up in the results for ${quote(first.query)}`;
       const more = ids.length - 1;
       if (more > 0) line += ` (and ${plural(more, "more search", "more searches")})`;
-      return { line, searchIds: ids, take: log.take };
+      return line;
     }
     case "earlier":
-      return {
-        line:
-          log.kind === "make"
-            ? "from search results it had already looked up"
-            : "from search results it saw in an earlier take",
-        searchIds: [],
-        take: log.take,
-      };
+      return log.kind === "make"
+        ? "from search results it had already looked up"
+        : "from search results it saw in an earlier take";
     case "no-ref":
-      return { line: "picked without a search", searchIds: [], take: log.take };
+      return "picked without a search";
     case "unmatched": {
       const resolved = log.checks.find((c) => c.index === index)?.resolved === true;
-      return {
-        line: resolved
-          ? "the search result it quoted didn't match — Spotify found the song separately"
-          : "the search result it quoted didn't match, and Spotify couldn't confirm the song",
-        searchIds: [],
-        take: log.take,
-      };
+      return resolved
+        ? "the search result it quoted didn't match — Spotify found the song separately"
+        : "the search result it quoted didn't match, and Spotify couldn't confirm the song";
     }
   }
 }
@@ -737,7 +710,7 @@ function sourceLineOf(log: RunLog, index: number): Provenance | null {
 // (a refine's sources cover only its changed rows; older rows fall through
 // to the take that wrote them). `artist` is the card's, used when the log's
 // own write is missing.
-export function provenanceOf(logs: RunLog[], key: string, artist: string): Provenance | null {
+export function provenanceOf(logs: RunLog[], key: string, artist: string): string | null {
   const found = writerOf(logs, key);
   if (!found) return null;
   const { log, index } = found;

@@ -15,7 +15,6 @@ import {
   generationIdle,
   generationRun,
   phoneLogLine,
-  waitCounts,
   waitHeadline,
   waitPhase,
   liveStep,
@@ -246,7 +245,7 @@ test("didWork: a search or a song, never seeding or curating alone", () => {
   assert.strictEqual(didWork(worked().run), true);
 });
 
-// ── the waiting headline and counts ──
+// ── the waiting headline ──
 
 const eight = (over: (i: number) => object = () => ({})) =>
   Array.from({ length: 8 }, (_, i) => ({ artist: "a", title: String(i), ...over(i) }));
@@ -257,7 +256,6 @@ test("before any event the headline reads the prompt, or the playlist when that 
   assert.strictEqual(waitHeadline(p), "Reading your prompt");
   assert.strictEqual(waitHeadline({ ...p, submitted: { prompt: "", seed: "Mine" } }), "Reading your playlist");
   assert.strictEqual(waitHeadline({ ...p, submitted: { prompt: "rain", seed: "Mine" } }), "Reading your prompt");
-  assert.strictEqual(waitCounts(p), "waiting for the model");
 });
 
 test("seeding reads the playlist", () => {
@@ -274,19 +272,15 @@ const A = (at: number) => ({ at, arrival: at + 100 });
 test("an older server (no model calls): before the first song the curator is picking, never 'searching'", () => {
   const p = { stage: "curating" as const, logTracks: [], searchCount: 0 };
   assert.strictEqual(waitHeadline(p), "Picking the songs");
-  assert.strictEqual(waitCounts(p), "waiting for the model");
   assert.strictEqual(waitHeadline({ ...p, searchCount: 7 }), "Picking the songs");
-  assert.strictEqual(waitCounts({ ...p, searchCount: 1 }), "1 search");
-  assert.strictEqual(waitCounts({ ...p, searchCount: 7 }), "7 searches");
 });
 
-test("a model call out is thinking; searches in flight are searching; the call is counted", () => {
+test("a model call out is thinking, and no round or search changes the headline", () => {
   const thinking = live([{ type: "curating", ...A(50) }, { type: "round", n: 1, ...A(60) }]);
   const p = { stage: "curating" as const, logTracks: [], run: thinking };
   assert.strictEqual(liveStep(p), "thinking");
   // the headline names the phase, not the round: it never flips per round
   assert.strictEqual(waitHeadline(p), "Picking the songs");
-  assert.strictEqual(waitCounts(p), "model call 1");
   const searching = live([
     { type: "round", n: 1, ...A(60) },
     { type: "rounded", n: 1, ms: 4000, searches: 2, ...A(4060) },
@@ -296,13 +290,11 @@ test("a model call out is thinking; searches in flight are searching; the call i
   ]);
   const q = { ...p, run: searching };
   assert.strictEqual(waitHeadline(q), "Picking the songs");
-  assert.strictEqual(waitCounts(q), "model call 1 · 2 searches");
   // both answered, the next call not yet out: the step about to follow holds
   const answered = runLogReducer(searching, { type: "searched", id: 2, outcome: "results", cached: true, count: 10, ...A(4500) });
   assert.strictEqual(waitHeadline({ ...p, run: answered }), "Picking the songs");
   const next = runLogReducer(answered, { type: "round", n: 2, ...A(4510) });
   assert.strictEqual(waitHeadline({ ...p, run: next }), "Picking the songs");
-  assert.strictEqual(waitCounts({ ...p, run: next }), "model call 2 · 2 searches");
 });
 
 test("a written song makes it the writing phase, counted against eight, holes not counted", () => {
@@ -310,30 +302,27 @@ test("a written song makes it the writing phase, counted against eight, holes no
   const p = { stage: "curating" as const, logTracks, searchCount: 7 };
   assert.strictEqual(waitPhase(p), "writing");
   assert.strictEqual(waitHeadline(p), "Writing the card");
-  assert.strictEqual(waitCounts(p), "7 searches · 2 of 8 written");
+  assert.strictEqual(phoneLogLine(p), "writing the card · 2 of 8");
 });
 
-// The headline and counts say what the sleeve beside them shows. Its marks go
-// down one at a time, so the result waits for the last one.
-test("checking counts follow the sleeve's shown marks, found and unverified alike", () => {
+// The headline and the phone's log line say what the sleeve beside them shows.
+// Its marks go down one at a time, so the result waits for the last one.
+test("the checking count follows the sleeve's shown marks, found and unverified alike", () => {
   const logTracks = eight((i) => (i === 0 ? { resolved: true } : i === 1 ? { resolved: false } : i === 2 ? { checking: true } : {}));
   const p = { stage: "resolving" as const, logTracks, searchCount: 7 };
   assert.strictEqual(waitPhase(p), "checking");
   assert.strictEqual(waitHeadline(p), "Checking on Spotify");
-  assert.strictEqual(waitCounts(p), "7 searches · 8 written · 2 of 8 checked · 1 unverified");
-  const found = { ...p, logTracks: eight((i) => (i < 3 ? { resolved: true } : {})) };
-  assert.strictEqual(waitCounts(found), "7 searches · 8 written · 3 of 8 checked");
+  assert.strictEqual(phoneLogLine(p), "checking on Spotify · 2 of 8");
 });
 
 test("finishing: still checking while the sleeve's marks go down, checked once all are", () => {
   const half = { stage: "resolving" as const, logTracks: eight((i) => (i < 3 ? { resolved: true } : {})), searchCount: 7, finishing: true };
   assert.strictEqual(waitHeadline(half), "Checking on Spotify");
-  assert.strictEqual(waitCounts(half), "7 searches · 8 written · 3 of 8 checked");
+  assert.strictEqual(phoneLogLine(half), "checking on Spotify · 3 of 8");
   const all = { ...half, logTracks: eight(() => ({ resolved: true })) };
   assert.strictEqual(waitHeadline(all), "All 8 on Spotify");
   const missed = { ...half, logTracks: eight((i) => ({ resolved: i !== 4 })) };
   assert.strictEqual(waitHeadline(missed), "7 of 8 on Spotify");
-  assert.strictEqual(waitCounts(all), "7 searches · 8 written · 8 of 8 checked");
 });
 
 test("the phone's log line says the step in the log's voice, with the count", () => {

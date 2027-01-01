@@ -27,12 +27,3 @@ export function writeHoodOpen(getStorage: () => StorageLike, open: boolean): voi
     // blocked storage: the choice lasts this page load only
   }
 }
-
-// The control's words: what it opens, where it is.
-export type HoodPlace = "wait" | "halted" | "record";
-// One control, one name, in every place and every state. The chevron that
-// flips with aria-expanded says open or closed. `place` and `open` stay for
-// the callers.
-export function hoodLabel(_place: HoodPlace, _open: boolean): string {
-  return "How it was made";
-}

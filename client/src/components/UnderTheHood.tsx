@@ -1,5 +1,4 @@
 import { createContext, type ReactNode, useEffect, useState } from "react";
-import { type HoodPlace, hoodLabel } from "../underTheHood";
 
 // "Under the hood": the run panel's detail behind one labelled control. The
 // toggle's words are the same open or closed — "How it was made" — and its
@@ -8,14 +7,12 @@ import { type HoodPlace, hoodLabel } from "../underTheHood";
 // order and the accessibility tree, not only the screen.
 
 export function HoodToggle({
-  place,
   open,
   onToggle,
   controls,
   className = "",
   count = null,
 }: {
-  place: HoodPlace;
   open: boolean;
   onToggle: (open: boolean) => void;
   controls: string;
@@ -31,7 +28,7 @@ export function HoodToggle({
       aria-controls={controls}
       onClick={() => onToggle(!open)}
     >
-      <span className="hood-label">{hoodLabel(place, open)}</span>
+      <span className="hood-label">How it was made</span>
       {count && <span className="hood-count">{count}</span>}
       <span className="hood-chevron" aria-hidden />
     </button>

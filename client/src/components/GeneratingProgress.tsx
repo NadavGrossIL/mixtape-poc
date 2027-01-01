@@ -12,7 +12,6 @@ import {
   type Submitted,
   type WaitPhase,
   phoneLogLine,
-  waitCounts,
   waitHeadline,
   waitPhase,
 } from "../generationRun";
@@ -294,10 +293,6 @@ export default function GeneratingProgress({
   );
   const notice = halted && <Notice {...halted.notice} focusKey={errorTick} className="run-notice" />;
 
-  const status = {
-    headline: waitHeadline(progress),
-    counts: waitCounts(progress),
-  };
   // level 1's words (plainRun.ts): the line under the headline
   const plainLine = liveLine(progress);
 
@@ -306,7 +301,7 @@ export default function GeneratingProgress({
       mode={halted ? "halted" : "live"}
       runs={[run]}
       shownTake={run.take}
-      status={halted ? undefined : status}
+      headline={waitHeadline(progress)}
       onStop={sleeve ? onStop : undefined}
       // the run is over once `done` arrives: STOP is removed
       stopDisabled={finishing}

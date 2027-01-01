@@ -6,7 +6,7 @@
 import test from "node:test";
 import assert from "node:assert";
 import { type RunLog, type RunLogEvent, newRunLog, runLogReducer, songNumber } from "../../client/src/runLog.ts";
-import { andList, haltSentence, notesLine, runSteps, songCredits, stepDuration, takeLine, visitorSteps } from "../../client/src/runSteps.ts";
+import { andList, haltSentence, notesLine, runSteps, stepDuration, takeLine, visitorSteps } from "../../client/src/runSteps.ts";
 
 const A = (at: number) => ({ at, arrival: at + 100 });
 const play = (events: RunLogEvent[], kind: RunLog["kind"] = "make", ask = "rainy sunday folk") =>
@@ -355,35 +355,6 @@ test("a check answered at once, from what was already looked up, shows no durati
   // a check that took time says nothing extra
   const typ = runSteps(finish(typical())).steps.find((s) => s.key === "check")!;
   assert.strictEqual(typ.sentence, "Checked every song on Spotify");
-});
-
-// A search for "Nils Frahm" credited with a song by Ólafur Arnalds reads as a
-// mistake unless the row says why.
-test("a song whose artist the query doesn't name says who it is and where it sat in the results", () => {
-  const log = play([
-    { type: "curating", ...A(0) },
-    { type: "round", n: 1, ...A(10) },
-    { type: "rounded", n: 1, searches: 1, ...A(200) },
-    { type: "search", id: 1, query: "Nils Frahm", ...A(210) },
-    searched(1, 500),
-    { type: "round", n: 2, ...A(510) },
-    { type: "write", index: 0, artist: "Ólafur Arnalds", title: "Saman", ...A(900) },
-    { type: "write", index: 1, artist: "Nils Frahm", title: "Says", ...A(1000) },
-    { type: "rounded", n: 2, committed: true, ...A(1200) },
-  ]);
-  const done = finish(log, [
-    { index: 0, source: "search", from: [1], hits: [{ id: 1, rank: 4, of: 10 }] },
-    { index: 1, source: "search", from: [1], hits: [{ id: 1, rank: 1, of: 10 }] },
-  ], "done", 1300);
-  const q = runSteps(done).steps.flatMap((s) => s.queries)[0]!;
-  const pos = (i: number) => String(i + 1).padStart(2, "0");
-  assert.deepStrictEqual(songCredits(q, pos), { word: "songs", nums: ["01", "02"], aside: "01: Ólafur Arnalds, result 4 of 10", asides: ["01: Ólafur Arnalds, result 4 of 10"] });
-  // one song: the aside needs no number
-  const one = { ...q, songs: [0], strangers: q.strangers.filter((x) => x.index === 0) };
-  assert.deepStrictEqual(songCredits(one, pos), { word: "song", nums: ["01"], aside: "Ólafur Arnalds, result 4 of 10", asides: ["Ólafur Arnalds, result 4 of 10"] });
-  // the artist named in the query: no aside
-  const named = { ...q, songs: [1], strangers: q.strangers.filter((x) => x.index === 1) };
-  assert.strictEqual(songCredits(named, pos).aside, null);
 });
 
 // the rows that stay are numbered again, with no gaps

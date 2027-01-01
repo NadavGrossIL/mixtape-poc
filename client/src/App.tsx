@@ -389,7 +389,7 @@ export default function App() {
   // a card row's hidden description; the row adds what "unverified" means
   // itself, so the line's own unverified clause would say it twice
   const rowProvenance = (key: string, artist: string) => {
-    const line = provenanceOf(takes.runs, key, artist)?.line ?? null;
+    const line = provenanceOf(takes.runs, key, artist);
     return line?.endsWith(UNVERIFIED_CLAUSE) ? line.slice(0, -UNVERIFIED_CLAUSE.length) : line;
   };
   const numbered = takes.runs.length > 1;

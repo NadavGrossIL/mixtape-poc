@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { type Highlight, type RunLog, liveNow } from "../runLog";
-import { type Step, type StepQuery, notesLine, runSteps, songCredits, visitorSteps } from "../runSteps";
+import { type Step, type StepQuery, notesLine, runSteps, visitorSteps } from "../runSteps";
 
 // "How it was made", open: one row per thing the curator did that a visitor
 // would want to check, in order, each a plain sentence. No times and no
@@ -128,7 +128,7 @@ export default function StepList({
                 {qs.length > 0 && (
                   <ul className="step-qs">
                     {qs.map((q) => {
-                      const { nums } = songCredits(q, position);
+                      const nums = q.songs.map(position);
                       const lit = litQuery(q);
                       // the second line, in the sheet's italic: what came of
                       // it, in words. Where a song came from is on its card row

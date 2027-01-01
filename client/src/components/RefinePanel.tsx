@@ -3,7 +3,6 @@ import useMediaQuery from "../hooks/useMediaQuery";
 import StudioChatter from "./StudioChatter";
 import LogLine from "./LogLine";
 import Notice from "./Notice";
-import RunStatus from "./RunStatus";
 import { type Refine } from "../hooks/useRefine";
 import { takeNotice, undoAside } from "../messages";
 import { liveNow } from "../runLog";
@@ -26,7 +25,7 @@ import { runSteps } from "../runSteps";
 // card.css gives the panel's parts a scroll margin the height of the dock.
 
 // The laptop layout's width (card.css, "desk"): the running refine's status
-// is a different component there (RunStatus vs the phone's log lines), so
+// is in a different place there (RefineLiveStatus vs the phone's log lines), so
 // the panel asks the same media query the stylesheet does.
 const DESK = "(min-width: 1120px)";
 const useDesk = () => useMediaQuery(DESK);
@@ -175,7 +174,13 @@ export function RefineLiveStatus({ refine }: { refine: Refine }) {
   const status = refineStatusOf(refine);
   return (
     <div className="refine-status">
-      <RunStatus variant="compact" headline={status.headline} counts={status.counts} />
+      <div className="run-status run-status--compact">
+        <p className="run-status-line">
+          <span className="spinner-disc run-disc run-disc--small" aria-hidden />
+          <span className="run-status-head">{status.headline}</span>
+          {status.counts && <span className="run-status-counts"> · {status.counts}</span>}
+        </p>
+      </div>
     </div>
   );
 }

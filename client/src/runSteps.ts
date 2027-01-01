@@ -29,11 +29,9 @@ import {
   callsOf,
   endOf,
   fin,
-  mentions,
   songNumber,
   writingCalls,
   yieldsOf,
-  namesArtist,
 } from "./runLog.ts";
 
 export type StepTone = "think" | "spotify";
@@ -45,10 +43,6 @@ export interface StepQuery {
   note: string | null;
   // the card positions (0-based) it led to; empty until the run's end names them
   songs: number[];
-  // a song it led to whose artist the query doesn't name: who it is and where
-  // it sat in the results, so "Nils Frahm" → song 01 doesn't read as a
-  // mistake when song 01 is Ólafur Arnalds
-  strangers: { index: number; artist: string; rank: number | null; of: number | null }[];
   pending: boolean; // still waiting on Spotify
   answered: boolean; // Spotify answered (live: before the songs are known)
 }
@@ -151,18 +145,7 @@ function queryOf(log: RunLog, s: LoggedSearch, running: boolean): StepQuery {
   // a reused answer gets no note: it is still a search the agent asked for,
   // and "already looked up" beside "4 searches" reads as if it weren't one
   else if (log.sources && !songs.length) note = "not used";
-  const strangers = songs.flatMap((index) => {
-    const artist = text(arr<RunLog["writes"][number]>(log.writes).find((w) => w?.index === index)?.artist);
-    // "The xx" has no word of 3+ letters for `mentions`; namesArtist reads it
-    if (!artist || mentions(artist, q) || namesArtist(artist, q)) return [];
-    const hit = arr<{ id: number; rank: number; of: number }>(
-      arr<NonNullable<RunLog["sources"]>[number]>(log.sources).find((x) => x?.index === index)?.hits
-    ).find((h) => h?.id === s.id);
-    const rank = fin(hit?.rank);
-    const of = fin(hit?.of);
-    return [{ index, artist, rank: rank !== null && rank >= 1 ? rank : null, of: of !== null && of >= 1 ? of : null }];
-  });
-  return { id: s.id, query: q, note, songs, strangers, pending: running && s.doneAt === null && !s.outcome, answered };
+  return { id: s.id, query: q, note, songs, pending: running && s.doneAt === null && !s.outcome, answered };
 }
 
 // The steps of one run, on its own timeline. `now`: the run's clock
@@ -467,21 +450,3 @@ const plainSeconds = (ms: number) => {
   if (s < 1) return "under a second";
   return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m${s % 60 ? ` ${s % 60}s` : ""}`;
 };
-
-// The parts of a query's "→ songs 01, 07 (Ólafur Arnalds, result 4 of 10)":
-// the card numbers (mono, the caller joins them) and, when the query doesn't
-// name a song's artist, who it is and where it sat in the results. With two
-// or more songs the aside says which number it is about.
-// `asides`: one short clause per song; `aside` joins them.
-export function songCredits(
-  q: StepQuery,
-  position: (index: number) => string
-): { word: string; nums: string[]; aside: string | null; asides: string[] } {
-  const nums = q.songs.map(position);
-  const one = nums.length === 1;
-  const asides = q.strangers.map((x) => {
-    const place = x.rank !== null ? `, result ${x.rank}${x.of !== null ? ` of ${x.of}` : ""}` : "";
-    return `${one ? "" : `${position(x.index)}: `}${x.artist}${place}`;
-  });
-  return { word: one ? "song" : "songs", nums, aside: asides.length ? asides.join("; ") : null, asides };
-}

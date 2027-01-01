@@ -231,14 +231,6 @@
     color: var(--ink);
   }
 
-  /* the wait's plain line, in the counts' place: one line, cut short, so a
-     long query never moves what is under it */
-  .run-counts--live {
-    color: var(--ink);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
   /* beside the card: the take's one line, in a slot two lines tall, so a
      running refine's status or its outcome takes its place without moving
      the control under it */
@@ -349,14 +341,19 @@
     border-radius: 1px;
     background: currentColor;
   }
-  .run-counts {
+  /* what is happening now: one line, cut short, so a long query never moves
+     what is under it */
+  .run-live-line {
     margin: 4px 0 0;
     font-size: 16px;
     line-height: 24px;
     color: var(--ink-dim);
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
-  .run-status--disc .run-counts {
+  .run-status--disc .run-live-line {
     margin-left: 44px;
   }
 }

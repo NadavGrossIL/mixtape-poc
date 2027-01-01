@@ -10,8 +10,8 @@ import { takeSummary } from "../plainRun";
 // curator works, and the record of every take beside the finished card. One
 // component in one place: it changes mode, it never disappears.
 //
-//   live    the wait screen: status (headline · Stop, the line of what is
-//           happening now) over the "How it was made" band
+//   live    the wait screen: its status (RunStatus: headline · Stop, the line
+//           of what is happening now) over the "How it was made" band
 //   halted  a stopped or failed run that did work: its Notice, the composer
 //           (the one instance, moved here by App), start over / copy
 //   record  beside the card: one line of how its take was made
@@ -42,7 +42,7 @@ export interface RunPanelProps {
   onShowTake?: (take: number) => void;
   currentTake?: number; // record: the take on the card now
   undoneTakes?: number[]; // record
-  status?: { headline: string; counts: string }; // live only
+  headline?: string; // live: the step it is on
   onStop?: () => void; // live: shown in the status row (desk). Omit → no Stop here (jam/phone)
   // `done` arrived: the run is over, so Stop is removed, not greyed
   stopDisabled?: boolean;
@@ -97,7 +97,7 @@ export default function RunPanel(props: RunPanelProps) {
     onShowTake,
     currentTake,
     undoneTakes = [],
-    status,
+    headline,
     onStop,
     stopDisabled = false,
     startedAt,
@@ -195,15 +195,14 @@ export default function RunPanel(props: RunPanelProps) {
   // level 2's one control: on a laptop the sheet's full-width strip (the
   // foot of a folded sheet, under the head of an open one); a phone's record
   // keeps today's toggle
-  const toggle = (place: "wait" | "halted" | "record") =>
+  const toggle = (where: "desk" | "record") =>
     onHoodOpen &&
     setOpen && (
       <HoodToggle
-        place={place}
         open={open}
         onToggle={setOpen}
         controls={regionId}
-        className={(place === "record" ? "hood-toggle--record" : "hood-toggle--desk") + " sheet-strip"}
+        className={`hood-toggle--${where} sheet-strip`}
         count={stepCount > 0 ? `${stepCount} ${stepCount === 1 ? "step" : "steps"}` : null}
       />
     );
@@ -225,11 +224,9 @@ export default function RunPanel(props: RunPanelProps) {
   if (mode === "live") {
     return (
       <div className={"run-panel run-panel--live" + (hoodOpen ? " is-hood-open" : "")}>
-        {status && log && (
+        {headline && log && (
           <RunStatus
-            variant="panel"
-            headline={status.headline}
-            counts={status.counts}
+            headline={headline}
             // plain words, open or closed: the open list has the figures
             live={liveLine}
             ended={log.totalMs !== null}
@@ -242,7 +239,7 @@ export default function RunPanel(props: RunPanelProps) {
         <div className="sheet sheet--live">
           {/* nothing above the band, so opening the section doesn't move it;
               the live line names the search in flight */}
-          {toggle("wait")}
+          {toggle("desk")}
           {region(steps())}
         </div>
       </div>
@@ -261,7 +258,7 @@ export default function RunPanel(props: RunPanelProps) {
             what happened, this shows what the run got through */}
         <div className="sheet sheet--halted">
           {/* no heading: the "How it was made" control names the section */}
-          {toggle("halted")}
+          {toggle("desk")}
           {region(steps())}
         </div>
       </div>

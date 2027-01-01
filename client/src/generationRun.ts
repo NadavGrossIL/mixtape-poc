@@ -1,7 +1,7 @@
 // The generate run's state — whether a mixtape is being made, the stream's
 // stage, the sleeve's rows, what was sent, the run's log (runLog.ts), and
 // how it ended — as one reducer, plus the waiting screen's phase, headline
-// and counts worked out from it. Kept out of the hook so all of it is
+// and phone line worked out from it. Kept out of the hook so all of it is
 // unit-tested under Node (server/test/generationRun.test.ts). useGeneration
 // dispatches these actions as the stream's events arrive; what the visitor
 // is told is worded in messages.ts.
@@ -204,11 +204,10 @@ export function generationRun(state: GenerationState, action: GenerationAction):
   }
 }
 
-// ── the waiting screen's phase, headline and counts ──
+// ── the waiting screen's phase and headline ──
 //
-// The headline is the step only, in plain words; waitCounts has the numbers.
-// Worked out only from what the stream has reported: a step is never shown
-// before its event arrives.
+// The headline is the step only, in plain words. Worked out only from what the
+// stream has reported: a step is never shown before its event arrives.
 //
 // `WaitPhase` is the coarse phase the halted Notice's copy reads (messages.ts:
 // "searching" there means "work was done before any song"). `LiveStep` is the
@@ -309,31 +308,6 @@ export function waitHeadline(p: Progress): string {
       return found === written ? `All ${written} on Spotify` : `${found} of ${written} on Spotify`;
     }
   }
-}
-
-// "model call 2 · 7 searches · 3 of 8 written", then "8 written · 3 of 8
-// checked · 1 unverified": each segment from the moment its fact exists.
-// The checked count is the sleeve's shown marks, so the line and the sleeve
-// beside it never disagree.
-export function waitCounts(p: Progress): string {
-  const n = searchesOf(p);
-  const written = writtenOf(p);
-  const step = liveStep(p);
-  const calls = p.run ? callsOf(p.run) : [];
-  const parts: string[] = [];
-  if (step === "checking" || step === "checked") {
-    if (n) parts.push(plural(n, "search", "searches"));
-    parts.push(`${written} written`);
-    parts.push(`${shownOf(p)} of ${written} checked`);
-    const missed = missedOf(p);
-    if (missed) parts.push(`${missed} unverified`);
-    return parts.join(" · ");
-  }
-  if (calls.length) parts.push(`model call ${calls[calls.length - 1]!.n}`);
-  if (n) parts.push(plural(n, "search", "searches"));
-  if (written) parts.push(`${written} of ${Math.max(CARD_SLOTS, p.logTracks.length)} written`);
-  if (!parts.length) return step === "seeding" ? "reading the playlist's songs" : "waiting for the model";
-  return parts.join(" · ");
 }
 
 // The phone's log line (it has no status block): the step in the log's voice

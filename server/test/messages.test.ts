@@ -87,6 +87,18 @@ test("offline, dropped and a fault", () => {
   assert.strictEqual(fault.detail, null, "a fault's message never becomes the detail line");
 });
 
+test("a replace that failed speaks of no note: the visitor wrote none", () => {
+  const failures = [
+    ...RUN_CODES.map((code) => fromStream(code)),
+    fromRefusal(400, "invalid"),
+    classifyRunFailure(new StreamDroppedError(), true),
+    classifyRunFailure(new StreamDroppedError(), false),
+    classifyRunFailure(new Error("Adjustment failed."), true),
+  ];
+  for (const f of failures) assert.doesNotMatch(runNotice("replace", f, home).body!, /note|refine|shorten/i);
+  assert.strictEqual(runNotice("replace", fromStream("failed"), home).body, "Your card is unchanged — try again.");
+});
+
 test("detail comes only from the server's detail field", () => {
   const n = runNotice("generate", fromStream("curator-busy", { outage: true, detail: "529 overloaded" }), home);
   assert.strictEqual(n.detail, "529 overloaded");
@@ -247,7 +259,7 @@ test("a refunded failure tells a guest it didn't count, instead of the retry war
   assert.strictEqual(runNotice("generate", f, { limited: false, written: 5, phase: "writing" }).body, "Try again in a minute.");
   // a refine and a replace name their own allowance
   assert.strictEqual(runNotice("refine", f, { limited: true, written: 0, phase: null }).body, "Your card is unchanged — try again in a minute. This one didn't count toward today's refines.");
-  assert.strictEqual(runNotice("replace", fromStream("deadline", { refunded: true }), { limited: true, written: 0, phase: null }).body, "Your card is unchanged — try a shorter note. This one didn't count toward today's replaces.");
+  assert.strictEqual(runNotice("replace", fromStream("deadline", { refunded: true }), { limited: true, written: 0, phase: null }).body, "Your card is unchanged — try again. This one didn't count toward today's replaces.");
   assert.strictEqual(runNotice("refine", f, { limited: false, written: 0, phase: null }).body, "Your card is unchanged — try again in a minute.");
 });
 

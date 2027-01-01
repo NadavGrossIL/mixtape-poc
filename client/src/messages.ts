@@ -85,7 +85,7 @@ const GENERATE_BY_CODE: ByCode = {
   failed: { title: "Something broke on our side.", body: "Try again — it starts a new run." },
 };
 
-// the refine/replace versions: every body says once that the card is unchanged
+// the refine versions: every body says once that the card is unchanged
 const REFINE_BY_CODE: ByCode = {
   locked: GENERATE_BY_CODE.locked,
   "cross-site": GENERATE_BY_CODE["cross-site"],
@@ -97,6 +97,16 @@ const REFINE_BY_CODE: ByCode = {
   "seed-unreadable": { title: "That change didn't go through.", body: "Your card is unchanged — try the same note again." },
   "no-card": { title: "That change didn't go through.", body: "Your card is unchanged — try the same note again." },
   failed: { title: "That change didn't go through.", body: "Your card is unchanged — try the same note again." },
+};
+
+// Replacing one song takes no note, so there is none to send again or to shorten.
+const REPLACE_AGAIN = "Your card is unchanged — try again.";
+const REPLACE_BY_CODE: ByCode = {
+  ...REFINE_BY_CODE,
+  deadline: { ...REFINE_BY_CODE.deadline, body: REPLACE_AGAIN },
+  "seed-unreadable": { ...REFINE_BY_CODE["seed-unreadable"], body: REPLACE_AGAIN },
+  "no-card": { ...REFINE_BY_CODE["no-card"], body: REPLACE_AGAIN },
+  failed: { ...REFINE_BY_CODE.failed, body: REPLACE_AGAIN },
 };
 
 function isCap(code: string | undefined): code is keyof typeof CAP_TITLE {
@@ -194,6 +204,8 @@ function refineNotice(run: "refine" | "replace", f: RunFailure, limited: boolean
       body: limited ? `It still counts toward today's ${run === "replace" ? "replaces" : "refines"}.` : undefined,
     };
   }
+  const replacing = run === "replace";
+  const byCode = replacing ? REPLACE_BY_CODE : REFINE_BY_CODE;
   const detail = f.detail ?? null;
   const code = f.code;
   const back = limited && f.refunded ? ` ${REFUNDED[run]}` : "";
@@ -222,15 +234,17 @@ function refineNotice(run: "refine" | "replace", f: RunFailure, limited: boolean
     );
   }
   if (isCap(code)) return out(CAP_TITLE[code], "This mixtape is still yours to save.", "limit");
-  if (code === "quota") return out(REFINE_BY_CODE.quota.title, REFINE_BY_CODE.quota.body, "limit");
+  if (code === "quota") return out(byCode.quota.title, byCode.quota.body, "limit");
   if (f.kind === "cap") return out(sentence(f.error.message), "This mixtape is still yours to save.", "limit");
-  if (f.kind === "offline") return out("You look offline.", "Your card is unchanged — check your connection and refine again.");
-  if (f.kind === "dropped") return out("The connection dropped.", "Your card is unchanged — refine again to retry.");
-  if (code === "invalid" && f.kind === "plain") return out(sentence(f.error.message), "Shorten it and refine again.");
-  const m = lookup(REFINE_BY_CODE, code);
+  if (f.kind === "offline") {
+    return out("You look offline.", `Your card is unchanged — check your connection and ${replacing ? "try" : "refine"} again.`);
+  }
+  if (f.kind === "dropped") return out("The connection dropped.", replacing ? REPLACE_AGAIN : "Your card is unchanged — refine again to retry.");
+  if (code === "invalid" && f.kind === "plain") return out(sentence(f.error.message), replacing ? REPLACE_AGAIN : "Shorten it and refine again.");
+  const m = lookup(byCode, code);
   if (m) return out(m.title, m.body, m.tone ?? "error");
   if (f.kind === "plain") return out(sentence(f.error.message), "Your card is unchanged — try again in a minute.");
-  return out(REFINE_BY_CODE.failed.title, REFINE_BY_CODE.failed.body);
+  return out(byCode.failed.title, byCode.failed.body);
 }
 
 // ── saving ──

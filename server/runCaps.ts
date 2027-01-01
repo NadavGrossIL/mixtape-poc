@@ -5,10 +5,10 @@
 // allowance confused people: a visitor made one mixtape, replaced two songs,
 // read "that's your 3 mixtapes for today" and went on tapping replace, because
 // nothing on screen matched what they had done. Replacing a song is the
-// cheapest thing to keep doing (one changed track, ~$0.05, no new search plan),
-// so it gets the biggest allowance.
+// cheapest thing to keep doing (one changed track, about 2 cents, no new search
+// plan), so it gets the biggest allowance.
 //
-// Guests are capped four ways: per kind per guest cookie (the allowance a
+// Guests are capped three ways: per kind per guest cookie (the allowance a
 // visitor feels), per IP and all guests together (what stops minting fresh
 // cookies, and what actually bounds the Anthropic bill and Spotify's shared
 // search quota — see the comment over `runLimitsFrom` below). Connected
@@ -25,7 +25,7 @@ import type { RunFailureCode } from "./failureCode.ts";
 
 export type RunKind = "mixtape" | "refine" | "replace";
 
-export const RUN_KINDS: readonly RunKind[] = ["mixtape", "refine", "replace"];
+const RUN_KINDS: readonly RunKind[] = ["mixtape", "refine", "replace"];
 
 export interface RunLimits {
   // runs per guest per day, by kind
@@ -136,10 +136,6 @@ function makeRunCaps(limits: RunLimits) {
 
   return {
     verdict,
-    // The refusal line alone, or null when the run may go ahead.
-    refusal(user: string, ip: string, day: string, kind: RunKind): string | null {
-      return verdict(user, ip, day, kind)?.line ?? null;
-    },
     // Spends the run. Returns its refund: a once-only call that gives the
     // allowance back (see `uncount`) for the day the run was counted on.
     count(user: string, ip: string, day: string, kind: RunKind): Refund {

@@ -170,13 +170,13 @@ against the existing harnesses, not vibes:
 - The pairwise prompt-fit comparator from Step 1.5 — required for any lever
   that changes which model picks the tracks or writes the notes. A lever that
   only touches I/O (caching, concurrency, prefetch) does not need it.
-- Invariants that must survive: the eight-required-keys schema shape (see
-  "Constraints worth knowing" in the README — do not reintroduce an array),
-  every track backed by a real search result with a copied `ref`, unverified
-  tracks still shown and marked rather than hidden.
+- Invariants that must survive: the eight-required-keys schema shape
+  (`docs/decisions/0001-keyed-object-over-array-in-tool-schema.md` — do not
+  reintroduce an array), every track backed by a real search result with a
+  copied `ref`, unverified tracks still shown and marked rather than hidden.
 
-Read the README's constraints section before proposing prompt-wording fixes:
-wording has already been measured as ineffective for the failure mode there.
+Read that decision before proposing prompt-wording fixes: wording has already
+been measured as ineffective for the failure mode there.
 
 ## Step 4 — cost discipline
 

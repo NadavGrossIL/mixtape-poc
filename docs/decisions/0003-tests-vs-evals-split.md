@@ -31,7 +31,7 @@ printed rates that could not fail anything.
 - The curator (`server/lc/curator-lc.ts`; `server/curator.ts` when this was written) exposes `onCommit` so the eval measures the
   production path rather than a copy that drifts.
 
-Sources: README "Tests"; commit `99d0ff0`; `.github/workflows/ci.yml`;
+Sources: README "Checks"; commit `99d0ff0`; `.github/workflows/ci.yml`;
 `docs/reviews/2026-08-14-architecture-review.md` §6 ("testing-pyramid").
 
 ## Amended 2027-01-01

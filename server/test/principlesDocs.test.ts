@@ -1,4 +1,5 @@
-// Keeps docs/product.md, docs/design.md and docs/security.md true.
+// Keeps docs/product.md, design.md, security.md, architecture.md and
+// operations.md true.
 //
 // Those files are read before a change is made, so a stale line in them is
 // worse than none. A test can't judge a principle, but it can catch the ways
@@ -14,13 +15,13 @@ import path from "node:path";
 import { CURATOR_TOOL, REPLACE_TOOL, SEARCH_TOOL } from "../curator.ts";
 
 const ROOT = path.join(import.meta.dirname, "..", "..");
-const DOCS = ["docs/product.md", "docs/design.md", "docs/security.md"];
+const DOCS = ["docs/product.md", "docs/design.md", "docs/security.md", "docs/architecture.md"];
 const read = (file: string) => fs.readFileSync(path.join(ROOT, file), "utf8");
 
 function sourceUnder(dir: string, ext: RegExp): string {
   return fs
     .readdirSync(path.join(ROOT, dir), { recursive: true, encoding: "utf8" })
-    .filter((f) => ext.test(f) && !/(^|\/)(node_modules|test)\//.test(f))
+    .filter((f) => ext.test(f) && !/(^|\/)(node_modules|test|test-support)\//.test(f))
     .map((f) => read(path.join(dir, f)))
     .join("\n");
 }
@@ -52,6 +53,16 @@ for (const doc of DOCS) {
     }
   });
 }
+
+// ── operations.md ────────────────────────────────────────────
+
+test("operations.md: names every setting the code reads", () => {
+  const page = read("docs/operations.md");
+  const settings = new Set([...SOURCE.matchAll(/\benv\.([A-Z][A-Z_]{3,})/g)].map((m) => m[1]!));
+  settings.delete("LC_ADJUST"); // the demo at the end of lc/curator-lc.ts, not the server
+  assert.ok(settings.size > 20, "found too few: this test no longer reads the code correctly");
+  assert.deepEqual([...settings].filter((name) => !page.includes("`" + name)), [], "add a row to docs/operations.md");
+});
 
 // ── security.md ──────────────────────────────────────────────
 

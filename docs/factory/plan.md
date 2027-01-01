@@ -7,8 +7,7 @@ youtube.com/watch?v=YrgW2FPjxl4 (Aug 26 2026, 53 min).
 Goal: a workflow that takes a one-line feature request for Mixtape and delivers
 a reviewed branch, with a human at exactly two points — approving the spec and
 merging the PR. In Addy Osmani's terms this is a deliberate **light factory**,
-not a dark one. Kept small; the point is practice and a story to tell in
-AI-enablement interviews, not a platform.
+not a dark one. Kept small: the point is practice, not a platform.
 
 ## 1. What the talk actually says
 
@@ -57,7 +56,7 @@ flags so a bad merge is a flip, not a revert. Developers become operators.
 
 | Take | Why |
 | --- | --- |
-| All five blocks | They are the checklist an interviewer will recognise |
+| All five blocks | Together they are the talk's whole checklist |
 | Two workflows, split at human approval | `spec` ends at "approve"; `implement` starts from an approved spec. Claude Code's workflow runtime takes no mid-run input — its docs say to split stages exactly here |
 | A separate, read-only reviewer that never sees the implementer's notes | The talk's rule; StrongDM's holdout; coleam00's FACTORY_RULES word it identically; Anthropic's harness-design post: self-evaluating agents "confidently praise" their own work |
 | Retry ≤2 then escalate | coleam00's factory escalates on the third cycle; cheaper than the talk's 3 and the story writes itself |
@@ -585,17 +584,6 @@ tweak is made from its node panel instead of the editor.
 Take the features from friends' feedback first — that is the loop the talk
 describes.
 
-## 7. The interview map
-
-| Block | What you show | The number |
-| --- | --- | --- |
-| Context | `CLAUDE.md` as a map, path-scoped rules, three ADRs | ~60 lines under a 200-line ceiling; the A/B that made it a map |
-| Evals | `thresholds.json` set from a baseline; one-shot gate; pass^k in `reliability.ts` | 24.0% → 10.1% invented notes |
-| Commands | `/spec` `/implement` `/review` as skills | 3 skills, 1 agent |
-| Gates | `npm run gate`; deny/ask rules refusing an edit | "prompt rules die at 20–30% context; deny rules are evaluated before the model gets a say" |
-| Observability | `RUNS.md` with real cost per run; the bug → eval-case rule; **the console** — the DAG animating while a run is live, then replayed | attempts and escalations per run; tokens per node |
-| Shaping | the reviewer's tools, the ≤2 retry, `--max-budget-usd`, the schema handoff | the half-billion-dollar loop, now a CLI flag |
-
 ## 8. Order and effort
 
 M1 + M2 in one evening, M3 in one, M4 in one, M5 folds into dry run 1,
@@ -748,14 +736,13 @@ return { status: review.verdict === 'pass' ? 'ready-for-pr' : 'needs-human', rev
    against your skills. Its in-workflow approval node is the thing to feel
    — it's the talk's "lights on" moment, and native can't do it.
 4. One like-for-like run each way, logged in `RUNS.md` with an `engine`
-   column. That table is the interview answer to "why did you pick X":
-   you didn't — you measured.
+   column. That table answers "why this engine?" with a measurement.
 
 What Archon adds for learning: a DAG you can read in a `git diff`, an
 approval step inside the run, a dashboard, webhook triggers you'd otherwise
 never wire. What it costs: a daemon and one more thing that can be
-misconfigured. For Mixtape alone, native is enough; for the job search, the
-comparison is the deliverable.
+misconfigured. For Mixtape alone, native is enough. The second engine is there
+to compare against.
 
 
 ## 11. The console — a visualization layer for the factory

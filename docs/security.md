@@ -53,9 +53,13 @@ page that makes its visitors' browsers send requests here.
 - Logs, usage, metrics and the runs page are owner-only, checked on the server by
   `requireOwner`. On a deployed host the check fails closed: if we can't tell who
   the owner is, nobody gets in.
+- What we keep about people: Spotify tokens of connected accounts, a usage list
+  (`server/usage.ts`), and the last 300 runs with the first 160 characters of each
+  prompt (`server/runsBook.ts`). The runs are limited by number, not by age. The
+  server log holds the whole prompt, and so does the host's copy of it.
 - Prompts don't go to analytics, playlists, the shelf or share pages. Tracing to
-  LangSmith is off on a deployed host unless explicitly enabled
-  (`server/curatorLoader.ts`).
+  LangSmith, and routing through it, are off on a deployed host unless explicitly
+  enabled (`server/curatorLoader.ts`).
 - Raw upstream error text goes to the owner and the log, not to visitors.
 
 **Our public pages**
@@ -64,6 +68,8 @@ page that makes its visitors' browsers send requests here.
 - The shelf lists a save, and its share page shows songs, only when they are the
   ones on the curator's card, in any order (`hasCardSongs` and `pressedCard` in
   `server/trustedCards.ts`).
+- A page the owner takes down stays down, after a restart too, and when someone
+  shares the same set again (`server/shares.ts`).
 - The curator's last 500 cards are kept on the server's disk, saved or not, so a
   restart doesn't lose them. They hold what a share page shows, never the prompt
   or whose card it is, and none is public until it is saved or shared.
@@ -100,6 +106,9 @@ Don't "fix" these without a new reason. Each is a decision, not an oversight.
   extra spend.
 - **Spotify ids and share links are not secrets.** Pressed playlists are public
   by design.
+- **Anyone with a jam set's page can change the order of its songs.** A set has one
+  page, and sharing the same songs again writes the new order to it. The words and
+  the songs can't change.
 - **`/healthz` is open to anyone.** Strangers get only `ok`; the owner gets the
   detail.
 - **No PKCE on the Spotify login.** The server holds a client secret and a fixed

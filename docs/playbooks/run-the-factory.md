@@ -156,4 +156,5 @@ Before editing the script, and again after: `node scripts/workflow-selftest.mjs`
 line against stub agents — every status, retry and label the driver and the
 console rely on, offline and free. `WORKFLOWS_DIR=<dir>` points it at a
 patched copy outside the repo, test-only.
-The driver itself, `scripts/factory-run.sh`, is free tier.
+The driver itself, `scripts/factory-run.sh`, is ask tier like all of `scripts/**`:
+a person approves the edit, and passes the gate with `FACTORY_ASK_OK=1`.

@@ -8,8 +8,7 @@
 > (generated) but no judge or aggregate output yet. The diffs below stay as
 > the record of what was proposed.
 
-From the 2026-09-01 security pass (`docs/factory/handoff-security-2026-09-01.md`,
-implemented in `7e4d6e9`). These findings land on paths the agent tier forbids it
+From the 2026-09-01 security pass (implemented in `7e4d6e9`). These findings land on paths the agent tier forbids it
 to edit — `.claude/**`, `.github/**`, `server/.env*` — so the fixes were prepared
 by the agent and were not applied at the time. Each was a human action, since
 taken.

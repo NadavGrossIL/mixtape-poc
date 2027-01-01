@@ -22,7 +22,7 @@ import type { WireCard, WireTrack } from "./wire.ts";
 // the closing note as a message), and then one paid eval run.
 const MODEL = "claude-sonnet-5";
 
-const PLACEHOLDER_RE = /^(your_|<|\.\.\.|xxx)/i;
+const PLACEHOLDER_RE = /^(your_|sk-ant-your|<|\.\.\.|xxx)/i;
 
 function anthropicConfigured(): boolean {
   const key = process.env.ANTHROPIC_API_KEY || "";

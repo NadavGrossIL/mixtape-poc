@@ -6,7 +6,7 @@ import test from "node:test";
 import assert from "node:assert";
 import {
   BLOCK_TAGS, CURATOR_TOOL, DJ_ORDER, JAM_ORDER, JAM_RULES, NO_REF, SEARCH_BUDGET,
-  SYSTEM, TRACK_COUNT, TRACK_SCHEMA, cardIncompleteReason,
+  SYSTEM, TRACK_COUNT, TRACK_SCHEMA, anthropicConfigured, cardIncompleteReason,
   catalogResultContent, claimSearch, extractCompleteTracks, fence, generateUserContent,
   makeTitleGate, neutraliseTags, seedContext, systemFor, toTrackList,
 } from "../curator.ts";
@@ -520,5 +520,17 @@ test("systemFor(jam) swaps the DJ-set order for the jam order and appends the ja
 test("the jam rules forbid the musical facts the model cannot see", () => {
   for (const word of ["chord", "key", "capo", "tuning", "tempo", "difficulty", "easy", "three chords"]) {
     assert.ok(JAM_RULES.toLowerCase().includes(word), word);
+  }
+});
+
+test("an example key counts as no key", (t) => {
+  const before = process.env.ANTHROPIC_API_KEY;
+  t.after(() => {
+    if (before === undefined) delete process.env.ANTHROPIC_API_KEY;
+    else process.env.ANTHROPIC_API_KEY = before;
+  });
+  for (const [key, configured] of [["", false], ["sk-ant-your-key-here", false], ["sk-ant-api03-a1b2", true]] as const) {
+    process.env.ANTHROPIC_API_KEY = key;
+    assert.strictEqual(anthropicConfigured(), configured, key);
   }
 });

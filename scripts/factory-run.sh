@@ -2,7 +2,7 @@
 # The factory driver: one spec, one headless run, one row in RUNS.md
 # (docs/factory/plan.md, M4a + M5; docs/playbooks/run-the-factory.md).
 #
-#   scripts/factory-run.sh specs/NNNN-slug.md [--dry-run]
+#   scripts/factory-run.sh specs/NNNN-slug.md [--dry-run] [--discard-previous]
 #
 # The run happens in a dedicated worktree, ../mixtape-poc.wt, cut fresh from
 # origin/main every time. Two lessons from dry run 1 (2026-08-29) made that
@@ -78,8 +78,7 @@ hand_checks() {
 # The PR body, to stdout. Reads the row's variables (NNNN SLUG SPEC BRANCH
 # DATE PERMISSION_MODE MAX_TURNS MAX_BUDGET ATTEMPTS GATE REVIEW COST RUN
 # IMPLEMENT_MODEL) and the spec's hand checks; the shape is PR #1's, so the
-# next factory PR reads like the first. The two footer lines are PR #1's,
-# verbatim.
+# next factory PR reads like the first.
 pr_body() {
   local check
   cat <<EOF
@@ -113,8 +112,6 @@ EOF
 Do not merge from the agent side — the merge is the human gate.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
-
-https://claude.ai/code/session_013gws7xggrmqNrtGmAJgxgV
 EOF
 }
 
@@ -125,15 +122,17 @@ EOF
 
 SPEC=""
 DRY_RUN=0
+DISCARD_PREVIOUS=0
 for a in "$@"; do
   case "$a" in
     --dry-run) DRY_RUN=1 ;;
+    --discard-previous) DISCARD_PREVIOUS=1 ;;
     --help|-h) sed -n '2,6p' "$0"; exit 0 ;;
     -*) echo "factory-run: unknown flag $a" >&2; exit 2 ;;
     *) SPEC=$a ;;
   esac
 done
-[ -n "$SPEC" ] || { echo "usage: scripts/factory-run.sh specs/NNNN-slug.md [--dry-run]" >&2; exit 2; }
+[ -n "$SPEC" ] || { echo "usage: scripts/factory-run.sh specs/NNNN-slug.md [--dry-run] [--discard-previous]" >&2; exit 2; }
 
 # --- 1. preflight ------------------------------------------------------------
 
@@ -176,6 +175,14 @@ echo "   origin/main: $(git -C "$ROOT" rev-parse --short origin/main)"
 BRANCH="factory/${NNNN}-${SLUG}"
 say "worktree: $WT on $BRANCH (from origin/main)"
 if git -C "$ROOT" worktree list --porcelain | grep -qx "worktree $WT"; then
+  # A finished run ends uncommitted, and nothing else keeps its diff.
+  LEFT=$(git -C "$WT" status --porcelain 2>/dev/null || true)
+  if [ -n "$LEFT" ] && [ "$DISCARD_PREVIOUS" != "1" ]; then
+    echo "   $WT still holds the last run's uncommitted work:" >&2
+    printf '%s\n' "$LEFT" | sed 's/^/   /' >&2
+    echo "   commit it there, or run this again with --discard-previous to delete it" >&2
+    exit 2
+  fi
   echo "   removing the previous worktree"
   git -C "$ROOT" worktree remove --force "$WT"
 fi

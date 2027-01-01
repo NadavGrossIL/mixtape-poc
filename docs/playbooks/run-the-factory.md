@@ -16,10 +16,12 @@ edits `main`.
    and lists what to stash or commit. `origin` is fetched.
 2. **Worktree.** `../mixtape-poc.wt` on branch `factory/NNNN-slug` from
    `origin/main`; a previous worktree at that path is removed first, a
-   stale local branch of that name is deleted. `npm ci` runs in `server/`
-   and `client/` — the gate needs both, and a real install (a second or two
-   from the npm cache) keeps anything the implementer installs out of the
-   main checkout.
+   stale local branch of that name is deleted. A finished run ends
+   uncommitted, so if that worktree still holds changes the script stops
+   (exit 2): commit them there, or pass `--discard-previous`. `npm ci` runs
+   in `server/` and `client/` — the gate needs both, and a real install (a
+   second or two from the npm cache) keeps anything the implementer installs
+   out of the main checkout.
 3. **Trust, once.** Claude Code trusts workspaces per directory and ignores
    the repo's `permissions.allow` until the workspace has been trusted, which
    would park a headless run on the `Workflow(...)` approval card. The driver

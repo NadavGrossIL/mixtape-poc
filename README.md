@@ -117,8 +117,8 @@ Spotify searches.
 ## Checks
 
 ```sh
-npm run gate                    # type checks, all tests, the evals' own tests, the client build
-cd server && npm test           # all tests, without the type checks and the build
+npm run gate                    # linter, type checks, all tests, the client build
+cd server && npm test           # the tests alone
 cd client && npm run test:e2e   # browser tests, not part of the gate
 ```
 

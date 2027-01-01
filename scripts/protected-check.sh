@@ -8,7 +8,7 @@
 # if any ask-tier file differs from origin/main, or is changed in the
 # working tree, the gate fails and a human decides. A human passes it with
 # FACTORY_ASK_OK=1. The factory agent cannot: its Bash allowlist admits
-# `npm run gate` verbatim and nothing else.
+# `npm run gate` verbatim, with no variable in front of it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -16,12 +16,13 @@ cd "$(dirname "$0")/.."
 #
 #   server/{session,caps,runCaps,env,spotify}.ts — identity, caps, tokens. A
 #     wrong line here spends money or leaks a credential.
-#   scripts/**  — `npm run gate` is the ONE command the factory's Bash
-#     allowlist admits, and it runs scripts/gate.sh, which is otherwise free
-#     tier. An agent with acceptEdits could append a line to gate.sh and get
-#     an arbitrary shell out of the one allowed command — including `cat
-#     server/.env`. The same edit disables this check, since gate.sh is what
-#     calls it. So the whole directory is ask tier: it is the escape hatch.
+#   scripts/**  — the factory's Bash allowlist admits `npm run gate`, and
+#     that runs scripts/gate.sh. An agent with acceptEdits could append a
+#     line to gate.sh and get an arbitrary shell out of an allowed command,
+#     and the same edit disables this check, since gate.sh is what calls it.
+#     So the whole directory is ask tier. This narrows the hole and does not
+#     close it: `node --test *` is allowed too, and a test file is code an
+#     agent may write. For that, the control is a human reading the diff.
 #   package.json (any of them) — the same hole one level up. gate.sh runs
 #     `npm run typecheck` in server/ and client/, and `npm run gate` itself
 #     is a root script; whoever writes an npm script the gate invokes writes
@@ -30,12 +31,12 @@ cd "$(dirname "$0")/.."
 #   factory.config.json — sets the NEXT run's permissionMode and budget. An
 #     agent that can edit it can widen its own permissions for the run after
 #     this one, which no in-run check would ever see.
+#   CLAUDE.md — every session reads it first, so a wrong line there misleads
+#     every session after it.
 #
-# This is only half the fix: the permission rules in .claude/settings.json
-# (never tier, human-edited) still list the narrow set. This check is the
-# deterministic half, and it is the half that actually catches a Bash
-# redirect.
-ASK_TIER='^(server/(session|caps|runCaps|env|spotify)\.ts|scripts/.*|factory\.config\.json|([^/]+/)*package\.json)$'
+# The Edit(...) ask rules in .claude/settings.json list the same files. This
+# check is the half that also catches a Bash redirect.
+ASK_TIER='^(server/(session|caps|runCaps|env|spotify)\.ts|scripts/.*|factory\.config\.json|CLAUDE\.md|([^/]+/)*package\.json)$'
 
 if [ "${FACTORY_ASK_OK:-}" = "1" ]; then
   echo "== ask-tier check skipped by a human (FACTORY_ASK_OK=1)"

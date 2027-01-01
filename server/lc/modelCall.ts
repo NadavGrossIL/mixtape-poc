@@ -52,7 +52,18 @@ function closingRoundRequest<T extends RoundRequest>(request: T, toolName: strin
   return deliveryOnly(request, toolName, closingRoundNote(toolName, what));
 }
 
-// ── 2. a call that failed ──────────────────────────────────────
+// ── 2. the rounds before them ──────────────────────────────────
+//
+// Each round sends the whole conversation again. Anthropic is asked to keep what
+// it has read for five minutes. That costs a quarter more, once. The next round,
+// or a refine made in that time, pays a tenth for the same part. Not on the
+// closing rounds: tools and system prompt come first in what is compared, and
+// those rounds change both, so they would pay for a copy that nothing reads.
+function cachedRequest<T extends { modelSettings?: Record<string, unknown> }>(request: T): T {
+  return { ...request, modelSettings: { ...request.modelSettings, cache_control: { type: "ephemeral" } } };
+}
+
+// ── 3. a call that failed ──────────────────────────────────────
 //
 // outage.ts has to be told that an error is Anthropic's, and `instanceof
 // APIError` cannot tell: @langchain/anthropic ships its own copy of the SDK. So
@@ -104,7 +115,7 @@ function modelFailure(err: unknown): (Error & { status: number; fromAnthropic: t
   });
 }
 
-// ── 3. calls that are not run ──────────────────────────────────
+// ── 4. calls that are not run ──────────────────────────────────
 //
 // The model sometimes writes create_mixtape AND a search in one message.
 // LangChain runs each tool call as its own task and decides where to go next
@@ -145,7 +156,7 @@ function trimCalls<C extends ToolCallLike>(
   };
 }
 
-// ── 4. an answer in plain words ────────────────────────────────
+// ── 5. an answer in plain words ────────────────────────────────
 //
 // A turn with no tool call would end the run without a card. The hand-written loop
 // answers it with one line and carries on; these are its words, plus the
@@ -157,6 +168,7 @@ function deliverNudge(toolName: string): string {
 export {
   CutShort,
   askAgainIfBroken,
+  cachedRequest,
   closingRoundNote,
   closingRoundRequest,
   deliverNudge,

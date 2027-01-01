@@ -46,7 +46,8 @@ A POST to `/api/generate/stream`, handled in `server/routes/runs.ts`:
    dead one (`server/heartbeat.ts`).
 4. **Let the model work in rounds.** In a round it searches Spotify or delivers
    the card through a tool. It has `ROUND_LIMIT` rounds, and the last two offer
-   only the delivery tool.
+   only the delivery tool. Each round sends the whole conversation again, so the
+   others ask Anthropic to keep it in the prompt cache.
 5. **Show the songs while they are written.** The card is the input of a tool
    call. `server/lc/cardStream.ts` reads that unfinished JSON and passes on each
    song as soon as it is complete.

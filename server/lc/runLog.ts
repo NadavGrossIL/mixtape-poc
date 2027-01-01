@@ -16,6 +16,7 @@ type RunFacts = {
   rounds: number;
   liveSearches: number; // searches that cost Spotify quota (cache hits do not)
   tokensIn: number;
+  tokensCached: number; // of those, read from the prompt cache at a tenth of the price
   tokensOut: number;
   ms: number;
   // adjust only: did the run continue the card's remembered thread?
@@ -25,11 +26,11 @@ type RunFacts = {
 // The token counts of one model answer, as LangChain reports them
 // (`usage_metadata`). Missing or odd values count as zero: a log line must
 // never be the reason a run fails.
-function tokensOf(message: unknown): { in: number; out: number } {
-  const u = (message as { usage_metadata?: { input_tokens?: unknown; output_tokens?: unknown } } | null)
-    ?.usage_metadata;
+function tokensOf(message: unknown): { in: number; cached: number; out: number } {
+  type Usage = { input_tokens?: unknown; output_tokens?: unknown; input_token_details?: { cache_read?: unknown } | null };
+  const u = (message as { usage_metadata?: Usage } | null)?.usage_metadata;
   const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : 0);
-  return { in: n(u?.input_tokens), out: n(u?.output_tokens) };
+  return { in: n(u?.input_tokens), cached: n(u?.input_token_details?.cache_read), out: n(u?.output_tokens) };
 }
 
 function runSummary(f: RunFacts): string {
@@ -39,7 +40,7 @@ function runSummary(f: RunFacts): string {
     (f.kind === "adjust" ? (f.remembered ? " (remembered thread)" : " (fresh thread)") : "") +
     `: ${f.outcome} | ${plural(f.rounds, "round")} | ` +
     `${plural(f.liveSearches, "live search").replace("searchs", "searches")} | ` +
-    `tokens ${f.tokensIn} in, ${f.tokensOut} out | ${(f.ms / 1000).toFixed(1)} s`
+    `tokens ${f.tokensIn} in (${f.tokensCached} from the cache), ${f.tokensOut} out | ${(f.ms / 1000).toFixed(1)} s`
   );
 }
 

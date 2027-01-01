@@ -26,8 +26,9 @@ type Shared = typeof import("../server/sharedRun.ts");
 type Generated = Awaited<ReturnType<Curator["generateCard"]>>;
 
 const DEFAULT_MAX_SEARCHES = 100;
-// What the 21 live runs of 2026-12-16 took: their tokens at list price. An
-// estimate, not a bill, and those runs are not in git.
+// What the 21 live runs of 2026-12-16 took: their tokens at list price, before
+// the curator used the prompt cache. An estimate, not a bill, and those runs are
+// not in git.
 const USD_PER_RUN = 0.08;
 const DELAY_MS = 1500;
 // The curator continues a thread only for the visitor who made the card.

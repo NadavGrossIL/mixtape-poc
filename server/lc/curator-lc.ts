@@ -21,8 +21,8 @@
 //   cardDiff.ts    adjust: old card vs new card → only the changed rows
 //   replaceSong.ts replace: what the model is told, and is it the same song?
 //   searchStep.ts  one search: cache is free, two budgets, two at a time
-//   modelCall.ts   the closing rounds, a call that failed or broke off, calls
-//                  that are not run, an answer in plain words
+//   modelCall.ts   the closing rounds, the prompt cache, a call that failed or
+//                  broke off, calls that are not run, an answer in plain words
 //   threads.ts     who owns which memory thread, and how many are kept
 //   runLog.ts      the one log line per run: rounds, searches, tokens, time
 //
@@ -65,7 +65,7 @@ import { adjustMessage, diffCards, isEmptyDiff, sameTrack } from "./cardDiff.ts"
 import { replaceMessage, replacementGap } from "./replaceSong.ts";
 import { makeSearchStep } from "./searchStep.ts";
 import type { SearchObservation, SearchTiming } from "./searchStep.ts";
-import { CutShort, askAgainIfBroken, closingRoundRequest, deliverNudge, lastRoundRequest, modelFailure, trimCalls } from "./modelCall.ts";
+import { CutShort, askAgainIfBroken, cachedRequest, closingRoundRequest, deliverNudge, lastRoundRequest, modelFailure, trimCalls } from "./modelCall.ts";
 import { makeThreadBook } from "./threads.ts";
 import { runSummary, tokensOf } from "./runLog.ts";
 
@@ -214,6 +214,7 @@ type Run<T> = {
   cutOff: boolean; // the newest answer ran out of tokens
   // For the run's log line (runLog.ts).
   tokensIn: number;
+  tokensCached: number;
   tokensOut: number;
   liveSearches: SearchBudget; // this run's own search cap; spent() = quota used
   delivered?: T; // set only when the check accepted it
@@ -386,7 +387,7 @@ function makeAgent<T>(run: Run<T>) {
                 ? lastRoundRequest(request, deliver, what)
                 : n >= CLOSING_ROUND
                   ? closingRoundRequest(request, deliver, what)
-                  : request;
+                  : cachedRequest(request);
             response = await askAgainIfBroken(async () => {
               const answer = await handler(send);
               if (AIMessage.isInstance(answer) && !answer.additional_kwargs.stop_reason) {
@@ -406,7 +407,7 @@ function makeAgent<T>(run: Run<T>) {
             return response;
           }
           // Some calls are not run: the ones beside a delivery, and any that
-          // cannot be read (modelCall.ts, part 3).
+          // cannot be read (modelCall.ts, part 4).
           const trimmed = trimCalls(response, deliver);
           const kept = (trimmed?.tool_calls ?? response.tool_calls ?? []) as { name: string }[];
           observe(() =>
@@ -435,6 +436,7 @@ function makeAgent<T>(run: Run<T>) {
             const answer = state.messages.at(-1) as any;
             const used = tokensOf(answer);
             run.tokensIn += used.in;
+            run.tokensCached += used.cached;
             run.tokensOut += used.out;
             const calls = (answer?.tool_calls ?? []) as { name: string }[];
             // Why it stopped, unless it stopped to use its tools: "max_tokens"
@@ -543,6 +545,7 @@ async function runAgent<T>(
     rounds: 0,
     cutOff: false,
     tokensIn: 0,
+    tokensCached: 0,
     tokensOut: 0,
     liveSearches: makeSearchBudget(SEARCH_LIMIT),
     stop,
@@ -559,6 +562,7 @@ async function runAgent<T>(
         rounds: run.rounds,
         liveSearches: run.liveSearches.spent(),
         tokensIn: run.tokensIn,
+        tokensCached: run.tokensCached,
         tokensOut: run.tokensOut,
         ms: Date.now() - started,
       })

@@ -6,6 +6,7 @@ import test from "node:test";
 import assert from "node:assert";
 import {
   askAgainIfBroken,
+  cachedRequest,
   closingRoundRequest,
   deliverNudge,
   lastRoundNote,
@@ -22,6 +23,12 @@ const request = () => ({
   toolChoice: undefined,
   tools: [{ name: "search_spotify" }, { name: "create_mixtape" }],
   systemMessage: { text: "SYSTEM", concat(extra: string) { return { text: this.text + extra }; } },
+});
+
+test("a round before those asks for the cache, and nothing the model reads changes", () => {
+  const before = { ...request(), modelSettings: { strict: true } };
+  assert.deepEqual(cachedRequest(before), { ...before, modelSettings: { strict: true, cache_control: { type: "ephemeral" } } });
+  assert.deepEqual(before.modelSettings, { strict: true }, "the original request is not edited");
 });
 
 test("last round: only the delivery tool is left", () => {

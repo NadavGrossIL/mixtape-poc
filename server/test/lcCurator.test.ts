@@ -1161,16 +1161,17 @@ type Answer = {
   text?: string;
   // a tool call's input, or the raw JSON the model wrote for it
   calls?: [name: string, input: object | string][];
+  cached?: number; // input tokens read from the prompt cache
   // the stop reason, or how the answer breaks off before there is one: an
   // error event, an error on the socket, or a connection that just closes
   ends?: { stop: string } | { event: string } | { socket: Error } | "early" | "at once";
 };
 
-async function* pieces({ thinking, text, calls = [], ends }: Answer): AsyncGenerator<Uint8Array> {
+async function* pieces({ thinking, text, calls = [], cached = 0, ends }: Answer): AsyncGenerator<Uint8Array> {
   const piece = (type: string, data: object = {}) =>
     new TextEncoder().encode(`event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`);
   if (ends === "at once") return;
-  const usage = { input_tokens: 100, output_tokens: 1 };
+  const usage = { input_tokens: 100, cache_read_input_tokens: cached, output_tokens: 1 };
   yield piece("message_start", {
     message: { id: `msg-${++n}`, type: "message", role: "assistant", model: "m", content: [], stop_reason: null, stop_sequence: null, usage },
   });
@@ -1227,6 +1228,20 @@ function wire(...answers: (Answer | Error)[]) {
 const CARD = JSON.stringify(card());
 const delivery: Answer = { calls: [[DELIVER, CARD]] };
 const looking: Answer = { calls: [[SEARCH, { query: "slow piano" }]] };
+
+test("every round but the last two asks for the prompt cache, and the log line says what came from it", async (t) => {
+  const { model, requests } = wire(looking, ...Array.from({ length: 6 }, () => ({ ...looking, cached: 900 })), delivery);
+  const log = t.mock.method(console, "log", () => {});
+  await generateCard("x", { model, search: catalog().search, owner: owner() });
+  const asked = { type: "ephemeral" };
+  assert.deepEqual(requests.map((r) => r.cache_control), [asked, asked, asked, asked, asked, asked, undefined, undefined]);
+  // it is a field of the request, never a mark on something the model reads
+  for (const { system, tools, messages } of requests) {
+    assert.doesNotMatch(JSON.stringify([system, tools, messages]), /cache_control/);
+  }
+  const line = log.mock.calls.map((c) => String(c.arguments[0])).find((l) => l.includes("run generate"));
+  assert.match(line!, /tokens 6200 in \(5400 from the cache\), 80 out/);
+});
 
 // Each way an answer can break off, and the HTTP status it would have had.
 const threeTracks: Answer = { calls: [[DELIVER, CARD.slice(0, CARD.indexOf('"track4"'))]] };

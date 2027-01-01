@@ -1038,7 +1038,7 @@ test("replace: a song from memory never lands on the card", async () => {
 test("replace: with Spotify down there is no song to take, so the run ends with that and not after eight paid rounds", async () => {
   const down = new Error("Spotify is down");
   const ends: [rounds: number, answers: AIMessage[]][] = [
-    [1, [says(search("a"), search("b"))]],
+    [2, [says(search("a"), search("b")), says(search("c"))]],
     [3, [says(search("a")), says(swapIn({ ref: "none" })), says(search("b"))]],
   ];
   for (const [rounds, answers] of ends) {
@@ -1046,8 +1046,12 @@ test("replace: with Spotify down there is no song to take, so the run ends with 
     await assert.rejects(replaceTrack(onScreen(), 2, { model, search: async () => Promise.reject(down) }), (err) => err === down);
     assert.equal(model.callCount, rounds);
   }
-  // one answer is enough to go on, however many searches fail after it
+  // a first round that fails whole can be one short hiccup, so the next one still asks
   const { search: works } = catalog();
+  const hiccup = script(says(search("a"), search("b")), says(search("c")), says(swapIn()));
+  const found = await replaceTrack(onScreen(), 2, { model: hiccup.model, search: async (q) => (q === "c" ? works(q) : Promise.reject(down)) });
+  assert.equal(found.changes[0]!.track.title, "New Song");
+  // one answer is enough to go on, however many searches fail after it
   const { model } = script(says(search("a")), says(search("b"), search("c")), says(swapIn()));
   const diff = await replaceTrack(onScreen(), 2, { model, search: async (q) => (q === "a" ? works(q) : Promise.reject(down)) });
   assert.equal(diff.changes[0]!.track.title, "New Song");

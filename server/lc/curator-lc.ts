@@ -276,6 +276,7 @@ function searchTool<T>(run: Run<T>) {
       run.stop.abort();
     },
     needsResult: run.delivery.needsResult,
+    round: () => run.rounds,
     signal: run.signal,
   });
   return tool(

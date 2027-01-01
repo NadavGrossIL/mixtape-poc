@@ -77,6 +77,7 @@ function makeSearchStep({
   concurrency,
   onFatal,
   needsResult = false,
+  round = () => 0,
   signal,
   maxCached = MAX_CACHED_SEARCHES,
   now = Date.now,
@@ -90,9 +91,10 @@ function makeSearchStep({
   // gone, the login refused): the run must stop. (LangChain turns anything a
   // tool throws into a message for the model, so throwing alone would not.)
   onFatal: (err: unknown) => void;
-  // This run can use only a song that a search returned. Two searches that
-  // failed before any was answered end it: more paid rounds can't help.
+  // This run can use only a song that a search returned. Two rounds of failed
+  // searches before any was answered end it: more paid rounds can't help.
   needsResult?: boolean;
+  round?: () => number; // the model's answers so far; one often asks for two searches
   // Aborted when the run is over, for whatever reason. Required, not optional:
   // LangChain abandons its tool calls on an abort but cannot recall one that is
   // waiting here, so without this the queue would go on spending Spotify quota
@@ -104,7 +106,7 @@ function makeSearchStep({
   const limit = makeLimiter(concurrency);
   let cachedHits = 0;
   let answered = false;
-  let failures = 0;
+  const failedRounds = new Set<number>();
   return (query, observe) => {
     const called = now();
     return limit(async () => {
@@ -151,7 +153,7 @@ function makeSearchStep({
         callMs ??= now() - asked;
         const quota = isQuotaError(err);
         tell({ outcome: quota ? "quota" : "failed", cached });
-        if (quota || errorStatus(err) === 401 || (needsResult && !answered && ++failures === 2)) {
+        if (quota || errorStatus(err) === 401 || (needsResult && !answered && failedRounds.add(round()).size === 2)) {
           onFatal(err);
           throw err;
         }

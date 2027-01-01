@@ -882,7 +882,12 @@ describe("when Spotify is in trouble", () => {
     assert.equal((await save(newGuest())).status, 200);
     // a playlist that was made and then removed again does count
     up.failSpotify(`/playlists/${PLAYLIST_ID}/items`, 500);
-    for (let i = 0; i < 3; i++) assert.equal((await save(newGuest())).status, 500);
+    for (let i = 0; i < 2; i++) assert.equal((await save(newGuest())).status, 500);
+    up.healSpotify();
+    // so does a request that Spotify never answered: nobody knows if there is a playlist
+    up.failSpotify("/me/playlists", 0);
+    const unsure = await save(newGuest());
+    assert.deepEqual([unsure.status, await unsure.json()], [500, { error: "Saving the playlist failed.", code: "save-failed" }]);
     up.healSpotify();
     assert.equal((await save(newGuest())).status, 429);
   });

@@ -92,7 +92,8 @@ function readBody(req: IncomingMessage): Promise<string> {
 export async function startFakeUpstreams() {
   const seen: Seen[] = [];
   const turns: Turn[] = [];
-  // Set by a test to make one Spotify path fail: path prefix → answer.
+  // Set by a test to make one Spotify path fail: path prefix → answer. Status 0
+  // hangs up without one.
   const spotifyFails = new Map<string, { status: number; body?: string; headers?: Record<string, string> }>();
   // Set by a test to make one Spotify path wait: path prefix → what it waits for.
   const spotifyHolds = new Map<string, Promise<unknown>>();
@@ -106,6 +107,7 @@ export async function startFakeUpstreams() {
     const path = url.pathname.replace(/^\/api\.spotify\.com\/v1/, "");
     for (const [prefix, fail] of spotifyFails) {
       if (path.startsWith(prefix)) {
+        if (fail.status === 0) return void res.destroy();
         res.writeHead(fail.status, { "Content-Type": "application/json", ...fail.headers });
         return res.end(fail.body ?? "{}");
       }

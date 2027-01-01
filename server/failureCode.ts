@@ -65,10 +65,11 @@ function saveFailureCode(err: unknown): SaveFailureCode {
   return "save-failed";
 }
 
-// Whether a failed save left a playlist behind, from what the route saw:
-// the last progress step spotify.ts createPlaylist announced, and whether it
-// returned at all.
-//   none       Spotify never confirmed a playlist: the create request failed
+// Whether a failed save left a playlist behind, from what the route saw: the
+// last progress step spotify.ts createPlaylist announced, whether it returned at
+// all, and the error. Undefined when nobody knows: the create request was sent and
+// never answered, so there may be one.
+//   none       no playlist: Spotify refused to make one, or was never asked
 //   discarded  a playlist was created in the Mixtape account, adding the songs
 //              failed, and spotify.ts then tried to delete it (unfollow). That
 //              cleanup's result is only logged — createPlaylist does not report
@@ -78,10 +79,12 @@ function saveFailureCode(err: unknown): SaveFailureCode {
 //              (and the route says whether it was already followed in)
 type PlaylistLeft = "none" | "discarded" | "exists";
 
-function playlistLeft(lastStep: string | null, created: boolean): PlaylistLeft {
+function playlistLeft(lastStep: string | null, created: boolean, err: unknown): PlaylistLeft | undefined {
   if (created) return "exists";
   // "adding" is announced only after Spotify answered the create request
-  return lastStep === "adding" ? "discarded" : "none";
+  if (lastStep === "adding") return "discarded";
+  // a refusal has a status, a request that was given up on has none
+  return lastStep === "creating" && errorStatus(err) === undefined ? undefined : "none";
 }
 
 export type { RunFailureCode, SaveFailureCode, PlaylistLeft };

@@ -53,9 +53,12 @@ test("save: quota, a disconnected account, or the generic code", () => {
   assert.equal(saveFailureCode(new Error("500")), "save-failed");
 });
 
-test("a failed save: none before Spotify made one, discarded after, exists once returned", () => {
-  assert.equal(playlistLeft(null, false), "none");
-  assert.equal(playlistLeft("creating", false), "none");
-  assert.equal(playlistLeft("adding", false), "discarded");
-  assert.equal(playlistLeft("adding", true), "exists");
+test("a failed save: none when Spotify said no, discarded after it made one, exists once returned", () => {
+  const no = Object.assign(new Error("no"), { status: 503 });
+  assert.equal(playlistLeft(null, false, no), "none");
+  assert.equal(playlistLeft("creating", false, no), "none");
+  assert.equal(playlistLeft("adding", false, no), "discarded");
+  assert.equal(playlistLeft("adding", true, no), "exists");
+  // no answer at all: there may be one
+  assert.equal(playlistLeft("creating", false, new DOMException("too slow", "TimeoutError")), undefined);
 });

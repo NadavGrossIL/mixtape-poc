@@ -153,8 +153,9 @@ export function playlistRoutes(ctx: AppContext): Router {
           : "Saving the playlist failed.";
       // `playlist`: whether this attempt left one on Spotify — "none",
       // "discarded" (made, then deleted as best spotify.ts can) or "exists",
-      // with its link. Only "exists" can be in the visitor's own library.
-      const left = playlistLeft(lastStep, pressed !== null);
+      // with its link. Only "exists" can be in the visitor's own library. Left
+      // out when nobody knows.
+      const left = playlistLeft(lastStep, pressed !== null, err);
       if (left === "none") pressCaps.giveBack(user, day);
       const facts = {
         code: saveFailureCode(err),

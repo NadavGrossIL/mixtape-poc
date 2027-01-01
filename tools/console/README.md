@@ -54,10 +54,10 @@ The page is on <http://127.0.0.1:5174>. The other scripts:
 - `npm test` is `node --test` on `src/**/*.test.ts`. Node 22.18 or newer strips the
   types, and `test/register-ts.mjs` resolves the app's extensionless imports.
 - `npm run fixtures -- <source.json> [name-to-scrub ...]` makes the redacted fixture
-  again. Both arguments are required: the source manifest under `~/.claude`, and any
-  private name to strip. Neither has a default — the old defaults baked a home path, a
-  live session UUID and a private repo's name into this tracked tree, which is what the
-  script exists to prevent.
+  again from a manifest under `~/.claude`. Name every private name to strip: without
+  one, only the home folder is replaced, and the file is written all the same. Nothing
+  has a default — the old defaults baked a home path, a live session UUID and a private
+  repo's name into this tracked tree, which is what the script exists to prevent.
 
 Endpoints (served by the Vite dev-server plugin in `src/plugin.ts`; everything is
 GET except the one POST below):

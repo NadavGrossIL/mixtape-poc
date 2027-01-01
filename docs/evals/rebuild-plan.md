@@ -1,9 +1,10 @@
 # Evals rebuild — plan
 
 **Status, 2027-01-01:** on `main` since 2026-12-25 (PR 76). Stages 1 to 3 and 5
-are built. Stage 4 has run, but its last run is not written up. Stage 6 has
-started: the owner set four gates (PR 80), and nothing is deleted. Still waiting
-for the 40 labels, the goals, and a place in git for the December runs ·
+are built. Stage 4 has run in part: 32 of the 59 cases are left, and 12 privacy
+flags wait for a person. Stage 6 has started: the owner set four gates (PR 80), and
+nothing is deleted. Still waiting for the 40 labels, the goals, and a place in git
+for the December runs ·
 **Written:** 2026-12-15
 
 **Changed since the review:** replace now returns one song (PR #65, merged

@@ -85,11 +85,11 @@ build step.
 Then, in two terminals:
 
 ```sh
-cd server && MOCK_RUNS=1 npm run dev
+(cd server && MOCK_RUNS=1 npm run dev)
 ```
 
 ```sh
-cd client && npm run dev
+(cd client && npm run dev)
 ```
 
 Open <http://127.0.0.1:5173>. The server is on 8888, and with `MOCK_RUNS=1` it
@@ -115,7 +115,7 @@ about missing keys when it starts. That is expected here. A prompt with `fail`,
    connected account to search Spotify.
 
 Use `127.0.0.1`, not `localhost`: the login cookie belongs to that address. A new
-mixtape costs about 8 cents (an estimate from tokens and list price) and 8 to 30
+mixtape costs about 8 cents (an estimate from tokens and list price) and up to 30
 Spotify searches.
 
 ## Checks

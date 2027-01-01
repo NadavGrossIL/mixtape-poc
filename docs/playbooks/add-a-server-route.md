@@ -41,11 +41,14 @@ tier, unless the route touches identity, caps or tokens: `session.ts`,
 
 ## Verify
 
+From the repo root, in this order: your own test; every route, over HTTP; all tests
+and the evals selftest; the server's types.
+
 ```sh
-cd server && node --test test/<name>.test.ts   # just yours
-cd server && node --test test/routes.test.ts   # every route, over HTTP
-cd server && npm test                          # all tests + selftest
-npm run typecheck                              # server tsc
+(cd server && node --test test/<name>.test.ts)
+(cd server && node --test test/routes.test.ts)
+npm --prefix server test
+npm run typecheck
 ```
 
 To try it by hand, run `cd server && npm run dev` in one terminal and

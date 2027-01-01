@@ -149,7 +149,7 @@ that has left the shelf, the owner's browser can send its id to
 `POST /api/latest/hide`. The playlist stays on Spotify.
 
 **Why 12 guest runs a day.** Spotify gives the whole app a few hundred searches a
-day, and one run costs 8 to 30 (30 is enforced for each request,
+day, and one run may use 30 (enforced for each request,
 `server/sharedRun.ts`). Past the quota Spotify refuses every search for hours (it
 once answered "try again in 19"), and the app is down for everyone. So the
 ceiling fits the searches, not the bill.

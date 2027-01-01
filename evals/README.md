@@ -95,13 +95,14 @@ curator. A full run with it, 19 prompts, costs about $10 and a day's Spotify quo
 ## Make cards
 
 Costs money, about 8 cents a card, and Spotify searches, which the live site
-shares. Ask the owner first.
+shares. Ask the owner first. In this order: the list and an estimate, which is
+free; one case; the whole set; the rest of a run that stopped.
 
 ```sh
-node evals/generate.ts --cases new,edits,privacy --dry-run   # the list and an estimate, free
-node evals/generate.ts --cases new --only <id>               # try one case
+node evals/generate.ts --cases new,edits,privacy --dry-run
+node evals/generate.ts --cases new --only <id>
 node evals/generate.ts --cases new,edits,privacy --trials 2
-node evals/generate.ts --resume evals/runs/<run>             # finish a stopped run
+node evals/generate.ts --resume evals/runs/<run>
 ```
 
 `--cases` names files in `evals/cases/`, and `graders/types.ts` explains their
@@ -126,11 +127,14 @@ Known limits:
 
 ## Grade saved cards
 
+Free. In this order: every run whose cards are in git; one of those; a run with its
+grades written somewhere else; every run in `evals/runs/`, private ones too.
+
 ```sh
-node evals/grade.ts                        # every run whose cards are in git, free
-node evals/grade.ts evals/runs/<run>       # one of those
-node evals/grade.ts <run> --out <folder>   # write the grades somewhere else
-node evals/grade.ts --out <folder>         # every run in evals/runs/, private ones too
+node evals/grade.ts
+node evals/grade.ts evals/runs/<run>
+node evals/grade.ts <run> --out <folder>
+node evals/grade.ts --out <folder>
 ```
 
 Grades go to `evals/grades/<run>/<eval>.json`, never into `runs/`. They quote
@@ -417,14 +421,15 @@ The graders' own tests are in `evals/tests/`, on cards from `evals/fixtures/`.
 
 ## Judge saved cards
 
-Costs money: ask the owner first. `--dry-run` shows the estimate for free.
+Costs money: ask the owner first. `--dry-run` shows the estimate for free. Then
+judge one card, then the rest. The report at the end is free.
 
 ```sh
 R=evals/runs/<run>
 node evals/graders/judge/run.ts note-truth $R --dry-run
-node evals/graders/judge/run.ts note-truth $R --limit 1 --max-cost 1   # pilot
+node evals/graders/judge/run.ts note-truth $R --limit 1 --max-cost 1
 node evals/graders/judge/run.ts note-truth $R --max-cost 10
-node evals/report.ts <run> --old <older run>                 # free
+node evals/report.ts <run> --old <older run>
 ```
 
 The other two judges are `request-fit` and `year-fit`. Every judging is a new

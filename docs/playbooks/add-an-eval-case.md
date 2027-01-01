@@ -47,9 +47,9 @@ Something with one right answer for a fixed input is not a case but a unit test
 3. Make the card: the same command without `--dry-run`. It costs about 8 cents and up
    to 30 Spotify searches, which the live site shares. Ask the owner first.
 4. Grade it. Free. A new run is not in git and this repo is public, so the grades go
-   to a folder outside it.
+   to a folder outside it. The first command is only for a case with an era.
    ```sh
-   node evals/graders/code/year-fit-lookup.ts evals/runs/<run> --out ~/mixtape-grades   # only for a case with an era
+   node evals/graders/code/year-fit-lookup.ts evals/runs/<run> --out ~/mixtape-grades
    node evals/grade.ts evals/runs/<run> --out ~/mixtape-grades
    node evals/report.ts <run> --grades ~/mixtape-grades
    ```

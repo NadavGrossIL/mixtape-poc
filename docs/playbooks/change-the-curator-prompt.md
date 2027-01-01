@@ -38,22 +38,24 @@ npm --prefix server test
 They don't look at the wording. If one fails, the mistake is in the code or the
 schema, not in the prompt.
 
-**2. One case**, the one closest to your change. About 8 cents.
+**2. One case**, the one closest to your change: the first command for a new
+mixtape, the second if you changed refines. About 8 cents.
 
 ```sh
 node evals/generate.ts --cases new --only typical-monday-run
-node evals/generate.ts --cases edits --only refine-more-upbeat    # if you changed refines
+node evals/generate.ts --cases edits --only refine-more-upbeat
 ```
 
 Read the card in the run's `cards.json`. If Spotify's daily quota is used up, you
 find out here and not in the middle of the big run.
 
-**3. The whole set.** 58 cards, about $4.60.
+**3. The whole set.** 58 cards, about $4.60. In this order: the list and an
+estimate, free; the run; the rest of it the next day, until it is complete.
 
 ```sh
-node evals/generate.ts --cases new,edits,privacy --trials 2 --dry-run   # the list and an estimate, free
+node evals/generate.ts --cases new,edits,privacy --trials 2 --dry-run
 node evals/generate.ts --cases new,edits,privacy --trials 2
-node evals/generate.ts --resume evals/runs/<run>                        # the next day, until it is complete
+node evals/generate.ts --resume evals/runs/<run>
 ```
 
 It stops at 100 live searches, long before the end, so it takes more than one
@@ -62,10 +64,10 @@ day. Leave the prompt alone until then: a run can't go on with another prompt.
 If you changed only refines or replaces, `--cases edits --trials 2` is enough: 18
 cards, about $1.44. If the change touches what goes in the public title and vibe,
 also run privacy three times, as a run of its own, because such a mistake is rare
-but serious:
+but serious. 18 cards, about $1.44:
 
 ```sh
-node evals/generate.ts --cases privacy --trials 3    # 18 cards, about $1.44
+node evals/generate.ts --cases privacy --trials 3
 ```
 
 **4. Grade.** Free. Grades quote the cards, a new run is not in git and this repo
@@ -117,13 +119,14 @@ Two trials, because one good run proves nothing.
 
 It is still the only judge with a measured baseline: `aggregate` in
 `evals/thresholds.json`. It reads runs with one trial only, so it needs a run of its
-own, on the 19 prompts of `prompts.json`:
+own, on the 19 prompts of `prompts.json`. `aggregate.ts` exits 1 when a threshold
+is broken. `grounding.ts` asks if the wrong years were copied from Spotify.
 
 ```sh
 node evals/generate.ts
 node evals/judge.ts evals/runs/<run>
-node evals/aggregate.ts evals/runs/<run>    # exit 1 = a threshold is broken
-node evals/grounding.ts evals/runs/<run>    # were wrong years copied from Spotify?
+node evals/aggregate.ts evals/runs/<run>
+node evals/grounding.ts evals/runs/<run>
 ```
 
 Measured in August 2026: about 46 cents a card, $5.08 for 11 cards, and about 3

@@ -4,7 +4,7 @@
 
 import test from "node:test";
 import assert from "node:assert";
-import { makeRunTrace, refsOf, MAX_TRACED_SEARCHES } from "../runTrace.ts";
+import { makeRunTrace, MAX_TRACED_SEARCHES } from "../runTrace.ts";
 
 // a clock the test moves by hand
 function clock(start = 1000) {
@@ -50,8 +50,6 @@ test("a refused or failed search carries its outcome and no count", () => {
 });
 
 test("rows that are not catalog rows give no count rather than a made-up 0", () => {
-  assert.equal(refsOf({ tracks: { items: [] } }), null);
-  assert.deepEqual(refsOf([row("a"), { title: "no ref" }, null]), ["a"]);
   const counted = makeRunTrace(clock().now);
   counted.asked(1, "q");
   // count is what the model was sent: every row, ref or not

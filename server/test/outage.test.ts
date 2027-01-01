@@ -1,3 +1,5 @@
+// Which failures only a person can fix, and what the visitor is told about each.
+
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { classifyUpstream, makeOutageTracker, OFFLINE_COPY, BUSY_COPY } from "../outage.ts";

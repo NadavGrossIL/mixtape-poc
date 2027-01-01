@@ -26,7 +26,7 @@ const fakeCurator: Curator = {
   replaceTrack: async () => ({ changes: [] }),
 };
 
-test("loadCurator hands back the curator's two calls", async () => {
+test("loadCurator hands back the curator's three calls", async () => {
   let loads = 0;
   const picked = await loadCurator({
     deployed: false,
@@ -36,6 +36,7 @@ test("loadCurator hands back the curator's two calls", async () => {
   assert.equal(loads, 1);
   assert.equal(picked.generateCard, fakeCurator.generateCard);
   assert.equal(picked.adjustCard, fakeCurator.adjustCard);
+  assert.equal(picked.replaceTrack, fakeCurator.replaceTrack);
 });
 
 test("tracing: never set means nothing to do, deployed or not", () => {

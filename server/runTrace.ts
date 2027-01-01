@@ -128,16 +128,10 @@ type RunTraceReport = {
 
 type TrackLike = { index: number; ref?: unknown; resolved?: unknown; spotifyUri?: unknown };
 
-// The refs in a search's rows. The curator's search returns an array of
-// catalog rows with a `ref` each (spotify.ts catalogRow); anything else —
-// a test's stand-in — counts as no rows known.
-function refsOf(found: unknown): string[] | null {
-  const rows = rowRefs(found);
-  return rows && rows.filter((r): r is string => r !== null);
-}
-
 // The ref of every row, in order, null where a row has none — so a row's
-// place is its rank among the rows the model was sent.
+// place is its rank among the rows the model was sent. The curator's search
+// returns an array of rows (spotify.ts catalogRow); anything else, such as a
+// test's stand-in, counts as no rows known.
 function rowRefs(found: unknown): (string | null)[] | null {
   if (!Array.isArray(found)) return null;
   return found
@@ -262,4 +256,4 @@ function makeRunTrace(now: () => number = Date.now) {
 }
 
 export type { SearchAsked, SearchAnswered, SearchFact, TrackSource, RunTraceReport, Phase, RoundStarted, RoundEnded, CallFact };
-export { makeRunTrace, refsOf, MAX_QUERY_CHARS, MAX_TRACED_SEARCHES };
+export { makeRunTrace, MAX_QUERY_CHARS, MAX_TRACED_SEARCHES };

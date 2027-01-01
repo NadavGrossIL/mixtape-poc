@@ -53,5 +53,6 @@ test("a refusal does not count, and the day rolls over", () => {
   spend(caps, "anon:a", "1.1.1.1");
   for (let i = 0; i < 10; i++) assert.ok(!spend(caps, "anon:a", "1.1.1.1")); // hammering
   assert.ok(spend(caps, "anon:b", "1.1.1.1")); // IP cap still has room: 2 used of 3
-  assert.ok(spend(caps, "anon:a", "1.1.1.1", "2026-08-26")); // tomorrow
+  const tomorrow = [1, 2, 3].map(() => spend(caps, "anon:a", "1.1.1.1", "2026-08-26"));
+  assert.deepStrictEqual(tomorrow, [true, true, false], "a new day has its own cap");
 });

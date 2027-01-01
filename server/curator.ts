@@ -234,18 +234,18 @@ const BLOCK_TAGS = [
   "catalog_results",
 ] as const;
 
-// A model reads "</listener_prompt x>" as the closing tag too, so anything may
-// stand around the name, invisible characters included. One class before it and
-// a tail that stops at the next bracket keep this fast on hostile text.
-const BLOCK_TAG_RE = new RegExp(`<[\\s\\p{Cf}/]*(?:${BLOCK_TAGS.join("|")})\\b[^<>]*>`, "giu");
+// A model reads "< /listener_prompt x>" as the closing tag too, so a bracket and
+// the name are enough, whatever stands between them or comes after.
+const BLOCK_TAG_RE = new RegExp(`<[\\s\\p{Cf}/]*(?:${BLOCK_TAGS.join("|")})\\b`, "iu");
 
-// A fence a user cannot close by typing it: any of our own tag tokens found
-// inside the text loses its angle brackets and lands as plain words, so
-// "</listener_prompt>" reads as "/listener_prompt" and the block stays open
-// until we close it. Only our tags are touched — a user writing about
-// <html> or a note about "a > b" is left alone.
+// A fence a user cannot close by typing it: text that holds one of our own tags
+// loses all its angle brackets, so "</listener_prompt>" reads as
+// "/listener_prompt" and the block stays open until we close it. All of them,
+// because taking one tag apart can leave another: "<</listener_prompt>>". Any
+// other text is left alone, <html> and "a > b" included.
 function neutraliseTags(text: unknown): string {
-  return String(text ?? "").replace(BLOCK_TAG_RE, (m) => m.replace(/[<>]/g, ""));
+  const words = String(text ?? "");
+  return BLOCK_TAG_RE.test(words) ? words.replace(/[<>]/g, "") : words;
 }
 
 function fence(tag: (typeof BLOCK_TAGS)[number], body: unknown): string {

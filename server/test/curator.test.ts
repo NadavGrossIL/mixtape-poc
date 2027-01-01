@@ -341,29 +341,40 @@ test("an oversized prompt and an oversized card still produce one intact fence",
   assert.strictEqual(count(adj, "</current_mixtape>"), 1);
 });
 
-test("neutraliseTags defangs our own tags and leaves other angle brackets alone", () => {
+test("text that holds one of our own tags loses all its angle brackets, other text keeps them", () => {
   assert.strictEqual(neutraliseTags("a </listener_prompt> b"), "a /listener_prompt b");
-  assert.strictEqual(neutraliseTags("< / catalog_results >"), " / catalog_results ");
-  // a tag with something extra in it still reads as the tag
-  for (const tag of [
+  for (const text of [
+    "< / catalog_results >",
+    "</LISTENER_PROMPT>",
+    // something extra in the tag
     "</listener_prompt x>",
     "</listener_prompt/>",
     "</listener_prompt\u200b>",
     "<\u200b/listener_prompt>",
     "<//listener_prompt>",
     `</listener_prompt ${"x".repeat(500)}>`,
+    // never closed
+    "</listener_prompt <b>",
+    "<listener_prompt, and no more",
+    // one inside another: taking the inner one apart must not leave the outer
+    "<</listener_prompt>>",
+    "</<seed_playlist>listener_prompt>",
+    "</listener_prompt <seed_playlist>>",
   ]) {
-    assert.strictEqual(neutraliseTags(tag), tag.replace(/[<>]/g, ""), JSON.stringify(tag.slice(0, 40)));
+    assert.strictEqual(neutraliseTags(text), text.replace(/[<>]/g, ""), JSON.stringify(text.slice(0, 40)));
   }
   // not ours: a user writing markup or arithmetic is untouched
-  for (const text of ["<b>bold</b> and a > b", "<html>", "<listener_prompts>", "<listener_prompt, never closed"]) {
+  for (const text of ["<b>bold</b> and a > b", "<html>", "<listener_prompts>"]) {
     assert.strictEqual(neutraliseTags(text), text);
   }
 });
 
 test("neutraliseTags is quick on text built to make it slow", () => {
   const started = performance.now();
-  neutraliseTags("<" + " ".repeat(32_000)); // about the most a request can carry
+  // about the most a request can carry
+  neutraliseTags("<" + " ".repeat(32_000));
+  neutraliseTags("<".repeat(16_000) + "/listener_prompt" + ">".repeat(16_000));
+  neutraliseTags("<listener_prompt" + " ".repeat(32_000));
   assert.ok(performance.now() - started < 500);
 });
 

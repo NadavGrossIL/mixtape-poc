@@ -211,9 +211,9 @@ export function runRoutes(ctx: AppContext): Router {
     run.enter("seed");
     const reader = readerFor(run.user);
     // a pasted link: the client only knows the id
-    const name = pickedName || (await spotify.getPlaylistMeta(id, reader)).name || "";
+    const name = pickedName || (await spotify.getPlaylistMeta(id, reader, run.signal)).name || "";
     run.send("seeding", { name });
-    const { tracks, total } = await spotify.getSeedTracks(id, reader);
+    const { tracks, total } = await spotify.getSeedTracks(id, reader, run.signal);
     if (tracks.length === 0) {
       metrics.count("errors");
       run.send("error", {

@@ -27,7 +27,7 @@ export const VIBE_MAX = 150;
 
 // Control characters, the invisible ones that hide or reverse text, and the two
 // Spotify shows escaped. U+200D stays: it only joins emoji and some letters.
-const UNSAFE = /[\u0000-\u001f\u007f<>\u200b\u200c\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g;
+export const UNSAFE = /[\u0000-\u001f\u007f<>\u200b\u200c\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g;
 
 // Counted in characters, not UTF-16 units, so it never leaves half an emoji.
 export const clip = (text: string, max: number): string => Array.from(text).slice(0, max).join("").trim();

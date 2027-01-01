@@ -12,6 +12,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import { setTimeout as sleep } from "node:timers/promises";
+import { errorMessage, errorStatus } from "./errors.ts";
+import { UNSAFE, clip } from "./playlistDescription.ts";
 import type { SearchBudget } from "./searchBudget.ts";
 import {
   MATCH_THRESHOLD,
@@ -31,6 +34,10 @@ type HttpError = Error & { status?: number; quotaExceeded?: boolean };
 const TOKENS_PATH = path.join(import.meta.dirname, ".tokens.json");
 const ACCOUNTS = "https://accounts.spotify.com";
 const API = "https://api.spotify.com/v1";
+// How long one request may take, reading the answer included. A change to an
+// account gets longer: a create that was given up on may still have worked.
+const READ_LIMIT_MS = 10_000;
+const WRITE_LIMIT_MS = 30_000;
 // Deployed, this must be the app's public https://<host>/callback and match
 // the Spotify dashboard exactly; the loopback default is for local dev.
 const REDIRECT_URI =
@@ -105,8 +112,10 @@ function loadStore(): TokenStore {
 }
 
 function loadTokens(user: string): StoredTokens | null {
-  const stored = loadStore().users[user];
-  if (stored) return stored;
+  return unsaved.get(user) ?? loadStore().users[user] ?? envLogin(user);
+}
+
+function envLogin(user: string): StoredTokens | null {
   // No stored entry (fresh container, ephemeral disk wiped on redeploy):
   // the two service identities bootstrap from env so a deployed server
   // comes back logged in. expires_at 0 forces a refresh on first use.
@@ -123,12 +132,32 @@ function loadTokens(user: string): StoredTokens | null {
   return null;
 }
 
+// A login that could not be written still works until the server stops. Without
+// this every call would ask Spotify for a new one, and fail on it again.
+const unsaved = new Map<string, StoredTokens>();
+
 function saveTokens(user: string, tokens: StoredTokens) {
+  try {
+    writeTokens(user, tokens);
+    unsaved.delete(user);
+  } catch (err) {
+    unsaved.set(user, tokens);
+    console.warn(`[spotify] a login could not be saved, so it is lost at the next restart: ${errorMessage(err)}`);
+  }
+}
+
+function writeTokens(user: string, tokens: StoredTokens) {
   // Read-modify-write of the whole store, all synchronous — no await point
   // for another user's save to interleave with. temp-then-rename: a crash
   // mid-write must never corrupt .tokens.json (a corrupt file silently
   // reads as everyone-logged-out).
   const store = loadStore();
+  // There is a file, but nobody in it could be read: it is damaged, and may
+  // hold the friends' only logins, so it is kept and not written over.
+  if (!Object.keys(store.users).length && fs.existsSync(TOKENS_PATH)) {
+    fs.renameSync(TOKENS_PATH, `${TOKENS_PATH}.bad`);
+    console.error("[spotify] .tokens.json could not be read, so it was kept as .tokens.json.bad");
+  }
   store.users[user] = tokens;
   const tmp = `${TOKENS_PATH}.tmp`;
   fs.writeFileSync(tmp, JSON.stringify(store, null, 2), { mode: 0o600 });
@@ -212,17 +241,12 @@ function parsePlaylistRef(input: unknown): string | null {
 }
 
 // The pressed playlist's name on a PUBLIC profile — the visitor's title,
-// tidied: no control characters, no runaway whitespace, Spotify's 100-char
-// limit respected, never empty. The prompt itself never goes on the playlist.
+// cleaned like the description under it, within Spotify's 100 characters,
+// never empty. The prompt itself never goes on the playlist.
 const PLAYLIST_NAME_MAX = 100;
 function sanitizePlaylistName(input: unknown): string {
-  const name = String(input || "")
-    .replace(/[\u0000-\u001f\u007f]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, PLAYLIST_NAME_MAX)
-    .trim();
-  return name || "Mixtape";
+  const name = String(input || "").replace(UNSAFE, " ").replace(/\s+/g, " ").trim();
+  return clip(name, PLAYLIST_NAME_MAX) || "Mixtape";
 }
 
 // ── OAuth (authorization code flow) ──────────────────────────
@@ -242,7 +266,13 @@ function authorizeUrl(state: string): string {
   return `${ACCOUNTS}/authorize?${params}`;
 }
 
-async function tokenRequest(body: Record<string, string>): Promise<any> {
+interface TokenResponse {
+  access_token: string;
+  refresh_token?: string; // a refresh can leave it out: the old one stays good
+  expires_in: number;
+}
+
+async function tokenRequest(body: Record<string, string>): Promise<TokenResponse> {
   const basic = Buffer.from(
     `${process.env.SPOTIFY_CLIENT_ID}:${process.env.SPOTIFY_CLIENT_SECRET}`
   ).toString("base64");
@@ -253,10 +283,15 @@ async function tokenRequest(body: Record<string, string>): Promise<any> {
       "Content-Type": "application/x-www-form-urlencoded",
     },
     body: new URLSearchParams(body),
+    signal: AbortSignal.timeout(READ_LIMIT_MS),
   });
   if (!res.ok) {
     const text = await res.text().catch(() => "");
-    throw new Error(`Spotify token endpoint ${res.status}: ${text}`);
+    const err: HttpError = new Error(`Spotify token endpoint ${res.status}: ${text}`);
+    // The login was refused, so a person has to renew it. Spotify being down
+    // gets no status: the same login may work a minute later.
+    if ([400, 401].includes(res.status) && /invalid_(grant|client)/.test(text)) err.status = 401;
+    throw err;
   }
   return res.json();
 }
@@ -274,6 +309,7 @@ async function exchangeCode(
   // spotifyFetch: that helper only serves already-stored users.
   const res = await fetch(`${API}/me`, {
     headers: { Authorization: `Bearer ${data.access_token}` },
+    signal: AbortSignal.timeout(READ_LIMIT_MS),
   });
   if (!res.ok) {
     throw new Error(`Spotify /me failed after login: ${res.status}`);
@@ -284,22 +320,38 @@ async function exchangeCode(
   const displayName = me?.display_name || null;
   saveTokens(userId, {
     access_token: data.access_token,
-    refresh_token: data.refresh_token,
+    refresh_token: data.refresh_token ?? "",
     expires_at: Date.now() + data.expires_in * 1000,
     display_name: displayName,
   });
   return { userId, displayName };
 }
 
-async function refreshAccessToken(user: string): Promise<StoredTokens> {
-  const tokens = loadTokens(user);
+// The app's own logins that Spotify refused when last asked. Nobody can make a
+// mixtape (owner) or save one (host) until a person renews the login, so
+// /healthz asks.
+const refusedLogins = new Set<string>();
+const loginRefused = (): boolean => refusedLogins.size > 0;
+
+async function refreshAccessToken(user: string, tokens = loadTokens(user)): Promise<StoredTokens> {
   if (!tokens || !tokens.refresh_token) {
     throw new Error("Not logged in to Spotify");
   }
-  const data = await tokenRequest({
-    grant_type: "refresh_token",
-    refresh_token: tokens.refresh_token,
-  });
+  let data: TokenResponse;
+  try {
+    data = await tokenRequest({
+      grant_type: "refresh_token",
+      refresh_token: tokens.refresh_token,
+    });
+  } catch (err) {
+    if (errorStatus(err) !== 401) throw err;
+    // The saved login hides a newer one that a person put in the environment.
+    const fromEnv = envLogin(user);
+    if (fromEnv && fromEnv.refresh_token !== tokens.refresh_token) return refreshAccessToken(user, fromEnv);
+    if (user === OWNER || user === HOST) refusedLogins.add(user);
+    throw err;
+  }
+  refusedLogins.delete(user);
   saveTokens(user, {
     ...tokens,
     access_token: data.access_token,
@@ -432,8 +484,10 @@ async function spotifyFetch(
   if (blocked > 0) throw quotaError(blocked);
 
   const token = await getAccessToken(user);
+  const limit = AbortSignal.timeout(options.method ? WRITE_LIMIT_MS : READ_LIMIT_MS);
   const res = await fetch(`${API}${pathname}`, {
     ...options,
+    signal: options.signal ? AbortSignal.any([options.signal, limit]) : limit,
     headers: {
       Authorization: `Bearer ${token}`,
       ...(options.body ? { "Content-Type": "application/json" } : {}),
@@ -464,7 +518,7 @@ async function spotifyFetch(
       console.warn(
         `[spotify] rate-limited on ${pathname} — retrying in ${jittered.toFixed(1)}s`
       );
-      await new Promise((resolve) => setTimeout(resolve, jittered * 1000));
+      await sleep(jittered * 1000, undefined, { signal: options.signal ?? undefined });
       return spotifyFetch(pathname, options, { ...retried, rate: true }, user);
     }
     const err: HttpError = new Error(`Spotify API 429 on ${pathname}: ${body}`);
@@ -478,8 +532,9 @@ async function spotifyFetch(
     throw err;
   }
   // 201/200 with JSON bodies everywhere we call — except DELETE
-  // /playlists/{id}/followers, which returns an empty body
-  const text = await res.text().catch(() => "");
+  // /playlists/{id}/followers, which returns an empty body. An answer that
+  // breaks off is an error: read as empty, it would be cached as "no results".
+  const text = await res.text();
   return text ? JSON.parse(text) : null;
 }
 
@@ -498,7 +553,8 @@ async function spotifyFetch(
 //     so a query-only cache would miss every time. Indexing the records
 //     themselves lets resolution reuse what verification already fetched.
 
-const CACHE_PATH = path.join(import.meta.dirname, ".search-cache.json");
+// Set when the cache is first used, not at import, so a test can name its folder.
+let cachePath = "";
 const CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 // Empty results get a MUCH shorter life. Caching a genuine "this track does not
 // exist" is the point — but `[]` is indistinguishable from a silently malformed
@@ -616,8 +672,10 @@ function rememberItems(items: CatalogTrack[]) {
 function loadSearchCache(): Map<string, CacheEntry> {
   if (byQuery) return byQuery;
   byQuery = new Map();
+  // A volume, where there is one, keeps these paid-for searches over a redeploy.
+  cachePath = path.join(process.env.DATA_DIR || import.meta.dirname, ".search-cache.json");
   try {
-    const raw = JSON.parse(fs.readFileSync(CACHE_PATH, "utf8"));
+    const raw = JSON.parse(fs.readFileSync(cachePath, "utf8"));
     for (const [key, entry] of Object.entries<any>(raw?.entries || {})) {
       if (!isFresh(entry)) continue;
       byQuery.set(key, entry);
@@ -635,14 +693,13 @@ let cacheWriteTimer: ReturnType<typeof setTimeout> | null = null;
 function flushSearchCache() {
   if (!byQuery) return;
   try {
-    const tmp = `${CACHE_PATH}.tmp`;
-    // No secrets in here, unlike .tokens.json — but it sits in the same
-    // directory and is written the same way, so it gets the same owner-only
-    // mode rather than whatever the umask happens to be.
+    const tmp = `${cachePath}.tmp`;
+    // No secrets in here, unlike .tokens.json, but visitors' search words are
+    // nobody else's business: owner-only, whatever the umask happens to be.
     fs.writeFileSync(tmp, JSON.stringify({ entries: Object.fromEntries(byQuery) }), {
       mode: 0o600,
     });
-    fs.renameSync(tmp, CACHE_PATH);
+    fs.renameSync(tmp, cachePath);
   } catch (err: any) {
     // A read-only or full disk must degrade to an in-memory cache, not a crash.
     console.warn(`[spotify] search cache write failed: ${err.message}`);
@@ -674,11 +731,10 @@ function scheduleCacheWrite() {
 // Node's default SIGTERM: immediate exit, no exit handlers — the eval
 // harness already flushes on its own error path, and nobody SIGTERMs a
 // one-shot script mid-run on purpose.
-let flushedOnExit = false;
 function flushOnce() {
-  if (flushedOnExit) return;
-  flushedOnExit = true;
-  if (cacheWriteTimer) clearTimeout(cacheWriteTimer);
+  if (!cacheWriteTimer) return; // nothing new: leave another process's file alone
+  clearTimeout(cacheWriteTimer);
+  cacheWriteTimer = null;
   flushSearchCache();
 }
 process.on("exit", flushOnce);
@@ -698,14 +754,14 @@ function isSearchCached(q: string): boolean {
 // Every Spotify search in the app goes through here.
 // limit=10 always: quota counts REQUESTS, not items, so asking for fewer buys
 // nothing and costs candidates. (10 is also the dev-mode max since Feb 2026.)
-async function searchTracks(q: string): Promise<CatalogTrack[]> {
+async function searchTracks(q: string, signal?: AbortSignal): Promise<CatalogTrack[]> {
   const cache = loadSearchCache();
   const key = cacheKey(q);
   const hit = cache.get(key);
   if (isFresh(hit)) return hit!.items;
 
   const params = new URLSearchParams({ q, type: "track", limit: "10" });
-  const data = await spotifyFetch(`/search?${params}`, {}, {}, catalogUser());
+  const data = await spotifyFetch(`/search?${params}`, { signal }, {}, catalogUser());
   const items = (data?.tracks?.items || []).map(trimItem);
 
   rememberQuery(q, items);
@@ -792,7 +848,8 @@ interface ResolvedFields {
 // step 3 and the reasoning in searchBudget.ts.
 async function resolveTrack<T extends { artist: string; title: string; ref?: string }>(
   track: T,
-  budget?: SearchBudget
+  budget?: SearchBudget,
+  signal?: AbortSignal
 ): Promise<T & ResolvedFields> {
   const label = `"${track.artist} — ${track.title}"`;
   let best: Candidate | null = null; // best candidate meeting the artist floor
@@ -837,12 +894,13 @@ async function resolveTrack<T extends { artist: string; title: string; ref?: str
       }
       let items: CatalogTrack[] = [];
       try {
-        items = await searchTracks(q);
+        items = await searchTracks(q, signal);
       } catch (err: any) {
-        // 401 = login problem, 429 = rate limit or exhausted quota — all must
-        // surface as errors, never as "unresolved" (which the product reads as
-        // a hallucination).
-        if (err.status === 401 || err.status === 429) throw err;
+        // 401 = login problem, 429 = rate limit or exhausted quota, aborted =
+        // the visitor left — all must surface as errors, never as "unresolved"
+        // (which the product reads as a hallucination). A timeout is like a
+        // 5xx: this query failed, the next one may not.
+        if (signal?.aborted || err.status === 401 || err.status === 429) throw err;
         console.warn(`[resolve] search error (${strategy}) for ${label}: ${err.message}`);
         continue;
       }
@@ -960,8 +1018,9 @@ async function searchCatalog(query: string): Promise<ReturnType<typeof catalogRo
 
 // Resolve all tracks with a small concurrency pool (respects rate limits).
 // onProgress(event, payload) fires per track: "resolving", then "resolved".
-// signal (optional): an aborted signal stops the pool between tracks — the
-// caller checks it and discards the partial results.
+// signal (optional): an abort cuts the search in flight, which throws; between
+// tracks it stops the pool — the caller checks it and discards the partial
+// results.
 // budget (optional): the request's remaining search allowance, shared with the
 // curator loop that ran before this. Omitted = unbounded, the old behaviour.
 async function resolveTracks<T extends { artist: string; title: string }>(
@@ -985,7 +1044,7 @@ async function resolveTracks<T extends { artist: string; title: string }>(
         });
       }
       try {
-        results[i] = await resolveTrack(tracks[i]!, budget);
+        results[i] = await resolveTrack(tracks[i]!, budget, signal);
       } catch (err) {
         failed = true;
         throw err;
@@ -1068,11 +1127,11 @@ async function listPlaylists(user: string = OWNER) {
 }
 
 // A playlist's name and size, for a pasted link the picker never saw.
-async function getPlaylistMeta(playlistId: string, user: string = OWNER) {
+async function getPlaylistMeta(playlistId: string, user: string = OWNER, signal?: AbortSignal) {
   try {
     const p = await spotifyFetch(
       `/playlists/${encodeURIComponent(playlistId)}`,
-      {},
+      { signal },
       {},
       user
     );
@@ -1096,7 +1155,7 @@ async function getPlaylistMeta(playlistId: string, user: string = OWNER) {
 // wrong fields path silently returns nothing instead of erroring.
 // The caller's token, not the owner's — the seed is often one of THEIR
 // private playlists.
-async function getSeedTracks(playlistId: string, user: string = OWNER) {
+async function getSeedTracks(playlistId: string, user: string = OWNER, signal?: AbortSignal) {
   const tracks: { artist: string; title: string }[] = [];
   let total: number | null = null;
   for (let offset = 0; offset < SEED_FETCH_MAX; offset += 50) {
@@ -1105,7 +1164,7 @@ async function getSeedTracks(playlistId: string, user: string = OWNER) {
     try {
       data = await spotifyFetch(
         `/playlists/${encodeURIComponent(playlistId)}/items?${params}`,
-        {},
+        { signal },
         {},
         user
       );
@@ -1184,7 +1243,7 @@ async function createPlaylist(
       // Best-effort orphan cleanup — otherwise every retry after a failed add
       // leaves another empty playlist. There is no delete endpoint; unfollowing
       // your own playlist removes it. A failed cleanup must not mask the
-      // original error.
+      // original error, and only the owner can remove what it left.
       try {
         await spotifyFetch(
           `/playlists/${playlist.id}/followers`,
@@ -1192,9 +1251,10 @@ async function createPlaylist(
           {},
           user
         );
-      } catch (cleanupErr: any) {
-        console.warn(
-          `[playlist] cleanup of orphaned ${playlist.id} failed: ${cleanupErr.message}`
+      } catch (cleanupErr) {
+        console.error(
+          `[playlist] an empty playlist stayed in the account, remove it by hand: ` +
+            `https://open.spotify.com/playlist/${playlist.id} (${errorMessage(cleanupErr)})`
         );
       }
       throw err;
@@ -1217,6 +1277,7 @@ async function followPlaylist(playlistId: string, user: string): Promise<void> {
 export {
   credentialsConfigured,
   isLoggedIn,
+  loginRefused,
   getDisplayName,
   getOwnerId,
   parseTokenStore, // pure, exported for tests

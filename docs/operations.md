@@ -47,7 +47,7 @@ means the default.
 | `ANTHROPIC_API_KEY` | **Needed.** Pays for the model |
 | `SESSION_SECRET` | **Needed.** Signs the cookie that says who a visitor is. Any long random value (`openssl rand -hex 32`). Without it the server signs with `APP_SECRET`, or else `SPOTIFY_CLIENT_SECRET`, and warns at boot: changing that secret then signs everyone out |
 | `PORT` | Set by the host. Default 8888 |
-| `DATA_DIR` | A folder that survives a restart, such as a Railway volume. Holds the daily counts (`.metrics.json`), the last 300 runs (`.runs.json`), the shelf (`.latest.json`), share pages (`shares/`) and the curator's recent cards (`cards/`). Unset, they sit beside the code and every redeploy deletes them |
+| `DATA_DIR` | A folder that survives a restart, such as a Railway volume. Holds the daily counts (`.metrics.json`), the last 300 runs (`.runs.json`), the shelf (`.latest.json`), share pages (`shares/`), the curator's recent cards (`cards/`) and Spotify's answers to recent searches (`.search-cache.json`). Unset, they sit beside the code and every redeploy deletes them |
 | `APP_SECRET` | Makes the site invite-only. The invite link is `https://<app-host>/?key=<APP_SECRET>`. Unset, the site is public and the daily limits protect it |
 | `DEPLOYED` | `1` says that strangers can reach this server. The server works it out from `HOST`, `APP_SECRET` and `CLIENT_URL`. Set it yourself when a proxy stands in front of a loopback address: otherwise a server with no owner token shows the owner's pages to everyone |
 | `GUEST_MIXTAPE_DAILY_CAP`, `GUEST_REFINE_DAILY_CAP`, `GUEST_REPLACE_DAILY_CAP` | Runs a day for one guest: new mixtapes (2), refines (2), one-song replaces (5) |
@@ -66,15 +66,14 @@ Saving a playlist has its own limits, worked out from the ones above
 (`server/pressCaps.ts`). All limits are counted in memory, so a restart sets them
 back to zero.
 
-A `.metrics.json`, `.runs.json`, `.latest.json` or `.usage.json` that the server
-can't read is not overwritten: it is renamed to end in `.bad`, the log says
-`[data] can't read …`, and the server starts with an empty one.
+A `.metrics.json`, `.runs.json`, `.latest.json`, `.usage.json` or `.tokens.json`
+that the server can't read is not overwritten: it is renamed to end in `.bad`, the
+log says so, and the server starts with an empty one.
 
-Three files stay beside the code whatever `DATA_DIR` says: the Spotify tokens
-(`.tokens.json`), the usage list (`.usage.json`) and the search cache
-(`.search-cache.json`). A redeploy deletes them. The owner's and the Mixtape
-account's tokens come back from the variables above; a connected friend signs in
-again.
+Two files stay beside the code whatever `DATA_DIR` says: the Spotify tokens
+(`.tokens.json`) and the usage list (`.usage.json`). A redeploy deletes them. The
+owner's and the Mixtape account's tokens come back from the variables above; a
+connected friend signs in again.
 
 `MOCK_RUNS` and `MOCK_SPEED` replay recorded runs on your own machine. A deployed
 host refuses them.
@@ -85,13 +84,14 @@ host refuses them.
 has to fix something. Point any free uptime monitor at it. It needs no login and
 no keyword rule.
 
-A 503 has one of three causes:
+A 503 has one of four causes:
 
 | Check | It fails when |
 | --- | --- |
 | `spotifyCredentials` | the Spotify client id or secret is missing |
 | `anthropicKey` | the key is missing, or Anthropic refused the last run and waiting won't help: a bad key, no credit left, a spend limit reached, or a model it no longer has. It passes again after a run succeeds |
 | `ownerToken` | a deployed host has no owner token, so it can't search Spotify, and the owner's pages are closed to everyone |
+| `spotifyLogins` | Spotify refused the owner's token, so nobody can make a mixtape, or the Mixtape account's, so nobody can save one. Make a new token the way [Deploy](#deploy) does, and change the variable |
 
 Spotify's daily quota is left out on purpose. It clears by itself, and an alert
 that nobody can act on teaches people to ignore alerts.
@@ -101,7 +101,8 @@ A stranger sees only `{ "ok": true }`. The owner sees the readings behind it:
 ```json
 { "ok": true, "uptime": 5231, "ip": "203.0.113.7",
   "checks": { "spotifyCredentials": true, "anthropicKey": true,
-              "ownerToken": true, "hostAccount": true, "sessionSecret": true } }
+              "ownerToken": true, "spotifyLogins": true,
+              "hostAccount": true, "sessionSecret": true } }
 ```
 
 `hostAccount` and `sessionSecret` say whether those two variables are set. They

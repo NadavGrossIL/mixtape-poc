@@ -422,6 +422,23 @@ describe("the public server", () => {
     }
   });
 
+  test("STOP while the starting playlist is read: the run ends before Spotify answers", async () => {
+    const id = "6StopPlaylist000000001";
+    const ended = () => server.log().split("[generate/stream] client disconnected — stopped").length;
+    for (const read of [`/playlists/${id}/items`, `/playlists/${id}`]) {
+      let answer = () => {};
+      up.holdSpotify(read, new Promise<void>((resolve) => (answer = resolve)));
+      const [calls, before] = [up.to("api.spotify.com").length, ended()];
+      const stop = new AbortController();
+      const run = post("/api/generate/stream", { seed: { id } }, { cookie: newGuest(), signal: stop.signal });
+      await until("Spotify to be asked", () => up.to("api.spotify.com").slice(calls).some((s) => s.path.startsWith(`/v1${read}`)));
+      stop.abort();
+      await run.then((res) => res.text()).catch(() => {});
+      await until("the run to end", () => ended() > before);
+      answer();
+    }
+  });
+
   // ── changing one ───────────────────────────────────────────
 
   test("a refine changes the rows the model changed and keeps the rest byte for byte", async () => {
@@ -799,14 +816,19 @@ test("a deployed host that lost its owner token locks the owner's pages, and say
   }
 });
 
-test("a revoked owner token: a stranger's visit does not send the server to Spotify", async () => {
+test("a revoked owner token: a visit asks Spotify nothing, and the first run that needs it says whose side it is on", async () => {
   const up = await startFakeUpstreams();
   const server = await bootServer(up.url, { DEPLOYED: "1", SPOTIFY_REFRESH_TOKEN: "revoked-refresh" });
-  const { get } = client(() => server.url);
+  const { get, post } = client(() => server.url);
   try {
-    await get("/healthz");
+    assert.equal((await get("/healthz")).status, 200, "nobody has tried it yet");
     assert.equal((await get("/api/logs", { cookie: newGuest() })).status, 401);
     assert.equal(up.seen.length, 0);
+
+    up.script(searches());
+    const { event, data } = last(framesOf(await (await post("/api/generate/stream", { prompt: "rainy sunday" }, { cookie: newGuest() })).text()));
+    assert.deepEqual([event, data.code, data.refunded], ["error", "spotify-auth", true]);
+    assert.equal((await get("/healthz")).status, 503);
   } finally {
     await server.stop();
     up.close();

@@ -13,6 +13,7 @@ const ALL_GOOD: HealthChecks = {
   spotifyCredentials: true,
   anthropicKey: true,
   ownerToken: true,
+  spotifyLogins: true,
   hostAccount: true,
   sessionSecret: true,
 };
@@ -25,7 +26,7 @@ test("every check passing is ok", () => {
 
 // One at a time, so a check that stopped being consulted can't hide behind
 // another one still failing.
-for (const check of ["spotifyCredentials", "anthropicKey", "ownerToken"] as const) {
+for (const check of ["spotifyCredentials", "anthropicKey", "ownerToken", "spotifyLogins"] as const) {
   test(`${check} failing alone makes it not ok`, () => {
     const body = healthBody({ ...ALL_GOOD, [check]: false }, 1);
     assert.equal(body.ok, false, `${check} must fail the endpoint`);
@@ -53,6 +54,7 @@ test("every check failing is not ok", () => {
       spotifyCredentials: false,
       anthropicKey: false,
       ownerToken: false,
+      spotifyLogins: false,
       hostAccount: false,
       sessionSecret: false,
     },
@@ -116,12 +118,14 @@ test("the public body never leaks checks or uptime, whatever the state", () => {
     { ...ALL_GOOD, spotifyCredentials: false },
     { ...ALL_GOOD, anthropicKey: false },
     { ...ALL_GOOD, ownerToken: false },
+    { ...ALL_GOOD, spotifyLogins: false },
     { ...ALL_GOOD, hostAccount: false },
     { ...ALL_GOOD, sessionSecret: false },
     {
       spotifyCredentials: false,
       anthropicKey: false,
       ownerToken: false,
+      spotifyLogins: false,
       hostAccount: false,
       sessionSecret: false,
     },

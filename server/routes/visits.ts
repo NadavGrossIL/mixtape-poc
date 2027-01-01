@@ -60,6 +60,8 @@ export function visitRoutes({ config, who, sameOriginOnly, metrics, outages }: A
         // The owner token powers catalog search AND the owner gate, so on a
         // deployed host its absence is an outage, not a local-dev convenience.
         ownerToken: !config.deployed || spotify.isLoggedIn(),
+        // There, and not refused: a login that was revoked still looks configured.
+        spotifyLogins: !spotify.loginRefused(),
         // Ask about the HOST account itself. `hostUser()` falls back to the
         // owner when the host token is unset, so asking about that would answer
         // "yes" on exactly the deploy this check exists to notice.

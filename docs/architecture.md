@@ -89,16 +89,16 @@ request comes from a browser, so its words are not trusted: the front page and
 | Daily limits, the Spotify quota breaker, the last Anthropic failure | memory | start again from zero |
 | The model's conversation behind each card | memory (`server/lc/threads.ts`) | gone. The next refine starts a new one from the card |
 | The newest log lines | memory (`server/logbook.ts`) | gone. The host keeps its own log |
-| Daily counts, the newest runs, the shelf, share pages, the server's own copies of cards | JSON files in `DATA_DIR` | kept when `DATA_DIR` is a volume |
-| Spotify tokens, the usage list, the search cache | JSON files beside the code | gone. The owner's and the Mixtape account's tokens come back from environment variables |
+| Daily counts, the newest runs, the shelf, share pages, the server's own copies of cards, Spotify's answers to recent searches | JSON files in `DATA_DIR` | kept when `DATA_DIR` is a volume |
+| Spotify tokens, the usage list | JSON files beside the code | gone. The owner's and the Mixtape account's tokens come back from environment variables |
 | Who a visitor is | a signed cookie (`server/session.ts`) | kept while the signing key stays the same |
 | The card on screen | the browser tab (`client/src/currentCard.ts`) | kept until the tab closes |
 | "Your mixtapes" | the browser (`client/src/recent.ts`) | kept |
 
 A file is written under a temporary name and then renamed, so a crash can't leave
-half of one. If the counts, the runs, the shelf or the usage list can't be read, the
-damaged file is kept under its name plus `.bad`, so the next write doesn't replace
-the only copy (`server/jsonFile.ts`).
+half of one. If the counts, the runs, the shelf, the usage list or the tokens can't be
+read, the damaged file is kept under its name plus `.bad`, so the next write doesn't
+replace the only copy (`server/jsonFile.ts`, `server/spotify.ts`).
 
 ## When something breaks
 
@@ -110,13 +110,14 @@ words the visitor reads are in `client/src/messages.ts`.
 | What breaks | What the visitor sees | What the owner sees |
 | --- | --- | --- |
 | Spotify's daily quota is used up | "Spotify's daily limit for this app is used up." Given back | A line in the log. Until the quota returns, calls to Spotify are refused inside the app. `/healthz` stays green, because waiting is the only fix |
+| Spotify refuses the owner's or the Mixtape account's login | "Mixtape's Spotify account isn't connected — our side." Given back | `/healthz` answers 503 until that login works again |
 | Anthropic rejects the key, no longer has the model, or a credit or spend limit is used up | "Mixtape is offline — our side, not yours." Given back | `/healthz` answers 503 until a run succeeds |
 | Anthropic is overloaded | "The AI service we use is rate-limiting us — our side, not yours." Given back | The run's cause on `/runs` |
 | A model call breaks off before it answers | Nothing, if the second try works. It gets one | A line in the log |
 | A run takes longer than `RUN_DEADLINE_MS` | "Timed out". Given back | The run's cause on `/runs` |
 | The model never delivers a card that passes the check | "It couldn't finish a card it was happy with." Not given back: a prompt can cause this on purpose | The run's cause on `/runs` |
 | A song can't be confirmed on Spotify | The song stays, tagged "not on Spotify", and the playlist leaves it out | How many songs were confirmed, on `/runs` |
-| A save fails halfway | What is known about the playlist: none was made, one is there, or we can't tell | Spotify's own error, in the log |
+| A save fails halfway | What is known about the playlist: none was made, nothing reached their library, one is there, or we can't tell | Spotify's own error, in the log, with a link to an empty playlist if one stayed behind |
 | The visitor stops or leaves | The run ends at once and still counts | The run is marked stopped |
 | A redeploy in the middle of a run | Nothing, if the run ends within the wait (`server/drain.ts`). Otherwise the connection drops | A cut run is marked interrupted |
 

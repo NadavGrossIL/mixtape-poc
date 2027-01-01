@@ -8,8 +8,8 @@ evals/baseline-logs/
 # temp-then-rename (`writeFileSync(f + '.tmp')` then `renameSync`). A crash
 # between the two leaves a `.tmp` sidecar holding the same plaintext — up to
 # five real Spotify refresh tokens — and an exact-name ignore would let
-# `git add -A` stage it without a word. jsonFile.ts also keeps a file it can't
-# read as `.bad`. Do not "tidy" these back to the bare filenames.
+# `git add -A` stage it without a word. Both also keep a file they can't read as
+# `.bad`. Do not "tidy" these back to the bare filenames.
 server/.tokens.json*
 server/.usage.json*
 server/.metrics.json*

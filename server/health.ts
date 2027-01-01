@@ -3,9 +3,9 @@
 // clock or a token (ADR 0003: thin route, pure module, test the module).
 //
 // The split that matters is between checks that FAIL the endpoint and checks
-// that are merely reported. Only a human-fixable misconfiguration fails it:
-// missing Spotify credentials, a missing Anthropic key, a missing owner
-// token on a deployed host. Anything that clears itself (Spotify's daily
+// that are merely reported. Only what a person has to fix fails it: missing
+// Spotify credentials, a missing Anthropic key, a missing owner token on a
+// deployed host, a login Spotify refuses. Anything that clears itself (Spotify's daily
 // quota) or that only degrades the product (no host account — mixtapes press
 // into the owner's own library instead) is reported and forgiven, because a
 // pager that fires for things nobody can fix tonight is a pager people learn
@@ -18,6 +18,9 @@ interface HealthChecks {
   // deployed host its absence is an outage. Callers pass `true` for local
   // dev, where it is only a convenience.
   ownerToken: boolean;
+  // False once Spotify has refused the owner's login (nobody can make a
+  // mixtape) or the host's (nobody can save one), until that login works again.
+  spotifyLogins: boolean;
   // Reported, never fatal: unset just means mixtapes press into the owner's
   // own account — degraded, not down.
   hostAccount: boolean;
@@ -53,7 +56,7 @@ function healthBody(
   uptimeSeconds: number,
   ip: string | undefined | null = null
 ): HealthBody {
-  const ok = checks.spotifyCredentials && checks.anthropicKey && checks.ownerToken;
+  const ok = checks.spotifyCredentials && checks.anthropicKey && checks.ownerToken && checks.spotifyLogins;
   const uptime =
     Number.isFinite(uptimeSeconds) && uptimeSeconds > 0 ? Math.floor(uptimeSeconds) : 0;
   return { ok, uptime, checks, ip: ip || null };

@@ -72,38 +72,37 @@ interface Curator {
   ): Promise<AdjustDiff>;
 }
 
-// ── LangSmith tracing: never on for visitors by accident ─────
+// ── LangSmith: never on for visitors by accident ─────
 //
-// @langchain/core starts sending traces to LangSmith — a third party — from
-// environment variables alone; no line of our code has to ask for it. A trace
-// is the whole run: the visitor's prompt, their adjustment, the card. That is
-// fine on a laptop, where the only prompts are the developer's own. On the
-// public app it would ship every stranger's words off the host because of one
-// variable copied over from a local .env.
+// LangSmith is a third party, and an environment variable alone is enough to give
+// it a visitor's words: tracing sends it a copy of every run, routing sends the
+// model calls through its servers. That is fine on a laptop, where the only
+// prompts are the developer's own. On the public app, one variable copied over
+// from a local .env would do it to every stranger.
 //
-// So on a deployed host tracing is off unless someone says, in so many words,
-// that visitors may be traced: LANGSMITH_TRACE_VISITORS=1. Locally nothing is
-// touched. The app tells visitors their prompts are logged (the notice line
-// under the composer, client/src/App.tsx) — keep that line if this is on.
+// So on a deployed host both are off unless someone says, in so many words, that
+// visitors may be traced: LANGSMITH_TRACE_VISITORS=1. The app tells visitors
+// their prompts are logged (the notice line under the composer,
+// client/src/App.tsx) — keep that line if this is on.
 //
-// The list is what @langchain/core reads (utils/callbacks.js, plus
-// callbacks/manager.js for the last one), checked 2026-11-21. Re-check it when
-// the package is upgraded: a fifth name would walk straight past this.
+// These are the names @langchain/core reads. The tests look them up in the
+// installed package, so a new one fails there instead of walking past this.
 const TRACING_VARS = [
   "LANGSMITH_TRACING_V2",
   "LANGCHAIN_TRACING_V2",
   "LANGSMITH_TRACING",
   "LANGCHAIN_TRACING",
 ] as const;
+const ROUTING_VARS = ["LANGSMITH_GATEWAY"] as const;
 const TRACE_OPT_IN = "LANGSMITH_TRACE_VISITORS";
 
-type TracingDecision = {
-  // "nothing"   — no tracing variable is set; nothing to decide
+type LangSmithDecision = {
+  // "nothing"   — none of the variables is set; nothing to decide
   // "untouched" — set, but this is not a deployed host: the developer's call
   // "opted-in"  — set on a deployed host, and the opt-in is there too
   // "forced-off"— set on a deployed host with no opt-in: remove them
   action: "nothing" | "untouched" | "opted-in" | "forced-off";
-  // the tracing variables that were set, by name (never their values)
+  // the variables that were set, by name (never their values)
   set: string[];
   // names to remove from the environment before LangChain loads
   unset: string[];
@@ -111,42 +110,42 @@ type TracingDecision = {
   log: string | null;
 };
 
-// Pure: reads `env`, changes nothing. `deployed` is config.ts's own DEPLOYED
-// fact, handed in — one rule for "is this host reachable", not two.
+// One rule for tracing and for routing. Pure: a decision reads `env` and changes
+// nothing. `deployed` is config.ts's own DEPLOYED fact, handed in — one rule for
+// "is this host reachable", not two.
 //
 // "Set" means any non-empty value, not just "true". The library's checks are
 // not uniform (three names need exactly "true", LANGCHAIN_TRACING counts any
 // text at all, "false" included), and guessing which spellings are harmless
 // is how a guard goes stale. Forced off means every set name is REMOVED, for
 // the same reason: writing "false" would turn LANGCHAIN_TRACING on.
-function tracingDecision(
-  env: Record<string, string | undefined>,
-  deployed: boolean
-): TracingDecision {
-  const set = TRACING_VARS.filter((name) => (env[name] ?? "").trim() !== "");
-  if (!set.length) return { action: "nothing", set, unset: [], log: null };
-  if (!deployed) return { action: "untouched", set, unset: [], log: null };
-  // Exactly "1", like DEPLOYED=1: a typo must not be read as consent.
-  if ((env[TRACE_OPT_IN] ?? "").trim() === "1") {
+function guard(what: string, names: readonly string[], effect: string) {
+  return (env: Record<string, string | undefined>, deployed: boolean): LangSmithDecision => {
+    const set = names.filter((name) => (env[name] ?? "").trim() !== "");
+    if (!set.length) return { action: "nothing", set, unset: [], log: null };
+    if (!deployed) return { action: "untouched", set, unset: [], log: null };
+    // Exactly "1", like DEPLOYED=1: a typo must not be read as consent.
+    if ((env[TRACE_OPT_IN] ?? "").trim() === "1") {
+      return {
+        action: "opted-in",
+        set,
+        unset: [],
+        log: `[config] LangSmith ${what} is ON for visitors: ${set.join(", ")} with ${TRACE_OPT_IN}=1 ${effect}.`,
+      };
+    }
     return {
-      action: "opted-in",
+      action: "forced-off",
       set,
-      unset: [],
+      unset: set,
       log:
-        `[config] LangSmith tracing is ON for visitors (${set.join(", ")} with ` +
-        `${TRACE_OPT_IN}=1) — every prompt, adjustment and card is sent to LangSmith.`,
+        `[config] LangSmith ${what} forced OFF: ${set.join(", ")} set on a deployed host, ` +
+        `which would ${effect}. Set ${TRACE_OPT_IN}=1 to allow it on purpose.`,
     };
-  }
-  return {
-    action: "forced-off",
-    set,
-    unset: set,
-    log:
-      `[config] LangSmith tracing forced OFF: ${set.join(", ")} set on a deployed ` +
-      `host, which would send every visitor's prompt and card to LangSmith. ` +
-      `Set ${TRACE_OPT_IN}=1 to allow it on purpose.`,
   };
 }
+
+const tracingDecision = guard("tracing", TRACING_VARS, "send every visitor's prompt and card to LangSmith");
+const routingDecision = guard("routing", ROUTING_VARS, "route every visitor's prompt and card through LangSmith");
 
 // Where the curator runs: is the host reachable by strangers, and the
 // environment to guard. `env`, `log` and `load` exist so the tests never read
@@ -161,8 +160,8 @@ type Host = {
 
 const importCurator = async (): Promise<Curator> => await import("./lc/curator-lc.ts");
 
-// Imported on demand, never statically: the tracing guard has to run BEFORE
-// the import, so no LangChain module ever sees the variables it removes. It
+// Imported on demand, never statically: the guards have to run BEFORE the
+// import, so no LangChain module ever sees the variables they remove. It
 // works on the environment as it is at this moment — index.ts imports env.ts
 // first, so server/.env is already in.
 //
@@ -170,9 +169,11 @@ const importCurator = async (): Promise<Curator> => await import("./lc/curator-l
 // load LangChain unguarded.
 async function loadCurator(host: Host): Promise<Curator> {
   const env = host.env ?? process.env;
-  const decision = tracingDecision(env, host.deployed);
-  for (const key of decision.unset) delete env[key];
-  if (decision.log) (host.log ?? console.warn)(decision.log);
+  for (const decide of [tracingDecision, routingDecision]) {
+    const { unset, log } = decide(env, host.deployed);
+    for (const key of unset) delete env[key];
+    if (log) (host.log ?? console.warn)(log);
+  }
   return (host.load ?? importCurator)();
 }
 
@@ -186,5 +187,5 @@ function fromAnthropic(err: unknown): boolean {
   return typeof err === "object" && err !== null && "fromAnthropic" in err && err.fromAnthropic === true;
 }
 
-export type { Curator, Host, RunWatchers, TracingDecision };
-export { loadCurator, fromAnthropic, tracingDecision, TRACING_VARS, TRACE_OPT_IN };
+export type { Curator, Host, RunWatchers, LangSmithDecision };
+export { loadCurator, fromAnthropic, tracingDecision, ROUTING_VARS, TRACING_VARS, TRACE_OPT_IN };

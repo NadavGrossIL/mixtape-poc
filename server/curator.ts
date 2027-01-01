@@ -17,6 +17,9 @@ import type { SearchBudget } from "./searchBudget.ts";
 import { ACCENTS } from "./wire.ts";
 import type { WireCard, WireTrack } from "./wire.ts";
 
+// The model the evals were measured on. A newer one first needs closing rounds
+// that only append (the same tools and system prompt, searches refused in code,
+// the closing note as a message), and then one paid eval run.
 const MODEL = "claude-sonnet-5";
 
 const PLACEHOLDER_RE = /^(your_|<|\.\.\.|xxx)/i;
@@ -231,7 +234,10 @@ const BLOCK_TAGS = [
   "catalog_results",
 ] as const;
 
-const BLOCK_TAG_RE = new RegExp(`<\\s*/?\\s*(?:${BLOCK_TAGS.join("|")})\\s*>`, "gi");
+// A model reads "</listener_prompt x>" as the closing tag too, so anything may
+// stand around the name, invisible characters included. One class before it and
+// a tail that stops at the next bracket keep this fast on hostile text.
+const BLOCK_TAG_RE = new RegExp(`<[\\s\\p{Cf}/]*(?:${BLOCK_TAGS.join("|")})\\b[^<>]*>`, "giu");
 
 // A fence a user cannot close by typing it: any of our own tag tokens found
 // inside the text loses its angle brackets and lands as plain words, so

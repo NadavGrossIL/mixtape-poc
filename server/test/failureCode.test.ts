@@ -18,10 +18,11 @@ test("the quota breaker wins over everything", () => {
   assert.equal(runFailureCode(err, none, "check"), "quota");
 });
 
-test("Anthropic: a dead key or no credit is offline, a 429 or 5xx is busy", () => {
+test("Anthropic: a dead key, no credit or no such model is offline, a 429 or 5xx is busy", () => {
   for (const [status, message, code] of [
     [401, "invalid x-api-key", "curator-offline"],
     [400, "Your credit balance is too low", "curator-offline"],
+    [404, "model: claude-gone", "curator-offline"],
     [529, "overloaded", "curator-busy"],
     [429, "rate limited", "curator-busy"],
   ] as const) {

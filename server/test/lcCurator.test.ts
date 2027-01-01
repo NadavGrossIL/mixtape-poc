@@ -366,6 +366,44 @@ test("a visitor who leaves mid-search: the run stops and its thread is deleted",
   assert.deepEqual(threadsInMemory(), before);
 });
 
+// The two below hand the run a deadline of their own, so nothing waits for the
+// real one.
+test("a run that hangs is ended by the deadline, says so, and leaves no thread", async (t) => {
+  const { RUN_DEADLINE_MS } = await import("../curator.ts");
+  const deadline = new AbortController();
+  const timeout = t.mock.method(AbortSignal, "timeout", () => deadline.signal);
+  const before = threadsInMemory();
+  await assert.rejects(
+    generateCard("x", {
+      model: script(says(search()), says(deliver())).model,
+      owner: owner(),
+      search: () => new Promise(() => deadline.abort()), // never answers
+    }),
+    (err: any) => err.code === "deadline"
+  );
+  assert.deepEqual(timeout.mock.calls.map((c) => c.arguments), [[RUN_DEADLINE_MS]]);
+  assert.deepEqual(threadsInMemory(), before);
+});
+
+test("a visitor who left first is not reported as a deadline", async (t) => {
+  const deadline = new AbortController();
+  t.mock.method(AbortSignal, "timeout", () => deadline.signal);
+  const leaving = new AbortController();
+  await assert.rejects(
+    generateCard("x", {
+      model: script(says(search()), says(deliver())).model,
+      owner: owner(),
+      signal: leaving.signal,
+      search: () =>
+        new Promise(() => {
+          leaving.abort();
+          deadline.abort();
+        }),
+    }),
+    (err: any) => err.code !== "deadline"
+  );
+});
+
 test("a run that ends starts none of its queued searches — the visitor leaving, or a fatal error", async () => {
   const quota = Object.assign(new Error("Spotify quota exceeded"), { quotaExceeded: true });
   const { makeSearchBudget } = await import("../searchBudget.ts");

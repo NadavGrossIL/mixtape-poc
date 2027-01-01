@@ -13,7 +13,8 @@ import type { Phase } from "./runTrace.ts";
 
 // The stream's `error` event on /api/generate/stream and /api/adjust/stream.
 //   quota            Spotify's daily quota for the app is used up (breaker open)
-//   curator-offline  Anthropic refused the key or the account has no credit
+//   curator-offline  Anthropic refused the key, the account cannot pay, or the
+//                    model is gone: a person has to fix it
 //   curator-busy     Anthropic is rate-limiting or overloaded
 //   deadline         the run went past its time limit
 //   no-card          the curator ended without a card the check accepted
@@ -40,7 +41,7 @@ function codeProp(err: unknown): unknown {
 // run was when it failed.
 function runFailureCode(err: unknown, upstream: Classified, phase: Phase): RunFailureCode {
   if (isQuotaError(err)) return "quota";
-  if (upstream.kind === "anthropic-auth" || upstream.kind === "anthropic-billing") return "curator-offline";
+  if (upstream.persistent) return "curator-offline";
   if (upstream.kind === "anthropic-busy") return "curator-busy";
   // set where the run ends (lc/curator-lc.ts); other errors' `code`s
   // (ECONNRESET and the like) are not ours and fall through

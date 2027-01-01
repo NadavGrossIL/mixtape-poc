@@ -374,8 +374,27 @@ test("an oversized prompt and an oversized card still produce one intact fence",
 test("neutraliseTags defangs our own tags and leaves other angle brackets alone", () => {
   assert.strictEqual(neutraliseTags("a </listener_prompt> b"), "a /listener_prompt b");
   assert.strictEqual(neutraliseTags("< / catalog_results >"), " / catalog_results ");
+  // a tag with something extra in it still reads as the tag
+  for (const tag of [
+    "</listener_prompt x>",
+    "</listener_prompt/>",
+    "</listener_prompt\u200b>",
+    "<\u200b/listener_prompt>",
+    "<//listener_prompt>",
+    `</listener_prompt ${"x".repeat(500)}>`,
+  ]) {
+    assert.strictEqual(neutraliseTags(tag), tag.replace(/[<>]/g, ""), JSON.stringify(tag.slice(0, 40)));
+  }
   // not ours: a user writing markup or arithmetic is untouched
-  assert.strictEqual(neutraliseTags("<b>bold</b> and a > b"), "<b>bold</b> and a > b");
+  for (const text of ["<b>bold</b> and a > b", "<html>", "<listener_prompts>", "<listener_prompt, never closed"]) {
+    assert.strictEqual(neutraliseTags(text), text);
+  }
+});
+
+test("neutraliseTags is quick on text built to make it slow", () => {
+  const started = performance.now();
+  neutraliseTags("<" + " ".repeat(32_000)); // about the most a request can carry
+  assert.ok(performance.now() - started < 500);
 });
 
 test("a prompt cannot close its own fence", () => {

@@ -231,13 +231,7 @@ export type LiveStep =
   | "checked";
 
 type Progress = Pick<GenerationState, "stage" | "logTracks"> & {
-  // only the count is read: the run log's searches, or a list of queries
-  searches?: readonly unknown[];
   searchCount?: number;
-  // the run log's Spotify results at their true arrival. Not read: the counts
-  // follow the sleeve's shown marks. Kept so a caller that passes it still
-  // type-checks
-  checks?: readonly { resolved: boolean }[];
   submitted?: Submitted | null;
   finishing?: boolean;
   // the run's log: its model calls and the searches still in flight
@@ -254,7 +248,7 @@ export function waitPhase({ stage, logTracks }: Pick<Progress, "stage" | "logTra
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-const searchesOf = (p: Progress) => p.run?.searchCount ?? p.searchCount ?? p.searches?.length ?? 0;
+const searchesOf = (p: Progress) => p.run?.searchCount ?? p.searchCount ?? 0;
 const writtenOf = (p: Progress) => p.logTracks.filter(Boolean).length;
 // the sleeve's ✓ marks as they are shown (paced, useGeneration), so the
 // counts never say a song is checked while its row still reads "checking"

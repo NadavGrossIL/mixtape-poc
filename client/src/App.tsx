@@ -418,7 +418,7 @@ export default function App() {
   return (
     // data-screen: which of the four screens is up
     <HoodOpenContext.Provider value={hoodOpen}>
-    <div className="app" data-screen={screen} data-busy={screen === "wait" ? "" : undefined}>
+    <div className="app" data-screen={screen}>
       {/* screen-reader milestones: one line per stage, never per token */}
       <div className="vh" role="status" aria-live="polite">
         {announce}

@@ -1518,10 +1518,6 @@ p.track-unsure-keep {
   color: var(--accent-label);
   box-shadow: none;
 }
-.card-side .refine-input::placeholder {
-  color: var(--ink-faint);
-  opacity: 1;
-}
 
 /* few type voices in the card's head: the mono stays for the eyebrow's
    facts; "prompted:" and the legend speak in the sans, 13px */

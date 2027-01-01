@@ -94,7 +94,7 @@
 .prompt-input::placeholder {
   /* warmer and dimmer than typed text: at --ink-dim an empty box reads as
      one already typed into */
-  color: var(--ink-placeholder, var(--ink-dim));
+  color: var(--ink-placeholder);
 }
 
 .prompt-wrap {

@@ -252,7 +252,7 @@ const eight = (over: (i: number) => object = () => ({})) =>
   Array.from({ length: 8 }, (_, i) => ({ artist: "a", title: String(i), ...over(i) }));
 
 test("before any event the headline reads the prompt, or the playlist when that is all", () => {
-  const p = { stage: null, logTracks: [], searches: [] };
+  const p = { stage: null, logTracks: [] };
   assert.strictEqual(waitPhase(p), "starting");
   assert.strictEqual(waitHeadline(p), "Reading your prompt");
   assert.strictEqual(waitHeadline({ ...p, submitted: { prompt: "", seed: "Mine" } }), "Reading your playlist");
@@ -261,7 +261,7 @@ test("before any event the headline reads the prompt, or the playlist when that 
 });
 
 test("seeding reads the playlist", () => {
-  const p = { stage: "seeding" as const, logTracks: [], searches: [] };
+  const p = { stage: "seeding" as const, logTracks: [] };
   assert.strictEqual(waitPhase(p), "seeding");
   assert.strictEqual(waitHeadline(p), "Reading your playlist");
 });

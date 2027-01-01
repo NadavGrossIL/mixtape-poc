@@ -543,6 +543,13 @@ did not cover — each reproduced before the fix and re-checked after:
 Tests: 125 → 128, one regression test per defect. `EDITION_RE` is left
 byte-for-byte as this spec pins it, against a style note to the contrary.
 
+### Changed later (2027-01-01)
+
+Slice 6 counts an off/from/on link for every form. After `opens` and `closes` it
+no longer does: they take their album without one, and "opens on piano" was sent
+back as a false claim. After "on" or "closer", a word in small letters is about
+the sound too. None of the 568 saved notes gets another verdict.
+
 ## Eval result — 2026-08-31 (the `touches_prompt: true` run)
 
 Run `evals/runs/2026-08-31T07-39-24-499Z`. 19 prompts, 19 generated (0

@@ -607,6 +607,14 @@ test("grounding PASSES 'closes on an Oscar-winning duet' — a link word followe
   );
 });
 
+test("grounding PASSES a link word that is about the sound, and still reads one that names an album", () => {
+  const check = (note: string) => noteGroundingReason(gInput([gTrack("pylon", note)]), lookup);
+  const sound = ["Opens on piano and a held breath", "Opens on Rhodes chords", "Closes on nothing but tape hiss", "Opener on brushed drums", "Pulls you closer on every chorus", "Gets closer from verse to verse"];
+  for (const note of sound) assert.strictEqual(check(note), null, note);
+  const album = ["Closing cut off evermore", "Closing cut off The Wall", "Closing track on The Earth Is Not a Cold Dead Place"];
+  for (const note of album) assert.match(String(check(note)), /track 2 of 12/, note);
+});
+
 test("grounding PASSES a closer claim on a row whose album name carries an edition word ('Reign In Blood closer', Expanded, 10 of 12)", () => {
   assert.strictEqual(
     noteGroundingReason(

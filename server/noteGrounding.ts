@@ -134,7 +134,7 @@ const EDITION_RE = /[([][^)\]]*\b(Deluxe|Expanded|Remaster(ed)?|Edition|Bonus|An
 // The same thing after a dash, where Spotify puts it on a song: "We Are Family -
 // 1995 Remaster". Every word of the tail has to be on the list and one has to
 // name an edition, so "- Live / 1995 Remaster", "- Part 2" and a bare "- 1979"
-// stay part of the name. Narrower than replaceSong.ts's VERSION on purpose:
+// stay part of the name. Narrower than trackMatch.ts's VERSION on purpose:
 // there a live take is the same song, here it is not the title track.
 const EDITION_TAIL_RE =
   /\s[-–—]\s+(?=.*\b(?:remaster(?:ed)?|deluxe|expanded|anniversary|edition)\b)(?:(?:remaster(?:ed)?|deluxe|expanded|anniversary|edition|version|digital|digitally|super|special|the|\d{4}|\d{1,3}(?:st|nd|rd|th))(?:\s+|$))+$/i;
@@ -144,10 +144,6 @@ const EDITION_TAIL_RE =
 const ALBUM_WORDS = new Set(["album", "record", "lp", "ep", "debut", "selftitled"]);
 // "opens the tape" is about the mixtape itself, which the prompt asks for.
 const OBJECT_WORDS = new Set(["tape", "mixtape", "set", "card"]);
-// Right after off/from/on, one of these makes an idiom ("closes on an
-// Oscar-winning duet"), not a link to an album.
-const DETERMINERS = new Set(["a", "an", "the", "his", "her", "their", "its"]);
-
 // ASCII letters are enough here: the sets it is compared with are English words.
 function lettersOnly(token: string): string {
   return token.toLowerCase().replace(/[^a-z]/g, "");
@@ -226,18 +222,18 @@ function hasAlbumNameNearby(tokens: Tok[], note: string, item: CitedRecord, m: R
 }
 
 // off/from/on within three words of the keyword names an album, even a wrong
-// one ("Closing cut off Memories"). The word after it may be the fourth: a
-// determiner there still makes it an idiom ("off their Reckoning").
+// one ("Closing cut off Memories"). Not after a verb, which takes its album
+// without one: "opens on Rhodes chords" is about the sound. And not before a
+// small letter after "on" or "closer" ("pulls you closer on every chorus"), or a
+// small "the", "an", "their" after the others ("off their Reckoning").
 function hasAlbumLink(tokens: Tok[], m: RegExpExecArray): boolean {
+  if (/^(?:opens|closes)$/i.test(m[0])) return false;
   const near = tokensAfterMatch(tokens, m, 4);
-  const windowLen = Math.min(3, near.length);
-  for (let i = 0; i < windowLen; i++) {
-    if (!/^(?:off|from|on)$/.test(lettersOnly(near[i]!.raw))) continue;
-    const next = near[i + 1] ? lettersOnly(near[i + 1]!.raw) : "";
-    if (next && DETERMINERS.has(next)) continue;
-    return true;
-  }
-  return false;
+  return near.slice(0, 3).some((t, i) => {
+    const link = lettersOnly(t.raw);
+    const idiom = link === "on" || /^closer$/i.test(m[0]) ? /^[a-z]/ : /^(?:an?|the|his|her|their|its)\b/;
+    return /^(?:off|from|on)$/.test(link) && !idiom.test(near[i + 1]?.raw ?? "");
+  });
 }
 
 // Is this "opens" or "closer" about an album at all? The mixtape itself comes

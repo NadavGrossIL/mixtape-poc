@@ -272,7 +272,7 @@ export function App() {
  *
  * Under it, the command that runs *this* run again — its own spec, not a
  * placeholder — with the warning a manager needs before pasting it: the driver
- * wipes the worktree. A run that stopped badly carries that command inside the
+ * replaces the worktree. A run that stopped badly carries that command inside the
  * "why it stopped" block instead of under it: the action and the line that
  * performs it are one thought, and two stacked boxes pushed the canvas 330 px
  * down the screen.
@@ -333,7 +333,7 @@ function Attempts({ run }: { run: RunManifest }) {
   return <span className="muted attempts-frag" title="result.attempts — how many rounds each step took"> · attempts {parts.join(' · ')}</span>
 }
 
-/** The one command that runs this run again, wherever it is standing, with the two warnings the driver form earns (DriverWarnings): what it wipes, and what it costs the account window. */
+/** The one command that runs this run again, wherever it is standing, with the two warnings the driver form earns (DriverWarnings): what it replaces, and what it costs the account window. */
 function ReRun({ command }: { command: string }) {
   return (
     <RunCommand label="Re-run" command={command} compact>

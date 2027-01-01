@@ -1,7 +1,7 @@
 # Mixtape factory console
 
 A local page that draws the feature factory's workflows as a graph, shows how
-their runs went, and edits the files the line is made of. It reads two things:
+their runs went, and edits the files the line is made of. It reads three things:
 
 - workflow definitions in this repo — `.claude/workflows/*.js`,
   `.claude/skills/*/SKILL.md`, `.claude/agents/*.md`, `.archon/workflows/*.yaml`
@@ -46,6 +46,18 @@ cd tools/console
 npm install
 npm run dev
 ```
+
+The page is on <http://127.0.0.1:5174>. The other scripts:
+
+- `npm run build` is the type check (`tsc --noEmit`) and `vite build`. Nothing is
+  deployed.
+- `npm test` is `node --test` on `src/**/*.test.ts`. Node 22.18 or newer strips the
+  types, and `test/register-ts.mjs` resolves the app's extensionless imports.
+- `npm run fixtures -- <source.json> [name-to-scrub ...]` makes the redacted fixture
+  again. Both arguments are required: the source manifest under `~/.claude`, and any
+  private name to strip. Neither has a default — the old defaults baked a home path, a
+  live session UUID and a private repo's name into this tracked tree, which is what the
+  script exists to prevent.
 
 Endpoints (served by the Vite dev-server plugin in `src/plugin.ts`; everything is
 GET except the one POST below):
@@ -228,11 +240,11 @@ from `factory.config.json`, which the canvas header's **Settings** button opens.
 Copy copies exactly the line; where it goes and what happens then ("paste in a terminal
 — the driver writes the RUNS.md row") is the button's tooltip, since the screen title
 already says the console never starts a run.
-Beside it on the canvas, when they apply: the driver wipes `../mixtape-poc.wt`
-(it cuts the worktree again from `origin/main`, so uncommitted work there goes) and it
-costs about ten minutes of the five-hour account window; the account window itself — an
-agent whose `error` says "You've hit your session limit" — puts its reset time in the
-block above. The card's last-run clause is itself a button: it
+Beside it on the canvas, when they apply: the driver replaces `../mixtape-poc.wt`
+(it cuts the worktree again from `origin/main`, and stops first if the last run left work
+that was never pushed) and it costs about ten minutes of the five-hour account window; the
+account window itself — an agent whose `error` says "You've hit your session limit" —
+puts its reset time in the block above. The card's last-run clause is itself a button: it
 opens that run on the canvas, while the card's name and "Open →" open the
 workflow's definition view — the run overlay waits to be asked for.
 
@@ -363,7 +375,7 @@ merge view, both sides read-only, unchanged stretches collapsed — then writes 
     `Access-Control-Allow-Origin` header at all.
 
   The `base` sha below is **not** a substitute for either: it only blocks an
-  overwrite whose current content the caller cannot guess, and all seven writable
+  overwrite whose current content the caller cannot guess, and all the writable
   targets are tracked, so publishing this repo makes those hashes public.
 
   `path` is repo-relative and must match one of `.claude/workflows/*.js`,
@@ -382,7 +394,7 @@ merge view, both sides read-only, unchanged stretches collapsed — then writes 
   The gate runs `scripts/workflow-selftest.mjs` against the script, so a panel
   edit that breaks the flow (a renamed status, a lost retry) fails `npm run gate`.
 
-`factory.config.json` (repo root, free tier) holds the knobs a driver reads:
+`factory.config.json` (repo root, ask tier) holds the knobs a driver reads:
 `maxGateRounds`, `base`, `reviewer`, `implementModel` go to the script as
 `args.config`; `maxTurns`, `maxBudgetUsd`, `permissionMode` are the `claude -p`
 hard-stop flags a driver composes. The driver is `scripts/factory-run.sh`: it

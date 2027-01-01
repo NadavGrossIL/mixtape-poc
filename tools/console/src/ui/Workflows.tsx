@@ -24,9 +24,9 @@ const COPY = {
   skillsSub: 'A procedure run by name, by a workflow step or by you. Click one to open its SKILL.md.',
   agentsSub: 'A subagent a workflow step spawns, with its own model and its own tools. Click one to open its definition.',
   definitionDirs: '.claude/workflows/, .claude/skills/, .archon/workflows/',
-  /** The driver removes and re-adds `../mixtape-poc.wt` before it starts (`scripts/factory-run.sh`, "worktree:"), so anything uncommitted in there goes with it. */
-  wipes: 're-running wipes the worktree',
-  wipesTitle: 'scripts/factory-run.sh removes ../mixtape-poc.wt and cuts it again from origin/main — uncommitted work in that worktree is gone',
+  /** The driver removes and re-adds `../mixtape-poc.wt` before it starts (`scripts/factory-run.sh`, "worktree:"). Work that was never pushed stops it, unless it gets `--discard-previous`. */
+  replaces: 're-running replaces the worktree',
+  replacesTitle: 'scripts/factory-run.sh removes ../mixtape-poc.wt and cuts it again from origin/main. It stops first if the last run left work that was never pushed; --discard-previous deletes that work',
   window: '~10 min — check the 5-hour window',
   windowTitle: 'a full line run takes about ten minutes; the account window is five hours, and a run that hits its end stops mid-line',
 } as const
@@ -45,12 +45,12 @@ const RUN_FORMS: Record<string, (spec: string) => string> = {
 /** Does this command start the driver, which cuts the worktree from scratch? */
 export const isDriverCommand = (command: string) => command.startsWith('scripts/factory-run.sh ')
 
-/** The two warnings a driver command earns wherever it appears: what it wipes, and what it costs the account window. Nothing for the in-session forms. */
+/** The two warnings a driver command earns wherever it appears: what it replaces, and what it costs the account window. Nothing for the in-session forms. */
 export function DriverWarnings({ command }: { command: string }) {
   if (!isDriverCommand(command)) return null
   return (
     <>
-      <span className="run-warn" title={COPY.wipesTitle}>{COPY.wipes}</span>
+      <span className="run-warn" title={COPY.replacesTitle}>{COPY.replaces}</span>
       <span className="run-warn" title={COPY.windowTitle}>{COPY.window}</span>
     </>
   )

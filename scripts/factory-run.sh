@@ -174,15 +174,22 @@ echo "   origin/main: $(git -C "$ROOT" rev-parse --short origin/main)"
 
 BRANCH="factory/${NNNN}-${SLUG}"
 say "worktree: $WT on $BRANCH (from origin/main)"
+# The worktree and the branch are both made again below. A finished run ends
+# uncommitted, and a commit that was never pushed is on that branch only.
+LEFT=""
 if git -C "$ROOT" worktree list --porcelain | grep -qx "worktree $WT"; then
-  # A finished run ends uncommitted, and nothing else keeps its diff.
   LEFT=$(git -C "$WT" status --porcelain 2>/dev/null || true)
-  if [ -n "$LEFT" ] && [ "$DISCARD_PREVIOUS" != "1" ]; then
-    echo "   $WT still holds the last run's uncommitted work:" >&2
-    printf '%s\n' "$LEFT" | sed 's/^/   /' >&2
-    echo "   commit it there, or run this again with --discard-previous to delete it" >&2
-    exit 2
-  fi
+fi
+if [ -z "$LEFT" ] && git -C "$ROOT" show-ref --verify --quiet "refs/heads/$BRANCH"; then
+  LEFT=$(git -C "$ROOT" log --oneline "$BRANCH" --not --remotes)
+fi
+if [ -n "$LEFT" ] && [ "$DISCARD_PREVIOUS" != "1" ]; then
+  echo "   the last run's work is only on this machine ($WT, branch $BRANCH):" >&2
+  printf '%s\n' "$LEFT" | sed 's/^/   /' >&2
+  echo "   commit and push it, or run this again with --discard-previous to delete it" >&2
+  exit 2
+fi
+if git -C "$ROOT" worktree list --porcelain | grep -qx "worktree $WT"; then
   echo "   removing the previous worktree"
   git -C "$ROOT" worktree remove --force "$WT"
 fi
@@ -200,7 +207,7 @@ git -C "$ROOT" worktree add -B "$BRANCH" "$WT" origin/main
 echo "   $(git -C "$WT" log --oneline -1)"
 
 # The gate (scripts/gate.sh) needs server/ and client/ node_modules: tsc,
-# node --test, evals/selftest.ts (node built-ins only) and vite build. A real
+# node --test, evals/selftest.ts and vite build. A real
 # `npm ci` per worktree rather than a symlink to the main checkout: it is a
 # second or two from the npm cache, and anything the implementer installs
 # stays in the worktree instead of leaking into the main tree.

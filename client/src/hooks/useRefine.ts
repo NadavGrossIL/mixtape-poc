@@ -51,6 +51,7 @@ export default function useRefine({
   take = 2,
   currentTake = 1,
   limited = true,
+  connected = false,
 }: {
   card: MixCard | null;
   blocked: boolean;
@@ -62,6 +63,8 @@ export default function useRefine({
   currentTake?: number;
   // the visitor has daily allowances: a stop says it still counts
   limited?: boolean;
+  // …toward a connected account's one total, not a guest's refines
+  connected?: boolean;
 }) {
   // second-chance refine — same real-SSE discipline as generate
   const [state, dispatch] = useReducer(refineRun, refineIdle);
@@ -198,7 +201,7 @@ export default function useRefine({
       if (failure.kind === "fault") console.error(e);
       // one cause, one action, the card unchanged said once (messages.ts);
       // announced here once, since the Notice has no live role
-      const notice = runNotice(runKind, failure, { limited, written: 0, phase: null });
+      const notice = runNotice(runKind, failure, { limited, connected, written: 0, phase: null });
       dispatch({ type: "failed", error: notice });
       announce(notice.title + (notice.body ? " " + notice.body : ""));
     } finally {

@@ -216,6 +216,7 @@ export default function App() {
     take: nextTake(takes),
     currentTake: takes.current,
     limited,
+    connected: loggedIn === true,
   });
 
   // the record's tab follows the card: a new take, an undo or a running

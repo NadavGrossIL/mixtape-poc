@@ -85,7 +85,8 @@ const GENERATE_BY_CODE: ByCode = {
   failed: { title: "Something broke on our side.", body: "Try again — it starts a new run." },
 };
 
-// the refine versions: every body says once that the card is unchanged
+// the refine versions: every body but the two reloads says once that the card
+// is unchanged
 const REFINE_BY_CODE: ByCode = {
   locked: GENERATE_BY_CODE.locked,
   "cross-site": GENERATE_BY_CODE["cross-site"],
@@ -149,10 +150,10 @@ function generateStopped(ctx: { limited: boolean; written: number; phase: WaitPh
 export function runNotice(
   run: RunKindName,
   f: RunFailure,
-  ctx: { limited: boolean; written: number; phase: WaitPhase | null }
+  ctx: { limited: boolean; connected?: boolean; written: number; phase: WaitPhase | null }
 ): NoticeContent {
   if (run === "generate") return generateNotice(f, ctx);
-  return refineNotice(run, f, ctx.limited);
+  return refineNotice(run, f, ctx);
 }
 
 function generateNotice(f: RunFailure, ctx: { limited: boolean; written: number; phase: WaitPhase | null }): NoticeContent {
@@ -162,8 +163,9 @@ function generateNotice(f: RunFailure, ctx: { limited: boolean; written: number;
   // a failure after work: the partial songs stay on screen, and a guest is
   // told the retry is another of today's (the run was counted at its start)
   // — unless the server gave this one back (`refunded`, a failure on our
-  // side): then that is said instead, whether or not work was kept
-  const again = !ctx.limited ? "" : f.refunded ? ` ${REFUNDED.generate}` : worked(ctx) ? " It uses another of today's mixtapes." : "";
+  // side): then that is said instead, whether or not work was kept. Under a
+  // limit neither is said: it sends them to tomorrow, when the day is new anyway
+  const again = !ctx.limited ? "" : f.refunded ? " This one didn't count toward today's mixtapes." : worked(ctx) ? " It uses another of today's mixtapes." : "";
   const out = (title: string, body: string | undefined, tone: NoticeContent["tone"] = "error"): NoticeContent => ({
     tone,
     title,
@@ -180,7 +182,7 @@ function generateNotice(f: RunFailure, ctx: { limited: boolean; written: number;
   }
   if (f.kind === "offline") return out("You look offline.", "Check your connection, then try again.");
   if (f.kind === "dropped") return out("The connection dropped mid-run.", "Try again — it starts a new run.");
-  if (code === "invalid" && f.kind === "plain") return out(sentence(f.error.message), "Edit it and try again.");
+  if (code === "invalid" && f.kind === "plain") return out(sentence(f.error.message), "Change that and try again.");
   const m = lookup(GENERATE_BY_CODE, code);
   if (m) return out(m.title, m.body, m.tone ?? "error");
   // a plain error with no code: an older server's outage line or a 400
@@ -188,28 +190,24 @@ function generateNotice(f: RunFailure, ctx: { limited: boolean; written: number;
   return out(GENERATE_BY_CODE.failed.title, GENERATE_BY_CODE.failed.body);
 }
 
-// a run that failed on our side and was given back (the error frame's
-// `refunded: true`, server/runCaps.ts refundsRun): said once, after the
-// action, for a visitor with daily allowances only
-const REFUNDED = {
-  generate: "This one didn't count toward today's mixtapes.",
-  refine: "This one didn't count toward today's refines.",
-  replace: "This one didn't count toward today's replaces.",
-} as const;
-
-function refineNotice(run: "refine" | "replace", f: RunFailure, limited: boolean): NoticeContent {
+function refineNotice(run: "refine" | "replace", f: RunFailure, ctx: { limited: boolean; connected?: boolean }): NoticeContent {
+  const replacing = run === "replace";
+  // what the run counts toward: a guest's own refines or replaces, a connected
+  // visitor's one total (as undoAside says it)
+  const allowance = ctx.connected ? "total" : replacing ? "replaces" : "refines";
   if (f.kind === "aborted") {
     return {
       tone: "stopped",
       title: "Stopped — the card is unchanged.",
-      body: limited ? `It still counts toward today's ${run === "replace" ? "replaces" : "refines"}.` : undefined,
+      body: ctx.limited ? `It still counts toward today's ${allowance}.` : undefined,
     };
   }
-  const replacing = run === "replace";
   const byCode = replacing ? REPLACE_BY_CODE : REFINE_BY_CODE;
   const detail = f.detail ?? null;
   const code = f.code;
-  const back = limited && f.refunded ? ` ${REFUNDED[run]}` : "";
+  // given back (the error frame's `refunded: true`, server/runCaps.ts
+  // refundsRun): said once, after the action, and not under a limit, as above
+  const back = ctx.limited && f.refunded ? ` This one didn't count toward today's ${allowance}.` : "";
   const out = (title: string, body: string, tone: NoticeContent["tone"] = "error"): NoticeContent => ({
     tone,
     title,
@@ -241,7 +239,8 @@ function refineNotice(run: "refine" | "replace", f: RunFailure, limited: boolean
     return out("You look offline.", `Your card is unchanged — check your connection and ${replacing ? "try" : "refine"} again.`);
   }
   if (f.kind === "dropped") return out("The connection dropped.", replacing ? REPLACE_AGAIN : "Your card is unchanged — refine again to retry.");
-  if (code === "invalid" && f.kind === "plain") return out(sentence(f.error.message), replacing ? REPLACE_AGAIN : "Shorten it and refine again.");
+  // the server's line says what is wrong, and how long a note may be
+  if (code === "invalid" && f.kind === "plain") return out(sentence(f.error.message), "Your card is unchanged.");
   const m = lookup(byCode, code);
   if (m) return out(m.title, m.body, m.tone ?? "error");
   if (f.kind === "plain") return out(sentence(f.error.message), "Your card is unchanged — try again in a minute.");

@@ -67,7 +67,7 @@ test("generate copy, exact", () => {
   assert.strictEqual(g(401, "locked").title, "This Mixtape is private right now.");
   const invalid = runNotice("generate", fromRefusal(400, "invalid", "that prompt is too long — keep it under 300 characters."), home);
   assert.strictEqual(invalid.title, "That prompt is too long — keep it under 300 characters.");
-  assert.strictEqual(invalid.body, "Edit it and try again.");
+  assert.strictEqual(invalid.body, "Change that and try again.");
   assert.strictEqual(runNotice("generate", fromStream("seed-unreadable"), home).title, "We couldn't read that playlist.");
   assert.strictEqual(runNotice("generate", fromStream("quota", { quota: true }), home).tone, "limit");
 });
@@ -155,6 +155,15 @@ test("refine and replace stops", () => {
   assert.strictEqual(runNotice("refine", { kind: "aborted" }, home).body, "It still counts toward today's refines.");
   assert.strictEqual(runNotice("replace", { kind: "aborted" }, home).body, "It still counts toward today's replaces.");
   assert.strictEqual(runNotice("refine", { kind: "aborted" }, { ...home, limited: false }).body, undefined);
+  // a connected visitor has one daily total, not a guest's refines
+  assert.strictEqual(runNotice("refine", { kind: "aborted" }, { ...home, connected: true }).body, "It still counts toward today's total.");
+  const back = runNotice("replace", fromStream("curator-busy", { refunded: true }), { ...home, connected: true });
+  assert.match(back.body ?? "", /didn't count toward today's total\.$/);
+});
+
+test("a refused change is not told to shorten a note that isn't the cause", () => {
+  for (const run of ["refine", "replace"] as const)
+    assert.strictEqual(runNotice(run, fromRefusal(400, "invalid", "Jam mode isn't available."), home).body, "Your card is unchanged.");
 });
 
 test("save: every code and playlist state", () => {

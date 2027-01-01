@@ -44,15 +44,7 @@ run's `paths` — rather than opening the port.
 ```sh
 cd tools/console
 npm install
-npm run dev        # http://127.0.0.1:5174
-npm run build      # typecheck (tsc --noEmit) + vite build, nothing is deployed
-npm test           # node --test on src/**/*.test.ts (Node ≥ 22.18 strips the types;
-                   # test/register-ts.mjs resolves the app's extensionless imports)
-npm run fixtures -- <source.json> [name-to-scrub ...]   # regenerate the redacted fixture
-                   # Both args are required: the source manifest under ~/.claude, and any
-                   # private name to strip. Neither has a default — the old defaults baked
-                   # a home path, a live session UUID and a private repo's name into this
-                   # tracked tree, which is what the script exists to prevent.
+npm run dev
 ```
 
 Endpoints (served by the Vite dev-server plugin in `src/plugin.ts`; everything is

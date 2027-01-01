@@ -22,8 +22,8 @@ feature may depend on it. Playlists are saved to Mixtape's own account instead.
 Why: [ADR 0002](decisions/0002-host-account-public-playlists-over-per-user-saves.md).
 
 **2. Show doubt, don't hide it.**
-A song Spotify can't confirm stays on the card, tagged "not on Spotify", and is
-left off the playlist. Never drop it silently, and never present it as confirmed.
+A song Spotify can't confirm stays on the card, its row says so, and the playlist
+leaves it out. Never drop it silently, and never present it as confirmed.
 Liner notes can still be wrong; we measure how often and never claim zero.
 
 **3. A plain note beats an impressive false one.**

@@ -5,7 +5,7 @@
 **Try it: <https://mixtape-poc-production.up.railway.app/>** It is free, with no
 sign-up.
 
-<img src="docs/readme-card.jpg" width="360" alt="A finished mixtape card on a phone: First Mile Boom Bap, eight 90s hip-hop tracks, each with album art and a one-line liner note, above a Save as a Spotify playlist button.">
+<img src="docs/readme-card.jpg" width="360" alt="A finished mixtape card on a phone: Neon Mile Markers, eight synthwave tracks, each with album art and a one-line liner note, above a Save to Spotify button.">
 
 Type a mood. Claude picks eight songs in a deliberate order and writes a line about
 each, and one tap saves them as a real Spotify playlist. The interesting part is
@@ -23,7 +23,7 @@ looked up on Spotify, and daily limits keep the cost bounded while anyone can us
 4. Plain code checks the whole card. If a song is missing, or a note contradicts the
    search result it cites, the card goes back to Claude with the reason.
 5. The server looks every song up on Spotify. A song it can't confirm stays on the
-   card, tagged "not on Spotify".
+   card, and its row says so.
 6. One tap saves the card as a public playlist on Mixtape's own Spotify account. The
    visitor opens it there and taps **+** to keep it.
 
@@ -52,8 +52,8 @@ where state lives, and what happens when something breaks.
   how often the first try is accepted
   ([evals/graders/code/reliability.ts](evals/graders/code/reliability.ts)).
 - **Doubtful songs are shown, not hidden.** A model can name a song that doesn't
-  exist. Such a song keeps its place on the card with a tag, and the playlist leaves
-  it out. What counts as the same song is in
+  exist. Such a song keeps its place on the card, its row says that Spotify couldn't
+  confirm it, and the playlist leaves it out. What counts as the same song is in
   [server/trackMatch.ts](server/trackMatch.ts), and
   [its test](server/test/trackMatch.test.ts) is a table of real songs.
   [docs/product.md](docs/product.md).
@@ -85,14 +85,18 @@ build step.
 Then, in two terminals:
 
 ```sh
-cd server && MOCK_RUNS=1 npm run dev   # http://127.0.0.1:8888
-cd client && npm run dev               # http://127.0.0.1:5173, open this one
+cd server && MOCK_RUNS=1 npm run dev
 ```
 
-`MOCK_RUNS=1` replays recorded runs. You can make, refine, replace and save, and
-nothing calls Claude or Spotify, so the playlist link at the end leads nowhere. The
-server warns about missing keys when it starts. That is expected here. A prompt with
-`fail`, `slow` or `unsure` in it plays that case.
+```sh
+cd client && npm run dev
+```
+
+Open <http://127.0.0.1:5173>. The server is on 8888, and with `MOCK_RUNS=1` it
+replays recorded runs. You can make, refine, replace and save, and nothing calls
+Claude or Spotify, so the playlist link at the end leads nowhere. The server warns
+about missing keys when it starts. That is expected here. A prompt with `fail`,
+`slow` or `unsure` in it plays that case.
 
 ### Run it for real
 
@@ -117,17 +121,21 @@ Spotify searches.
 ## Checks
 
 ```sh
-npm run gate                    # linter, type checks, all tests, the client build
-cd server && npm test           # the tests alone
-cd client && npm run test:e2e   # browser tests, not part of the gate
+npm run gate
 ```
 
-The gate needs no keys and costs nothing, and CI runs exactly the same script. Its
-first step fails when a protected file differs from `origin/main`. Once you have read
-that change, `FACTORY_ASK_OK=1 npm run gate` lets it through.
+The gate is the linter, the type checks, all tests and the client build. It needs no
+keys and costs nothing, and CI runs exactly the same script. Its first step fails when
+a protected file differs from `origin/main`. Once you have read that change,
+`FACTORY_ASK_OK=1 npm run gate` lets it through.
 
-The browser tests need a browser first, once:
-`cd client && npx playwright install chromium --only-shell`.
+`npm --prefix server test` runs the tests alone. The browser tests are not part of the
+gate. The first line gets them a browser, once:
+
+```sh
+(cd client && npx playwright install chromium --only-shell)
+npm --prefix client run test:e2e
+```
 
 ## Evals
 

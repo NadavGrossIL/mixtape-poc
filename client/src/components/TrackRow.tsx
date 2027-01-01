@@ -28,9 +28,9 @@ const UNVERIFIED_JAM_TITLE = UNVERIFIED_HELP;
 // that overlay. Reading order: the song link, then replace.
 //
 // A jam card's row (card.mode "jam") has no hidden links at all: nothing on
-// it may surprise (docs/demos/jam-design-brief.md). Its title is plain text
-// with no overlay, its art is only a picture, and the chips under the entry
-// are the row's only links, each naming its site.
+// it may surprise. Its title is plain text with no overlay, its art is only a
+// picture, and the chips under the entry are the row's only links, each naming
+// its site.
 interface TrackRowProps {
   id: string;
   t: Track;

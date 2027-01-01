@@ -1,5 +1,5 @@
-// Keeps docs/product.md, design.md, security.md, architecture.md and
-// operations.md true.
+// Keeps docs/product.md, design.md, security.md and architecture.md true, the
+// settings in operations.md, and the links in the pages people start from.
 //
 // Those files are read before a change is made, so a stale line in them is
 // worse than none. A test can't judge a principle, but it can catch the ways
@@ -16,6 +16,8 @@ import { CURATOR_TOOL, REPLACE_TOOL, SEARCH_TOOL } from "../curator.ts";
 
 const ROOT = path.join(import.meta.dirname, "..", "..");
 const DOCS = ["docs/product.md", "docs/design.md", "docs/security.md", "docs/architecture.md"];
+// These also name commands and settings of other programs, so only their links are checked.
+const START_PAGES = ["README.md", "SECURITY.md", "evals/README.md", "docs/operations.md"];
 const read = (file: string) => fs.readFileSync(path.join(ROOT, file), "utf8");
 
 function sourceUnder(dir: string, ext: RegExp): string {
@@ -35,19 +37,19 @@ const HTTP = [
   ...["server/http", "server/routes"].flatMap((dir) => fs.readdirSync(path.join(ROOT, dir)).map((f) => read(path.join(dir, f)))),
 ];
 
-for (const doc of DOCS) {
-  const text = read(doc);
-
+for (const doc of [...DOCS, ...START_PAGES]) {
   test(`${doc}: every relative link opens a file`, () => {
-    for (const [, target] of text.matchAll(/\]\(([^)#]+)[^)]*\)/g)) {
+    for (const [, target] of read(doc).matchAll(/\]\(([^)#]+)[^)]*\)/g)) {
       if (/^https?:/.test(target!)) continue;
       const file = path.join(ROOT, path.dirname(doc), target!);
       assert.ok(fs.existsSync(file), `${doc} links to ${target}, which is gone`);
     }
   });
+}
 
+for (const doc of DOCS) {
   test(`${doc}: every name in backticks still exists`, () => {
-    for (const [, name] of text.matchAll(/`([^`\n]+)`/g)) {
+    for (const [, name] of read(doc).matchAll(/`([^`\n]+)`/g)) {
       const exists = fs.existsSync(path.join(ROOT, name!)) || SOURCE.includes(name!.replace(/\*$/, ""));
       assert.ok(exists, `${doc} mentions \`${name}\`, which is no longer in the repo`);
     }

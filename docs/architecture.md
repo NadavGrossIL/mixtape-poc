@@ -116,7 +116,7 @@ words the visitor reads are in `client/src/messages.ts`.
 | A model call breaks off before it answers | Nothing, if the second try works. It gets one | A line in the log |
 | A run takes longer than `RUN_DEADLINE_MS` | "Timed out". Given back | The run's cause on `/runs` |
 | The model never delivers a card that passes the check | "It couldn't finish a card it was happy with." Not given back: a prompt can cause this on purpose | The run's cause on `/runs` |
-| A song can't be confirmed on Spotify | The song stays, tagged "not on Spotify", and the playlist leaves it out | How many songs were confirmed, on `/runs` |
+| A song can't be confirmed on Spotify | The song stays, its row says so, and the playlist leaves it out | How many songs were confirmed, on `/runs` |
 | A save fails halfway | What is known about the playlist: none was made, nothing reached their library, one is there, or we can't tell | Spotify's own error, in the log, with a link to an empty playlist if one stayed behind |
 | The visitor stops or leaves | The run ends at once and still counts | The run is marked stopped |
 | A redeploy in the middle of a run | Nothing, if the run ends within the wait (`server/drain.ts`). Otherwise the connection drops | A cut run is marked interrupted |

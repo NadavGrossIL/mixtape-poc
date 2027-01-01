@@ -84,21 +84,20 @@
   outline-offset: 2px;
 }
 
-/* ══ the jam card: "Taped Setlist" (docs/demos/jam-design-brief.md) ══
+/* ══ the jam card: "Taped Setlist" ══
    The setlist a band tapes to the stage floor: white printer paper,
    Sharpie-black capitals, red marker numbers, two strips of tape. Every
    rule is scoped under .card--jam so a mixtape card stays pixel-identical.
    Its colours are tokens on the card, not :root, and the card's own
    --paper* tokens are pointed at them, so every card.css rule that reads
    them (hover, focus rings, the swap button, the drag lift) follows
-   without an override of its own. Ratios against the sheet are in the
-   brief. */
+   without an override of its own. The numbers are contrast with the sheet. */
 .card--jam {
   --set-paper: #f6f4ee;
-  --set-ink: #151311;
-  --set-dim: #5c564d;
-  --set-marker: #b3261e;
-  --set-chip-line: #8a8378;
+  --set-ink: #151311; /* 16.9:1 */
+  --set-dim: #5c564d; /* 6.6:1, 5.9:1 on hover */
+  --set-marker: #b3261e; /* 5.9:1, 5.3:1 on hover */
+  --set-chip-line: #8a8378; /* 3.4:1, for outlines and never for text */
   --set-hover: #ebe7dd;
   --set-tape: #2a2724;
   --paper: var(--set-paper);

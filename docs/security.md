@@ -91,7 +91,8 @@ page that makes its visitors' browsers send requests here.
 Don't "fix" these without a new reason. Each is a decision, not an oversight.
 
 - **Guests are anonymous and cheap to create.** Clearing cookies gives a new
-  identity. The per-network and all-guests caps are what bound the cost.
+  identity. The all-guests cap is what bounds the cost, so one person can use up
+  the day for every guest. That costs a day, not money.
 - **Caps live in memory** and reset on restart. Fine at this size; no database
   just for this.
 - **The browser says whether a run is a refine or a replace.** Lying gains

@@ -20,7 +20,6 @@ import { allowedOriginsFromUrls, originAllowed } from "../httpOrigin.ts";
 //   connect-src + PostHog — client/src/analytics.ts sends events to PostHog's
 //     ingestion host and reads the project's settings from its *-assets host.
 //     EU and US both, so switching region is a build variable, not a CSP edit.
-//   worker-src blob: — posthog-js compresses in a blob: worker.
 //   frame-src 'none' — nothing on the page is framed.
 // In dev none of this reaches the page: Vite serves the client on :5173 and
 // only proxies the API here, so these headers ride the JSON and SSE responses.
@@ -31,7 +30,7 @@ const CSP = [
   "font-src 'self' https://fonts.gstatic.com",
   "img-src 'self' data: https://*.scdn.co",
   "connect-src 'self' https://eu.i.posthog.com https://us.i.posthog.com https://eu-assets.i.posthog.com https://us-assets.i.posthog.com",
-  "worker-src 'self' blob:",
+  "worker-src 'self'",
   "frame-src 'none'",
   "frame-ancestors 'none'",
   "base-uri 'self'",

@@ -17,5 +17,8 @@ export default defineConfig({
     command: `npx vite --port ${PORT} --strictPort`,
     url: URL,
     reuseExistingServer: false,
+    // Analytics is on, so a test can read what it sends. The host does not
+    // exist: no test can reach the real project, even one that forgets serve().
+    env: { VITE_POSTHOG_KEY: "phc_test", VITE_POSTHOG_DEV: "1", VITE_POSTHOG_HOST: "https://posthog.test" },
   },
 });

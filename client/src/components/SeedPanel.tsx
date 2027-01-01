@@ -109,7 +109,8 @@ export default function SeedPanel({
               <button
                 key={p.id}
                 type="button"
-                className="seed-item"
+                // a click must not send the playlist's name (analytics.ts)
+                className="seed-item ph-no-capture"
                 onClick={() => picker.pick(p)}
               >
                 <span className="seed-item-name">{p.name}</span>

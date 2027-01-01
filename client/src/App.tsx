@@ -15,7 +15,6 @@ import { readHoodOpen, writeHoodOpen } from "./underTheHood";
 const tabStorage = () => window.sessionStorage;
 // the run panel's "under the hood" choice lasts across visits on this browser
 const browserStorage = () => window.localStorage;
-import { startAnalytics } from "./analytics";
 import useSession from "./hooks/useSession";
 import useLatestShelf from "./hooks/useLatestShelf";
 import useRecentMixtapes from "./hooks/useRecentMixtapes";
@@ -70,10 +69,6 @@ export default function App() {
   const latest = useLatestShelf();
   const recent = useRecentMixtapes();
   usePageView();
-  // analytics waits for /auth/status so the owner is never counted
-  useEffect(() => {
-    if (loggedIn !== null) startAnalytics({ owner: isOwner });
-  }, [loggedIn, isOwner]);
   // a guest has daily allowances; the owner has none, so the lines that say
   // what counts toward today's would be noise for them
   const limited = !isOwner;

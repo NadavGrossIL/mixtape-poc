@@ -5,7 +5,7 @@
 // is answered by the test or aborted, and so is every other host.
 
 import { readFileSync } from "node:fs";
-import type { Page, Route } from "@playwright/test";
+import { expect, type Page, type Route } from "@playwright/test";
 
 type Event = { event: string; data?: unknown };
 
@@ -18,7 +18,14 @@ export const stream = (events: Event[]) => ({ contentType: "text/event-stream", 
 const recording = (name: string): { events: Event[] } =>
   JSON.parse(readFileSync(new URL(`../../server/mock/${name}.json`, import.meta.url), "utf8"));
 export const RUN = recording("generate").events;
-export const CARD = (RUN.at(-1)!.data as { card: { title: string; tracks: { artist: string; title: string }[] } }).card;
+export const REFINE = recording("refine").events;
+type Card = { title: string; vibe: string; tracks: { artist: string; title: string; spotifyUri: string }[] };
+export const CARD = (RUN.at(-1)!.data as { card: Card }).card;
+// the generate run, its card changed by `patch`
+export const runWith = (patch: object): Event[] => [
+  ...RUN.slice(0, -1),
+  { event: "done", data: { ...(RUN.at(-1)!.data as object), card: { ...CARD, ...patch } } },
+];
 
 type Answer = (route: Route, url: URL) => unknown;
 
@@ -43,4 +50,18 @@ export async function serve(page: Page, answers: Record<string, Answer>): Promis
 export async function ask(page: Page, prompt: string): Promise<void> {
   await page.getByRole("textbox").first().fill(prompt);
   await page.getByRole("textbox").first().press("Enter");
+}
+
+// By keyboard, the first song goes down one place. dnd-kit ignores an arrow key
+// until it has measured the rows, and nothing on the page says when it has, so
+// the key is pressed again if the song did not move.
+export async function moveFirstSongDown(page: Page): Promise<void> {
+  const heard = page.locator("[id^=DndLiveRegion]");
+  await page.locator(".track-title a").first().press("Space");
+  await expect(heard).toContainText("song 1 of");
+  await expect(async () => {
+    await page.keyboard.press("ArrowDown");
+    await expect(heard).toContainText("song 2 of", { timeout: 1000 });
+  }).toPass();
+  await page.keyboard.press("Space");
 }

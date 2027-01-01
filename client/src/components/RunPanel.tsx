@@ -391,7 +391,8 @@ export default function RunPanel(props: RunPanelProps) {
                 role="tab"
                 aria-selected={selected}
                 tabIndex={selected ? 0 : -1}
-                className={"run-take" + (undoneTakes.includes(r.take) ? " run-take--undone" : "")}
+                // ph-no-capture: the label quotes the refine note (analytics.ts)
+                className={"run-take ph-no-capture" + (undoneTakes.includes(r.take) ? " run-take--undone" : "")}
                 aria-label={`Show how it was made: ${line}${where}${isSaved ? ", saved to Spotify" : ""}`}
                 onClick={() => onShowTake?.(r.take)}
               >

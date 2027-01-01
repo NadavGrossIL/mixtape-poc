@@ -639,8 +639,15 @@ describe("the public server", () => {
     const { card } = await make(newGuest(), "Saved On The Way Out");
     let added = () => {};
     up.holdSpotify(`/playlists/${PLAYLIST_ID}/items`, new Promise<void>((resolve) => (added = resolve)));
+    const adding = () => up.to("api.spotify.com").filter((s) => s.method === "POST" && s.path.endsWith("/items")).length;
+    const before = adding();
     const save = post("/api/playlist", { title: card.title, vibe: card.vibe, uris: uris(card) }, { cookie: newGuest() });
-    await until("the save to reach Spotify", () => /items/.test(up.to("api.spotify.com").at(-1)!.path));
+    // a visitor who closed the page: their playlist exists by now, still empty
+    const closed = new AbortController();
+    const left = post("/api/playlist", { title: "Left Early", uris: uris(card) }, { cookie: newGuest(), signal: closed.signal });
+    await until("both saves to reach Spotify", () => adding() === before + 2);
+    closed.abort();
+    await assert.rejects(left);
     // the owner's open log tail never ends, so it must not be waited for
     const tail = await get("/api/logs/stream", { cookie: OWNER });
     let answer = (_: { calls: { name: string; input: unknown }[] }) => {};
@@ -649,7 +656,7 @@ describe("the public server", () => {
     const run = post("/api/generate/stream", { prompt: "rainy sunday" }, { cookie: newGuest() }).then((res) => res.text());
     await until("the model to be asked", () => up.to("api.anthropic.com").length > calls);
     server.signal("SIGTERM");
-    await until("the drain to start", () => server.log().includes("SIGTERM — draining 2 open request(s)"));
+    await until("the drain to start", () => server.log().includes("SIGTERM — draining 3 open request(s)"));
     await assert.rejects(get("/healthz"), "no new visitors while draining");
     answer({ calls: [{ name: "create_mixtape", input: cardOf(SLOTS, "Last Orders") }] });
     assert.equal(last(framesOf(await run)).event, "done");
@@ -835,6 +842,52 @@ test("a revoked owner token: a visit asks Spotify nothing, and the first run tha
     await server.stop();
     up.close();
   }
+});
+
+describe("when Spotify is in trouble", () => {
+  let up: FakeUpstreams;
+  let server: BootedServer;
+  const { get, post } = client(() => server.url);
+
+  before(async () => {
+    up = await startFakeUpstreams();
+    // one run a day for all guests together, so four saves
+    server = await bootServer(up.url, { GUEST_TOTAL_DAILY_CAP: "1" });
+  });
+  after(async () => {
+    await server.stop();
+    up.close();
+  });
+
+  test("saves that left nothing behind count for the visitor who made them, not for everyone", async () => {
+    const save = (who: string) => post("/api/playlist", { title: "Again", uris: [CATALOG[0]!.uri] }, { cookie: who });
+    const stubborn = newGuest();
+    up.failSpotify("/me/playlists", 503);
+    for (let i = 0; i < 12; i++) assert.equal((await save(stubborn)).status, 500, `save ${i + 1}`);
+    assert.equal((await save(stubborn)).status, 429);
+    up.healSpotify();
+    assert.equal((await save(newGuest())).status, 200);
+    // a playlist that was made and then removed again does count
+    up.failSpotify(`/playlists/${PLAYLIST_ID}/items`, 500);
+    for (let i = 0; i < 3; i++) assert.equal((await save(newGuest())).status, 500);
+    up.healSpotify();
+    assert.equal((await save(newGuest())).status, 429);
+  });
+
+  // Last: from here on the server makes no more calls to Spotify.
+  test("the daily quota runs out while the songs are checked: the run is given back, and the owner can read why", async () => {
+    let answer = (_: { calls: { name: string; input: unknown }[] }) => {};
+    up.script(searches(), { hold: new Promise((resolve) => (answer = resolve)) });
+    const run = post("/api/generate/stream", { prompt: "rainy sunday" }, { cookie: newGuest() }).then((res) => res.text());
+    await until("the model to be asked for the card", () => up.to("api.anthropic.com").length === 2);
+    up.failSpotify("/search", 429, JSON.stringify({ error: { status: 429, reason: "QUOTA_EXCEEDED" } }), { "retry-after": "80000" });
+    const card = cardOf(SLOTS);
+    card.tracks.track8 = { ...slot(7), ref: "", artist: "Somebody New", title: "Not Searched Yet" };
+    answer({ calls: [{ name: "create_mixtape", input: card }] });
+    const { event, data } = last(framesOf(await run));
+    assert.deepEqual([event, data.code, data.refunded], ["error", "quota", true]);
+    assert.equal((await get("/api/logs", { cookie: OWNER })).status, 200);
+  });
 });
 
 describe("mock runs (MOCK_RUNS=1)", () => {

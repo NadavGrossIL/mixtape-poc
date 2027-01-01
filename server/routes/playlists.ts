@@ -2,6 +2,7 @@
 // and the one a finished card is saved as.
 
 import { Router } from "express";
+import type { Request, Response } from "express";
 import type { AppContext } from "../app.ts";
 import { errorMessage, errorStatus, isQuotaError } from "../errors.ts";
 import { playlistLeft, saveFailureCode } from "../failureCode.ts";
@@ -19,7 +20,7 @@ import { hasCardSongs, pressedCard } from "../trustedCards.ts";
 import { shelfKey } from "./shared.ts";
 
 export function playlistRoutes(ctx: AppContext): Router {
-  const { who, sameOriginOnly, mock, pressCaps, metrics, usage, latest, shares, trustedCards } = ctx;
+  const { who, sameOriginOnly, mock, pressCaps, metrics, usage, latest, shares, trustedCards, inFlight } = ctx;
   const router = Router();
 
   // The caller's playlists, for the seed picker.
@@ -69,7 +70,7 @@ export function playlistRoutes(ctx: AppContext): Router {
   // Body: { title, uris, vibe?, card? }; `card` only picks which trusted version
   // gets the share page. With Accept: text/event-stream the two real steps
   // (creating → adding) stream as SSE; else plain JSON.
-  router.post("/api/playlist", sameOriginOnly, asyncRoute(async (req, res) => {
+  async function save(req: Request, res: Response) {
     const title = textField(req.body?.title);
     const uris = parseTrackUris(req.body?.uris);
     if (!title || !uris) {
@@ -85,15 +86,16 @@ export function playlistRoutes(ctx: AppContext): Router {
       return res.json(result);
     }
     const user = who.callerIdentity(req, res);
+    const day = today();
     // Checked before anything is created. This is the one paid path that never
     // passed the curator — uncapped, it is an open write to the host's public
     // profile.
-    const refusal = pressCaps.refusal(user, String(req.ip), today());
+    const refusal = pressCaps.refusal(user, String(req.ip), day);
     if (refusal) {
       metrics.count("capped");
       return res.status(429).json({ error: refusal, code: "cap-save" });
     }
-    pressCaps.count(user, String(req.ip), today());
+    pressCaps.count(user, String(req.ip), day);
     const host = spotify.hostUser();
     if (wantsStream) startStream(res);
     // What a failure leaves behind (failureCode.ts playlistLeft): the last step
@@ -153,6 +155,7 @@ export function playlistRoutes(ctx: AppContext): Router {
       // "discarded" (made, then deleted as best spotify.ts can) or "exists",
       // with its link. Only "exists" can be in the visitor's own library.
       const left = playlistLeft(lastStep, pressed !== null);
+      if (left === "none") pressCaps.giveBack(user, day);
       const facts = {
         code: saveFailureCode(err),
         playlist: left,
@@ -162,7 +165,8 @@ export function playlistRoutes(ctx: AppContext): Router {
       sendEvent(res, "error", { message, ...facts });
       res.end();
     }
-  }));
+  }
+  router.post("/api/playlist", sameOriginOnly, asyncRoute((req, res) => inFlight.until(res, save(req, res))));
 
   return router;
 }

@@ -8,10 +8,13 @@
 // (spotify.ts), so a flood takes the app down for everyone for hours.
 //
 // The limits are DERIVED from the generation limits rather than configured
-// separately. A press always follows a generate or an adjust, both of which
+// separately. A visitor's press follows a generate or an adjust, both of which
 // already spent a generation slot, so press limits that were tighter than
-// generation limits would refuse someone their last legitimate save — a bug
-// that can't happen if they're a strict superset by construction.
+// generation limits would refuse someone their last legitimate save.
+//
+// A press that left nothing on Spotify gives its slot in the shared total back.
+// Otherwise, while Spotify is down, two people pressing again use up the day
+// for every other guest.
 
 import { makeCaps } from "./caps.ts";
 import type { CapLimits } from "./caps.ts";
@@ -42,6 +45,9 @@ function makePressCaps(generate: CapLimits) {
     },
     count(user: string, ip: string, day: string) {
       caps.count(user, ip, day);
+    },
+    giveBack(user: string, day: string) {
+      caps.giveBack(user, day);
     },
   };
 }

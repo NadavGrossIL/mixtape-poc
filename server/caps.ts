@@ -49,6 +49,12 @@ function makeCaps(limits: CapLimits) {
         bump(GUEST_TOTAL_KEY, day);
       }
     },
+    // Only the total that all guests share. The guest's own count and the IP's
+    // stay, so somebody who keeps pressing still comes to an end.
+    giveBack(user: string, day: string) {
+      const all = counts.get(GUEST_TOTAL_KEY);
+      if (isAnon(user) && all?.day === day && all.count > 0) all.count -= 1;
+    },
   };
 }
 

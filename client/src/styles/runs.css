@@ -177,7 +177,7 @@
   .rd-seg-btn:hover {
     color: var(--ink);
   }
-  .rd-seg-btn[aria-checked="true"] {
+  .rd-seg-btn[aria-pressed="true"] {
     background: var(--accent);
     color: var(--accent-label);
     font-weight: 700;
@@ -337,8 +337,6 @@
   }
   /* selected wins over hover: the hover rule alone out-specifies a plain
      selected one and would set the chip paper-on-paper */
-  .rd-chip[aria-checked="true"],
-  .rd-chip[aria-checked="true"]:hover:not(:disabled),
   .rd-chip[aria-pressed="true"],
   .rd-chip[aria-pressed="true"]:hover:not(:disabled) {
     background: var(--rd-ink);
@@ -1274,15 +1272,15 @@
   .rd-chip .rw-glyph {
     margin-right: 5px;
   }
-  .rd-chip[aria-checked="true"] .rw-glyph[data-status="done"]::before,
-  .rd-chip[aria-checked="true"] .rw-glyph[data-status="stopped"]::before {
+  .rd-chip[aria-pressed="true"] .rw-glyph[data-status="done"]::before,
+  .rd-chip[aria-pressed="true"] .rw-glyph[data-status="stopped"]::before {
     background: var(--paper);
   }
-  .rd-chip[aria-checked="true"] .rw-glyph[data-status="running"]::before {
+  .rd-chip[aria-pressed="true"] .rw-glyph[data-status="running"]::before {
     border-color: var(--paper);
   }
-  .rd-chip[aria-checked="true"] .rw-glyph:is([data-status="failed"])::before,
-  .rd-chip[aria-checked="true"] .rw-glyph:is([data-status="failed"])::after {
+  .rd-chip[aria-pressed="true"] .rw-glyph:is([data-status="failed"])::before,
+  .rd-chip[aria-pressed="true"] .rw-glyph:is([data-status="failed"])::after {
     background: var(--paper);
   }
 }

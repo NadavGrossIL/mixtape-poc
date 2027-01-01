@@ -138,7 +138,7 @@ export default function RunsPage() {
         <Masthead />
         <Notice title="This page is for the owner">
           <p>
-            It shows every run this Mixtape has made, with each visitor’s prompt, so it opens only for the Spotify
+            It shows the newest runs of this Mixtape, with each visitor’s prompt, so it opens only for the Spotify
             account that runs the service.
           </p>
           <a className="btn-press rd-notice-cta" href="/">
@@ -231,13 +231,12 @@ export default function RunsPage() {
       </Masthead>
 
       <div className="rd-controls" role="group" aria-label="What to show">
-        <div className="rd-seg" role="radiogroup" aria-label="Time window">
+        <div className="rd-seg" role="group" aria-label="Time window">
           {WINDOWS.map((w) => (
             <button
               key={w}
               type="button"
-              role="radio"
-              aria-checked={win === w}
+              aria-pressed={win === w}
               className="rd-seg-btn"
               onClick={() => (setWin(w), setFocus(null))}
               title={w === "all" ? `The last ${snap.kept.runs} of up to ${snap.kept.max} runs this server keeps` : undefined}
@@ -246,13 +245,12 @@ export default function RunsPage() {
             </button>
           ))}
         </div>
-        <div className="rd-seg" role="radiogroup" aria-label="Kind of run">
+        <div className="rd-seg" role="group" aria-label="Kind of run">
           {KINDS.map((k) => (
             <button
               key={k.id}
               type="button"
-              role="radio"
-              aria-checked={kind === k.id}
+              aria-pressed={kind === k.id}
               className="rd-seg-btn"
               onClick={() => (setKind(k.id), setFocus(null))}
             >

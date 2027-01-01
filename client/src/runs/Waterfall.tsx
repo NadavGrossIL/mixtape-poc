@@ -127,13 +127,12 @@ export default function Waterfall({
           ) : null}
         </div>
         <div className="rw-tools">
-          <div className="rd-chips" role="radiogroup" aria-label="Show runs that">
+          <div className="rd-chips" role="group" aria-label="Show runs that">
             {FILTERS.map((f) => (
               <button
                 key={f.id}
                 type="button"
-                role="radio"
-                aria-checked={!focus && status === f.id}
+                aria-pressed={!focus && status === f.id}
                 className="rd-chip"
                 onClick={() => onStatus(f.id)}
                 disabled={f.id !== "all" && counts[f.id] === 0}

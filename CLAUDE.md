@@ -81,7 +81,7 @@ real server over HTTP against the fakes in `test-support/`.
   `/m/<id>` a shared mixtape, `/runs` the owner's view of every run (`src/runs/`)
 - `src/App.tsx` the composition root · `src/hooks/` one hook per concern ·
   `src/components/` one component per surface
-- The other modules in `src/` are tested from `server/test/`, so they import no
+- Most other modules in `src/` are tested from `server/test/`, so those import no
   `react` and use `.ts` on internal imports. `generationRun.ts` `refineRun.ts`
   `saveRun.ts` are the run reducers, `messages.ts` has the words for every failure,
   `currentCard.ts` keeps the card over a link out and Back

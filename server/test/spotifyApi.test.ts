@@ -270,6 +270,31 @@ test("the owner is still recognised once the quota is used up: that is when they
   assert.equal(await spotify.getOwnerId(), "the-owner");
 });
 
+// ── what the check makes of an answer ────────────────────────
+
+test("a hole in Spotify's list is skipped, not an error for every run that reads it", async (t) => {
+  const { spotify } = await freshSpotify({ owner: ready("owner") });
+  const list = { tracks: { items: [null, {}, { name: "Hello", uri: "spotify:track:Hello", artists: [{ name: "Adele" }] }] } };
+  answer(t, { api: () => json(list) });
+  assert.deepEqual((await spotify.resolveTracks([HELLO])).map((r) => r.spotifyUri), ["spotify:track:Hello"]);
+});
+
+test("a near miss from an earlier search doesn't stop the search for the right song", async (t) => {
+  const { spotify } = await freshSpotify({ owner: ready("owner") });
+  const by = (artist: string) => ({ tracks: { items: [{ name: "Hello", uri: `spotify:track:${artist}`, artists: [{ name: artist }] }] } });
+  const lists = [by("Nina Simone Trio"), by("Nina Hagen")];
+  const sent = answer(t, { api: () => json(lists.shift()) });
+  await spotify.searchCatalog("hello");
+  assert.deepEqual((await spotify.resolveTracks([{ artist: "Nina Hagen", title: "Hello" }])).map((r) => r.spotifyUri), ["spotify:track:Nina Hagen"]);
+  assert.equal(sent.length, 2);
+});
+
+test("Spotify answers no search at all: the run fails, it never says the songs don't exist", async (t) => {
+  const { spotify } = await freshSpotify({ owner: ready("owner") });
+  answer(t, { api: () => json({}, 503) });
+  await assert.rejects(spotify.resolveTracks(SONGS), { status: 503 });
+});
+
 // ── an answer that never comes, or breaks off ────────────────
 
 // AbortSignal.timeout, with the clock in the test's hands.
@@ -298,10 +323,13 @@ test("a read gives up after ten seconds, and so does a login", { timeout: 5000 }
 
 test("a search that timed out leaves its song unfound and the run goes on", { timeout: 5000 }, async (t) => {
   const { spotify } = await freshSpotify({ owner: ready("owner") });
+  answer(t, { api: () => found("Skyfall") });
+  await spotify.searchCatalog("skyfall");
+  t.mock.restoreAll();
   t.mock.method(AbortSignal, "timeout", () => AbortSignal.abort(new DOMException("timeout", "TimeoutError")));
   answer(t, { api: never });
   const visitor = new AbortController();
-  assert.deepEqual((await spotify.resolveTracks([HELLO], 1, undefined, visitor.signal)).map((r) => r.resolved), [false]);
+  assert.deepEqual((await spotify.resolveTracks(SONGS.slice(0, 2), 1, undefined, visitor.signal)).map((r) => r.resolved), [false, true]);
 });
 
 test("a visitor who leaves: the search in flight is cut and no other is sent", { timeout: 5000 }, async (t) => {

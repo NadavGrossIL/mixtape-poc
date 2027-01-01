@@ -17,7 +17,8 @@ import type { Phase } from "./runTrace.ts";
 //   curator-busy     Anthropic is rate-limiting or overloaded
 //   deadline         the run went past its time limit
 //   no-card          the curator ended without a card the check accepted
-//   seed-unreadable  the "in the spirit of" playlist could not be read
+//   seed-unreadable  the "in the spirit of" playlist is empty, or not one that
+//                    Spotify lets this app read
 //   spotify-auth     Spotify said 401: the account the request read with is
 //                    not connected — the app's host account, or a connected
 //                    visitor's own when it reads their seed playlist
@@ -48,7 +49,9 @@ function runFailureCode(err: unknown, upstream: Classified, phase: Phase): RunFa
   if (code === "deadline") return "deadline";
   if (code === "no-card") return "no-card";
   if (errorStatus(err) === 401) return "spotify-auth";
-  if (phase === "seed") return "seed-unreadable";
+  // a bad id, one that is off limits, or none such. Spotify being down is not
+  // the playlist's fault
+  if (phase === "seed" && [400, 403, 404].includes(errorStatus(err) ?? 0)) return "seed-unreadable";
   return "failed";
 }
 

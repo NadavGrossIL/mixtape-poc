@@ -37,8 +37,11 @@ test("the run's own endings carry their code; a foreign `code` is not ours", () 
   assert.equal(runFailureCode(Object.assign(new Error("r"), { code: "ECONNRESET" }), none, "curate"), "failed");
 });
 
-test("a seed failure is the seed's; a Spotify 401 is the account's", () => {
-  assert.equal(runFailureCode(Object.assign(new Error("403"), { status: 403 }), none, "seed"), "seed-unreadable");
+test("a playlist Spotify won't give is the seed's failure, Spotify being down is not; a 401 is the account's", () => {
+  const seed = (status?: number) => runFailureCode(Object.assign(new Error("x"), { status }), none, "seed");
+  assert.deepEqual([400, 403, 404].map(seed), ["seed-unreadable", "seed-unreadable", "seed-unreadable"]);
+  assert.deepEqual([500, 502, 503, undefined].map(seed), ["failed", "failed", "failed", "failed"]);
+  assert.equal(seed(401), "spotify-auth");
   assert.equal(runFailureCode(Object.assign(new Error("401"), { status: 401 }), none, "check"), "spotify-auth");
   assert.equal(runFailureCode(new Error("?"), none, "check"), "failed");
   assert.equal(runFailureCode("a string", none, "curate"), "failed");

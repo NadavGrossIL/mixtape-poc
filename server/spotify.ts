@@ -762,7 +762,8 @@ async function searchTracks(q: string, signal?: AbortSignal): Promise<CatalogTra
 
   const params = new URLSearchParams({ q, type: "track", limit: "10" });
   const data = await spotifyFetch(`/search?${params}`, { signal }, {}, catalogUser());
-  const items = (data?.tracks?.items || []).map(trimItem);
+  // Spotify can leave holes in a list, and the check reads every record's name
+  const items = (data?.tracks?.items || []).filter((t: any) => t?.name).map(trimItem);
 
   rememberQuery(q, items);
   scheduleCacheWrite();
@@ -849,7 +850,8 @@ interface ResolvedFields {
 async function resolveTrack<T extends { artist: string; title: string; ref?: string }>(
   track: T,
   budget?: SearchBudget,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  asked: { answered: number; error?: unknown } = { answered: 0 }
 ): Promise<T & ResolvedFields> {
   const label = `"${track.artist} — ${track.title}"`;
   let best: Candidate | null = null; // best candidate meeting the artist floor
@@ -884,8 +886,7 @@ async function resolveTrack<T extends { artist: string; title: string; ref?: str
       //     comes back resolved:false, which the card already renders and the
       //     product already reads as "we could not find it", rather than
       //     failing the whole mixtape.
-      // No budget passed = unbounded, exactly as before, which is what the
-      // evals harness and any other four-argument caller get.
+      // No budget passed = unbounded. Only tests do that.
       if (!isSearchCached(q) && budget && !budget.spend()) {
         console.log(
           `[resolve] search budget exhausted — leaving ${label} unresolved (at ${strategy})`
@@ -895,12 +896,14 @@ async function resolveTrack<T extends { artist: string; title: string; ref?: str
       let items: CatalogTrack[] = [];
       try {
         items = await searchTracks(q, signal);
+        asked.answered++;
       } catch (err: any) {
         // 401 = login problem, 429 = rate limit or exhausted quota, aborted =
         // the visitor left — all must surface as errors, never as "unresolved"
         // (which the product reads as a hallucination). A timeout is like a
         // 5xx: this query failed, the next one may not.
         if (signal?.aborted || err.status === 401 || err.status === 429) throw err;
+        asked.error = err;
         console.warn(`[resolve] search error (${strategy}) for ${label}: ${err.message}`);
         continue;
       }
@@ -1033,6 +1036,7 @@ async function resolveTracks<T extends { artist: string; title: string }>(
   const results: (T & ResolvedFields)[] = new Array(tracks.length);
   let next = 0;
   let failed = false; // one worker throwing must stop the others, not orphan them
+  const asked: { answered: number; error?: unknown } = { answered: 0 };
   async function worker() {
     while (!failed && !signal?.aborted && next < tracks.length) {
       const i = next++;
@@ -1044,7 +1048,7 @@ async function resolveTracks<T extends { artist: string; title: string }>(
         });
       }
       try {
-        results[i] = await resolveTrack(tracks[i]!, budget, signal);
+        results[i] = await resolveTrack(tracks[i]!, budget, signal, asked);
       } catch (err) {
         failed = true;
         throw err;
@@ -1063,6 +1067,9 @@ async function resolveTracks<T extends { artist: string; title: string }>(
   await Promise.all(
     Array.from({ length: Math.min(concurrency, tracks.length) }, worker)
   );
+  // Spotify answered no search and no song was known: an outage, not a card of
+  // songs that don't exist.
+  if (asked.error && !asked.answered && !results.some((t) => t?.resolved)) throw asked.error;
   return results;
 }
 

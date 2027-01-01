@@ -4,7 +4,7 @@
 import { NO_REF, fence, isFilled, toTrackList } from "../curator.ts";
 import type { MixtapeCard } from "../curator.ts";
 import { MAX_CATALOG_FIELD_CHARS, refOf } from "../spotify.ts";
-import { nameKey, songTitle } from "../trackMatch.ts";
+import { nameKey, sameTitle } from "../trackMatch.ts";
 import type { CatalogTrack } from "../trackMatch.ts";
 
 // What the pick depends on and no more: the request, the mood, and the songs in
@@ -36,7 +36,7 @@ function replaceMessage(card: MixtapeCard, position: number): string {
 //
 // The song, not the record: one song has a ref per release, and the same
 // title comes back re-capitalised, without its accents, or with a version
-// glued on. trackMatch.ts knows which of those are one title.
+// glued on. trackMatch.ts knows which of those are one title (sameTitle).
 //
 // The artist has to overlap too, so a cover by somebody else is a different
 // song. When in doubt this says "same": a wrong yes costs one more pick, a
@@ -45,7 +45,6 @@ const CREDIT = /[,;&+()[\]]|\s(?:and|x|vs\.?|with|feat\.?|ft\.?|featuring)\s/i;
 
 type Named = { artist: string; title: string };
 
-const titleKey = (title: string) => nameKey(songTitle(title));
 const artistKeys = (artist: string) =>
   artist
     .split(CREDIT)
@@ -64,7 +63,7 @@ const clip = ({ artist, title }: Named): Named => ({
 function sameSong(one: Named, other: Named): boolean {
   const a = clip(one);
   const b = clip(other);
-  if (titleKey(a.title) !== titleKey(b.title)) return false;
+  if (!sameTitle(a.title, b.title)) return false;
   const theirs = new Set(artistKeys(b.artist));
   return artistKeys(a.artist).some((name) => theirs.has(name));
 }

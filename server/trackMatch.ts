@@ -90,20 +90,21 @@ const withBracketWords = (title: string) => title.replace(/[()[\]]/g, " ").trim(
 // A title up to its dash. A numbered part belongs to the name, "Blue - Part 2".
 const beforeDash = (title: string) => title.split(/ [-–—] (?!(?:part|pt)\b)/i)[0]!;
 
-// The same song, in another version or with its guests named. If only one of the
-// two has a dash tail, any tail will do: "Infiel - Ao Vivo" is "Infiel".
-function sameSong(a: string, b: string): boolean {
-  return sameName(songTitle(a), songTitle(b)) || sameName(a, beforeDash(b)) || sameName(beforeDash(a), b);
+// The same song: in another version, with its guests named, or without the
+// brackets. If only one of the two has a dash tail, any tail will do: "Infiel -
+// Ao Vivo" is "Infiel".
+function sameTitle(a: string, b: string): boolean {
+  const same = (x: string, y: string) =>
+    sameName(songTitle(x), songTitle(y)) || sameName(x, beforeDash(y)) || sameName(beforeDash(x), y);
+  return same(a, b) || same(withBracketWords(a), withBracketWords(b));
 }
 
 // How close two titles are. 1: the same words. 0.85: the same song. Else the
 // words they share, which is all that one title inside another gets: "Girl" is
 // not "Another Girl".
 function similarity(a: string, b: string): number {
-  const [wholeA, wholeB] = [withBracketWords(a), withBracketWords(b)];
-  if (sameName(wholeA, wholeB)) return 1;
-  if (sameSong(a, b) || sameSong(wholeA, wholeB)) return 0.85;
-  return sharedWords(songTitle(a), songTitle(b));
+  if (sameName(withBracketWords(a), withBracketWords(b))) return 1;
+  return sameTitle(a, b) ? 0.85 : sharedWords(songTitle(a), songTitle(b));
 }
 
 const MATCH_THRESHOLD = 0.55;
@@ -220,7 +221,7 @@ export type { Candidate, CatalogTrack };
 export {
   normalize,
   nameKey,
-  songTitle,
+  sameTitle,
   similarity,
   stripSuffixes,
   artistScore,

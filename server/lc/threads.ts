@@ -47,10 +47,11 @@ function makeThreadBook({
       return typeof threadId === "string" && book.get(threadId)?.owner === owner;
     },
     // One more adjust was made on this thread (it also becomes the newest).
-    // An unknown id is ignored: it may have been evicted while the run ran.
-    adjusted(threadId: string) {
+    // False for an id the book does not hold: it was let go while the run ran.
+    adjusted(threadId: string): boolean {
       const entry = book.get(threadId);
       if (entry) keep(threadId, { ...entry, adjusts: entry.adjusts + 1 });
+      return entry !== undefined;
     },
     // True when the thread has had all the adjusts it is allowed.
     spent(threadId: string): boolean {

@@ -7,7 +7,8 @@
 //   - a live search must fit the run's own cap (20) AND the request-wide
 //     allowance shared with track resolution (searchBudget.ts);
 //   - at most two searches leave at once (the model asks for nine in one go);
-//   - a spent daily quota ends the run instead of inviting made-up tracks;
+//   - a spent daily quota, or a login Spotify refuses, ends the run instead of
+//     inviting made-up tracks;
 //   - a run that has ended (`signal`) starts no search that was still waiting.
 // These were the hand-written loop's rules, line for line. LangChain's ready-made
 // toolCallLimitMiddleware could not do it: it counts every call, cached or
@@ -32,7 +33,7 @@
 
 import { claimSearch, catalogResultContent } from "../curator.ts";
 import type { SearchBudget } from "../searchBudget.ts";
-import { errorMessage, isQuotaError } from "../errors.ts";
+import { errorMessage, errorStatus, isQuotaError } from "../errors.ts";
 
 // Let at most `max` jobs run at once; the rest wait their turn, in order.
 function makeLimiter(max: number) {
@@ -59,7 +60,8 @@ const MAX_CACHED_SEARCHES = 40;
 //               model was sent, before fencing)
 //   repeat-cap  refused: this run's cache hits are used up
 //   budget      refused: a live search did not fit the budgets
-//   failed      Spotify errored; the model was told search is unavailable
+//   failed      Spotify errored; the model was told search is unavailable, or
+//               the run is ending because Spotify refused our login
 //   quota       Spotify's daily quota is gone; the run is ending
 type SearchObservation =
   | { outcome: "results"; cached: boolean; found: unknown }
@@ -83,9 +85,9 @@ function makeSearchStep({
   loop: SearchBudget; // this run's own cap
   request: SearchBudget; // the request-wide allowance
   concurrency: number;
-  // Called with the error when Spotify's daily quota is gone: the run must
-  // stop. (LangChain turns anything a tool throws into a message for the
-  // model, so throwing alone would not stop it.)
+  // Called with the error when no search can work any more (the daily quota is
+  // gone, the login refused): the run must stop. (LangChain turns anything a
+  // tool throws into a message for the model, so throwing alone would not.)
   onFatal: (err: unknown) => void;
   // Aborted when the run is over, for whatever reason. Required, not optional:
   // LangChain abandons its tool calls on an abort but cannot recall one that is
@@ -141,12 +143,12 @@ function makeSearchStep({
         content = catalogResultContent(found);
       } catch (err) {
         callMs ??= now() - asked;
-        if (isQuotaError(err)) {
-          tell({ outcome: "quota", cached });
+        const quota = isQuotaError(err);
+        tell({ outcome: quota ? "quota" : "failed", cached });
+        if (quota || errorStatus(err) === 401) {
           onFatal(err);
           throw err;
         }
-        tell({ outcome: "failed", cached });
         console.warn(`[curator-lc] search_spotify failed: ${errorMessage(err)}`);
         return "Spotify search is unavailable right now — rely on your own knowledge and prefer well-known recordings.";
       }

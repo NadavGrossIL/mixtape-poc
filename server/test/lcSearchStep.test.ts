@@ -75,15 +75,17 @@ test("a passing Spotify failure is told to the model; the run goes on", async ()
   assert.equal(s.fatal.length, 0);
 });
 
-test("a spent daily quota is fatal: reported and thrown", async () => {
-  const quota = Object.assign(new Error("daily quota"), { quotaExceeded: true });
-  const s = setup({
-    search: async () => {
-      throw quota;
-    },
-  });
-  await assert.rejects(s.step("a"), /daily quota/);
-  assert.deepEqual(s.fatal, [quota]);
+test("a spent daily quota and a refused login are fatal: reported and thrown", async () => {
+  for (const [err, outcome] of [
+    [Object.assign(new Error("daily quota"), { quotaExceeded: true }), "quota"],
+    [Object.assign(new Error("Spotify API 401"), { status: 401 }), "failed"],
+  ] as const) {
+    const seen: string[] = [];
+    const s = setup({ search: async () => Promise.reject(err) });
+    await assert.rejects(s.step("a", (o) => void seen.push(o.outcome)), (thrown) => thrown === err);
+    assert.deepEqual(s.fatal, [err]);
+    assert.deepEqual(seen, [outcome]);
+  }
 });
 
 test("no more than two searches are out at once, and all of them finish", async () => {

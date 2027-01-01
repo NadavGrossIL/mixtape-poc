@@ -17,11 +17,12 @@
 // The small decisions live in pure files next to this one, each with a unit
 // test in ../test/:
 //   cardStream.ts  tracks one by one, read from the tool call as it is written
+//   escapes.ts     letters the model spelled out, "\u00f6" for "ö"
 //   cardDiff.ts    adjust: old card vs new card → only the changed rows
 //   replaceSong.ts replace: what the model is told, and is it the same song?
 //   searchStep.ts  one search: cache is free, two budgets, two at a time
-//   modelCall.ts   the closing rounds, marking Anthropic failures, a delivery
-//                  mixed with searches, an answer in plain words
+//   modelCall.ts   the closing rounds, a call that failed or broke off, calls
+//                  that are not run, an answer in plain words
 //   threads.ts     who owns which memory thread, and how many are kept
 //   runLog.ts      the one log line per run: rounds, searches, tokens, time
 //
@@ -31,6 +32,7 @@
 import "../env.ts";
 import { AIMessage, HumanMessage, createAgent, createMiddleware, modelCallLimitMiddleware, tool } from "langchain";
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
+import { RemoveMessage } from "@langchain/core/messages";
 import { ChatAnthropic } from "@langchain/anthropic";
 import * as z from "zod";
 import { awaitAllCallbacks } from "@langchain/core/callbacks/promises";
@@ -58,11 +60,12 @@ import { makeSearchBudget } from "../searchBudget.ts";
 import { ACCENTS } from "../wire.ts";
 import type { SearchBudget } from "../searchBudget.ts";
 import { makeCardStream } from "./cardStream.ts";
+import { readEscapes } from "./escapes.ts";
 import { adjustMessage, diffCards, isEmptyDiff, sameTrack } from "./cardDiff.ts";
 import { replaceMessage, replacementGap } from "./replaceSong.ts";
 import { makeSearchStep } from "./searchStep.ts";
 import type { SearchObservation, SearchTiming } from "./searchStep.ts";
-import { closingRoundRequest, deliverNudge, deliveryAlone, lastRoundRequest, modelFailure } from "./modelCall.ts";
+import { CutShort, askAgainIfBroken, closingRoundRequest, deliverNudge, lastRoundRequest, modelFailure, trimCalls } from "./modelCall.ts";
 import { makeThreadBook } from "./threads.ts";
 import { runSummary, tokensOf } from "./runLog.ts";
 
@@ -106,7 +109,7 @@ const CLOSING_ROUND = Math.max(2, ROUND_LIMIT - 1);
 // restart takes) and the old thread is deleted.
 const MAX_ADJUSTS_PER_THREAD = 5;
 
-// Memory. The checkpointer is the notebook — after every step the whole
+// Memory. The checkpointer is the notebook — when a run ends the whole
 // conversation is saved in it, under a thread id. Run again with the same
 // thread id and the agent continues that conversation. MemorySaver keeps it
 // in this process only (gone on restart).
@@ -208,6 +211,7 @@ type Run<T> = {
   onModelAnswer?: (n: number, a: ModelAnswer) => void;
   searchesAsked: number;
   rounds: number; // model calls so far in THIS run (the thread may hold older ones)
+  cutOff: boolean; // the newest answer ran out of tokens
   // For the run's log line (runLog.ts).
   tokensIn: number;
   tokensOut: number;
@@ -301,11 +305,16 @@ function deliverTool<T>(run: Run<T>) {
   const { tool: definition, schema, sentBack, accepted } = run.delivery;
   let attempt = 0;
   return tool(
-    async (input: T) => {
+    async (written: T) => {
       attempt++;
+      const input = readEscapes(written, recallByRef);
       // No round left to fix anything in: tell the check, so a soft problem
       // is accepted instead of bounced into the round limit.
-      let problem = run.check(input, { lastTurn: run.rounds >= ROUND_LIMIT });
+      const lastTurn = run.rounds >= ROUND_LIMIT;
+      // LangChain closes the JSON of an answer that was cut off, so the card can
+      // pass the check with its last note half written.
+      let problem =
+        run.cutOff && !lastTurn ? "it was cut off before the end — write it in full" : run.check(input, { lastTurn });
       // Test switch: reject the first card once, to watch a send-back.
       if (LESSON.LC_TEST_BOUNCE && attempt === 1 && !problem) {
         problem = "test: this is a practice rejection, the card is fine";
@@ -332,7 +341,8 @@ function deliverTool<T>(run: Run<T>) {
 function makeAgent<T>(run: Run<T>) {
   const deliver = run.delivery.tool.name;
   return createAgent({
-    // Same request settings as the hand-written loop: 4000 tokens of room, three retries.
+    // The model's thinking and the card share maxTokens. It is a ceiling, not a
+    // target: 4000 could cut a card short.
     // LC_MODEL=claude-opus-5-5 node lc/curator-lc.ts tries another model.
     // (LC_MODEL is honoured everywhere, not only in practice runs: the evals
     // use it to measure another model.)
@@ -340,7 +350,7 @@ function makeAgent<T>(run: Run<T>) {
       run.seams.model ??
       new ChatAnthropic({
         model: process.env.LC_MODEL || MODEL,
-        maxTokens: 4000,
+        maxTokens: 16000,
         maxRetries: 3,
       }),
     tools: [searchTool(run), deliverTool(run)],
@@ -362,8 +372,8 @@ function makeAgent<T>(run: Run<T>) {
           // Watched for the browser's trace: from just before the request
           // leaves to the whole answer being back — the model's thinking AND
           // its writing (the card streams inside the delivering round), plus
-          // any retries ChatAnthropic makes (maxRetries). The round limit
-          // stops a run before this hook (modelCallLimitMiddleware's
+          // any retries (ChatAnthropic's maxRetries, and ours below). The
+          // round limit stops a run before this hook (modelCallLimitMiddleware's
           // beforeModel), so every start here is a real model call.
           observe(() => run.onModelCall?.(n));
           let response;
@@ -371,13 +381,19 @@ function makeAgent<T>(run: Run<T>) {
             // The last two rounds: only the delivery tool is left, and the
             // model is told so (modelCall.ts). Not forced.
             const what = run.delivery.lastRound;
-            response = await handler(
+            const send =
               n >= ROUND_LIMIT
                 ? lastRoundRequest(request, deliver, what)
                 : n >= CLOSING_ROUND
                   ? closingRoundRequest(request, deliver, what)
-                  : request
-            );
+                  : request;
+            response = await askAgainIfBroken(async () => {
+              const answer = await handler(send);
+              if (AIMessage.isInstance(answer) && !answer.additional_kwargs.stop_reason) {
+                throw new CutShort("Anthropic's answer ended without a stop reason");
+              }
+              return answer;
+            }, run.signal);
           } catch (err) {
             // An Anthropic failure (dead key, no credit, overloaded) is marked
             // here so the route can tell the visitor "our side, not yours".
@@ -385,58 +401,66 @@ function makeAgent<T>(run: Run<T>) {
             observe(() => run.onModelAnswer?.(n, { failed: true }));
             throw err;
           }
-          // A delivery written next to other tool calls is handled alone —
-          // otherwise the run crashes (modelCall.ts, part 3).
           if (!AIMessage.isInstance(response)) {
             observe(() => run.onModelAnswer?.(n, {}));
             return response;
           }
-          const alone = deliveryAlone(response, deliver);
-          const kept = (alone?.tool_calls ?? response.tool_calls ?? []) as { name: string }[];
+          // Some calls are not run: the ones beside a delivery, and any that
+          // cannot be read (modelCall.ts, part 3).
+          const trimmed = trimCalls(response, deliver);
+          const kept = (trimmed?.tool_calls ?? response.tool_calls ?? []) as { name: string }[];
           observe(() =>
             run.onModelAnswer?.(n, {
               searches: kept.filter((c) => c.name === SEARCH_TOOL.name).length,
               committed: kept.some((c) => c.name === deliver),
             })
           );
-          if (!alone) return response;
-          console.warn(
-            `[curator-lc] ${deliver} came with ${alone.dropped.join(",")} — handling the delivery alone`
-          );
+          if (!trimmed) return response;
+          console.warn(`[curator-lc] not run: ${trimmed.dropped.join(", ")}`);
           return new AIMessage({
             id: response.id,
             name: response.name,
-            content: alone.content as any,
-            tool_calls: alone.tool_calls,
+            content: trimmed.content as any,
+            tool_calls: trimmed.tool_calls,
             additional_kwargs: response.additional_kwargs,
             response_metadata: response.response_metadata,
             usage_metadata: response.usage_metadata,
           });
         },
         afterModel: {
-          canJumpTo: ["model"],
+          canJumpTo: ["model", "end"],
           hook: (state) => {
             run.rounds++;
             observe(() => run.onRound?.(run.rounds));
-            const used = tokensOf(state.messages.at(-1));
+            const answer = state.messages.at(-1) as any;
+            const used = tokensOf(answer);
             run.tokensIn += used.in;
             run.tokensOut += used.out;
-            const calls = ((state.messages.at(-1) as any)?.tool_calls ?? []) as { name: string }[];
-            // Why it stopped, for words and for anything cut off: "max_tokens"
+            const calls = (answer?.tool_calls ?? []) as { name: string }[];
+            // Why it stopped, unless it stopped to use its tools: "max_tokens"
             // is an answer that ran out of room, not a choice.
-            const stop = (state.messages.at(-1) as any)?.additional_kwargs?.stop_reason ?? "no stop reason";
+            const stop = answer?.additional_kwargs?.stop_reason;
+            run.cutOff = stop === "max_tokens";
             console.log(
               `[curator-lc] round ${run.rounds}: ` +
                 (calls.map((c) => `tool:${c.name}`).join(",") || "text only") +
-                (calls.length === 0 || stop === "max_tokens" ? ` (${stop})` : "")
+                (calls.length === 0 || stop !== "tool_use" ? ` (${stop})` : "")
             );
+            // Anthropic would not go on with this conversation, and would not
+            // next time either. Nothing in such an answer is to be run.
+            if (stop === "refusal") return { jumpTo: "end" as const };
             // Plain words instead of a tool call would end the run with no
             // card. As the hand-written loop did: say "deliver now" and go on. Not after
             // the last round — there is no round left to answer in, and the
             // run ends with its error.
             if (calls.length === 0 && run.rounds < ROUND_LIMIT) {
               return {
-                messages: [new HumanMessage(deliverNudge(deliver))],
+                messages: [
+                  // An answer without words is taken out of the conversation:
+                  // Anthropic rejects one with an empty turn in it.
+                  ...(answer.text.trim() ? [] : [new RemoveMessage({ id: answer.id })]),
+                  new HumanMessage(deliverNudge(deliver)),
+                ],
                 jumpTo: "model" as const,
               };
             }
@@ -474,9 +498,9 @@ type RunOpts = {
 } & Seams;
 
 // Throw away everything the notebook holds for a thread — the book's entry
-// (if it has one) and the checkpoints. Used when a run fails: MemorySaver
-// saves after every step, so a failed run has already written pages that
-// nothing would ever continue or evict.
+// (if it has one) and the checkpoints. Used when a run fails: LangGraph saves
+// the conversation of a failed run too, and nothing would ever continue or
+// evict it.
 async function forget(threadId: string) {
   threads.drop(threadId);
   await memory.deleteThread(threadId).catch(() => {});
@@ -517,6 +541,7 @@ async function runAgent<T>(
     onModelAnswer,
     searchesAsked: 0,
     rounds: 0,
+    cutOff: false,
     tokensIn: 0,
     tokensOut: 0,
     liveSearches: makeSearchBudget(SEARCH_LIMIT),
@@ -548,7 +573,7 @@ async function runAgent<T>(
       })
     );
   };
-  const reader = makeCardStream(delivery.tool.name, (i, t) => onItem?.(i, t));
+  const reader = makeCardStream(delivery.tool.name, (i, t) => onItem?.(i, readEscapes(t, recallByRef)));
   try {
     // stream, not invoke: with streamMode "messages" every small piece the
     // model writes arrives here as [piece, info]. The pieces of the delivery
@@ -559,6 +584,9 @@ async function runAgent<T>(
         streamMode: "messages",
         // Which page of the notebook this run reads and writes.
         ...(threadId !== null ? { configurable: { thread_id: threadId } } : {}),
+        // Saved once, at the end. By default every step saves a full copy of
+        // the conversation, and no run is ever picked up halfway.
+        durability: "exit",
         // LangGraph's own step counter (default 25). Every node is a step —
         // the model, the tools, each middleware hook — about 5 per round here,
         // so the default would cut a run at round 5. ROUND_LIMIT is the real
@@ -722,8 +750,10 @@ async function adjustCard(
     throw err;
   }
   // A continued thread has one adjust more behind it; a new one starts at 0.
-  if (remembered) threads.adjusted(threadId);
-  else threads.add(threadId, owner);
+  // One that was let go while this run used it (a second refine of the card
+  // failed) was saved again just now, and nothing would evict it.
+  if (!remembered) threads.add(threadId, owner);
+  else if (!threads.adjusted(threadId)) await forget(threadId);
   const diff = diffCards(card, toCard(next, threadId));
   if (threadId !== card.threadId) diff.threadId = threadId;
   return diff;

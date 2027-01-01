@@ -16,6 +16,7 @@ import { AIMessage, HumanMessage, fakeModel } from "langchain";
 for (const name of ["LANGSMITH_TRACING", "LANGSMITH_TRACING_V2", "LANGCHAIN_TRACING", "LANGCHAIN_TRACING_V2"]) {
   process.env[name] = "false";
 }
+process.env.ANTHROPIC_API_KEY = "test";
 process.env.LC_TEST_BOUNCE = "1";
 process.env.LC_ROUND_LIMIT = "2";
 process.env.LC_SEARCH_LIMIT = "1";
@@ -56,8 +57,12 @@ let n = 0;
 const call = (name: string, args: Record<string, any>) => ({ name, args, id: `call-${++n}`, type: "tool_call" as const });
 const deliver = (c: Record<string, any> = card()) => call(DELIVER, c);
 const search = (query = `query ${n}`) => call(SEARCH, { query });
+// Every answer says why it stopped, or it counts as broken off. A streamed one
+// says so in additional_kwargs, not in response_metadata.
 const says = (...calls: ReturnType<typeof call>[]) =>
-  new AIMessage({ id: `msg-${++n}`, content: "", tool_calls: calls });
+  new AIMessage({ id: `msg-${++n}`, content: "", tool_calls: calls, additional_kwargs: { stop_reason: "tool_use" } });
+const words = (content: string, stop_reason = "end_turn") =>
+  new AIMessage({ id: `msg-${++n}`, content, additional_kwargs: { stop_reason } });
 
 // A scripted model that also remembers which tools each call was offered and
 // with what options (the fake's own call log does not keep them).
@@ -189,7 +194,7 @@ test("a thread that held a mixed message can still be continued", async () => {
 test("a turn in plain words is nudged, and the run then delivers", async () => {
   const { model } = script(
     says(search()),
-    new AIMessage({ id: "words", content: "Here is your mixtape: eight songs for the rain." }),
+    words("Here is your mixtape: eight songs for the rain."),
     says(deliver())
   );
   const made = await generateCard("x", { model, search: catalog().search, owner: owner() });
@@ -201,8 +206,7 @@ test("a turn in plain words is nudged, and the run then delivers", async () => {
 });
 
 test("a model that only ever talks stops at the round limit, not later", async () => {
-  const words = Array.from({ length: 12 }, (_, i) => new AIMessage({ id: `talk-${i}`, content: "soon" }));
-  const { model } = script(...words);
+  const { model } = script(...Array.from({ length: 12 }, () => words("soon")));
   await assert.rejects(
     generateCard("x", { model, search: catalog().search, owner: owner() }),
     /used all 8 rounds without finishing a card/
@@ -241,7 +245,7 @@ test("after six rounds of searching, words on round 7 still leave a round to del
   // round, and the visitor got no mixtape. Round 7 now offers no search.
   const { model, offered } = script(
     ...Array.from({ length: 6 }, () => says(search())),
-    new AIMessage({ id: "words-7", content: "Here is what I would pick." }),
+    words("Here is what I would pick."),
     says(deliver())
   );
   const made = await generateCard("x", { model, search: catalog().search, owner: owner() });
@@ -252,10 +256,7 @@ test("after six rounds of searching, words on round 7 still leave a round to del
 });
 
 test("an answer in words is logged with why it stopped, never with its text", async () => {
-  // A streamed answer carries stop_reason in additional_kwargs, not in
-  // response_metadata (@langchain/anthropic, message_delta).
-  const cut = new AIMessage({ id: "cut", content: "private words", additional_kwargs: { stop_reason: "max_tokens" } });
-  const { model } = script(cut, says(deliver()));
+  const { model } = script(words("private words", "max_tokens"), says(deliver()));
   const lines: string[] = [];
   const log = console.log;
   console.log = (...args: unknown[]) => void lines.push(args.join(" "));
@@ -275,7 +276,7 @@ test("a delivery cut off by the token limit says so in the log", async () => {
   const log = console.log;
   console.log = (...args: unknown[]) => void lines.push(args.join(" "));
   try {
-    await generateCard("x", { model: script(cut).model, search: catalog().search, owner: owner() });
+    await generateCard("x", { model: script(cut, says(deliver())).model, search: catalog().search, owner: owner() });
   } finally {
     console.log = log;
   }
@@ -474,6 +475,35 @@ test("a failed adjust deletes the thread it ran on; the next adjust starts fresh
   assert.notEqual(diff.threadId, made.threadId);
 });
 
+test("a thread let go while another refine was using it is not left behind", async () => {
+  const me = owner();
+  const made = await generateCard("x", { model: script(says(deliver())).model, search: catalog().search, owner: me });
+  // the same card refined in two tabs: one fails while the other waits for a search
+  const asked = Promise.withResolvers<void>();
+  const found = Promise.withResolvers<unknown>();
+  const slow = adjustCard(made, "warmer", {
+    model: script(says(search()), says(deliver(card("a warmer opener than before")))).model,
+    search: () => (asked.resolve(), found.promise),
+    owner: me,
+  });
+  await asked.promise;
+  const failing = script(Object.assign(new Error("boom"), { status: 500 }));
+  await assert.rejects(adjustCard(made, "colder", { model: failing.model, search: catalog().search, owner: me }));
+  found.resolve({ tracks: { items: [] } });
+  assert.equal((await slow).changes.length, 1);
+  assert.equal(pagesFor(made.threadId!), 0);
+});
+
+test("a run saves its conversation once, when it ends", async () => {
+  const me = owner();
+  const saves = (id: string) => Object.keys(_memory.storage[id]![""]!).length;
+  const made = await generateCard("x", { model: script(says(search()), says(deliver())).model, search: catalog().search, owner: me });
+  assert.equal(saves(made.threadId!), 1);
+  const refine = script(says(search()), says(deliver(card("a warmer opener than before"))));
+  await adjustCard(made, "warmer", { model: refine.model, search: catalog().search, owner: me });
+  assert.equal(saves(made.threadId!), 2);
+});
+
 test("an adjust on its own thread continues it: the model sees the earlier conversation", async () => {
   const me = owner();
   const made = await generateCard("first prompt words", {
@@ -608,15 +638,18 @@ test("a model failure reaches the caller marked as Anthropic's, with its status"
   });
 });
 
-test("Spotify's quota running out ends the run with that very error", async () => {
+test("Spotify's quota running out, or its login refused, ends the run with that very error", async () => {
   const quota = Object.assign(new Error("Spotify quota exceeded"), { quotaExceeded: true });
-  const { model } = script(says(search()), says(deliver()));
-  const before = threadsInMemory();
-  await assert.rejects(
-    generateCard("x", { model, owner: owner(), search: async () => Promise.reject(quota) }),
-    (err) => err === quota
-  );
-  assert.deepEqual(threadsInMemory(), before);
+  const refused = Object.assign(new Error("Spotify API 401"), { status: 401 });
+  for (const failure of [quota, refused]) {
+    const { model } = script(says(search()), says(deliver()));
+    const before = threadsInMemory();
+    await assert.rejects(
+      generateCard("x", { model, owner: owner(), search: async () => Promise.reject(failure) }),
+      (err) => err === failure
+    );
+    assert.deepEqual(threadsInMemory(), before);
+  }
 });
 
 // ── jam mode (specs/0006): the rules come from the card's mode ──
@@ -840,7 +873,7 @@ async function everythingOnTheWire(run: (model: any) => Promise<unknown>) {
   const { model } = script(
     says(search("slow piano")),
     says(deliver(hollowCard())),
-    new AIMessage({ id: "words", content: "Here it is." }),
+    words("Here it is."),
     ...Array.from({ length: 4 }, (_, i) => says(search(`more ${i}`))),
     says(deliver(card("a warmer opener than before")))
   );
@@ -1026,7 +1059,7 @@ test("replace: no acceptable song fails with no-card, even on the last round", a
 });
 
 test("replace: plain words are nudged towards the replace tool", async () => {
-  const { model } = script(new AIMessage({ id: "words", content: "How about New Song?" }), says(swapIn()));
+  const { model } = script(words("How about New Song?"), says(swapIn()));
   await replaceTrack(onScreen(), 2, { model, search: catalog().search });
   assert.match(model.calls[1]!.messages.at(-1)!.text, /calling replace_track/);
 });
@@ -1109,4 +1142,250 @@ test("a replace from a tab with no position still goes through adjustCard", asyn
   const diff = await adjustCard(made, "Replace track 4 (Artist 4 — Song 4) with a different track.", { model, search: catalog().search, owner: me });
   assert.deepEqual(offered[0]!.names, [SEARCH, DELIVER]);
   assert.deepEqual(diff.changes.map((c) => c.index), [3]);
+});
+
+// ── over the wire: the real ChatAnthropic, and a fetch that answers ──
+//
+// A broken, refused or cut-off answer reaches the agent in the shape LangChain
+// gives it, so a scripted message cannot stand in for one.
+
+const { ChatAnthropic } = await import("@langchain/anthropic");
+const { MODEL } = await import("../curator.ts");
+const { classifyUpstream } = await import("../outage.ts");
+const { fromAnthropic } = await import("../curatorLoader.ts");
+const { runFailureCode } = await import("../failureCode.ts");
+const { refundsRun } = await import("../runCaps.ts");
+
+type Answer = {
+  thinking?: string;
+  text?: string;
+  // a tool call's input, or the raw JSON the model wrote for it
+  calls?: [name: string, input: object | string][];
+  // the stop reason, or how the answer breaks off before there is one: an
+  // error event, an error on the socket, or a connection that just closes
+  ends?: { stop: string } | { event: string } | { socket: Error } | "early" | "at once";
+};
+
+async function* pieces({ thinking, text, calls = [], ends }: Answer): AsyncGenerator<Uint8Array> {
+  const piece = (type: string, data: object = {}) =>
+    new TextEncoder().encode(`event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`);
+  if (ends === "at once") return;
+  const usage = { input_tokens: 100, output_tokens: 1 };
+  yield piece("message_start", {
+    message: { id: `msg-${++n}`, type: "message", role: "assistant", model: "m", content: [], stop_reason: null, stop_sequence: null, usage },
+  });
+  const blocks = [
+    ...(thinking ? [[{ type: "thinking", thinking: "", signature: "" }, { type: "thinking_delta", thinking }]] : []),
+    ...(text ? [[{ type: "text", text: "" }, { type: "text_delta", text }]] : []),
+    ...calls.map(([name, input]) => [
+      { type: "tool_use", id: `call-${++n}`, name, input: {} },
+      { type: "input_json_delta", partial_json: typeof input === "string" ? input : JSON.stringify(input) },
+    ]),
+  ];
+  for (const [index, [content_block, delta]] of blocks.entries()) {
+    yield piece("content_block_start", { index, content_block });
+    yield piece("content_block_delta", { index, delta });
+    yield piece("content_block_stop", { index });
+  }
+  if (ends === "early") return;
+  if (ends && "socket" in ends) throw ends.socket;
+  if (ends && "event" in ends) {
+    yield piece("error", { error: { type: ends.event, message: "said Anthropic" } });
+    return;
+  }
+  const stop_reason = ends?.stop ?? (calls.length ? "tool_use" : "end_turn");
+  yield piece("message_delta", { delta: { stop_reason, stop_sequence: null }, usage: { output_tokens: 10 } });
+  yield piece("message_stop");
+}
+
+// Anthropic, as far as fetch can tell: gives these answers in turn, or fails to
+// connect where one is an Error, and keeps every request.
+function anthropic(...answers: (Answer | Error)[]) {
+  const requests: any[] = [];
+  const fetch = async (_url: unknown, init?: { body?: unknown }) => {
+    requests.push(JSON.parse(String(init?.body)));
+    const next = answers.shift() ?? new Error("the script is empty");
+    if (next instanceof Error) throw next;
+    const written = pieces(next);
+    const body = new ReadableStream<Uint8Array>({
+      async pull(stream) {
+        const { done, value } = await written.next();
+        if (done) stream.close();
+        else stream.enqueue(value);
+      },
+    });
+    return new Response(body, { headers: { "content-type": "text/event-stream" } });
+  };
+  return { requests, fetch };
+}
+function wire(...answers: (Answer | Error)[]) {
+  const { requests, fetch } = anthropic(...answers);
+  // LangChain's own retries wait for seconds
+  return { requests, model: new ChatAnthropic({ apiKey: "test", model: "m", maxRetries: 0, clientOptions: { fetch } }) };
+}
+
+const CARD = JSON.stringify(card());
+const delivery: Answer = { calls: [[DELIVER, CARD]] };
+const looking: Answer = { calls: [[SEARCH, { query: "slow piano" }]] };
+
+// Each way an answer can break off, and the HTTP status it would have had.
+const threeTracks: Answer = { calls: [[DELIVER, CARD.slice(0, CARD.indexOf('"track4"'))]] };
+const BROKEN: [how: string, answer: Answer | Error, status: number][] = [
+  ["overloaded", { ...threeTracks, ends: { event: "overloaded_error" } }, 529],
+  ["rate-limited", { ...threeTracks, ends: { event: "rate_limit_error" } }, 429],
+  ["an error on Anthropic's side", { ...threeTracks, ends: { event: "api_error" } }, 500],
+  ["the socket dropped", { ...threeTracks, ends: { socket: new TypeError("terminated") } }, 502],
+  ["closed early, without an error", { ...threeTracks, ends: "early" }, 502],
+  ["closed before it began", { ends: "at once" }, 502],
+  ["never connected", new TypeError("fetch failed"), 502],
+];
+
+test("an answer that breaks off is asked for once more, in the same round, and the run delivers", async (t) => {
+  t.mock.method(console, "warn", () => {});
+  for (const [how, broken] of BROKEN) {
+    const { model, requests } = wire(looking, broken, delivery);
+    const shown: number[] = [];
+    const calls: unknown[] = [];
+    const made = await generateCard("x", {
+      model,
+      search: catalog().search,
+      owner: owner(),
+      onTrack: (i) => void shown.push(i),
+      onModelCall: (r) => void calls.push(["left", r]),
+      onModelAnswer: (r, a) => void calls.push(["back", r, a]),
+    });
+    assert.equal(made.tracks.length, 8, how);
+    assert.equal(requests.length, 3, how);
+    assert.deepEqual(requests[2], requests[1], `${how}: the same request, sent again`);
+    assert.deepEqual(calls, [
+      ["left", 1], ["back", 1, { searches: 1, committed: false }],
+      ["left", 2], ["back", 2, { searches: 0, committed: true }],
+    ], how);
+    assert.deepEqual(shown.slice(-8), [0, 1, 2, 3, 4, 5, 6, 7], `${how}: the card is shown from the top`);
+  }
+});
+
+test("an answer that breaks off twice is Anthropic being busy, and the run is given back", async (t) => {
+  t.mock.method(console, "warn", () => {});
+  for (const [how, broken, status] of BROKEN) {
+    const { model, requests } = wire(broken, broken, delivery);
+    const err: any = await generateCard("x", { model, search: catalog().search, owner: owner() }).catch((e) => e);
+    assert.equal(requests.length, 2, how);
+    assert.equal(err.status, status, how);
+    const code = runFailureCode(err, classifyUpstream(err, fromAnthropic(err)), "curate");
+    assert.equal(code, "curator-busy", how);
+    assert.equal(refundsRun(code), true, how);
+  }
+});
+
+test("a refused request and a bug of ours are not asked again", async () => {
+  for (const failure of [Object.assign(new Error("400 no"), { status: 400 }), new TypeError("x is not a function")]) {
+    const { model } = script(failure, says(deliver()));
+    const err: any = await generateCard("x", { model, search: catalog().search, owner: owner() }).catch((e) => e);
+    assert.match(err.message, new RegExp(failure.message));
+    assert.equal(model.callCount, 1, failure.message);
+    assert.equal(runFailureCode(err, classifyUpstream(err, fromAnthropic(err)), "curate"), "failed");
+  }
+});
+
+test("a card cut off by the token limit is sent back, not shipped with half a note", async () => {
+  const { model } = wire({ calls: [[DELIVER, CARD.slice(0, -14)]], ends: { stop: "max_tokens" } }, delivery);
+  const { seen, onCommit } = commits();
+  const made = await generateCard("x", { model, search: catalog().search, owner: owner(), onCommit });
+  assert.equal(made.tracks[7]!.note, "a reason for song 8 to be here");
+  assert.equal(seen.length, 2);
+  assert.match(seen[0]![1]!, /cut off/);
+  assert.deepEqual(seen[1], [2, null]);
+});
+
+test("on the last round a card cut off by the token limit is taken as it is", async () => {
+  const cut = says(deliver());
+  cut.additional_kwargs = { stop_reason: "max_tokens" };
+  const { model } = script(...Array.from({ length: 7 }, () => says(search())), cut);
+  const { seen, onCommit } = commits();
+  await generateCard("x", { model, search: catalog().search, owner: owner(), onCommit });
+  assert.deepEqual(seen, [[1, null]]);
+});
+
+test("a refused answer ends the run at once, and nothing in it is run", async () => {
+  for (const answer of [{ text: "I can't help with that." }, {}, looking, delivery]) {
+    const { model, requests } = wire({ ...answer, ends: { stop: "refusal" } }, delivery);
+    const spotify = catalog();
+    await assert.rejects(
+      generateCard("x", { model, search: spotify.search, owner: owner() }),
+      (err: any) => err.code === "no-card"
+    );
+    assert.equal(requests.length, 1);
+    assert.deepEqual(spotify.queries, []);
+  }
+});
+
+// The three histories Anthropic answers with a 400: an empty turn, an answer
+// that ends on its thinking, and a tool call the next message has no result for.
+function assertSendable(messages: { role: string; content: any }[], what: string) {
+  const blocks = (i: number): any[] => (Array.isArray(messages[i]?.content) ? messages[i].content : []);
+  messages.forEach(({ role, content }, i) => {
+    assert.notEqual(content.length, 0, `${what}: message ${i} is empty`);
+    assert.notEqual(role === "assistant" && blocks(i).at(-1)?.type, "thinking", `${what}: message ${i} is only thinking`);
+    assert.deepEqual(
+      blocks(i).filter((b) => b.type === "tool_use").map((b) => b.id),
+      blocks(i + 1).filter((b) => b.type === "tool_result").map((b) => b.tool_use_id),
+      `${what}: message ${i}'s calls and their results`
+    );
+  });
+}
+
+test("an answer the run cannot use leaves a history Anthropic accepts", async () => {
+  const unreadable: [string, string] = [DELIVER, '{"title": nope'];
+  const answers: Record<string, Answer> = {
+    "a call that cannot be read": { calls: [unreadable] },
+    "one beside words": { text: "Here goes.", calls: [unreadable] },
+    "one beside a search": { calls: [[SEARCH, { query: "slow piano" }], unreadable] },
+    "nothing at all": {},
+    "thinking and nothing else": { thinking: "hmm", ends: { stop: "max_tokens" } },
+  };
+  for (const [what, answer] of Object.entries(answers)) {
+    const { model, requests } = wire(answer, delivery);
+    const made = await generateCard("x", { model, search: catalog().search, owner: owner() });
+    assert.equal(made.tracks.length, 8, what);
+    assertSendable(requests[1].messages, what);
+    if (answer.text) assert.match(JSON.stringify(requests[1].messages), /Here goes\./, "words stay in the conversation");
+  }
+});
+
+test("the agent's own model has room for the thinking and the card", async (t) => {
+  const { requests, fetch } = anthropic(delivery);
+  t.mock.method(globalThis, "fetch", fetch);
+  await generateCard("x", { search: catalog().search, owner: owner() });
+  assert.equal(requests[0].model, MODEL);
+  assert.equal(requests[0].max_tokens, 16000);
+});
+
+test("a letter the model spelled out as an escape is read as that letter", async () => {
+  // three rows of saved eval runs, each "not on Spotify" for its title alone
+  const german = "G\u00f6ttingen";
+  const hebrew = "\u05d9\u05d5\u05e6\u05d0 \u05dc\u05d0\u05d5\u05e8";
+  const japanese = "\u98a8";
+  const spelledOut = (title: string) => title.replace(/[^ -~]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
+  rememberItems([
+    { name: german, uri: "spotify:track:german", artists: [{ name: "Barbara" }] },
+    { name: hebrew, uri: "spotify:track:hebrew", artists: [{ name: "Ehud Banai" }] },
+    { name: japanese, uri: "spotify:track:japanese", artists: [{ name: "Minako Yoshida" }] },
+  ]);
+  const written = card() as any;
+  Object.assign(written.tracks.track1, { ref: "german", artist: "Barbara", title: spelledOut(german), note: spelledOut(`a letter to ${german}`) });
+  Object.assign(written.tracks.track2, { ref: "hebrew", artist: "Ehud Banai", title: spelledOut(hebrew) });
+  // The "u" got lost, so this cannot be decoded: the record behind the ref knows
+  // the title, unless it is somebody else's.
+  Object.assign(written.tracks.track3, { ref: "japanese", artist: "Minako Yoshida", title: "\\98a8" });
+  Object.assign(written.tracks.track4, { ref: "japanese", artist: "Somebody Else", title: "\\98a8" });
+  const { model } = wire({ calls: [[DELIVER, written]] });
+  const shown: string[] = [];
+  const made = await generateCard("x", {
+    model, search: catalog().search, owner: owner(), onTrack: (_, t) => void shown.push(t.title),
+  });
+  const titles = [german, hebrew, japanese, "\\98a8"];
+  assert.deepEqual(made.tracks.slice(0, 4).map((t) => t.title), titles);
+  assert.deepEqual(shown.slice(0, 4), titles, "while it streams, too");
+  assert.equal(made.tracks[0]!.note, `a letter to ${german}`);
 });

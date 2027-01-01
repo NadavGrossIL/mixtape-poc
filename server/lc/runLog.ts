@@ -1,10 +1,10 @@
 // One line in the server log per curator run.
 //
 // On a deployed host LangSmith tracing is off unless someone opts in
-// (curatorLoader.ts), so this line is the only record of what a run cost:
-// rounds, live searches, tokens and time. Tokens are the money. An adjust on
-// a remembered thread re-sends the whole conversation, so its "in" number is
-// the one to watch.
+// (curatorLoader.ts), so what a run cost is in this line and in the owner's
+// runs book (runsBook.ts): rounds, live searches, tokens and time. Tokens are
+// the money. An adjust on a remembered thread re-sends the whole conversation,
+// so its "in" number is the one to watch.
 //
 // Numbers only — never the prompt, the adjustment or the card.
 

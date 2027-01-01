@@ -110,6 +110,7 @@ words the visitor reads are in `client/src/messages.ts`.
 | Spotify's daily quota is used up | "Spotify's daily limit for this app is used up." Given back | A line in the log. Until the quota returns, calls to Spotify are refused inside the app. `/healthz` stays green, because waiting is the only fix |
 | Anthropic rejects the key, no longer has the model, or a credit or spend limit is used up | "Mixtape is offline — our side, not yours." Given back | `/healthz` answers 503 until a run succeeds |
 | Anthropic is overloaded | "The AI service we use is rate-limiting us — our side, not yours." Given back | The run's cause on `/runs` |
+| A model call breaks off before it answers | Nothing, if the second try works. It gets one | A line in the log |
 | A run takes longer than `RUN_DEADLINE_MS` | "Timed out". Given back | The run's cause on `/runs` |
 | The model never delivers a card that passes the check | "It couldn't finish a card it was happy with." Not given back: a prompt can cause this on purpose | The run's cause on `/runs` |
 | A song can't be confirmed on Spotify | The song stays, tagged "not on Spotify", and the playlist leaves it out | How many songs were confirmed, on `/runs` |

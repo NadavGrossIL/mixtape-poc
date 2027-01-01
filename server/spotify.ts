@@ -413,9 +413,9 @@ const MAX_RETRY_WAIT = 30; // seconds — the ceiling for a real rate-limit retr
 // seconds; one wasted probe an hour beats a hot loop.
 const DEFAULT_QUOTA_COOLDOWN = 60 * 60;
 
-// When the quota breaker is open, every Spotify call fails locally without
-// touching the network. A blocked app that keeps firing requests is just
-// digging — and each attempt can push the cooldown further out.
+// When the quota breaker is open, every Spotify call but /me (spotifyFetch) fails
+// locally without touching the network. A blocked app that keeps firing requests
+// is just digging — and each attempt can push the cooldown further out.
 let quotaBlockedUntil = 0;
 
 function quotaBlockedFor(): number {
@@ -480,7 +480,9 @@ async function spotifyFetch(
   // stays on catalogUser() (quota is charged per developer app either way)
   user: string = OWNER
 ): Promise<any> {
-  const blocked = quotaBlockedFor();
+  // All but /me: it tells who the owner is (getOwnerId), and a used-up quota is
+  // when they need their pages.
+  const blocked = pathname === "/me" ? 0 : quotaBlockedFor();
   if (blocked > 0) throw quotaError(blocked);
 
   const token = await getAccessToken(user);

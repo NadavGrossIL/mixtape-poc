@@ -263,6 +263,13 @@ test("a used-up daily quota is never retried, and stops every later call on this
   assert.equal(sent.length, 1);
 });
 
+test("the owner is still recognised once the quota is used up: that is when they need their pages", async (t) => {
+  const { spotify } = await freshSpotify({ owner: ready("owner") });
+  answer(t, { api: (sent) => (sent.path === "/v1/me" ? json({ id: "the-owner" }) : quotaGone()) });
+  await assert.rejects(spotify.searchCatalog("hello"), { quotaExceeded: true });
+  assert.equal(await spotify.getOwnerId(), "the-owner");
+});
+
 // ── an answer that never comes, or breaks off ────────────────
 
 // AbortSignal.timeout, with the clock in the test's hands.

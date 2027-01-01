@@ -109,7 +109,7 @@ words the visitor reads are in `client/src/messages.ts`.
 
 | What breaks | What the visitor sees | What the owner sees |
 | --- | --- | --- |
-| Spotify's daily quota is used up | "Spotify's daily limit for this app is used up." Given back | A line in the log. Until the quota returns, calls to Spotify are refused inside the app. `/healthz` stays green, because waiting is the only fix |
+| Spotify's daily quota is used up | "Spotify's daily limit for this app is used up." Given back | A line in the log. Until the quota returns, calls to Spotify are refused inside the app, except the one that tells who the owner is. `/healthz` stays green, because waiting is the only fix |
 | Spotify refuses the owner's or the Mixtape account's login | "Mixtape's Spotify account isn't connected — our side." Given back | `/healthz` answers 503 until that login works again |
 | Anthropic rejects the key, no longer has the model, or a credit or spend limit is used up | "Mixtape is offline — our side, not yours." Given back | `/healthz` answers 503 until a run succeeds |
 | Anthropic is overloaded | "The AI service we use is rate-limiting us — our side, not yours." Given back | The run's cause on `/runs` |

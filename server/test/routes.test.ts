@@ -287,8 +287,10 @@ describe("the public server", () => {
     }
   });
 
-  test("/auth/status: a guest is not logged in, the owner is the owner", async () => {
-    assert.deepEqual(await (await get("/auth/status")).json(), { loggedIn: false, owner: false, name: null, jamMode: false });
+  test("/auth/status: a guest is nobody, and a redeploy that wiped the owner's login still knows the owner", async () => {
+    const status = async (who?: string) => (await get("/auth/status", { cookie: who })).json();
+    assert.deepEqual(await status(), { loggedIn: false, owner: false, name: null, jamMode: false });
+    assert.deepEqual(await status(OWNER), { loggedIn: false, owner: true, name: null, jamMode: false });
   });
 
   // ── making a mixtape ───────────────────────────────────────

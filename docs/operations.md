@@ -189,4 +189,5 @@ own library.
    on the list.
 
 A signed cookie remembers them for 30 days. After a redeploy they connect again,
-and until then they are a guest.
+and until then they are a guest. The owner's pages still open, until the owner makes
+or saves a mixtape as a guest.

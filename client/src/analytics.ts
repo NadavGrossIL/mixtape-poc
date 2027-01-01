@@ -21,7 +21,9 @@
 //   clickable that shows it has the class ph-no-capture, and labels are never
 //   sent (below). e2e/analytics.spec.ts checks both.
 // - the owner's own visits are never sent: useSession starts this only once
-//   /auth/status has said who is looking, and not at all for the owner.
+//   /auth/status has said who is looking, and not at all for the owner. (An
+//   owner who made a mixtape before connecting again after a redeploy is a
+//   guest until they do: docs/operations.md.)
 //
 // The "no-external" bundle never loads a script from PostHog's CDN, so
 // script-src stays 'self'; connect-src in server/http/security.ts admits the

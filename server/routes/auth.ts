@@ -103,8 +103,9 @@ export function authRoutes({ config, who, gate, metrics, usage }: AppContext): R
     res.json({
       loggedIn,
       // lets the client show owner-only surfaces to the right person; the
-      // server still enforces it per route
-      owner: loggedIn && (await who.isOwnerAccount(user)),
+      // server still enforces it per route. Not only when logged in: a redeploy
+      // wipes the saved login, and the owner's cookie is still the owner's.
+      owner: await who.isOwnerAccount(user),
       name: loggedIn && user ? spotify.getDisplayName(user) : null,
       // the Mixtape · Jam toggle shows only for a browser that may use it
       jamMode: gate.jamAllowedFor(req),

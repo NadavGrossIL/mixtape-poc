@@ -197,9 +197,9 @@ export default function RefinePanel({
   jam?: boolean;
   // a refine has gone through on this card (a take beyond the first)
   hasTake?: boolean;
-  // the visitor has daily allowances: undo's aside says it still counts
+  // the visitor has daily allowances: the undo's aside says going back is free
   limited?: boolean;
-  // …toward a connected account's one total, not a guest's refines
+  // a connected account has one total for the day, not a guest's refines
   connected?: boolean;
   // a save is running: the box stays in its place, inert
   disabled?: boolean;

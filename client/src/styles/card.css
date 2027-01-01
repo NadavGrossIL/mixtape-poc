@@ -1340,8 +1340,8 @@ p.track-unsure-keep {
 }
 
 @media (max-width: 520px) {
-  /* full width, and set a touch tighter so "SAVE AS A SPOTIFY PLAYLIST"
-     holds one line down to a 320px phone */
+  /* full width, and set a touch tighter so "SAVE 7 OF 8 SONGS TO
+     SPOTIFY" holds one line down to a 320px phone */
   .press-cta {
     width: 100%;
     font-size: var(--fs-xs);

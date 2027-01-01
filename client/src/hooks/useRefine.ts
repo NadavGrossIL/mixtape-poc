@@ -60,7 +60,7 @@ export default function useRefine({
   // the number the next take would get, and the take on the card now
   take?: number;
   currentTake?: number;
-  // the visitor has daily allowances: a stop or an undo says it still counts
+  // the visitor has daily allowances: a stop says it still counts
   limited?: boolean;
 }) {
   // second-chance refine — same real-SSE discipline as generate

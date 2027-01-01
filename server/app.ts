@@ -41,7 +41,7 @@ export type Deps = {
   pressCaps: ReturnType<typeof makePressCaps>;
   // the last Anthropic failure a person has to fix, for /healthz
   outages: ReturnType<typeof makeOutageTracker>;
-  // the owner's records: the funnel, every run, who has been here
+  // the owner's records: the funnel, the newest runs, who has been here
   metrics: ReturnType<typeof makeMetrics>;
   runsBook: ReturnType<typeof makeRunsBook>;
   usage: ReturnType<typeof makeUsage>;

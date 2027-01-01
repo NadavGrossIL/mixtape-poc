@@ -1,12 +1,11 @@
 // The card on screen, kept for this tab in sessionStorage, so leaving the
 // page and coming back doesn't lose it. Pure, no DOM — server/test runs it.
 //
-// Why: React state alone loses the card. A jam card's links (and a phone's
-// in-app browser) can open in the same tab, and Back then reloads an empty
-// page: useUnsavedCardGuard's beforeunload listener keeps Chrome from
-// putting the page in its back/forward cache. A reload loses it the same way.
-// sessionStorage is per tab and goes when the tab closes: Back and reload
-// restore the card, a new tab starts clean.
+// Why: React state alone loses the card on a reload, and on Back when the
+// browser did not keep the page. A jam card's links (and a phone's in-app
+// browser) can open in the same tab, and a phone short of memory drops what
+// was left behind. sessionStorage is per tab and goes when the tab closes:
+// Back and reload restore the card, a new tab starts clean.
 //
 // The playlist pressed from the card rides along (and whether it landed in
 // the visitor's library), so a restored card that was already saved doesn't

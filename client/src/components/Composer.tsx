@@ -8,7 +8,7 @@ import { type Playlist } from "../types";
 
 // One static placeholder that names the three prompt axes and stops there:
 // the example chips carry the "what can I type" teaching, so the box itself
-// holds still — a fifth example here read as a twin of the 2am-drive chip.
+// holds still: one more example in it would read as a twin of a chip.
 // A second variant takes over when a seed playlist is armed — the prompt is
 // optional in that mode and the placeholder is where that contract is stated.
 const PLACEHOLDER = "a mood, a moment, an era…";

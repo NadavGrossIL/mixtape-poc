@@ -1,3 +1,5 @@
+// What a saved playlist says about itself on Spotify, whatever its vibe holds.
+
 import { test } from "node:test";
 import assert from "node:assert";
 import { playlistDescription, DESCRIPTION_PREFIX, VIBE_MAX } from "../playlistDescription.ts";

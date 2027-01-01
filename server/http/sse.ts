@@ -7,7 +7,7 @@ import * as mockRuns from "../mockRuns.ts";
 export function startStream(res: Response): void {
   res.writeHead(200, {
     "Content-Type": "text/event-stream",
-    "Cache-Control": "no-cache",
+    "Cache-Control": "no-store",
     Connection: "keep-alive",
     "X-Accel-Buffering": "no",
   });

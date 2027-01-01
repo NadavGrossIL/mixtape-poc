@@ -513,6 +513,7 @@ test("sanitizePlaylistName: no hidden or reversing characters, and never half an
   assert.strictEqual(sanitizePlaylistName(`${"a".repeat(99)}🎵🎵`), `${"a".repeat(99)}🎵`);
   // the joiner inside one emoji stays
   assert.strictEqual(sanitizePlaylistName("For 👩\u200d🎤"), "For 👩\u200d🎤");
+  assert.strictEqual(sanitizePlaylistName("I <3 The 90s"), "I <3 The 90s");
 });
 
 // ── the record indexes are bounded ───────────────────────────

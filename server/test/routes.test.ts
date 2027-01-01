@@ -176,6 +176,8 @@ describe("the public server", () => {
     const owner = await (await get("/healthz", { cookie: OWNER })).json();
     assert.deepEqual(Object.keys(owner), ["ok", "uptime", "checks", "ip"]);
     assert.equal(owner.checks.hostAccount, true);
+    const proxied = await get("/healthz", { cookie: OWNER, headers: { "x-forwarded-for": "203.0.113.7" } });
+    assert.equal((await proxied.json()).ip, "203.0.113.7", "the caps count the visitor's address, not the proxy's");
   });
 
   test("/api/view gives a new browser a guest cookie and leaves a known one alone", async () => {
@@ -186,6 +188,8 @@ describe("the public server", () => {
     assert.match(cookiesOf(first)[0]!, /HttpOnly; SameSite=Lax; Max-Age=2592000$/);
     const again = await post("/api/view", {}, { cookie: guest });
     assert.deepEqual([again.status, cookiesOf(again)], [204, []]);
+    const overTls = await post("/api/view", {}, { headers: { "x-forwarded-proto": "https" } });
+    assert.match(cookiesOf(overTls)[0]!, /; Secure$/);
   });
 
   // ── owner only ─────────────────────────────────────────────
@@ -221,6 +225,7 @@ describe("the public server", () => {
   test("the log tail sends lines as they happen", async () => {
     const stop = new AbortController();
     const res = await get("/api/logs/stream?since=999999", { cookie: OWNER, signal: stop.signal });
+    assert.equal(res.headers.get("cache-control"), "no-store");
     let heard = "";
     const reading = (async () => {
       for await (const chunk of res.body!.pipeThrough(new TextDecoderStream())) heard += chunk;
@@ -801,13 +806,21 @@ describe("invite only (APP_SECRET), with a jam invite", () => {
     assert.deepEqual([again.status, (await again.json()).error], [404, "This set can't be shared — make it again."]);
   });
 
-  // Last: it uses up this address's guesses.
-  test("guessing the key gets slow", async () => {
-    const guess = () => post("/gate", "secret=wrong", { headers: { "Content-Type": "application/x-www-form-urlencoded" } });
-    for (let i = 0; i < 3; i++) assert.equal((await guess()).status, 401);
-    const slowed = await guess();
-    assert.equal(slowed.status, 429);
-    assert.ok(Number(slowed.headers.get("retry-after")) >= 1);
+  test("guessing a key gets slow, at every door", async () => {
+    const gate = await enter();
+    const doors: [status: number, guess: (from: Record<string, string>) => Promise<Response>][] = [
+      [401, (from) => post("/gate", "secret=wrong", { headers: { ...from, "Content-Type": "application/x-www-form-urlencoded" } })],
+      [401, (from) => post("/gate", { secret: { toString: null } }, { headers: from })],
+      [401, (from) => get("/?key=wrong", { headers: from })],
+      [302, (from) => get("/?jam=wrong", { headers: from, cookie: gate })],
+    ];
+    for (const [i, [status, guess]] of doors.entries()) {
+      const from = { "x-forwarded-for": `203.0.113.${i + 1}` }; // each address has its own three
+      for (let n = 0; n < 3; n++) assert.equal((await guess(from)).status, status, `door ${i + 1}`);
+      const slowed = await guess(from);
+      assert.equal(slowed.status, 429, `door ${i + 1}`);
+      assert.ok(Number(slowed.headers.get("retry-after")) >= 1);
+    }
   });
 });
 

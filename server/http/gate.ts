@@ -12,6 +12,7 @@ import type { Config } from "../config.ts";
 import { makeGateThrottle } from "../gateThrottle.ts";
 import { JAM_COOKIE, jamAllowed, jamEnabled, jamInviteToken } from "../jamMode.ts";
 import { readCookie, setCookie } from "./cookies.ts";
+import { textField } from "./body.ts";
 import { isApi } from "./errors.ts";
 
 const GATE_COOKIE = "mixtape_gate";
@@ -33,8 +34,8 @@ const sha256Hex = (text: string) => sha256(text).toString("hex");
 // Compare two secrets in constant time. Over digests rather than the raw
 // strings: the raw comparison has to give up early on a length mismatch, which
 // tells a guesser with a stopwatch how long the secret is.
-function sameSecret(a: unknown, b: unknown): boolean {
-  return crypto.timingSafeEqual(sha256(String(a)), sha256(String(b)));
+function sameSecret(a: string, b: string): boolean {
+  return crypto.timingSafeEqual(sha256(a), sha256(b));
 }
 
 // The address a door sends its visitor on to: the same one, without the
@@ -63,7 +64,7 @@ export function makeGate(config: Config) {
 
   // One guess at a secret: "right", "wrong", or "refused" after the 429 has
   // been sent.
-  function guess(req: Request, res: Response, tried: unknown, secret: string): "right" | "wrong" | "refused" {
+  function guess(req: Request, res: Response, tried: string, secret: string): "right" | "wrong" | "refused" {
     const ip = String(req.ip);
     const now = Date.now();
     const verdict = throttle.check(ip, now);
@@ -93,7 +94,7 @@ export function makeGate(config: Config) {
     // every other POST into something a cross-origin HTML form could reach with
     // a parsed body; this is the only route that has ever wanted a form.
     router.post("/gate", express.urlencoded({ extended: false }), (req, res) => {
-      const answer = guess(req, res, req.body?.secret || "", config.appSecret);
+      const answer = guess(req, res, textField(req.body?.secret) ?? "", config.appSecret);
       if (answer === "refused") return;
       if (answer === "wrong") return res.status(401).type("html").send(GATE_PAGE);
       setCookie(req, res, GATE_COOKIE, gateToken, ONE_YEAR_S);

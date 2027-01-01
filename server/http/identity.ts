@@ -14,8 +14,6 @@ import { readCookie, setCookie } from "./cookies.ts";
 
 const SESSION_COOKIE = "mixtape_user";
 
-export type Identity = ReturnType<typeof makeIdentity>;
-
 export function makeIdentity(config: Pick<Config, "sessionKey" | "deployed">) {
   function callerUser(req: Request): string | null {
     return verifyUser(readCookie(req, SESSION_COOKIE), config.sessionKey);

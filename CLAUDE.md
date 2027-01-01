@@ -78,7 +78,8 @@ real server over HTTP against the fakes in `test-support/`.
 ### `client/` — Vite + React 19
 
 - `src/main.tsx` picks the page by path, there is no router: the main screen,
-  `/m/<id>` a shared mixtape, `/runs` the owner's view of every run (`src/runs/`)
+  `/m/<id>` a shared mixtape, `/runs` the owner's view of the last 300 runs
+  (`src/runs/`)
 - `src/App.tsx` the composition root · `src/hooks/` one hook per concern ·
   `src/components/` one component per surface
 - Most other modules in `src/` are tested from `server/test/`, so those import no
@@ -102,17 +103,18 @@ real server over HTTP against the fakes in `test-support/`.
 
 `evals/README.md` has one entry per eval.
 
-- `generate.ts` runs the real curator over `cases/*.json` and saves every card in
-  `runs/`. It costs money and the live site's Spotify quota
+- `generate.ts --cases <names>` runs the real curator over those files in `cases/`
+  and saves every card in `runs/`. It costs money and the live site's Spotify quota.
+  Without `--cases` it runs the old `prompts.json`
 - `grade.ts` runs the free `graders/code/` into `grades/` · `graders/judge/` the paid
   LLM judges, advice until checked against a person's labels (`graders/human/`) ·
   `report.ts` prints counts, never one overall score, and applies the gates
 - `tests/` the graders' own tests, run by `selftest.ts` (offline, in the gate)
-- `judge.ts` `aggregate.ts` `grounding.ts` `reliability.ts` `fit.ts`, over
-  `prompts.json`, are the old harness. They go in stage 6 of
+- `judge.ts` `aggregate.ts` `grounding.ts` `reliability.ts`, over `prompts.json`, and
+  `fit.ts`, over `fit-prompts.json`, are the old harness. They go in stage 6 of
   `docs/evals/rebuild-plan.md`
-- `thresholds.json` holds the gates: `report` for `report.ts`, `aggregate` for the
-  old judge
+- `thresholds.json` holds the gates: `report` for `report.ts`, `aggregate` and
+  `reliability` for the old scripts
 
 ### The rest
 

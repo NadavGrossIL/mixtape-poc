@@ -587,8 +587,6 @@ export default function App() {
                   hasTake={takes.current > 1}
                   limited={limited}
                   connected={loggedIn === true}
-                  // /auth/status doesn't say it yet; never guessed
-                  refineLimit={null}
                 />
               )}
 

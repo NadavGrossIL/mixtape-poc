@@ -40,12 +40,6 @@ export function projectTag(slug?: string): string | undefined {
   return slug && /[-.]wt$/.test(slug) ? 'wt' : undefined
 }
 
-export function fmtDate(ms?: number, iso?: string): string {
-  const t = ms ?? (iso ? Date.parse(iso) : NaN)
-  if (!Number.isFinite(t)) return dash
-  return new Date(t).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
-}
-
 // --- time (local, 24 h) ------------------------------------------------------
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']

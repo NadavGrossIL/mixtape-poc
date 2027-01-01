@@ -122,5 +122,5 @@ function renderChecks(checks: Check[]): string {
   return lines.join("\n");
 }
 
-export { passAtK, passHatK, checkThresholds, renderChecks, getPath };
+export { passAtK, passHatK, checkThresholds, renderChecks };
 export type { Rule, Check };

@@ -109,7 +109,7 @@ test("generate stops, by phase, guest and owner", () => {
   const stop = { kind: "aborted" } as const;
   assert.deepStrictEqual(runNotice("generate", stop, { limited: true, written: 0, phase: "starting" }), {
     tone: "stopped",
-    title: "Stopped before it started.",
+    title: "Stopped before the first search.",
     body: "It still counts toward today's mixtapes.",
   });
   assert.strictEqual(runNotice("generate", stop, { limited: false, written: 0, phase: null }).body, undefined);
@@ -195,20 +195,9 @@ test("outcomes", () => {
 });
 
 test("the undo note says going back is free", () => {
-  assert.strictEqual(
-    undoAside({ limited: true, connected: false, refineLimit: 2 }),
-    "doesn't use a refine"
-  );
-  // the client doesn't know the number: never guessed
-  assert.strictEqual(
-    undoAside({ limited: true, connected: false }),
-    "doesn't use a refine"
-  );
+  assert.strictEqual(undoAside({ limited: true, connected: false }), "doesn't use a refine");
   // a connected account has one total, not refines
-  assert.strictEqual(
-    undoAside({ limited: true, connected: true, refineLimit: 2 }),
-    "doesn't count toward today's total"
-  );
+  assert.strictEqual(undoAside({ limited: true, connected: true }), "doesn't count toward today's total");
   // the owner: no allowance, nothing said
   assert.strictEqual(undoAside({ limited: false, connected: true }), undefined);
   for (const ctx of [{ limited: true, connected: false }, { limited: true, connected: true }]) {

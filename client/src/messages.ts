@@ -127,7 +127,7 @@ function generateStopped(ctx: { limited: boolean; written: number; phase: WaitPh
     // worst case.
     return {
       tone: "stopped",
-      title: "Stopped before it started.",
+      title: "Stopped before the first search.",
       body: ctx.limited ? "It still counts toward today's mixtapes." : undefined,
     };
   }
@@ -415,13 +415,11 @@ export function takeNotice(
 // (nothing) and which allowance that is about, as a tail on the link's own
 // line ("↶ Back to take 1 · doesn't use a refine"), so the link's words
 // aren't said again.
-//   guest      their own refines; the number when the client knows it. It
-//              doesn't yet: /auth/status sends no limits, and the server's
-//              default (2) is env-overridable, so it is never guessed here
+//   guest      their own refines
 //   account    a connected visitor has one daily total for mixtapes and
 //              changes together (runCaps.ts perAccount), not refines
 //   owner      no allowance: nothing to say (`limited` false)
-export function undoAside(ctx: { limited: boolean; connected: boolean; refineLimit?: number | null }): string | undefined {
+export function undoAside(ctx: { limited: boolean; connected: boolean }): string | undefined {
   if (!ctx.limited) return undefined;
   if (ctx.connected) return "doesn't count toward today's total";
   return "doesn't use a refine";

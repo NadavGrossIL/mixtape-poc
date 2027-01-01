@@ -15,7 +15,6 @@ import {
   waterfallRows,
   resultOf,
   partsOf,
-  percentile,
   elapsedOf,
   AXIS_MS,
 } from "../../client/src/runsData.ts";
@@ -123,7 +122,6 @@ test("results", () => {
   assert.equal(resultOf(run({ kind: "refine", checked: 2, verified: 2 })), "2/2 new ✓");
   assert.equal(resultOf(run({ status: "failed", code: "quota" })), "quota");
   assert.equal(resultOf(run({ status: "stopped" })), "visitor left");
-  assert.equal(percentile([1, 2, 3, 4], 0.5), 2.5);
 });
 
 test("a partial card is told apart from a full one", async () => {

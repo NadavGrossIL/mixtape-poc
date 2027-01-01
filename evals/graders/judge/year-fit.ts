@@ -158,4 +158,4 @@ const yearFit: JudgeEval = {
   pass,
 };
 
-export { toChecks, yearFit };
+export { yearFit };

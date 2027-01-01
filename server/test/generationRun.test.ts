@@ -204,7 +204,7 @@ test("a stop or failure before any work goes home with the Notice: nothing to ke
   ]);
   const stop = generationRun(early, { type: "failed", failure: { kind: "aborted" }, limited: true, arrival: 2000 });
   assert.strictEqual(stop.halted, null);
-  assert.strictEqual(stop.error?.title, "Stopped before it started.");
+  assert.strictEqual(stop.error?.title, "Stopped before the first search.");
   assert.strictEqual(stop.error?.body, "It still counts toward today's mixtapes.");
   // the owner has no allowance to be told about
   const owner = generationRun(early, { type: "failed", failure: { kind: "aborted" }, limited: false, arrival: 2000 });

@@ -546,19 +546,6 @@ export function modelMs(log: RunLog, now?: number): number | null {
   return calls.reduce((sum, c) => sum + Math.max(0, callEnd(c, end) - c.at), 0);
 }
 
-// The check's wall time: from the check starting to its last answer.
-function checkSpan(log: RunLog): { start: number; end: number } | null {
-  if (!log.checks.length) return null;
-  const ats = log.checks.map((c) => c.at);
-  const first = Math.min(...ats);
-  const start = Math.min(log.marks.checkAt ?? first, first);
-  return { start, end: Math.max(start, ...ats) };
-}
-export function checkMs(log: RunLog): number | null {
-  const s = checkSpan(log);
-  return s ? s.end - s.start : null;
-}
-
 // the model call in progress (live), or the one a halt cut off
 export function openCall(log: RunLog): LoggedCall | null {
   const calls = callsOf(log);

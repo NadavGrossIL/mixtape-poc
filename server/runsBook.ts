@@ -38,16 +38,16 @@ const FLUSH_MS = 1000;
 
 // The cost estimate's one assumption: Anthropic's list price per million
 // tokens for the model the run used. LangChain's input count includes
-// prompt-cache reads and writes, priced here at the full input rate, so the
-// figure is an upper estimate. A model not in this table gets no estimate
-// rather than a wrong one.
+// prompt-cache reads and writes, priced here at the full input rate. A read
+// costs a tenth of that and a write a quarter more, so the bill is usually
+// lower. A model not in this table gets no estimate rather than a wrong one.
 const PRICES: Record<string, { inputPerMTok: number; outputPerMTok: number }> = {
   "claude-sonnet-5": { inputPerMTok: 2, outputPerMTok: 10 },
   "claude-sonnet-5-5": { inputPerMTok: 2, outputPerMTok: 10 },
   "claude-opus-5-5": { inputPerMTok: 4, outputPerMTok: 20 },
 };
 
-type RunKind = "new" | "refine";
+type BookRunKind = "new" | "refine";
 // interrupted: the server stopped (a redeploy, a crash) while the run was
 // still going — found as "running" when the file was loaded again
 type RunStatus = "running" | "done" | "failed" | "stopped" | "interrupted";
@@ -76,7 +76,7 @@ type Split = { modelMs: number; searchMs: number; checkMs: number; otherMs: numb
 
 type RunRecord = {
   id: string;
-  kind: RunKind;
+  kind: BookRunKind;
   startedAt: number; // epoch ms, server clock
   status: RunStatus;
   code?: string; // failureCode.ts RunFailureCode, or "interrupted"
@@ -99,7 +99,7 @@ type RunRecord = {
   split?: Split;
 };
 
-type Refusal = { at: number; kind: RunKind; code: string };
+type Refusal = { at: number; kind: BookRunKind; code: string };
 
 // ── pure maths ───────────────────────────────────────────────
 
@@ -147,7 +147,7 @@ function costOf(r: RunRecord): number | undefined {
 }
 
 type Window = "hour" | "today" | "all";
-type KindFilter = "all" | RunKind;
+type KindFilter = "all" | BookRunKind;
 
 // The window's start, server clock. "today" is the server's UTC day — the
 // same day the caps and the funnel break on (caps.ts today()).
@@ -328,7 +328,7 @@ type Snapshot = {
   // every kept run, one line each, for the distribution
   points: {
     id: string;
-    kind: RunKind;
+    kind: BookRunKind;
     status: RunStatus;
     startedAt: number;
     durationMs: number | null;
@@ -434,7 +434,7 @@ function makeRunsBook({ dir, now = Date.now, model = "claude-sonnet-5", id }: Bo
 
   const inert: Observer = { id: "", event() {}, tokens() {}, closed() {} };
 
-  function start(kind: RunKind, prompt: string): Observer {
+  function start(kind: BookRunKind, prompt: string): Observer {
     try {
       const list = load();
       const startedAt = now();
@@ -575,7 +575,7 @@ function makeRunsBook({ dir, now = Date.now, model = "claude-sonnet-5", id }: Bo
 
   // A run refused before it started (a daily cap, no API key): no stream,
   // no cost — counted so the owner sees the demand the caps turned away.
-  const refused = guard((kind: RunKind, code: string) => {
+  const refused = guard((kind: BookRunKind, code: string) => {
     load();
     refusals.push({ at: now(), kind, code: String(code).slice(0, 32) });
     if (refusals.length > MAX_REFUSALS) refusals.splice(0, refusals.length - MAX_REFUSALS);
@@ -655,7 +655,7 @@ function sanitize(raw: unknown, model: string): RunRecord | null {
   return out;
 }
 
-export type { RunRecord, RunKind, RunStatus, Refusal, Summary, Snapshot, Split, Observer, Window, KindFilter, Dist };
+export type { RunRecord, BookRunKind, RunStatus, Refusal, Summary, Snapshot, Split, Observer, Window, KindFilter, Dist };
 export {
   makeRunsBook,
   summarize,

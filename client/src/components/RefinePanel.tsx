@@ -65,10 +65,7 @@ function refineStatusOf({ stage, log, swapping, run, startedAt }: Refine): { hea
 // the Notice's content and its one control: "↶ Back to take 1" with its
 // tail ("· doesn't use a refine"), or "↷ Back to take 2" alone. A laptop shows it in the sheet's head
 // (RefineOutcome, in the take line's slot); a phone under the refine box.
-function useOutcomeNotice(
-  refine: Refine,
-  { limited, connected, refineLimit }: { limited: boolean; connected: boolean; refineLimit: number | null }
-) {
+function useOutcomeNotice(refine: Refine, { limited, connected }: { limited: boolean; connected: boolean }) {
   const { adjusting, outcome, changedAt } = refine;
   const noteId = useId();
   // The control and the one note about it share a row, so the outcome is two
@@ -111,7 +108,7 @@ function useOutcomeNotice(
           : takeNotice({ kind: "changed", take: outcome.take, positions: changedAt });
     // said once, beside the control it is about: only after the refine
     // itself, not after a redo; nothing for the owner
-    const note = refine.undoable && !outcome.redone ? undoAside({ limited, connected, refineLimit }) : undefined;
+    const note = refine.undoable && !outcome.redone ? undoAside({ limited, connected }) : undefined;
     return {
       content,
       // one level of undo, a real button that says where it goes back to
@@ -156,7 +153,7 @@ export function RefineOutcome({
   connected?: boolean;
 }) {
   const desk = useDesk();
-  const n = useOutcomeNotice(refine, { limited, connected, refineLimit: null });
+  const n = useOutcomeNotice(refine, { limited, connected });
   if (!desk || !n) return null;
   return (
     <Notice
@@ -189,7 +186,6 @@ export default function RefinePanel({
   hasTake = false,
   limited = true,
   connected = false,
-  refineLimit = null,
   disabled = false,
 }: {
   refine: Refine;
@@ -200,9 +196,6 @@ export default function RefinePanel({
   limited?: boolean;
   // …toward a connected account's one total, not a guest's refines
   connected?: boolean;
-  // a guest's daily refines, when the client knows the number (messages.ts
-  // undoAside: it is never guessed)
-  refineLimit?: number | null;
   // a save is running: the box stays in its place, inert
   disabled?: boolean;
 }) {
@@ -223,7 +216,7 @@ export default function RefinePanel({
 
   const status = refineStatusOf(refine);
 
-  const outcomeNotice = useOutcomeNotice(refine, { limited, connected, refineLimit });
+  const outcomeNotice = useOutcomeNotice(refine, { limited, connected });
 
   return (
     <div className="refine-area">

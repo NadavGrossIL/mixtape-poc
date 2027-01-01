@@ -67,16 +67,6 @@ function ago(ms: number): string {
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-// Linear-interpolated percentile, the server's own rule (runsBook.ts).
-function percentile(xs: number[], p: number): number | null {
-  if (!xs.length) return null;
-  const s = [...xs].sort((a, b) => a - b);
-  const i = (s.length - 1) * p;
-  const lo = Math.floor(i);
-  const hi = Math.ceil(i);
-  return s[lo]! + (s[hi]! - s[lo]!) * (i - lo);
-}
-
 // ── the shared axis ──────────────────────────────────────────
 
 // The waterfall's one clock: seconds since each run started, a FIXED
@@ -142,23 +132,13 @@ function liveStep(r: BookRun): string {
   return r.calls.length ? `after round ${r.calls.at(-1)!.n}` : "starting";
 }
 
+// Said in a word on every row. The shape beside it is drawn by CSS (data-status).
 const STATUS_LABEL: Record<BookRunStatus, string> = {
   running: "Running",
   done: "Card",
   failed: "Failed",
   stopped: "Stopped",
   interrupted: "Cut off",
-};
-
-// The status is never colour alone: each has a glyph and a word.
-// (drawn by CSS from data-status, so every shape is the same size whatever
-// the font; this text is what a copy-paste or a screen reader without CSS gets)
-const STATUS_GLYPH: Record<BookRunStatus, string> = {
-  running: "○",
-  done: "●",
-  failed: "✕",
-  stopped: "■",
-  interrupted: "✕",
 };
 
 // the result column's title for a run that is not a failure (a failure's
@@ -419,7 +399,7 @@ function attention(
       note = cardSince
         ? "Cards have come back since."
         : "Searches stay blocked for everyone until Spotify resets it; nothing to do but wait.";
-    } else if (code === "curator-offline") note = "Check the Anthropic key and the credit balance.";
+    } else if (code === "curator-offline") note = "Check the Anthropic key, the credit and the spend limit, and that the model still exists.";
     items.push({
       key: code,
       what: wordsOfCode(code),
@@ -466,7 +446,7 @@ function quietLine(a: Extract<Attention, { kind: "quiet" }>): string {
 // One line per cause (server/failureCode.ts), in the owner's terms.
 const CAUSES: Record<KnownCode, string> = {
   quota: "Spotify's daily search quota for the app ran out.",
-  "curator-offline": "Anthropic refused the key, or the account is out of credit.",
+  "curator-offline": "Anthropic refused the key, the account can't pay, or the model is gone.",
   "curator-busy": "Anthropic was rate-limiting or overloaded.",
   deadline: "The run passed the curator's 6-minute limit.",
   "no-card": "The curator ended without a card the check accepted.",
@@ -650,7 +630,6 @@ export {
   clock,
   ago,
   plural,
-  percentile,
   AXIS_MS,
   AXIS_TICKS,
   xOf,
@@ -660,7 +639,6 @@ export {
   searchSlots,
   liveStep,
   STATUS_LABEL,
-  STATUS_GLYPH,
   resultOf,
   resultWordsOf,
   wordsOfCode,
@@ -677,12 +655,8 @@ export {
   fullCardRate,
   partsOf,
   rowSummary,
-  statusGroup,
   waterfallRows,
-  windowStartOf,
-  WAVE_ROWS,
   RECENT_FULL,
   causeOf,
-  OUTCOME_LABEL,
   WINDOW_LABEL,
 };

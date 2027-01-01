@@ -1,16 +1,12 @@
-// Daily generation caps — pure, so the numbers that bound the bill are
-// testable without a server or a paid run.
+// The counter behind the daily cap on saves (pressCaps.ts has the limits and
+// the words). Pure, so it can be tested without a server. Curator runs are
+// counted by runCaps.ts.
 //
-// Generation spends two budgets SHARED by every user: the Anthropic key and
-// Spotify's per-developer-account daily search quota (low hundreds of
-// searches/day — one enthusiastic visitor could lock the whole app out for
-// ~19h, and the quota breaker is process-wide, so that locks the allowlisted
-// friends out too). In-memory is enough: it resets on redeploy, which at
-// this scale is a feature, not a bug.
+// In memory, so a redeploy starts the day again. At this scale that is fine.
 //
 // Connected accounts get a per-account cap. Guests are cheap to mint, so a
 // guest is capped three ways: per guest cookie, per IP, and all guests
-// together — the last one is what actually bounds the bill.
+// together — the last one is what actually bounds the day.
 
 import { isAnon } from "./session.ts";
 
@@ -37,25 +33,14 @@ function makeCaps(limits: CapLimits) {
   };
 
   return {
-    // The refusal line, or null when the caller may generate. Counting is a
-    // separate call so a refused request never consumes budget.
-    refusal(user: string, ip: string, day: string): string | null {
-      if (!isAnon(user)) {
-        return under(user, limits.perAccount, day)
-          ? null
-          : `that’s your ${limits.perAccount} mixtapes for today — come back tomorrow.`;
-      }
-      if (!under(user, limits.perGuest, day) || !under(`ip:${ip}`, limits.perIp, day)) {
-        return `that’s your ${limits.perGuest} mixtapes for today — come back tomorrow.`;
-      }
-      if (!under(GUEST_TOTAL_KEY, limits.allGuests, day)) {
-        // the public ceiling: Spotify's daily search quota is shared by
-        // everyone, so "sold out" is the honest state — say it like one
-        // plain words since 2026-11-21: "pressed" left the buttons, so "all
-        // pressed" had nothing on screen to refer to
-        return "today’s mixtapes are all taken — come back tomorrow.";
-      }
-      return null;
+    // Counting is a separate call, so a refused request never uses up a slot.
+    refused(user: string, ip: string, day: string): boolean {
+      if (!isAnon(user)) return !under(user, limits.perAccount, day);
+      return (
+        !under(user, limits.perGuest, day) ||
+        !under(`ip:${ip}`, limits.perIp, day) ||
+        !under(GUEST_TOTAL_KEY, limits.allGuests, day)
+      );
     },
     count(user: string, ip: string, day: string) {
       bump(user, day);

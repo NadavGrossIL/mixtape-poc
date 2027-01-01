@@ -46,7 +46,7 @@ interface HealthBody {
 // Takes the raw `process.uptime()` float, not the clock, so the caller owns
 // the only impure bit. A monitor graphing uptime must never be handed a
 // `NaN` or a negative — both mean "we don't know", and the honest floor for
-// "how long have we been up" is 0. Same clamp as specs/0000, same reason.
+// "how long have we been up" is 0.
 // `ip` is passed in the same spirit: the route reads `req.ip`, this decides
 // what it looks like in the body (an unset one is `null`, never `undefined`,
 // so the key is always present and a diff against yesterday's reading is

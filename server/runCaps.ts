@@ -1,14 +1,12 @@
 // Daily caps on curator runs, per KIND of run — pure, so the numbers that
 // bound the bill are testable without a server or a paid run.
 //
-// A guest used to get one shared allowance (GUEST_DAILY_CAP) that a new
-// mixtape, a typed refine and a one-song replace all spent alike. On launch
-// day (2026-11-23) a visitor made one mixtape, replaced two songs and was
-// told "that's your 3 mixtapes for today" — then tapped replace three more
-// times, because nothing on screen matched what they had done. Replacing a
-// song is the cheapest thing to keep doing (one changed track, ~$0.05, no new
-// search plan), so it gets the biggest allowance, and each kind is refused in
-// its own words.
+// Each kind has its own allowance and is refused in its own words. One shared
+// allowance confused people: a visitor made one mixtape, replaced two songs,
+// read "that's your 3 mixtapes for today" and went on tapping replace, because
+// nothing on screen matched what they had done. Replacing a song is the
+// cheapest thing to keep doing (one changed track, ~$0.05, no new search plan),
+// so it gets the biggest allowance.
 //
 // Guests are capped four ways: per kind per guest cookie (the allowance a
 // visitor feels), per IP and all guests together (what stops minting fresh
@@ -41,17 +39,14 @@ export interface RunLimits {
 // empty, zero or not a number all mean the default). A guest gets an allowance
 // per kind of run; guests are cheap to mint, so the per-IP and all-guests
 // totals are what bound the bill; the account cap is per allowlisted friend.
-// GUEST_DAILY_CAP (one shared allowance) is no longer read.
 //
 // The all-guests default is sized to Spotify's daily SEARCH quota, not to the
 // Anthropic bill: a run costs 8-30 searches against a few hundred a day, so a
 // higher ceiling here doesn't serve more people, it just trips the breaker
 // (spotify.ts) and takes the app down for everyone until it clears.
-// That 8-30 is now a bound and not an estimate: one budget object per request
-// is shared by the curator loop and track resolution (searchBudget.ts,
-// REQUEST_SEARCH_BUDGET in sharedRun.ts), so the number these caps are sized
-// against is the number actually enforced. It used to be an assumption the
-// resolution half never read — worst case ~44.
+// 30 is enforced, not estimated: the curator loop and track resolution share
+// one budget per request (searchBudget.ts, REQUEST_SEARCH_BUDGET in
+// sharedRun.ts).
 export function runLimitsFrom(env: Record<string, string | undefined>): RunLimits {
   return {
     guest: {
@@ -61,7 +56,9 @@ export function runLimitsFrom(env: Record<string, string | undefined>): RunLimit
     },
     perAccount: Number(env.DAILY_GENERATIONS_PER_USER) || 25,
     // two guests' full allowance: people sharing one network (an office, a
-    // phone carrier's NAT) shouldn't refuse each other on the first visit
+    // phone carrier's NAT) shouldn't refuse each other on the first visit. It
+    // only matters on a host that raises allGuests: below 20, that one is
+    // reached first.
     perIp: Number(env.GUEST_IP_DAILY_CAP) || 20,
     allGuests: Number(env.GUEST_TOTAL_DAILY_CAP) || 12,
   };
@@ -172,7 +169,7 @@ function makeRunCaps(limits: RunLimits) {
   // leaves it alone. Never below zero. True only when something was given back.
   //
   // At most REFUNDS_PER_DAY give-backs per visitor per day, every kind added
-  // up (2026-11-30). A refund is only as safe as the claim that the failure
+  // up. A refund is only as safe as the claim that the failure
   // was ours, and some can be steered from outside: a visitor who finds a
   // failure they can cause at will would otherwise run for free all day. A
   // guest is still held by the per-IP and all-guests totals, but a connected
@@ -199,14 +196,13 @@ const REFUNDS_PER_DAY = 2;
 type Refund = () => boolean;
 
 // The failures that are ours, so the run does not cost the visitor a daily
-// mixtape (inspector plan item 12): the model's provider refused or was busy,
-// the curator ran out of time, Spotify's quota ran out or its sign-in failed.
+// mixtape: the model's provider refused or was busy, the curator ran out of
+// time, Spotify's quota ran out or its sign-in failed.
 // NOT refunded: `seed-unreadable` (the playlist they pointed at), `failed`
 // (unclassified), a visitor's stop (no error frame at all), any cap refusal
-// (nothing was counted), and `no-card` (2026-11-30): the curator ending
-// without a card can be caused by the prompt itself (one that talks the model
-// out of calling the card tool), so refunding it handed out paid runs for
-// free. Even the refunded ones stop after REFUNDS_PER_DAY.
+// (nothing was counted), and `no-card`: a prompt can cause that one on purpose,
+// by talking the model out of calling the card tool, and a refund would make
+// those paid runs free. Even the refunded ones stop after REFUNDS_PER_DAY.
 const REFUNDED: ReadonlySet<RunFailureCode> = new Set<RunFailureCode>([
   "curator-busy",
   "curator-offline",

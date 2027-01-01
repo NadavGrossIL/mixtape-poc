@@ -29,19 +29,16 @@ function pressLimits(generate: CapLimits): CapLimits {
   };
 }
 
-// caps.ts phrases its refusals for the generate flow ("that's your 5 mixtapes
-// for today"), which is the wrong sentence in front of someone trying to KEEP
-// a mixtape they already have. One honest line covers both tiers here: whether it's
-// their own limit or the app's, the answer is the same and it isn't an error.
-// Plain words since 2026-11-21: the button says "save", so "pressed" had
-// nothing on screen to refer to.
+// One line for every tier: whether it's their own limit or everyone's, the
+// answer is the same and it isn't an error. The button says "save", so this
+// does too.
 const PRESS_REFUSAL = "no more playlists can be saved today — come back tomorrow.";
 
 function makePressCaps(generate: CapLimits) {
   const caps = makeCaps(pressLimits(generate));
   return {
     refusal(user: string, ip: string, day: string): string | null {
-      return caps.refusal(user, ip, day) ? PRESS_REFUSAL : null;
+      return caps.refused(user, ip, day) ? PRESS_REFUSAL : null;
     },
     count(user: string, ip: string, day: string) {
       caps.count(user, ip, day);

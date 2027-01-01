@@ -565,8 +565,7 @@ const NEGATIVE_TTL_MS = 60 * 60 * 1000;
 const CACHE_MAX_ENTRIES = 2000;
 // byTitle and byRef are fed by byQuery, and every query seeds up to 10 records,
 // so a full query cache legitimately produces ~10x as many keys here — hence
-// 20000 rather than 2000. They used to have no bound at all and grew for the
-// life of the process. Sizing them tightly would be the wrong fix: byTitle is
+// 20000 rather than 2000. Smaller would cost more than it saves: byTitle is
 // what lets resolution reuse the records verification already fetched (see the
 // two-layers note above), so an entry evicted early is a search re-paid out of
 // a daily quota measured in the low hundreds.
@@ -723,10 +722,9 @@ function scheduleCacheWrite() {
 // flushSearchCache is fully synchronous, so it is safe in an exit handler.
 //
 // Only SIGINT is handled here, and it exits at once: dev ctrl-C must stay
-// instant. SIGTERM is NOT — it is handled in index.ts, which drains the open
-// SSE streams first (a redeploy used to cut in-flight curator runs that were
-// already charged to the visitor's cap) and then calls process.exit, which
-// runs the "exit" handler below, so the cache is still flushed on that path.
+// instant. SIGTERM is NOT — it is handled in index.ts, which lets the open runs
+// finish first and then calls process.exit, which runs the "exit" handler
+// below, so the cache is still flushed on that path.
 // Scripts that import this module without index.ts (evals/, scripts/) get
 // Node's default SIGTERM: immediate exit, no exit handlers — the eval
 // harness already flushes on its own error path, and nobody SIGTERMs a
@@ -1022,7 +1020,7 @@ async function searchCatalog(query: string): Promise<ReturnType<typeof catalogRo
 // tracks it stops the pool — the caller checks it and discards the partial
 // results.
 // budget (optional): the request's remaining search allowance, shared with the
-// curator loop that ran before this. Omitted = unbounded, the old behaviour.
+// curator loop that ran before this. Omitted = no limit.
 async function resolveTracks<T extends { artist: string; title: string }>(
   tracks: T[],
   concurrency = 3,

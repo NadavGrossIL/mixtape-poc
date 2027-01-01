@@ -51,7 +51,7 @@ means the default.
 | `APP_SECRET` | Makes the site invite-only. The invite link is `https://<app-host>/?key=<APP_SECRET>`. Unset, the site is public and the daily limits protect it |
 | `DEPLOYED` | `1` says that strangers can reach this server. The server works it out from `HOST`, `APP_SECRET` and `CLIENT_URL`. Set it yourself when a proxy stands in front of a loopback address: otherwise a server with no owner token shows the owner's pages to everyone |
 | `GUEST_MIXTAPE_DAILY_CAP`, `GUEST_REFINE_DAILY_CAP`, `GUEST_REPLACE_DAILY_CAP` | Runs a day for one guest: new mixtapes (2), refines (2), one-song replaces (5) |
-| `GUEST_IP_DAILY_CAP` | Guest runs a day from one IP address, all kinds together (20) |
+| `GUEST_IP_DAILY_CAP` | Guest runs a day from one IP address, all kinds together (20). It matters only when the next one is higher |
 | `GUEST_TOTAL_DAILY_CAP` | Guest runs a day for everyone together (12). See [Sharing](#sharing) for why it is so low |
 | `DAILY_GENERATIONS_PER_USER` | Runs a day for one connected account (25) |
 | `JAM_MODE` | `1` turns jam mode on for everyone: a set to play with friends, with links out to chords and lyrics ([spec 0006](../specs/0006-jam-session-set.md)) |

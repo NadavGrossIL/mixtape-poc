@@ -7,22 +7,16 @@
 // where time matters, so the tamper and expiry cases are testable without a
 // server and without faking timers.
 //
-// The iat is what stops a leaked cookie being a permanent credential. It used
-// to sign the id alone against a one-year cookie: nothing in the value said
-// when it was minted, so the only revocation was rotating the key for
-// everybody. Now it ages out on its own after SESSION_MAX_AGE_MS.
-//
-// Cookies in the old 2-part shape are rejected outright. That costs one
-// re-login per browser at deploy, and that cost IS the fix — a value carrying
-// no issue time can never be aged out, so honouring it would leave every
-// pre-existing cookie immortal and revoke nothing.
+// The iat is what stops a leaked cookie being a permanent credential: it ages
+// out on its own after SESSION_MAX_AGE_MS. Without it, the only way to revoke
+// one would be a new key, which signs everybody out. So a cookie with no issue
+// time (2 parts) is refused: it could never age out.
 
 import crypto from "node:crypto";
 
-// How long a signed cookie stays good. Exported so the Set-Cookie Max-Age in
-// index.ts tracks the signed window instead of drifting from it — a cookie the
-// browser keeps for a year but the server stopped honouring reads to the user
-// as a random logout.
+// How long a signed cookie stays good. The Set-Cookie Max-Age comes from it too
+// (http/identity.ts): a cookie the browser keeps after the server stopped
+// honouring it reads as a random logout.
 const SESSION_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 
 // An iat slightly in the future is a clock, not an attack: the signer and the
@@ -51,7 +45,6 @@ function verifyUser(
   opts: { maxAgeMs?: number; now?: number } = {}
 ): string | null {
   const parts = String(cookieValue || "").split(".");
-  // 3 parts only: the legacy 2-part cookie lands here and is refused.
   if (parts.length !== 3) return null;
   const [payload, iatRaw, mac] = parts as [string, string, string];
   const expected = Buffer.from(hmac(`${payload}.${iatRaw}`, key));

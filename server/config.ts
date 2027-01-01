@@ -32,12 +32,11 @@ export function readConfig(env: Env, beside: string) {
   // decides how the owner gate fails (http/identity.ts) and which warnings
   // are printed below.
   //
-  // It used to be `host !== "127.0.0.1"` alone, which is right for Railway and
-  // wrong for the other real deployment: nginx or Caddy on a box, proxying to
-  // an app bound to loopback. That host is on the internet, the bind says
-  // otherwise, and /api/logs would have served every visitor's prompts to
-  // anyone with the URL. So the bind is one signal among several, and any of
-  // them is enough: an explicit DEPLOYED=1, a non-loopback bind, an APP_SECRET
+  // The bind alone can't say. It is right for Railway and wrong for nginx or
+  // Caddy on a box, proxying to an app bound to loopback: that host is on the
+  // internet, and /api/logs would serve every visitor's prompts to anyone with
+  // the URL. So the bind is one signal among several, and any of them is
+  // enough: an explicit DEPLOYED=1, a non-loopback bind, an APP_SECRET
   // (nobody sets a shared entry key for a server only they can reach), or a
   // CLIENT_URL that names somewhere other than this machine. Every one of them
   // is absent in `npm run dev` with no .env, so local dev stays permissive.

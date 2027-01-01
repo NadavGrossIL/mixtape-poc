@@ -349,8 +349,8 @@ export default function TrackRow({ id, t, index, accentInk, editable, adjusting,
           </div>
         )}
         {/* before → after on the row itself: the "new" tag says something
-            changed but not from what. Cut short with an ellipsis so a phone's
-            row grows by one line at most. A screen reader reads it too: the
+            changed but not from what. Cut short at two lines, so a phone's
+            row grows by no more than that. A screen reader reads it too: the
             link's label only says "new". Hidden while a refine is replacing
             the row again. */}
         {was && !incoming && (

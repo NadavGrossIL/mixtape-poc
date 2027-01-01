@@ -40,7 +40,7 @@ test("a lone failure, a visitor's stop and a seed link are quiet", () => {
   ];
   const a = attention(runs, opts);
   assert.equal(a.kind, "quiet");
-  assert.equal(quietLine(a as Extract<typeof a, { kind: "quiet" }>), `Nothing needs you. Last failure ${clock(min(30))} (Anthropic rate-limiting).`);
+  assert.equal(quietLine(a as Extract<typeof a, { kind: "quiet" }>), `Nothing needs you. Last failure ${clock(min(30))} (Anthropic busy).`);
   const none = attention([run({})], opts);
   assert.equal(quietLine(none as Extract<typeof none, { kind: "quiet" }>), "Nothing needs you. No failures on our side in this window.");
 });
@@ -57,7 +57,7 @@ test("two of a cause, or the latest finished run failing, raise it; the count is
   if (a.kind !== "act") return;
   assert.deepEqual(a.items.map((i) => i.key), ["curator-busy", "no-card"]);
   assert.deepEqual(a.items[0]!.ids, ["b2", "b1"]);
-  assert.equal(attentionLine(a.items[0]!), `Anthropic rate-limiting · 2 runs · last at ${clock(min(30))}`);
+  assert.equal(attentionLine(a.items[0]!), `Anthropic busy · 2 runs · last at ${clock(min(30))}`);
   const shown = waterfallRows(runs, { window: "hour", kind: "all", status: "failed", sort: "newest", now: T, only: new Set(a.items[0]!.ids) });
   assert.deepEqual(shown.rows.map((r) => r.id), ["b2", "b1"]);
 });

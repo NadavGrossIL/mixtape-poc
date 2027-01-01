@@ -134,7 +134,7 @@ test("a partial card is told apart from a full one", async () => {
 test("the result column leads with words, never a raw code", async () => {
   const { resultWordsOf } = await import("../../client/src/runsData.ts");
   const busy = resultWordsOf(run({ status: "failed", code: "curator-busy" }));
-  assert.equal(busy.text, "Anthropic rate-limiting");
+  assert.equal(busy.text, "Anthropic busy");
   // the title is the cause sentence, with no code in it any more
   assert.equal(busy.title, "Anthropic was rate-limiting or overloaded.");
   for (const code of ["seed-unreadable", "spotify-auth", "something-new", undefined]) {

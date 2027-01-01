@@ -75,7 +75,6 @@
   --ink-placeholder: #e6c5a9;
   /* the run panel's marks on the wall: one cream ink, never a second hue */
   --trace-mark: var(--accent);
-  --trace-span: color-mix(in srgb, var(--accent) 16%, transparent);
   --trace-grid: color-mix(in srgb, var(--line) 45%, transparent);
   --panel-w: 420px;
   --desk-card-w: 560px;

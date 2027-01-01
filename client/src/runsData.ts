@@ -184,7 +184,7 @@ function fullCardRate(
 // reads as words, never as itself.
 type KnownCode = RunFailureCode | RefusalCode | "interrupted";
 const RESULT_WORDS: Record<KnownCode, string> = {
-  "curator-busy": "Anthropic rate-limiting",
+  "curator-busy": "Anthropic busy",
   "curator-offline": "Model unreachable",
   "no-card": "No card passed check",
   quota: "Spotify quota ran out",
@@ -430,7 +430,7 @@ function attention(
   return { kind: "quiet", lastFailure: last ? { at: last.startedAt, what: wordsOfCode(codeOf(last)) } : null };
 }
 
-// the item's one line: "Anthropic rate-limiting · 3 runs · last at 16:07"
+// the item's one line: "Anthropic busy · 3 runs · last at 16:07"
 function attentionLine(it: AttentionItem): string {
   return `${it.what} · ${plural(it.ids.length, "run")} · ${it.key === "hung" ? "started" : "last at"} ${clock(it.lastAt)}`;
 }

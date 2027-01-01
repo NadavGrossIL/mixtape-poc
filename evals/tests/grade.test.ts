@@ -8,7 +8,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { allRuns, gradeRuns } from "../grade.ts";
+import { allRuns, gradeRuns, rubricHash } from "../grade.ts";
 import { GRADES_DIR, gitIn, gradesDir, readJson, writeJson } from "../util.ts";
 
 const fixture = (name: string) => readJson(path.join(import.meta.dirname, "..", "fixtures", `${name}.json`));
@@ -87,8 +87,22 @@ test("grades never go into a runs folder", (t) => {
     assert.throws(() => gradeRuns(dirs, out), /runs/);
   }
   assert.throws(() => gradeRuns(dirs, path.join(import.meta.dirname, "..", "runs")), /runs/);
+  // a link to one is one
+  const link = path.join(root, "link");
+  fs.symlinkSync(path.join(root, "runs"), link);
+  assert.throws(() => gradeRuns(dirs, path.join(link, "new")), /runs/);
   assert.deepStrictEqual(fs.readdirSync(path.join(root, "runs")), ["r1"]);
   assert.strictEqual(GRADES_DIR, path.join(import.meta.dirname, "..", "grades"));
+});
+
+test("the graders' hash changes with their code, and not with a file that Finder leaves", (t) => {
+  const { root } = setup(t, {});
+  fs.writeFileSync(path.join(root, "limits.ts"), "one");
+  const before = rubricHash(root);
+  fs.writeFileSync(path.join(root, ".DS_Store"), "icons");
+  assert.strictEqual(rubricHash(root), before);
+  fs.writeFileSync(path.join(root, "limits.ts"), "two");
+  assert.notStrictEqual(rubricHash(root), before);
 });
 
 test("a missing folder, or the same run twice, is refused", (t) => {
@@ -243,6 +257,13 @@ test("a run that is not in git is graded only with --out, even when it is named"
   assert.throws(() => gradesDir([run("public"), run("private")], undefined, root), /private.*--out/);
   // nothing in it to give away: gradeRuns says that it has no cards
   assert.strictEqual(gradesDir([run("no-such-run")], undefined, root), GRADES_DIR);
+  // and the same through a link to the repo
+  const link = `${root}-link`;
+  fs.symlinkSync(root, link);
+  t.after(() => fs.rmSync(link));
+  const linked = (name: string) => path.join(link, path.relative(root, run(name)));
+  assert.strictEqual(gradesDir([linked("public")], undefined, root), GRADES_DIR);
+  assert.throws(() => gradesDir([linked("private")], undefined, root), /private.*--out/);
 });
 
 test("when git can't say what is public, nothing is graded", (t) => {

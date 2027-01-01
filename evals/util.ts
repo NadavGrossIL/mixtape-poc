@@ -64,13 +64,19 @@ function gitIn(root: string, ...args: string[]): string {
   return execFileSync("git", ["--no-optional-locks", ...args], { cwd: root, env, encoding: "utf8", stdio: "pipe" });
 }
 
+// Where a path really is, links followed. Its end may not exist yet.
+function realPath(file: string): string {
+  const full = path.resolve(file);
+  return fs.existsSync(full) ? fs.realpathSync(full) : path.join(realPath(path.dirname(full)), path.basename(full));
+}
+
 // The runs whose cards are not in git. Grades quote the cards and this repo is
 // public, so theirs must not land in it. When git can't answer, this throws:
 // going on would be the leak.
 function notInGit(runDirs: string[], root = REPO_ROOT): string[] {
-  const files = new Set(gitIn(root, "ls-files", "-z", "--", "evals/runs").split("\0").map((file) => path.join(root, file)));
+  const files = new Set(gitIn(root, "ls-files", "-z", "--", "evals/runs").split("\0").map((file) => path.join(realPath(root), file)));
   return runDirs.filter((dir) => {
-    const cards = path.resolve(dir, "cards.json");
+    const cards = realPath(path.join(dir, "cards.json"));
     return fs.existsSync(cards) && !files.has(cards); // no cards, nothing to give away
   });
 }
@@ -85,8 +91,8 @@ function gradesDir(runDirs: string[], out: string | undefined, root = REPO_ROOT)
 
 // Runs are evidence: nothing is written among them.
 function refuseRunsFolder(outDir: string, runDirs: string[]) {
-  const out = path.resolve(outDir);
-  for (const runs of [RUNS_DIR, ...runDirs.map((dir) => path.dirname(path.resolve(dir)))]) {
+  const out = realPath(outDir);
+  for (const runs of [RUNS_DIR, ...runDirs.map((dir) => path.dirname(path.resolve(dir)))].map(realPath)) {
     if (out === runs || out.startsWith(runs + path.sep)) throw new Error(`Refusing to write grades into a runs folder: ${out}`);
   }
 }

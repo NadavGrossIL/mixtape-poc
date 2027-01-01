@@ -70,12 +70,12 @@ function count(names: string[]): Counts {
 // and asks for new grades when it is no longer this one.
 // All of graders/code/, because the graders share code with each other.
 const CODE = path.join(import.meta.dirname, "graders", "code");
-const RUBRIC_HASH = fs
-  .readdirSync(CODE)
-  .sort()
-  .reduce((hash, file) => hash.update(file).update(fs.readFileSync(path.join(CODE, file))), createHash("sha256"))
-  .digest("hex")
-  .slice(0, 12);
+function rubricHash(dir: string): string {
+  const files = fs.readdirSync(dir).filter((file) => file.endsWith(".ts")).sort(); // Finder leaves a .DS_Store
+  const hash = files.reduce((h, file) => h.update(file).update(fs.readFileSync(path.join(dir, file))), createHash("sha256"));
+  return hash.digest("hex").slice(0, 12);
+}
+const RUBRIC_HASH = rubricHash(CODE);
 
 // Answers fetched beforehand, so grading itself stays offline (year-fit-lookup.ts).
 function readInputs(dir: string): Record<string, unknown> {
@@ -214,5 +214,5 @@ if (import.meta.main) {
   }
 }
 
-export { RUBRIC_HASH, allRuns, gradeRuns };
+export { RUBRIC_HASH, rubricHash, allRuns, gradeRuns };
 export type { RunGrade };

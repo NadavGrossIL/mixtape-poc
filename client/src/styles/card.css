@@ -1095,9 +1095,6 @@ p.track-unsure-keep {
     max-width: none;
     margin-top: 12px; /* the gap above the Take tab */
   }
-  .card-side[data-saved] > .card-record {
-    margin-top: 12px;
-  }
   /* Save: the one cream control, 56px; Refine speaks the same button
      language as Share (Archivo, outlined) at 48px, beside a 48px box */
   .card-side .save-dock .press-cta {

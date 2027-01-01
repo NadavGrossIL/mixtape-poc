@@ -14,8 +14,8 @@
 // This only helps once Railway is told to wait too: its
 // RAILWAY_DEPLOYMENT_DRAINING_SECONDS defaults to 0, meaning SIGKILL follows
 // SIGTERM almost immediately and no amount of politeness here matters. Set it
-// to >= 30 (README → Deploy) so the 25 s ceiling below fits inside it with
-// room for the exit handlers (metrics and search-cache flush) to run.
+// to >= 30 (docs/operations.md → Deploy) so the 25 s ceiling below fits inside
+// it with room for the exit handlers (metrics and search-cache flush) to run.
 
 interface DrainOptions {
   // How many requests are still open — read fresh on every poll.

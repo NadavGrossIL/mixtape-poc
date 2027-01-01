@@ -100,7 +100,7 @@ export function bootLines(config: Config, facts: Facts): { level: "log" | "warn"
     warn(
       "[config] SPOTIFY_HOST_REFRESH_TOKEN is unset — mixtapes will be pressed " +
         "into the OWNER's Spotify account (public). Set up the Mixtape host " +
-        "account before sharing widely; see README → Sharing."
+        "account before sharing widely; see docs/operations.md → Sharing."
     );
   }
   if (!facts.anthropicKey) {
@@ -118,7 +118,7 @@ export function bootLines(config: Config, facts: Facts): { level: "log" | "warn"
     warn(
       "[config] SPOTIFY_REFRESH_TOKEN is unset on a deployed host — the " +
         "owner-only routes (/api/logs, /api/usage, /api/metrics, /api/runs) are closed to " +
-        "EVERYONE, including you, until it is set. See README → Deploy."
+        "EVERYONE, including you, until it is set. See docs/operations.md → Deploy."
     );
   }
   if (!config.appSecret) {
@@ -140,7 +140,7 @@ export function bootLines(config: Config, facts: Facts): { level: "log" | "warn"
     }[config.sessionKeyFrom];
     warn(
       `[config] SESSION_SECRET is unset on a deployed host — sessions are signed ` +
-        `with ${exposure}. Set SESSION_SECRET (README → Deploy).`
+        `with ${exposure}. Set SESSION_SECRET (docs/operations.md → Deploy).`
     );
   }
   return lines;

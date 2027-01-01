@@ -2,116 +2,131 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Mixtape: prompt → Claude-curated 8-track card → real Spotify playlist. This
-file is a map. The reasoning lives next to the code as comments; read those.
+Mixtape: prompt → Claude-curated 8-track card → real Spotify playlist. This file
+is a map. How the parts work together is in `docs/architecture.md`. Why a line is
+the way it is stands next to it as a comment; read those.
 
 ## Where things live
 
-- `server/` — Express on 8888, plain `.ts` run by Node 24 (no build step).
-  `index.ts` all routes + gate/identity/caps wiring · `curator.ts` the
-  curator's rules: prompt, the three tool schemas, the card check (no model
-  call in it) · `lc/curator-lc.ts` the LangChain/LangGraph agent that runs
-  them, the only curator; its small decisions are pure
-  files beside it (`cardStream.ts` `cardDiff.ts` `replaceSong.ts`
-  `searchStep.ts` `modelCall.ts` `threads.ts` `runLog.ts`), and `lc/first-agent.ts`
-  `card-agent.ts` `press-agent.ts` are lesson files, never wired in ·
-  `curatorLoader.ts` loads the agent behind the LangSmith tracing guard
-  (tracing is forced off on a deployed host unless
-  `LANGSMITH_TRACE_VISITORS=1`) · `spotify.ts` OAuth, search cache,
-  quota breaker, playlist writes · `caps.ts` `pressCaps.ts` `session.ts`
-  `usage.ts` `metrics.ts` `health.ts` `logbook.ts` `searchBudget.ts`
-  `httpOrigin.ts` `trackUris.ts` `gateThrottle.ts` `drain.ts` `outage.ts`
-  `errors.ts` pure helpers (`errors.ts` reads `status` / `message` /
-  `quotaExceeded` off a caught value, so no route needs `catch (err: any)`) ·
-  `wire.ts` the zod schema of the card on the wire and the one accent list;
-  `/api/adjust/stream` parses the card it is sent with it ·
-  `replacePosition.ts` which row a one-song replace is for ·
-  `sharedRun.ts` what a run does around the model — the search allowance
-  (`REQUEST_SEARCH_BUDGET`), merging a refine, resolving changed rows —
-  shared by the routes and `evals/generate.ts`, so the evals measure what a
-  visitor gets; it must never import `lc/curator-lc.ts` · `test/`
-  unit tests (`node:test`). Replacing one song is its own run: `replaceTrack`
-  in `curator-lc.ts` delivers one track through `replace_track`, and code puts
-  it in the row; a typed refine (`adjustCard`) delivers the whole card and is
-  diffed. `runCaps.ts` is the daily cap on curator runs, per kind for guests
-  (2 new mixtapes, 2 refines, 5 replaces, each refused in its own words) under
-  per-IP and all-guests totals; `caps.ts`'s `makeCaps` backs only
-  `pressCaps.ts`, which caps `/api/playlist`, the one paid route reachable
-  without the curator; `jamMode.ts` (`specs/0006`) decides who gets jam mode —
-  `JAM_MODE=1` everyone, or `JAM_INVITE` (16+ chars) only browsers that opened
-  `/?jam=<secret>` — and which curator rules a run gets (`systemFor` in
-  `curator.ts`; the mix prompt is byte-identical, tested); `shares.ts` is the
-  `/m/<id>` share page, which shows only words this server's curator wrote
-  (`trustedCards.ts`): a 22-char id is a Spotify playlist, a 23-char id is a
-  jam set shared without saving, via `POST /api/share` (no model or Spotify
-  call, no caps); `metrics.ts` is the per-day funnel
-  (`makeMetrics({ dir, today })`, `DATA_DIR` or beside the code — an
-  ephemeral disk resets it); `health.ts` decides what `/healthz` fails on
-  and what a stranger is allowed to see of it; `searchBudget.ts` is the one
-  per-request Spotify allowance the curator loop and track resolution both
-  spend from, so one run can't trip the quota breaker for everyone;
-  `httpOrigin.ts` is the cross-site rule for the state-changing POSTs;
-  `trackUris.ts` validates `uris` before Spotify sees them; `gateThrottle.ts`
-  rate-limits `/gate` guessing; `drain.ts` is the bounded wait the SIGTERM
-  handler in `index.ts` uses so a Railway redeploy lets in-flight SSE runs
-  finish, inert until `RAILWAY_DEPLOYMENT_DRAINING_SECONDS` ≥ 30 on the
-  service; `heartbeat.ts` writes an SSE comment (`: ping`) every 15 s on the
-  generate and adjust streams until the response closes, so a proxy does not
-  take a quiet run for idle; it bypasses `sseSend`, so the runs book never
-  records it, and every stream reader must skip comments; `outage.ts` classifies an Anthropic auth/billing failure so
-  `/healthz` goes 503 for it and the visitor is told "our side, not yours".
-  Session cookies carry a signed issued-at and expire (`SESSION_MAX_AGE_MS` in
-  `session.ts`); the `Set-Cookie` `Max-Age` in `index.ts` is derived from it.
-  `SESSION_SECRET` is the signing key; unset, it falls back to `APP_SECRET`
-  then `SPOTIFY_CLIENT_SECRET`, which a deployed host warns about at boot.
-- `client/` — Vite + React 19. One main screen, plus `/m/<id>` (a shared
-  mixtape) and `/runs` (the owner's view of every run), chosen by path in
-  `src/main.tsx`; there is no router. `src/App.tsx` is the composition
-  root: the prompt, the card, the hint and the live region, one hook per
-  concern, and the screen's layout · `src/hooks/` one hook per concern
-  (session, shelf, recent, page view, seed picker, generation,
-  refine, save, unsaved-card guard) · `src/components/` one component per
-  surface, the log console included · pure modules flat in `src/`,
-  unit-tested from `server/test/` (so no `react`, no DOM, `.ts` on internal
-  imports): `card.ts` `seed.ts` `runFailure.ts` `failures.ts` `recent.ts`
-  `latest.ts` `share.ts` `currentCard.ts` (the card survives a link out and
-  Back) `jamLinks.ts` `jamNow.ts` and the run reducers `generationRun.ts`
-  `refineRun.ts` `saveRun.ts` · `debug.ts` is the `?debug` switch for the
-  log console · `analytics.ts` (2026-11-23) is PostHog product analytics:
-  clicks, replay and the named run events, off unless `VITE_POSTHOG_KEY`
-  is set at build time, cookieless, never sends prompt text, never counts
-  the owner; `server/metrics.ts` stays the funnel's source of truth. `src/types.ts` declares the card on its own instead of
-  importing `server/wire.ts`: the production build compiles the client
-  before `server/node_modules` exists, so even a type-only import of a file
-  that imports zod fails the deploy; `server/test/wire.test.ts` fails the
-  typecheck if the two ever differ. Tokens in `src/styles/tokens.css` (all
-  CSS under `src/styles/`, one file per surface, layered via `index.css`).
-  Dev proxy in `vite.config.ts`; served from Express when built.
-  `e2e/` (2026-12-25) holds the Playwright browser tests, `npm run test:e2e`:
-  not in the gate or CI, on their own port (5199), and every `/api` and
-  `/auth` call must be answered by the test or aborted — Vite proxies them to
-  8888, where a real server would start a paid run.
-- `evals/` — rebuilt December 2026; `evals/README.md` has one entry per
-  eval and `docs/evals/rebuild-plan.md` the plan. Make cards once, grade
-  many times: `generate.ts` runs the real curator over `cases/*.json` and
-  saves every card with its searches, tries, time and tokens in `runs/`
-  (costs money and the live site's Spotify quota); `grade.ts` runs the
-  `graders/code/` graders for free into `grades/`; `graders/judge/` are the
-  paid LLM judges, advisory until checked against a person's labels
-  (`graders/human/`); `report.ts` prints counts, never one overall score.
-  `tests/` are the graders' own tests, run by `selftest.ts` (offline, in the
-  gate). Until stage 6 the old scripts — `judge.ts` `aggregate.ts`
-  `grounding.ts` `reliability.ts` `fit.ts` over `prompts.json` — still
-  work, and `thresholds.json` (the gates) is read only by them.
-- `docs/` — `reviews/` (2026-08-14 audit) · `research/` · `decisions/`
-  (ADRs) · `playbooks/` (how we do X) · `factory/plan.md` (this workflow).
-- `specs/` — feature tickets, from `specs/_template.md`.
-- `.claude/skills/` — `/spec`, `/implement`, `/review` (the factory line, M3);
-  `.claude/agents/reviewer.md` is the read-only reviewer `/review` calls.
-- `scripts/` — `eval-baseline.sh` (one-shot, quota-preflighted),
-  `list-tokens.ts` (masks the refresh token; `--reveal` prints it in full,
-  which the README's deploy step needs once). `hermes/` — a client of the
-  public API, touches nothing in the app.
+### `server/` — Express on 8888, plain `.ts` run by Node 24 (no build step)
+
+Starting up:
+
+- `index.ts` builds the pieces, starts and stops · `app.ts` the middleware in
+  order, and the routes · `config.ts` the environment, and the `[config]` lines at
+  boot · `env.ts` loads `server/.env` before anything reads it
+- `http/` what every route shares: gate, identity, cookies, SSE, errors, security
+  headers, the open requests · `routes/` one file per group of routes
+
+The curator:
+
+- `curator.ts` its rules: the prompt, the three tool schemas, the card check. No
+  model call in it · `noteGrounding.ts` checks a note against the search result its
+  song cites · `jamMode.ts` who gets jam mode, and which rules a run gets
+  (`specs/0006-jam-session-set.md`)
+- `lc/curator-lc.ts` the LangGraph agent that runs the rules, the only curator. Its
+  small decisions are pure files beside it: `cardStream.ts` `cardDiff.ts`
+  `replaceSong.ts` `searchStep.ts` `modelCall.ts` `threads.ts` `runLog.ts`
+  `escapes.ts`. `first-agent.ts` `card-agent.ts` `press-agent.ts` are lesson files,
+  never wired in
+- `curatorLoader.ts` loads the agent behind the LangSmith guard: on a deployed host
+  tracing is off unless `LANGSMITH_TRACE_VISITORS=1`
+- `sharedRun.ts` what a run does around the model: the search allowance
+  (`REQUEST_SEARCH_BUDGET`), merging a refine, resolving the changed rows. The routes
+  and `evals/generate.ts` share it, so the evals measure what a visitor gets. It must
+  never import `lc/curator-lc.ts`
+- A typed refine (`adjustCard`) delivers the whole card, and code compares the two.
+  Replacing one song (`replaceTrack`) is a run of its own: it delivers one track
+  through `replace_track`, and code puts it in the row (`replacePosition.ts`)
+- `mockRuns.ts` replays recorded runs without keys (`MOCK_RUNS=1`)
+
+Spotify:
+
+- `spotify.ts` login, search cache, quota breaker, playlists · `trackMatch.ts` is
+  this result the song on the card? (pure) · `searchBudget.ts` one search allowance
+  per request, for the curator and the check together · `trackUris.ts`
+  `playlistDescription.ts` what a save may send
+
+Limits and safety:
+
+- `runCaps.ts` the daily cap on curator runs, per kind for guests, under a total per
+  IP and one for all guests · `pressCaps.ts` (with `caps.ts`) the cap on saves:
+  `/api/playlist` is the one paid route that needs no curator run
+- `session.ts` the signed cookie · `httpOrigin.ts` the cross-site rule for POSTs ·
+  `gateThrottle.ts` slows down guessing at `/gate` · `wire.ts` the zod schema of the
+  card on the wire, and the accent list
+
+What is kept, and what the owner sees:
+
+- `jsonFile.ts` how a store reads and writes its file · `metrics.ts` the daily
+  funnel · `usage.ts` who used it · `runsBook.ts` the last 300 runs, for `/runs` ·
+  `latest.ts` the front page's shelf · `logbook.ts` the log tail
+- `shares.ts` the `/m/<id>` pages. They show only words this server's curator wrote
+  (`trustedCards.ts`). A 22-character id is a playlist, a 23-character id is a jam set
+  shared without saving
+- `health.ts` what `/healthz` fails on, and what a stranger may see of it ·
+  `outage.ts` is an Anthropic failure ours? · `failureCode.ts` the `code` sent with
+  each failure · `errors.ts` reads a caught value, so nothing needs
+  `catch (err: any)` · `runTrace.ts` what the browser is told about a run
+- `heartbeat.ts` an SSE comment every 15 s, so every stream reader must skip
+  comments · `drain.ts` a redeploy waits for the open runs, once
+  `RAILWAY_DEPLOYMENT_DRAINING_SECONDS` is 30 or more
+
+Tests: `test/` has the unit tests (`node:test`), and `routes.test.ts`, which runs the
+real server over HTTP against the fakes in `test-support/`.
+
+### `client/` — Vite + React 19
+
+- `src/main.tsx` picks the page by path, there is no router: the main screen,
+  `/m/<id>` a shared mixtape, `/runs` the owner's view of every run (`src/runs/`)
+- `src/App.tsx` the composition root · `src/hooks/` one hook per concern ·
+  `src/components/` one component per surface
+- The other modules in `src/` are tested from `server/test/`, so they import no
+  `react` and use `.ts` on internal imports. `generationRun.ts` `refineRun.ts`
+  `saveRun.ts` are the run reducers, `messages.ts` has the words for every failure,
+  `currentCard.ts` keeps the card over a link out and Back
+- `src/analytics.ts` PostHog: clicks and the named run events. No replay, no cookies,
+  no text the visitor typed, never the owner. Off unless `VITE_POSTHOG_KEY` is set
+  when the client is built. `server/metrics.ts` is the source of truth for the funnel
+- `src/types.ts` declares the card on its own instead of importing `server/wire.ts`:
+  the production build compiles the client before `server/node_modules` exists, so
+  even a type-only import of a file that imports zod fails the deploy.
+  `server/test/wire.test.ts` fails the typecheck if the two ever differ
+- `src/styles/` all CSS, one file per surface, layered by `index.css`; the tokens are
+  in `tokens.css`
+- `e2e/` the browser tests (Playwright), on their own port (5199). Every `/api` and
+  `/auth` call must be answered by the test or aborted: Vite proxies them to 8888,
+  where a real server would start a paid run
+
+### `evals/` — make cards once, grade them many times
+
+`evals/README.md` has one entry per eval.
+
+- `generate.ts` runs the real curator over `cases/*.json` and saves every card in
+  `runs/`. It costs money and the live site's Spotify quota
+- `grade.ts` runs the free `graders/code/` into `grades/` · `graders/judge/` the paid
+  LLM judges, advice until checked against a person's labels (`graders/human/`) ·
+  `report.ts` prints counts, never one overall score, and applies the gates
+- `tests/` the graders' own tests, run by `selftest.ts` (offline, in the gate)
+- `judge.ts` `aggregate.ts` `grounding.ts` `reliability.ts` `fit.ts`, over
+  `prompts.json`, are the old harness. They go in stage 6 of
+  `docs/evals/rebuild-plan.md`
+- `thresholds.json` holds the gates: `report` for `report.ts`, `aggregate` for the
+  old judge
+
+### The rest
+
+- `docs/` `architecture.md` · `operations.md` (deploy, every setting, monitoring,
+  sharing) · `product.md` `design.md` `security.md` (the principles) · `decisions/`
+  (ADRs) · `playbooks/` (how we do X) · `factory/` (this workflow) · `reviews/` and
+  `research/` (dated, not kept up)
+- `specs/` feature tickets, from `specs/_template.md`
+- `.claude/` the factory line: `skills/` (`/spec`, `/implement`, `/review`),
+  `workflows/`, and the read-only reviewers in `agents/`
+- `scripts/` the gate, the factory driver, `eval-baseline.sh`, and `list-tokens.ts`,
+  which hides the refresh token unless it gets `--reveal`
+- `hermes/` a client of the public API, and `tools/console` a viewer of factory runs.
+  Both are optional and not part of the app
 
 ## Run and verify
 
@@ -120,6 +135,7 @@ cd server && npm run dev             # http://127.0.0.1:8888
 cd client && npm run dev             # open on 127.0.0.1, never localhost
 cd server && npm test                # unit tests + evals selftest, offline
 cd server && node --test test/caps.test.ts   # one test file
+npm run lint                         # oxlint, the whole repo (.oxlintrc.json)
 npm run typecheck                    # server; client: cd client && npm run typecheck
 node evals/selftest.ts               # harness logic, no keys, no cost
 cd client && npm run build           # tsc -b && vite build
@@ -127,42 +143,36 @@ npm run gate                         # all of the above, cheapest first, stops a
 cd client && npm run test:e2e        # browser tests, not in the gate; once: npx playwright install chromium --only-shell
 ```
 
-CI (`.github/workflows/ci.yml`) runs `npm run gate` and nothing else. Evals
-are not in CI — they cost money (`docs/playbooks/change-the-curator-prompt.md`).
+CI (`.github/workflows/ci.yml`) runs the gate. Evals are not in CI — they cost
+money (`docs/playbooks/change-the-curator-prompt.md`).
 
-## Protection tiers (enforced by `.claude/settings.json` permission rules)
+## Protection tiers
 
-- **never** — `evals/thresholds.json`, `evals/runs/**`,
-  `evals/baseline-logs/**`, `.github/**`, `.claude/**`,
-  `server/.env*`. Edited by a human, outside the agent. Deny rules; they
-  also catch `cat`/`sed`/`>`/`>>` in Bash (verified 2026-08-28).
+Enforced by the permission rules in `.claude/settings.json`.
+
+- **never** — `evals/thresholds.json`, `evals/runs/**`, `evals/baseline-logs/**`,
+  `.github/**`, `.claude/**`, `server/.env*`. A human edits these, outside the agent.
+  The deny rules also catch `cat`, `sed`, `>` and `>>` in Bash (verified 2026-08-28).
 - **ask** — `server/session.ts`, `server/caps.ts`, `server/runCaps.ts`,
-  `server/env.ts`, `server/spotify.ts` (identity, caps, tokens), `scripts/**`, every
-  `package.json`, `factory.config.json`, and `CLAUDE.md` — this
-  file, which every session reads first, so a wrong line here misleads
-  every session after it; an agent proposes the edit and a human approves
-  it in the moment (moved off **never** 2026-09-01, so a capability that
-  ships also lands in the map above instead of waiting to be noticed).
-  `scripts/**`, `package.json` and `factory.config.json` joined the tier on
-  2026-09-01: `npm run gate` is the one command the factory's Bash allowlist
-  admits and it runs `scripts/gate.sh`, so a free-tier `gate.sh` (or an npm
-  script it invokes) is an arbitrary shell out of the one allowed command —
-  including `cat server/.env` — and the same edit disables step 0, since
-  `gate.sh` is what calls it. `factory.config.json` sets the *next* run's
-  `permissionMode` and budget, which no in-run check would ever see.
-  Both layers — the `scripts/protected-check.sh` gate check and the matching
-  `Edit(...)` rules in `.claude/settings.json` — are in place since
-  2026-09-01 (`d768ccf`); the only thing still owed from that pass is the
-  eval run (`docs/factory/security-never-tier-patches-2026-09-01.md`).
-  Ask rules stop the Edit
-  tool only — a Bash redirect walks past them — so `npm run gate` step 0
-  fails when any of them differs from `origin/main`; a human passes it
-  with `FACTORY_ASK_OK=1`. It runs in CI too, but only because
-  `.github/workflows/ci.yml` sets `fetch-depth: 0` — the default shallow
-  checkout has no `origin/main` to diff against and the check silently
-  passes whatever the PR touches (it did, until #11). Factory runs: `--permission-mode acceptEdits`
-  plus the enumerated Bash allowlist in `.claude/settings.json`.
+  `server/env.ts`, `server/spotify.ts` (identity, limits, tokens), `scripts/**`, every
+  `package.json`, `factory.config.json` and `CLAUDE.md`. The agent proposes the edit
+  and a human approves it in the moment.
 - **free** — everything else.
+
+Scripts and packages are in **ask** because the factory's agent may run
+`npm run gate`, which runs `scripts/gate.sh` and the npm scripts it calls. Whoever
+edits those gets a shell, and can switch this check off. `factory.config.json` sets
+the next run's permissions and budget. A wrong line in this file misleads every
+session after it.
+
+Ask rules stop only the Edit tool; a Bash redirect walks past them. So step 0 of the
+gate (`scripts/protected-check.sh`) fails when an ask-tier file differs from
+`origin/main`, and a human passes it with `FACTORY_ASK_OK=1`. In CI this needs
+`fetch-depth: 0`: without `origin/main` there is nothing to compare with, and the
+check passes whatever the pull request touches.
+
+Factory runs use `--permission-mode acceptEdits` and the Bash allowlist in
+`.claude/settings.json`.
 
 ## Read before touching
 
@@ -172,9 +182,12 @@ are not in CI — they cost money (`docs/playbooks/change-the-curator-prompt.md`
   A change that makes a line there untrue updates it in the same commit;
   `server/test/principlesDocs.test.ts` catches what code can check
 - Any route → `docs/playbooks/add-a-server-route.md`
-- `evals/prompts.json` → `docs/playbooks/add-an-eval-case.md`
+- `evals/cases/*.json`, `evals/prompts.json` → `docs/playbooks/add-an-eval-case.md`
 - `server/curator.ts`, `server/lc/curator-lc.ts`, `server/lc/cardDiff.ts`,
-  `server/lc/replaceSong.ts` (anything the model is sent) → `docs/playbooks/change-the-curator-prompt.md`
-- Why it is shaped this way → `docs/decisions/` (three ADRs), `README.md`
+  `server/lc/replaceSong.ts` (anything the model is sent) →
+  `docs/playbooks/change-the-curator-prompt.md`
+- A deploy step or a setting → `docs/operations.md`
+- How it works → `docs/architecture.md`; why it is shaped this way →
+  `docs/decisions/` (four ADRs)
 - Path-scoped gotchas load on their own from `.claude/rules/`
   (`curator.md`, `spotify.md`, `evals.md`).

@@ -109,7 +109,7 @@ const server = app.listen(config.port, config.host, () => {
 // for the requests being answered to finish, up to 25 s, then exit 143 —
 // through process.exit, so the "exit" handlers (the flushes above, the search
 // cache in spotify.ts) still run. It only buys anything once the host waits as
-// well: RAILWAY_DEPLOYMENT_DRAINING_SECONDS >= 30 (drain.ts, README → Deploy).
+// well: RAILWAY_DEPLOYMENT_DRAINING_SECONDS >= 30 (drain.ts, docs/operations.md → Deploy).
 const DRAIN_MAX_MS = 25_000;
 process.once("SIGTERM", async () => {
   console.log(`[process] SIGTERM — draining ${inFlight()} open request(s), up to ${DRAIN_MAX_MS}ms`);

@@ -1,3 +1,6 @@
+// Legacy: graders/judge/run.ts note-truth replaces this. Kept until stage 6 of
+// docs/evals/rebuild-plan.md, then deleted.
+//
 // Eval step 2: the truthfulness judge.
 //
 // For each card, ONE judge call (cost: batches all 8 notes) classifies every
@@ -19,8 +22,11 @@ import {
   readJson,
   writeJson,
 } from "./util.ts";
+import { arrived } from "./graders/code/reliability.ts";
+import type { SavedEntry } from "./graders/types.ts";
 
-loadServerEnv();
+// selftest.ts imports this file and starts the tests: no keys for them.
+if (import.meta.main) loadServerEnv();
 
 const Anthropic = requireAnthropic();
 
@@ -151,6 +157,9 @@ function enforceVerdict(v: any, cardId: string): any {
   return v;
 }
 
+// A card saved beside an error reached nobody, so it isn't worth a paid call.
+const cardsToJudge = (entries: SavedEntry[]) => entries.filter(arrived);
+
 // Finding 17: an entry only counts as done if it actually carries verdicts —
 // error entries stay in the file for the record but get retried on rerun.
 function doneIds(existing: any[]): Set<string> {
@@ -259,7 +268,7 @@ async function main() {
   }
 
   const runDir = resolveRunDir(process.argv.slice(2));
-  const cards = readJson(path.join(runDir, "cards.json")).filter((e: any) => e.card);
+  const cards = cardsToJudge(readJson(path.join(runDir, "cards.json")));
   const verdictsPath = path.join(runDir, "verdicts.json");
   const existing = fs.existsSync(verdictsPath) ? readJson(verdictsPath) : [];
   const done = doneIds(existing);
@@ -345,4 +354,4 @@ if (import.meta.main) {
 }
 
 // Exported for evals/selftest.ts — pure logic only, no API calls.
-export { enforceVerdict, doneIds, upsert };
+export { cardsToJudge, enforceVerdict, doneIds, upsert };

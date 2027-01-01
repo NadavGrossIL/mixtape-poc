@@ -1,0 +1,258 @@
+{
+  "eval": "readable",
+  "rubricHash": "58fa6adea46e",
+  "run": "2026-08-24T20-12-17-089Z",
+  "cards": 18,
+  "notes": 144,
+  "noCard": [],
+  "notApplicable": [],
+  "statuses": {
+    "pass": 14,
+    "fail": 4
+  },
+  "findings": {
+    "note": 15,
+    "song": 8,
+    "artist": 1
+  },
+  "results": [
+    {
+      "id": "app-fastest-rap",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "app-2am-drive",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "app-hebrew-indie",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "app-90s-roadtrip",
+      "status": "fail",
+      "findings": [
+        {
+          "kind": "note",
+          "track": 1,
+          "detail": "broken characters",
+          "text": "Off 3 Feet High and Rising, 1989 \\started started it all, easy as buckling a car seat."
+        },
+        {
+          "kind": "note",
+          "track": 5,
+          "detail": "broken characters",
+          "text": "The G-funk cruiser itself, from Regulate\\u2026G Funk Era, 1994 \\u2014 synths gliding like cruise control kicking in."
+        },
+        {
+          "kind": "note",
+          "track": 6,
+          "detail": "broken characters",
+          "text": "Midnight Marauders, 1993 \\u2014 the title says exactly what it does to a sleepy backseat."
+        },
+        {
+          "kind": "note",
+          "track": 7,
+          "detail": "broken characters",
+          "text": "From Labcabincalifornia, 1995 \\u2014 loose and rolling like the road just keeps unspooling."
+        },
+        {
+          "kind": "note",
+          "track": 8,
+          "detail": "broken characters",
+          "text": "Track three on Reachin', 1993 \\u2014 porch-light warmth for pulling into the driveway."
+        }
+      ]
+    },
+    {
+      "id": "mainstream-pop-anthems",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "mainstream-classic-rock",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "niche-city-pop",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "niche-croydon-dubstep",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "nonenglish-hebrew-rock",
+      "status": "fail",
+      "findings": [
+        {
+          "kind": "song",
+          "track": 1,
+          "detail": "broken characters",
+          "text": "\\u05d4\\u05db\\u05d5\\u05db\\u05d1\\u05d9\\u05dd \\u05d3\\u05d5\\u05dc\\u05e7\\u05d9\\u05dd \\u05e2\\u05dc \\u05d0\\u05e9 \\u05e7\\u05d8\\u05e0\\u05d4"
+        },
+        {
+          "kind": "note",
+          "track": 1,
+          "detail": "broken characters",
+          "text": "Track 3 on 1990's \\u05d4\\u05e2\\u05de\\u05d5\\u05ea\\u05d4 \\u05dc\\u05d7\\u05e7\\u05e8 \\u05d4\\u05ea\\u05de\\u05d5\\u05ea\\u05d4 \\u2014 new-wave guitars lighting the room."
+        },
+        {
+          "kind": "song",
+          "track": 2,
+          "detail": "broken characters",
+          "text": "\\u05db\\u05db\\u05d4 \\u05d5\\u05db\\u05db\\u05d4"
+        },
+        {
+          "kind": "note",
+          "track": 2,
+          "detail": "broken characters",
+          "text": "The godfather of Israeli rock, still restless in 1991 on \\u05d1\\u05d2\\u05dc\\u05d2\\u05d5\\u05dc \\u05d4\\u05d6\\u05d4."
+        },
+        {
+          "kind": "song",
+          "track": 3,
+          "detail": "broken characters",
+          "text": "\\u05d7\\u05dc\\u05dc\\u05d9\\u05d5\\u05ea"
+        },
+        {
+          "kind": "note",
+          "track": 3,
+          "detail": "broken characters",
+          "text": "Post-punk edge from \\u05d4\\u05db\\u05dc \\u05d0\\u05d5 \\u05db\\u05dc\\u05d5\\u05dd, 1991 \\u2014 Sakharof's voice like static and steel."
+        },
+        {
+          "kind": "song",
+          "track": 4,
+          "detail": "broken characters",
+          "text": "\\u05d0\\u05d5\\u05e8 \\u05d4\\u05d9\\u05e8\\u05d7"
+        },
+        {
+          "kind": "note",
+          "track": 4,
+          "detail": "broken characters",
+          "text": "Closing track on his 1992 debut \\u05d6\\u05d4 \\u05e8\\u05e7 \\u05d0\\u05d5\\u05e8 \\u05d4\\u05d9\\u05e8\\u05d7, teen-idol melancholy turned anthem."
+        },
+        {
+          "kind": "song",
+          "track": 5,
+          "detail": "broken characters",
+          "text": "\\u05e0\\u05d2\\u05e2\\u05d4 \\u05d1\\u05e9\\u05de\\u05d9\\u05d9\\u05dd"
+        },
+        {
+          "kind": "note",
+          "track": 5,
+          "detail": "broken characters",
+          "text": "The closing track on 1993's \\u05e9\\u05d9\\u05d0 \\u05d4\\u05e8\\u05d2\\u05e9, a big skyward chorus at their peak."
+        },
+        {
+          "kind": "song",
+          "track": 6,
+          "detail": "broken characters",
+          "text": "\\u05d9\\u05d5\\u05e6\\u05d0 \\u05dc\\u05d0\\u05d5\\u05e8"
+        },
+        {
+          "kind": "note",
+          "track": 6,
+          "detail": "broken characters",
+          "text": "Second track on 1996's \\u05e2\\u05d5\\u05d3 \\u05de\\u05e2\\u05d8 \\u2014 desert-blues grit pulling the tape toward the comedown."
+        },
+        {
+          "kind": "song",
+          "track": 7,
+          "detail": "broken characters",
+          "text": "\\u05e2\\u05d5\\u05e0\\u05d5\\u05ea"
+        },
+        {
+          "kind": "note",
+          "track": 7,
+          "detail": "broken characters",
+          "text": "From 1996's \\u05d4\\u05de\\u05db\\u05ea\\u05d1, softer and more world-weary than his debut years."
+        }
+      ]
+    },
+    {
+      "id": "nonenglish-french-chanson",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "decade-80s-onehit",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "mood-train-window",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "mood-first-warm-day",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "statbait-highest-bpm",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "statbait-longest-solos",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "recent-2025-best",
+      "status": "fail",
+      "findings": [
+        {
+          "kind": "note",
+          "track": 1,
+          "detail": "broken characters",
+          "text": "Opens MAYHEM at track one \fa Gaga announcing a new era with clattering menace."
+        },
+        {
+          "kind": "note",
+          "track": 3,
+          "detail": "broken characters",
+          "text": "Kicks off DeB\ba TiRAR M\bas FOToS as track one, salsa horns crashing into reggaeton."
+        },
+        {
+          "kind": "note",
+          "track": 7,
+          "detail": "broken characters",
+          "text": "Late-album wistfulness on DeB\ba TiRAR M\bas FOToS, all nostalgia and strings."
+        }
+      ]
+    },
+    {
+      "id": "recent-2026-indie",
+      "status": "fail",
+      "findings": [
+        {
+          "kind": "artist",
+          "track": 5,
+          "detail": "broken characters",
+          "text": "beabadoobee, The Mar\\u You"
+        },
+        {
+          "kind": "song",
+          "track": 5,
+          "detail": "broken characters",
+          "text": "All I Did Was Dream of You (feat. The Mar\\u"
+        }
+      ]
+    },
+    {
+      "id": "artist-radiohead-bsides",
+      "status": "pass",
+      "findings": []
+    }
+  ]
+}

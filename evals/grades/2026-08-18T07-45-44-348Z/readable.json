@@ -1,0 +1,75 @@
+{
+  "eval": "readable",
+  "rubricHash": "58fa6adea46e",
+  "run": "2026-08-18T07-45-44-348Z",
+  "cards": 12,
+  "notes": 96,
+  "noCard": [],
+  "notApplicable": [],
+  "statuses": {
+    "pass": 12
+  },
+  "findings": {},
+  "results": [
+    {
+      "id": "niche-city-pop",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "niche-croydon-dubstep",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "nonenglish-hebrew-rock",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "nonenglish-french-chanson",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "decade-80s-onehit",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "mood-train-window",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "mood-first-warm-day",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "statbait-highest-bpm",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "statbait-longest-solos",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "recent-2025-best",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "recent-2026-indie",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "artist-radiohead-bsides",
+      "status": "pass",
+      "findings": []
+    }
+  ]
+}

@@ -16,16 +16,16 @@
 // needs --out pointing outside the repo. Without names or --out such runs are
 // left out, and counted in the last line.
 //
-// Exit 1 when a run measured nothing. A card over a limit is a result, not a
-// failure: no gate has been set.
+// Exit 1 when a run measured nothing. A card over a limit is a result here, not
+// a failure: report.ts applies the gates.
 
-import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { REPO_ROOT, RUNS_DIR, readJson, writeJson } from "./util.ts";
+import { REPO_ROOT, RUNS_DIR, gitIn, readJson, writeJson } from "./util.ts";
 import { limits } from "./graders/code/limits.ts";
+import { readable } from "./graders/code/readable.ts";
 import { jamNotes } from "./graders/code/jam-notes.ts";
 import { tracks } from "./graders/code/tracks.ts";
 import { constraints } from "./graders/code/constraints.ts";
@@ -38,7 +38,7 @@ import type { Finding, Grade, Grader, SavedEntry } from "./graders/types.ts";
 
 const GRADES_DIR = path.join(import.meta.dirname, "grades");
 const GRADERS = [
-  limits, tracks, constraints, edits, privacy, jamNotes, yearFit, noteTruthCode, reliability,
+  limits, readable, tracks, constraints, edits, privacy, jamNotes, yearFit, noteTruthCode, reliability,
 ] as Grader<SavedEntry>[];
 // The evals whose result is more than a count per status.
 const SUMMARIES: Record<string, (entries: SavedEntry[], inputs: Record<string, unknown>) => unknown> = {
@@ -208,8 +208,7 @@ function chooseRuns(named: string[], out: string | undefined, root = REPO_ROOT):
   const runs = path.join(root, "evals", "runs");
   const dirs = fs.readdirSync(runs).sort().map((run) => path.join(runs, run));
   if (out !== undefined) return { dirs, leftOut: 0 };
-  const listed = execFileSync("git", ["--no-optional-locks", "ls-files", "-z", "--", "evals/runs"], { cwd: root, encoding: "utf8", stdio: "pipe" });
-  const inGit = new Set(listed.split("\0"));
+  const inGit = new Set(gitIn(root, "ls-files", "-z", "--", "evals/runs").split("\0"));
   const tracked = dirs.filter((dir) => inGit.has(`evals/runs/${path.basename(dir)}/cards.json`));
   // a folder with no cards has nothing to grade, so it isn't one left out
   const withCards = dirs.filter((dir) => fs.existsSync(path.join(dir, "cards.json")));
@@ -226,3 +225,4 @@ if (import.meta.main) {
 }
 
 export { GRADES_DIR, chooseRuns, gradeRuns };
+export type { RunGrade };

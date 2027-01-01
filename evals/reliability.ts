@@ -1,3 +1,7 @@
+// Legacy: generate.ts --trials and graders/code/reliability.ts replace this.
+// Kept until stage 6 of docs/evals/rebuild-plan.md, then deleted. The overall
+// pass^k pools every prompt, so read the one beside each prompt.
+//
 // Reliability eval: how often does the curator commit a COMPLETE mixtape on
 // its first try?
 //
@@ -32,14 +36,15 @@ import path from "node:path";
 import { loadServerEnv, newRunDir, readJson, writeJson, sleep, REPO_ROOT } from "./util.ts";
 import { passAtK, passHatK, checkThresholds, renderChecks } from "./metrics.ts";
 
-loadServerEnv();
+// selftest.ts imports this file and starts the tests: no keys for them.
+if (import.meta.main) loadServerEnv();
 
 // Dynamic import so server/.env is in process.env before the module evaluates
 // (a static ESM import would hoist above loadServerEnv()).
 // curator.ts holds the rules (MODEL, anthropicConfigured); the agent that runs
-// them is the LangChain curator, the only one since 2026-11-21.
+// them is the LangChain curator, the only one since 2026-11-21. runTrial
+// imports it, because it loads server/.env too.
 const base = await import("../server/curator.ts");
-const curator = { ...base, generateCard: (await import("../server/lc/curator-lc.ts")).generateCard };
 // Recorded in every run summary. Runs made before 2026-11-21 say
 // "hand-written" (the Anthropic SDK loop this agent replaced) or "lc"; keeping
 // the same word keeps old and new summaries comparable.
@@ -74,10 +79,11 @@ function selectPrompts(argv: string[]): any[] {
 // One live call. Never throws — a failed trial is data, not a crash, and
 // losing the trials already paid for would be the worst outcome here.
 async function runTrial(prompt: string): Promise<any> {
+  const { generateCard } = await import("../server/lc/curator-lc.ts");
   const commits: { attempt: number; gap: string | null }[] = [];
   const started = Date.now();
   try {
-    const card = await curator.generateCard(prompt, {
+    const card = await generateCard(prompt, {
       onCommit: (attempt, gap) => commits.push({ attempt, gap }),
     });
     const tracks = card.tracks || [];
@@ -268,7 +274,7 @@ function loadThresholds(): Record<string, any> {
 }
 
 async function main() {
-  if (!curator.anthropicConfigured()) {
+  if (!base.anthropicConfigured()) {
     console.error("[reliability] ANTHROPIC_API_KEY missing — check server/.env");
     process.exit(1);
   }

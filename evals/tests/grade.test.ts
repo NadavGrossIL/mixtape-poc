@@ -4,12 +4,11 @@
 import test from "node:test";
 import type { TestContext } from "node:test";
 import assert from "node:assert";
-import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { GRADES_DIR, chooseRuns, gradeRuns } from "../grade.ts";
-import { readJson, writeJson } from "../util.ts";
+import { gitIn, readJson, writeJson } from "../util.ts";
 
 const fixture = (name: string) => readJson(path.join(import.meta.dirname, "..", "fixtures", `${name}.json`));
 const { good, bad } = fixture("limits");
@@ -200,7 +199,7 @@ function setupRepo(t: TestContext) {
   fs.mkdirSync(path.join(runs, "summary-only"));
   // the notes of a private run may be in git when its cards are not
   writeJson(path.join(runs, "private", "run.json"), {});
-  const git = (...args: string[]) => execFileSync("git", args, { cwd: root, stdio: "pipe" });
+  const git = (...args: string[]) => gitIn(root, ...args);
   return { root, git, run: (name: string) => path.join(runs, name) };
 }
 
@@ -211,6 +210,24 @@ test("with nothing named, only runs whose cards are in git are graded", (t) => {
   const { dirs, leftOut } = chooseRuns([], undefined, root);
   assert.deepStrictEqual(dirs, [run("public")]);
   assert.strictEqual(leftOut, 1);
+});
+
+// A git hook sets GIT_DIR for everything it starts, and git then works on that
+// repo whatever folder it is run in.
+test("a repo named by the environment is neither asked nor changed", (t) => {
+  const { root, git, run } = setupRepo(t);
+  const other = setupRepo(t);
+  other.git("init");
+  other.git("add", "evals/runs/private/cards.json");
+  const config = path.join(other.root, ".git", "config");
+  const before = fs.readFileSync(config, "utf8");
+  process.env.GIT_DIR = path.join(other.root, ".git");
+  t.after(() => delete process.env.GIT_DIR);
+
+  git("init");
+  git("add", "evals/runs/public/cards.json");
+  assert.deepStrictEqual(chooseRuns([], undefined, root).dirs, [run("public")]);
+  assert.strictEqual(fs.readFileSync(config, "utf8"), before);
 });
 
 test("with --out, or with runs named, git is not asked", (t) => {

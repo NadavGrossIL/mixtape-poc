@@ -19,8 +19,8 @@ const LOOKUPS = Object.fromEntries([lookup(1, 2011), lookup(2, 1984), lookup(3, 
 const answer = (first: object, second: object, urls = [PAGE]) => recorded("record_years", { tracks: [{ track: 1, reasoning: "", ...first }, { track: 2, reasoning: "", ...second }] }, urls);
 const evidence = [{ url: PAGE, quote: "single, 1986" }];
 
-function setup(t: any, client: any, lookups: object | null = LOOKUPS) {
-  const run = tempRun(t);
+function setup(t: any, client: any, lookups: object | null = LOOKUPS, entries?: object[]) {
+  const run = tempRun(t, entries);
   const inputs = path.join(run.grades, "inputs");
   fs.mkdirSync(inputs, { recursive: true });
   if (lookups) writeJson(path.join(inputs, "year-fit-lookups.json"), lookups);
@@ -78,6 +78,26 @@ test("the saved source is a page the search returned, if there is one", async (t
   assert.equal(await sourceOf(answer(first, { evidence, year: 1986 })), PAGE);
   // results not shown: no page is known to be returned, and the year still counts
   assert.equal(await sourceOf(searched(answer(first, { evidence, year: 1986 }, []))), elsewhere.url);
+});
+
+test("when a re-recording plays under the plain title, the re-recording is dated", async (t) => {
+  const track = { artist: "Ada Moss", title: "First Light", matchedName: "Ada Moss — First Light (Ada's Version)", note: "", shownReleaseDate: "2021-05-01" };
+  const entry = { id: "eighties", case: eighties.case, card: { tracks: [track] } };
+  const lookups = { "eighties#1#1": { artist: "Ada Moss", title: "First Light", year: 1986 } };
+  const client = fakeClient(recorded("record_years", { tracks: [{ track: 1, reasoning: "", evidence, year: 2021 }] }, [PAGE]));
+  const { judge, checksFile } = setup(t, client, lookups, [entry]);
+  await judge();
+  assert.ok(client.sent[0].messages[0].content.includes("First Light (Ada's Version)"));
+  const grade = (checks: object) => codeGrader.grade(entry, { "year-fit-lookups": lookups, "year-fit-checks": checks })!;
+  assert.deepEqual(grade(readJson(checksFile)).findings.map((f) => f.kind), ["ignored"]);
+  // a verdict on the 1986 single says nothing about the 2021 recording
+  const single = { artist: "Ada Moss", title: "First Light", verdict: "fit", fact: "a 1986 single", source: PAGE, by: "a person" };
+  const [open] = grade({ "eighties#1#1": single }).findings;
+  assert.equal(open!.kind, "unsettled");
+  assert.match(open!.detail, /MusicBrainz 1986/, "the lookup still goes by the title on the card");
+  // a remaster is the same recording, so there the verdict on the single counts
+  track.matchedName = "Ada Moss — First Light - 2011 Remaster";
+  assert.equal(grade({ "eighties#1#1": single }).status, "pass");
 });
 
 test("a saved check names its song, and no longer applies once the card has another", async (t) => {

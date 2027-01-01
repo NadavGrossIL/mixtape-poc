@@ -4,6 +4,7 @@
 // what it got, the quota and the cap stop cleanly, and --resume finishes the
 // job without redoing it. Runs land in a temp folder, never in evals/runs.
 
+import "../../server/test-support/noNetwork.ts"; // first: the curator loads server/.env
 import test from "node:test";
 import type { TestContext } from "node:test";
 import assert from "node:assert";
@@ -32,7 +33,8 @@ const { AIMessage, fakeModel } = await import("../../server/node_modules/langcha
 const curator = await import("../../server/lc/curator-lc.ts");
 const { adjustMessage } = await import("../../server/lc/cardDiff.ts");
 const { replaceMessage } = await import("../../server/lc/replaceSong.ts");
-const rules = { ...(await import("../../server/curator.ts")), adjustMessage, replaceMessage };
+const { closingRoundNote, deliverNudge, lastRoundNote } = await import("../../server/lc/modelCall.ts");
+const rules = { ...(await import("../../server/curator.ts")), adjustMessage, replaceMessage, closingRoundNote, lastRoundNote, deliverNudge };
 const shared = await import("../../server/sharedRun.ts");
 const { WireCardSchema } = await import("../../server/wire.ts");
 const { recallByRef, rememberItems } = await import("../../server/spotify.ts");
@@ -68,6 +70,7 @@ const says = (...calls: ReturnType<typeof call>[]) =>
     id: `m${++n}`,
     content: "",
     tool_calls: calls,
+    additional_kwargs: { stop_reason: "tool_use" },
     usage_metadata: { input_tokens: 100, output_tokens: 10, total_tokens: 110 },
   });
 const search = (query: string) => call("search_spotify", { query });
@@ -225,11 +228,11 @@ test("a replace changes one row, from 0, and reports its own thread as fresh", a
 // --- failures ---------------------------------------------------------------------
 
 test("a run that fails keeps the evidence it got, and the next case still runs", async (t) => {
-  const { deps } = fakes([says(search("slow piano")), new TypeError("terminated"), says(deliver())]);
+  const { deps } = fakes([says(search("slow piano")), new TypeError("boom"), says(deliver())]);
   const { saved, stopped } = await go(tmp(t), [fresh, { ...fresh, id: "next" }], deps);
   assert.strictEqual(stopped, undefined);
   const [lost, next] = saved;
-  assert.deepStrictEqual([lost!.error, lost!.errorClass, lost!.card], ["terminated", "TypeError", undefined]);
+  assert.deepStrictEqual([lost!.error, lost!.errorClass, lost!.card], ["boom", "TypeError", undefined]);
   assert.deepStrictEqual(lost!.evidence!.searches.map((s) => s.rows.length), [1]);
   assert.deepStrictEqual([lost!.evidence!.rounds, lost!.evidence!.tokens], [1, { in: 100, out: 10 }]);
   assert.ok(next!.card);
@@ -367,7 +370,7 @@ test("every failed run a resume replaces is kept, oldest first and not nested", 
   const dir = tmp(t);
   const refused = { resolveTracks: async () => Promise.reject(quotaError()) };
   await go(dir, [fresh], fakes([says(deliver([9, 2, 3, 4, 5, 6, 7, 8]))], refused).deps);
-  const worse = await go(dir, [fresh], fakes([says(search("second")), new TypeError("terminated")]).deps);
+  const worse = await go(dir, [fresh], fakes([says(search("second")), new TypeError("boom")]).deps);
   assert.strictEqual(worse.saved[0]!.retried![0]!.card!.tracks[0]!.title, "Song 9", "a lost run never erases a paid card");
   const { saved } = await go(dir, [fresh], fakes([says(deliver())]).deps);
   const { error, retried } = saved[0]!;
@@ -509,7 +512,7 @@ test("the prompt hash moves when anything the model is told moves", () => {
   for (const name of ["SEARCH_TOOL", "CURATOR_TOOL", "REPLACE_TOOL"] as const) {
     assert.notStrictEqual(promptHash({ ...rules, [name]: { ...rules[name], description: "x" } } as any), hash, name);
   }
-  for (const name of ["generateUserContent", "adjustMessage", "replaceMessage"] as const) {
+  for (const name of ["generateUserContent", "adjustMessage", "replaceMessage", "closingRoundNote", "lastRoundNote", "deliverNudge"] as const) {
     const changed = { ...rules, [name]: (...args: any[]) => (rules[name] as any)(...args) + "." };
     assert.notStrictEqual(promptHash(changed), hash, name);
   }
@@ -597,6 +600,7 @@ test("--resume reads the plan and the cards, and lists only what is missing", (t
   assert.strictEqual(got.status, 0, got.stderr);
   assert.strictEqual(got.stdout.split("\n")[0], "  rain-warmer · trial 2 · refine of rain (made again first)");
   assert.match(got.stdout, /2 runs, at most 60 live/);
+  assert.match(got.stdout, /about \$0\.16/, "the original made again is paid for too");
   assert.match(got.stdout, /single-trial/);
 });
 
@@ -610,6 +614,7 @@ test("--only __none__ loads everything and stops; --dry-run lists the runs witho
   assert.strictEqual(dry.status, 0, dry.stderr);
   assert.match(dry.stdout, /app-fastest-rap/);
   assert.match(dry.stdout, /6 runs, at most 100 live Spotify searches/);
+  assert.match(dry.stdout, /about \$0\.48/);
   assert.match(dry.stdout, /single-trial/);
   const low = node([GENERATE, "--limit", "1", "--max-searches", "20", "--dry-run"]);
   assert.strictEqual(low.status, 1);

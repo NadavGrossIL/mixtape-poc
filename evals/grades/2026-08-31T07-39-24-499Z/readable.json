@@ -1,0 +1,152 @@
+{
+  "eval": "readable",
+  "rubricHash": "58fa6adea46e",
+  "run": "2026-08-31T07-39-24-499Z",
+  "cards": 19,
+  "notes": 152,
+  "noCard": [],
+  "notApplicable": [],
+  "statuses": {
+    "pass": 18,
+    "fail": 1
+  },
+  "findings": {
+    "artist": 2,
+    "note": 2,
+    "song": 2
+  },
+  "results": [
+    {
+      "id": "app-fastest-rap",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "app-2am-drive",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "app-hebrew-indie",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "app-90s-roadtrip",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "mainstream-pop-anthems",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "mainstream-classic-rock",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "niche-city-pop",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "niche-croydon-dubstep",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "nonenglish-hebrew-rock",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "nonenglish-french-chanson",
+      "status": "fail",
+      "findings": [
+        {
+          "kind": "artist",
+          "track": 2,
+          "detail": "broken characters",
+          "text": "Fran\\'amamour - Stereo Mix"
+        },
+        {
+          "kind": "note",
+          "track": 2,
+          "detail": "broken characters",
+          "text": "From 1962's Tous les gar\\u00e7ons et les filles, all soft y\\u00e9-y\\u00e9 shuffle."
+        },
+        {
+          "kind": "note",
+          "track": 4,
+          "detail": "broken characters",
+          "text": "Pr\\u00e9vert's dead leaves drifting off Montand's Chante Prevert record, made for grey skies."
+        },
+        {
+          "kind": "song",
+          "track": 7,
+          "detail": "broken characters",
+          "text": "G\\u00f6ttingen"
+        },
+        {
+          "kind": "artist",
+          "track": 8,
+          "detail": "broken characters",
+          "text": "Fran\\u00e7oise Hardy"
+        },
+        {
+          "kind": "song",
+          "track": 8,
+          "detail": "broken characters",
+          "text": "Comment te dire adieu - Remasteris\\u00e9 en 2016"
+        }
+      ]
+    },
+    {
+      "id": "decade-80s-onehit",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "mood-train-window",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "mood-first-warm-day",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "statbait-highest-bpm",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "statbait-longest-solos",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "recent-2025-best",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "recent-2026-indie",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "artist-radiohead-bsides",
+      "status": "pass",
+      "findings": []
+    },
+    {
+      "id": "statbait-album-openers",
+      "status": "pass",
+      "findings": []
+    }
+  ]
+}

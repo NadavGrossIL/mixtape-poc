@@ -33,3 +33,11 @@ printed rates that could not fail anything.
 
 Sources: README "Tests"; commit `99d0ff0`; `.github/workflows/ci.yml`;
 `docs/reviews/2026-08-14-architecture-review.md` §6 ("testing-pyramid").
+
+## Amended 2027-01-01
+
+The split stands. Tests now also drive the server's routes over HTTP, with a fake
+Spotify and a scripted model behind them. A grader in `evals/graders/code/` is free
+code and has tests of its own, but what it says about a mixtape is still an eval.
+Tests block a pull request, in CI. Of the rebuilt evals, only tracks, constraints,
+edits and privacy can block, when a person runs `evals/report.ts`. The rest inform.

@@ -14,7 +14,7 @@ import assert from "node:assert";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { enforceVerdict, doneIds, upsert } from "./judge.ts";
+import { cardsToJudge, enforceVerdict, doneIds, upsert } from "./judge.ts";
 import { aggregateRun, renderSummary, noDataReason } from "./aggregate.ts";
 import { passAtK, passHatK, checkThresholds, renderChecks } from "./metrics.ts";
 import { summarizeTrials, renderReliability } from "./reliability.ts";
@@ -97,12 +97,16 @@ assert.strictEqual(list.length, 2);
 
 // --- Finding 18: aggregateRun over the fixture -------------------------------
 
-const summary = aggregateRun(path.join(import.meta.dirname, "test-fixtures", "run-fixture"));
+const fixtureRun = path.join(import.meta.dirname, "test-fixtures", "run-fixture");
+const judgeable = cardsToJudge(readJson(path.join(fixtureRun, "cards.json")));
+assert.deepStrictEqual(judgeable.map((e) => e.id), ["fx-1", "fx-2", "fx-4"]);
+
+const summary = aggregateRun(fixtureRun);
 
 assert.deepStrictEqual(summary.cards, {
-  prompts: 4,
+  prompts: 5,
   generated: 3,
-  generateErrors: 1,
+  generateErrors: 2, // fx-5 has a card next to its error: nobody got it
   judged: 2,
   judgeErrors: 1,
   judgeErrorIds: ["fx-4"],

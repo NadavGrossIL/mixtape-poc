@@ -64,6 +64,12 @@ test("an era runs forwards and has at least one end", () => {
   }
 });
 
+test("a request with a strict time limit names the years, so year-fit checks it", () => {
+  const strict = all.filter((c) => /strictly/i.test(c.prompt));
+  assert.ok(strict.length);
+  for (const c of strict) assert.ok(c.era, c.id);
+});
+
 test("only edits.json holds edits, and each one has one card to start from", () => {
   for (const [file, cases] of files) {
     for (const c of cases) {

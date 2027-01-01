@@ -62,8 +62,8 @@ Use the first one that can answer the question reliably. [B][C]
 3. **Person** — taste, listening order, playability, and checking the judge.
 
 Mix them inside one eval when that helps. Code settles the clear cases and
-passes the doubtful ones on. Year fit is the model: code passes a track when
-two sources agree, and a checker decides the rest. [house]
+passes the doubtful ones on. Year fit does this: code passes a track when two
+sources agree, and a checker decides the rest. [house]
 
 Grade the result, such as the final card. Record the route (searches, retries)
 as information, because good cards can be reached in different ways. [A]
@@ -90,7 +90,10 @@ A judge's score is **advisory** until all of these are true.
 - **A written rubric** with examples of pass, fail and borderline. [B][C]
 - **Reasoning before the verdict**, in the output format too. [C]
 - **An "unknown" option**, counted separately and never as a pass. [A][B]
-- **A different model** from the one that wrote the card. [B][C]
+- **A different model** from the one that wrote the card. [B][C] Ours is another
+  model from the same family, so the two may be wrong in the same way. What limits
+  this: the note-truth and year-fit judges must cite a page or a saved Spotify row.
+  request-fit has no such check. [house]
 - **Evidence in the prompt.** Show the judge the search results. A "true"
   verdict must cite something. [house]
 - **Checked against labels.** A person labels about 40 items without seeing the
@@ -100,6 +103,11 @@ A judge's score is **advisory** until all of these are true.
 
 Report two numbers: **bad items missed** and **good items wrongly flagged**.
 Plain agreement looks high when most items are good. [house]
+
+40 labels can show that a judge is bad, not that it is good. In our sheet 17 of the
+40 measure it. Even if all 17 were bad and the judge missed none, it could still
+miss about 16% of bad items. To show less than 10% takes about 30 bad items with
+none missed. [house, statistics]
 
 Repeat the label check after changing the judge's model or rubric.
 
@@ -136,20 +144,20 @@ numbers apart [house]:
 
 - **Goal** — how good it should be. The product owner decides.
 - **Gate** — the score that blocks a change. Set it only from a measured run,
-  in `evals/thresholds.json`, which only the owner edits.
+  in `evals/thresholds.json`, which only the owner edits. It is applied when a
+  person runs `evals/report.ts`, not in CI.
 
 A new grader, rubric or case set starts a new baseline. Old and new scores are
 comparable only after regrading the same cards with the same grader.
 
 ## Where files go
 
-Planned layout (2026-12-15), **partly built**. The older flat scripts
-(`judge.ts`, `aggregate.ts`, `grounding.ts`, `reliability.ts`, `fit.ts`) still
-work beside it until stage 6 of `docs/evals/rebuild-plan.md`.
+The old scripts (`judge.ts`, `aggregate.ts`, `grounding.ts`, `reliability.ts`,
+`fit.ts`) are in the same folder until stage 6 of `docs/evals/rebuild-plan.md`.
 
 ```
 evals/
-  README.md        one row per eval
+  README.md        what was measured, the gates, one entry per eval
   cases/           inputs and what must be true
   graders/code/    one file per eval
   graders/judge/   one file per eval, with its rubric
@@ -183,7 +191,7 @@ Copy this into `evals/README.md`.
 - Cost per run: money, Spotify searches
 - Run when:
 - Judge checked: date, bad items missed, good items wrongly flagged
-- Last result: date, counts, run folder
+- Last result: date, counts, run folder, and whether that run is in git
 - Known blind spots:
 ```
 
@@ -197,7 +205,7 @@ Filled in:
   neighbors / breaks the request or jars with them / the run ended without a
   song, or the reader doesn't know the music
 - Grader: person — reads the request, the mixtape, the old song and the new one
-- Cases: cases/edits.json, 8, no traps
+- Cases: cases/edits.json, 4 replaces, 1 trap
 - Trials per case: 2
 - Goal / gate: owner decides / none until measured
 - Cost per run: about 2 cents a replace, plus 1-3 Spotify searches

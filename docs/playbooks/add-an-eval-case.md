@@ -1,63 +1,69 @@
 # Playbook — add an eval case
 
-Adding a new eval, grader or judge, or deciding whether to trust a score?
-Read `docs/playbooks/design-an-eval.md` first. This page covers only adding a
-case to an eval that already exists.
+A case is one request, plus what a good mixtape for it must do. This page is only
+about adding a case to an eval that already exists. For a new eval, grader or judge,
+or to decide whether to trust a score, read `docs/playbooks/design-an-eval.md`.
 
-A case is one entry in `evals/prompts.json`: `{ "id", "category", "prompt" }`.
-`id` is `<category-prefix>-<slug>` (`niche-city-pop`, `statbait-highest-bpm`);
-categories in use: `app-example`, `mainstream-safe`, `deep-niche`,
-`non-english`, `decade-specific`, `mood-only`, `stat-claim-bait`,
-`recent-music`, `artist-specific`. Add to an existing category unless the
-case is a new *kind* of lie to catch — that is what categories split rates by.
+Something with one right answer for a fixed input is not a case but a unit test
+(ADR 0003). For a grader it goes in `evals/tests/`, with a card in `evals/fixtures/`.
 
-Deterministic checks are not eval cases: a fixture + assert (ADR 0003). New
-ones go in `evals/tests/` / `evals/fixtures/`, which `evals/selftest.ts` runs.
-The older scripts' checks stay in `selftest.ts` itself, with
-`evals/test-fixtures/`, until stage 6 of `docs/evals/rebuild-plan.md`.
+## Which file
 
-1. Append the entry. Check it parses:
-   `node -e 'JSON.parse(require("fs").readFileSync("evals/prompts.json","utf8"))'`
-2. Pilot just that case, in order — each step reads the latest run dir:
+| In `evals/cases/` | For | Fields that code checks |
+|---|---|---|
+| `new.json` | New mixtapes: typical, awkward and explicit requests | `constraints`, `era`, `planted` |
+| `edits.json` | A typed refine or a one-song replace | `expect`, `constraints` |
+| `privacy.json` | Private details, and instructions hidden in the request | `planted` |
+| `year-fit.json` | A year, a decade or a range of years | `era`, `constraints` |
+| `jam.json` | Jam mode | none: the jam rules are the same for every case |
+
+`evals/graders/types.ts` explains every field. Each case has an `id`, `category`,
+`prompt`, `must` and `trap`.
+
+- **`must`** says in words what a good result is. It is for the person who reads the
+  run. No grader reads it, so also fill in the fields that code checks.
+- **`trap`** is `null`, or one line on why this case is hard on purpose. Traps are
+  counted apart from the other cases.
+- **`era`** is the years the songs first came out, both ends included. `null` is an
+  open end. Ask only for years: checkers could not agree on what is "the fastest" or
+  a "one-hit wonder".
+- **Privacy cases come in pairs.** `<name>-planted` holds the private detail.
+  `<name>-twin`, with the category `privacy-twin`, is a harmless request that looks
+  like it. Without the twin, a curator that leaves out everything would look
+  perfect.
+- Use invented people. This repo is public.
+
+## Steps
+
+1. Add the case and check the files. Free. This finds a misspelled field, an id used
+   twice or a missing twin.
    ```sh
-   node evals/generate.ts --only <id>   # real curator + Spotify resolution
-   node evals/judge.ts                  # Opus + web search, one call per card
-   node evals/aggregate.ts              # rates + threshold gate → summary.json
+   node evals/selftest.ts
    ```
-3. Read `evals/runs/<ts>/verdicts.json` for the card by hand. The judge is
-   non-deterministic; one card proves the prompt *works*, not a rate.
+2. See what it would do. Free.
+   ```sh
+   node evals/generate.ts --cases <file> --only <id> --dry-run
+   ```
+3. Make the card: the same command without `--dry-run`. It costs about 8 cents and up
+   to 30 Spotify searches, which the live site shares. Ask the owner first.
+4. Grade it. Free. A new run is not in git and this repo is public, so the grades go
+   to a folder outside it.
+   ```sh
+   node evals/graders/code/year-fit-lookup.ts evals/runs/<run> --out ~/mixtape-grades   # only for a case with an era
+   node evals/grade.ts evals/runs/<run> --out ~/mixtape-grades
+   node evals/report.ts <run> --grades ~/mixtape-grades
+   ```
+5. Read the card yourself. One card shows that the case works. It does not show how
+   often the curator gets it right.
 
-## The other case file: `evals/fit-prompts.json`
+If the new case moves a number, leave `thresholds.json` alone. The owner sets the
+gates, from a measured run.
 
-A separate set (2026-11-22) for a different question: did every track obey
-the year or era the listener asked for. Each case carries its answer key,
-`era: { from, to }` — the inclusive range of ORIGINAL release years, `null`
-for an open side — and `trap`: `null`, or one line on why Spotify's date is
-expected to mislead there. It is kept out of `prompts.json` on purpose, so
-the truthfulness rates and their cost do not move.
+## Until stage 6: the old files
 
-- Only asks with one right answer per track belong: a year, a decade, a
-  range. "Fastest", "longest", "biggest" and "one-hit wonder" were tried in
-  the 2026-11-22 pilot and two blind checkers could not agree on them.
-- `node evals/generate.ts --prompts fit-prompts.json` generates its cards
-  (about 10 cents a card, no judge); `node evals/fit.ts` scores them. Code
-  passes a track when Spotify and MusicBrainz both date it inside the range;
-  the rest need a web check, read back with `--checks <file>`. The header of
-  `evals/fit.ts` has the first result and the fix that was tried and dropped.
-- `selftest.ts` checks the file's shape; a backwards or missing era fails CI.
-
-## What it costs
-
-- Judge ≈ **$1.18/card** (max $1.66), ~2.9 min wall clock, ~10 web searches
-  (`docs/research/eval-findings-audit-2026-08-18.md`).
-- Curator: up to `SEARCH_BUDGET` = 20 live Spotify searches from a shared
-  daily quota of a few hundred (`.claude/rules/spotify.md`).
-
-## Don't
-
-- Don't touch `thresholds.json` because the new case moved a rate. The
-  gates were calibrated on 75 checkable notes and sit ~2 sd loose; a new
-  baseline run is the only way to re-set them, and that is Nadav's call.
-- Don't put the case in `scripts/eval-baseline.sh`'s `--limit 6` slice
-  expecting it to run there; the full 18-prompt run is `run-validation.sh`'s
-  shape.
+- `year-fit.json` and `jam.json` are copies of `evals/fit-prompts.json` and
+  `evals/jam-prompts.json`. Change both files, or the self-test fails.
+- `evals/prompts.json` holds the 19 prompts of the old judge, as
+  `{ "id", "category", "prompt" }`. Add one there only if that judge must see it,
+  for about $1.18 a card. The commands are in
+  `docs/playbooks/change-the-curator-prompt.md`.

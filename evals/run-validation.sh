@@ -1,4 +1,7 @@
 #!/bin/bash
+# Legacy: docs/playbooks/change-the-curator-prompt.md has the commands that
+# replace this. Kept until stage 6 of docs/evals/rebuild-plan.md, then deleted.
+#
 # One-shot validation run for the grounded-notes fix (layers 1+2, 928af80).
 # Cache was wiped beforehand so every search row carries the new fields —
 # this run spends ~90 live Spotify searches; do not run anything else against

@@ -15,6 +15,7 @@
 //     flagged 4 correct tracks: it is the year the code was registered.
 //   - grading "one-hit wonder" and superlatives. Checkers could not agree.
 
+import { matchedRecord } from "./constraints.ts";
 import { arrived } from "./reliability.ts";
 import type { CardEntry, Era, Finding, Grade, Grader, SavedEntry, SavedTrack } from "../types.ts";
 
@@ -85,20 +86,28 @@ function eraOf(entry: SavedEntry): Era | null {
   return era && (era.from !== null || era.to !== null) ? era : null;
 }
 
+// The server takes "Love Story" and "Love Story (Taylor's Version)" for one song,
+// so either can play under the plain title. A re-recording has its own year: when
+// that is what plays, it is the one a checker has to date.
+function titleToDate(t: SavedTrack): string {
+  const played = matchedRecord(t)?.title;
+  return played && /version|re-?record/i.test(played) ? played : t.title;
+}
+
 type Outcome = { verdict: "fit" | "miss" | "unsure" | "unsettled"; kind?: string; byCode: boolean; finding?: Finding };
 
 function judgeTrack(entry: CardEntry, era: Era, t: SavedTrack, track: number, lookups: Lookups, checks: Checks): Outcome {
   const key = trackKey(entry, track);
   // An answer that names another song came from another run's file: not an
   // answer. A verdict may leave the song out.
-  const forThis = <T extends { artist?: string; title?: string }>(found?: T) =>
-    (found?.artist ?? t.artist) === t.artist && (found?.title ?? t.title) === t.title ? found : undefined;
-  const lookup = forThis(lookups[key]);
+  const forThis = <T extends { artist?: string; title?: string }>(found: T | undefined, title: string) =>
+    (found?.artist ?? t.artist) === t.artist && (found?.title ?? title) === title ? found : undefined;
+  const lookup = forThis(lookups[key], t.title);
   const spotifyYear = yearOf(t.shownReleaseDate);
   const { settled, why } = classifyTrack(spotifyYear, lookup?.year ?? null, era);
   if (settled) return { verdict: "fit", byCode: true };
 
-  const check = forThis(checks[key]);
+  const check = forThis(checks[key], titleToDate(t));
   const said = check && ["fit", "miss", "unsure"].includes(check.verdict) ? check.verdict : null;
   // A fit or a miss that names no source could be from memory: a doubt, not an answer.
   const unsourced = (said === "fit" || said === "miss") && !check?.source?.trim();
@@ -178,5 +187,5 @@ function summarizeYearFit(entries: SavedEntry[], inputs?: Record<string, unknown
   };
 }
 
-export { bareTitle, classifyTrack, earliestYear, eraOf, inRange, summarizeYearFit, trackKey, yearFit, yearOf };
+export { bareTitle, classifyTrack, earliestYear, eraOf, inRange, summarizeYearFit, titleToDate, trackKey, yearFit, yearOf };
 export type { Check, Checks, Lookup, Lookups };

@@ -1,3 +1,6 @@
+// Legacy: report.ts replaces this. Kept until stage 6 of
+// docs/evals/rebuild-plan.md, then deleted.
+//
 // Eval step 3: aggregate a judged run into the metrics the harness exists to
 // measure — per-outcome counts and rates (overall and split by Spotify
 // resolution), evidence downgrades (see enforceVerdict in judge.ts), and
@@ -13,6 +16,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { resolveRunDir, readJson, writeJson } from "./util.ts";
 import { checkThresholds, renderChecks } from "./metrics.ts";
+import { arrived } from "./graders/code/reliability.ts";
+import type { SavedEntry } from "./graders/types.ts";
 
 // A note's outcome is its classification, except for "specific-checkable"
 // notes where the verification verdict takes over (prefixed, so "true" can't
@@ -104,8 +109,8 @@ function aggregateRun(runDir: string) {
     generatedAt: new Date().toISOString(),
     cards: {
       prompts: cardEntries.length,
-      generated: cardEntries.filter((c: any) => c.card).length,
-      generateErrors: cardEntries.filter((c: any) => !c.card).length,
+      generated: cardEntries.filter(arrived).length,
+      generateErrors: cardEntries.filter((c: SavedEntry) => !arrived(c)).length,
       judged: judged.length,
       judgeErrors: judgeErrors.length,
       judgeErrorIds: judgeErrors.map((e: any) => e.id),

@@ -7,6 +7,7 @@
 
 import { NO_REF } from "../../../server/curator.ts";
 import { sameTrack } from "../../../server/lc/cardDiff.ts";
+import { REQUEST_SEARCH_BUDGET } from "../../../server/sharedRun.ts";
 import { MATCH_THRESHOLD, rank } from "../../../server/spotify.ts";
 import { changedRows } from "./edits.ts";
 import type { CardEntry, Evidence, Finding, Grade, Grader, SavedCard, SavedTrack } from "../types.ts";
@@ -62,6 +63,10 @@ function grade(entry: CardEntry): Grade | null {
 
   const seen = evidence?.searches ? rowsSeen(evidence) : null;
   const lostSearches = evidence?.thread === "continued" && !evidence.original;
+  // With no search left the server gives up without asking Spotify. Which song
+  // that hit is not saved, so the words don't say.
+  const ranOut = (evidence?.spotifySearches ?? 0) >= REQUEST_SEARCH_BUDGET;
+  const notFound = ranOut ? "not found, and the run had used all its searches" : "Spotify could not find it";
   const failed: Finding[] = [];
   const open: Finding[] = [];
   let judged = 0;
@@ -81,7 +86,7 @@ function grade(entry: CardEntry): Grade | null {
       else failed.push({ kind: "not-searched", detail: gap, ...at });
     }
     if (t.resolved === true) found++;
-    else if (t.resolved === false) failed.push({ kind: "not-found", detail: "Spotify could not find it", ...at });
+    else if (t.resolved === false) failed.push({ kind: "not-found", detail: notFound, ...at });
     else open.push({ kind: "not-checked", detail: "whether Spotify has it was not saved", ...at });
   }
   if (!judged) return unknown("every row the edit changed is missing");

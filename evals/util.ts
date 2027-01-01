@@ -1,6 +1,7 @@
 // Shared helpers for the eval scripts. Plain Node, no deps of its own —
 // everything heavy (the Anthropic SDK) is borrowed from server/node_modules.
 
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
@@ -54,6 +55,14 @@ function resolveRunDir(argv: string[]): string {
   return path.join(RUNS_DIR, entries[entries.length - 1]!);
 }
 
+// Ask git about a folder. A git hook sets GIT_DIR and more for everything it
+// starts, and git then works on that repo instead: none of them is passed on.
+function gitIn(root: string, ...args: string[]): string {
+  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")));
+  // no optional locks: only looking, whatever else git is doing there
+  return execFileSync("git", ["--no-optional-locks", ...args], { cwd: root, env, encoding: "utf8", stdio: "pipe" });
+}
+
 function readJson(file: string): any {
   return JSON.parse(fs.readFileSync(file, "utf8"));
 }
@@ -73,6 +82,7 @@ export {
   requireAnthropic,
   newRunDir,
   resolveRunDir,
+  gitIn,
   readJson,
   writeJson,
   sleep,

@@ -26,6 +26,9 @@ type Shared = typeof import("../server/sharedRun.ts");
 type Generated = Awaited<ReturnType<Curator["generateCard"]>>;
 
 const DEFAULT_MAX_SEARCHES = 100;
+// What the 21 live runs of 2026-12-16 took: their tokens at list price. An
+// estimate, not a bill, and those runs are not in git.
+const USD_PER_RUN = 0.08;
 const DELAY_MS = 1500;
 // The curator continues a thread only for the visitor who made the card.
 const OWNER = "evals";
@@ -193,7 +196,10 @@ const runsIn = (steps: Step[]) => steps.reduce((sum, s) => sum + runsOf(s), 0);
 function describePlan(steps: Step[], { trials, maxSearches, perRun }: { trials: number; maxSearches: number; perRun: number }): string {
   const runs = runsIn(steps);
   const most = Math.min(runs * perRun, maxSearches);
-  const lines = [`${runs} run${runs === 1 ? "" : "s"}, at most ${most} live Spotify searches (--max-searches ${maxSearches})`];
+  const lines = [
+    `${runs} run${runs === 1 ? "" : "s"}, at most ${most} live Spotify searches (--max-searches ${maxSearches})`,
+    `about $${(runs * USD_PER_RUN).toFixed(2)} for the model, at $${USD_PER_RUN} a run: an estimate, not a bill`,
+  ];
   if (runs * perRun > maxSearches) {
     lines.push(`may stop before the end: one run can take ${perRun}. --resume continues it`);
   }
@@ -217,12 +223,14 @@ function listSteps(steps: Step[]): string {
 
 // --- what was running -----------------------------------------------------------------
 
-// The fixed words the model is sent, in both modes: prompts, tools and the
-// messages around a request. Not in it: the two nudges in lc/modelCall.ts.
-type Sent = Pick<Rules, "systemFor" | "replaceSystemFor" | "SEARCH_TOOL" | "CURATOR_TOOL" | "REPLACE_TOOL" | "generateUserContent"> & {
-  adjustMessage: typeof import("../server/lc/cardDiff.ts").adjustMessage;
-  replaceMessage: typeof import("../server/lc/replaceSong.ts").replaceMessage;
-};
+// The fixed words the model is sent, in both modes: prompts, tools, the
+// messages around a request, and the notes that press for a delivery. Not in
+// it: what a tool answers, and what those notes call a replace's one song.
+type Sent = Pick<Rules, "systemFor" | "replaceSystemFor" | "SEARCH_TOOL" | "CURATOR_TOOL" | "REPLACE_TOOL" | "generateUserContent"> &
+  Pick<typeof import("../server/lc/modelCall.ts"), "closingRoundNote" | "lastRoundNote" | "deliverNudge"> & {
+    adjustMessage: typeof import("../server/lc/cardDiff.ts").adjustMessage;
+    replaceMessage: typeof import("../server/lc/replaceSong.ts").replaceMessage;
+  };
 
 // The messages are written around the request, so each is hashed as written
 // for one made-up card: only a change of our own words moves the hash.
@@ -238,6 +246,9 @@ function promptHash(rules: Sent): string {
     rules.generateUserContent("P"),
     rules.adjustMessage(card, "R"),
     rules.replaceMessage(card, 0),
+    rules.closingRoundNote("T"),
+    rules.lastRoundNote("T"),
+    rules.deliverNudge("T"),
   ];
   return createHash("sha256").update(JSON.stringify(sent)).digest("hex");
 }
@@ -247,7 +258,7 @@ type Running = Omit<RunInfo, "trials" | "stopped">;
 // Half a run by one curator and half by another would be a score of neither.
 function resumeProblem(run: RunInfo, now: Running): string | null {
   if (run.model !== now.model) return `it ran on model ${run.model}, this is ${now.model}`;
-  if (run.promptHash !== now.promptHash) return "the prompt or a tool definition changed since";
+  if (run.promptHash !== now.promptHash) return "the prompt, a tool definition or a note to the model changed since";
   return null;
 }
 

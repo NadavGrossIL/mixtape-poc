@@ -20,7 +20,6 @@
 // The work is in generate-lib.ts. Keys are loaded in main() only, before any
 // server module: those read the environment as they load.
 
-import { execFileSync } from "node:child_process";
 import path from "node:path";
 import {
   describePlan, expandCases, listSteps, loadCases, parseFlags, planSteps, promptHash, resumeProblem, runCases,
@@ -28,14 +27,9 @@ import {
 } from "./generate-lib.ts";
 import type { Deps, Running } from "./generate-lib.ts";
 import type { Case, SavedCard, SavedEntry } from "./graders/types.ts";
-import { REPO_ROOT, loadServerEnv, newRunDir, readJson, resolveRunDir, sleep } from "./util.ts";
+import { REPO_ROOT, gitIn, loadServerEnv, newRunDir, readJson, resolveRunDir, sleep } from "./util.ts";
 
 const HERE = import.meta.dirname;
-
-function git(...args: string[]): string {
-  // no optional locks: only looking, whatever else git is doing here
-  return execFileSync("git", ["--no-optional-locks", ...args], { cwd: REPO_ROOT, encoding: "utf8" }).trim();
-}
 
 // Starting cards are read and checked before the first run is paid for.
 function readStartCards(cases: Case[], parseCard: Deps["parseCard"]): Record<string, SavedCard> {
@@ -72,7 +66,8 @@ async function main() {
   loadServerEnv();
   const { adjustMessage } = await import("../server/lc/cardDiff.ts");
   const { replaceMessage } = await import("../server/lc/replaceSong.ts");
-  const rules = { ...(await import("../server/curator.ts")), adjustMessage, replaceMessage };
+  const { closingRoundNote, deliverNudge, lastRoundNote } = await import("../server/lc/modelCall.ts");
+  const rules = { ...(await import("../server/curator.ts")), adjustMessage, replaceMessage, closingRoundNote, lastRoundNote, deliverNudge };
   const curator = await import("../server/lc/curator-lc.ts");
   const shared = await import("../server/sharedRun.ts");
   const spotify = await import("../server/spotify.ts");
@@ -100,9 +95,9 @@ async function main() {
 
   const now: Running = {
     startedAt: new Date().toISOString(),
-    commit: git("rev-parse", "HEAD"),
+    commit: gitIn(REPO_ROOT, "rev-parse", "HEAD").trim(),
     // what the runs and grades folders hold doesn't change what runs
-    dirty: git("status", "--porcelain", "--", "server", "evals", ":(exclude)evals/runs", ":(exclude)evals/grades") !== "",
+    dirty: gitIn(REPO_ROOT, "status", "--porcelain", "--", "server", "evals", ":(exclude)evals/runs", ":(exclude)evals/grades") !== "",
     model: process.env.LC_MODEL || rules.MODEL, // curator-lc.ts's own rule
     promptHash: promptHash(rules),
   };

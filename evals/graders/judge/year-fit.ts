@@ -9,7 +9,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { readJson, writeJson } from "../../util.ts";
-import { eraOf, inRange, trackKey, yearFit as codeGrader } from "../code/year-fit.ts";
+import { eraOf, inRange, titleToDate, trackKey, yearFit as codeGrader } from "../code/year-fit.ts";
 import type { Check, Checks } from "../code/year-fit.ts";
 import type { CardEntry } from "../types.ts";
 import { DATA_RULE, EVIDENCE, byNumber, checkSources, estimateUsage, fence, list, object } from "./ask.ts";
@@ -56,7 +56,7 @@ For each track write the reasoning, then the evidence, and the year last. Then c
 };
 
 const trackMessage = (entry: CardEntry, rows: number[]) =>
-  fence("tracks", rows.map((i, n) => ({ track: n + 1, artist: entry.card.tracks[i]!.artist, title: entry.card.tracks[i]!.title })));
+  fence("tracks", rows.map((i, n) => ({ track: n + 1, artist: entry.card.tracks[i]!.artist, title: titleToDate(entry.card.tracks[i]!) })));
 
 const inputFile = (grades: string, name: string) => path.join(grades, "inputs", `year-fit-${name}.json`);
 
@@ -85,7 +85,9 @@ async function judge(entry: CardEntry, rows: number[], ask: Ask): Promise<Judged
   const reply = await ask(YEAR, trackMessage(entry, rows), rows.length);
   const answers = byNumber(reply.input, "tracks", "track");
   return rows.map((index, n) => {
-    const { artist, title } = entry.card.tracks[index]!;
+    const track = entry.card.tracks[index]!;
+    const { artist } = track;
+    const title = titleToDate(track);
     const answer = answers.get(n + 1);
     const { evidence, problem, notVerifiable } = checkSources(answer?.evidence, reply);
     const year: number | null = Number.isInteger(answer?.year) ? answer.year : null;
@@ -116,7 +118,7 @@ function toChecks(card: { id: string; trial: number; items: JudgedItem[] }, by: 
     card.items.map((item) => [
       trackKey(card, item.index + 1),
       {
-        // the code grader ignores a check that names another song than the card's
+        // the code grader ignores a check on another song than the one it asks about
         artist: item.artist,
         title: item.title,
         verdict: VERDICT[item.status] ?? "unsure",
@@ -134,13 +136,21 @@ function pass(card: { id: string; trial: number; items: JudgedItem[] }, grades: 
   writeJson(inputFile(grades, "checks"), { ...before, ...toChecks(card, BY_JUDGE + by), ...notByJudge(before) });
 }
 
-const SAMPLE: CardEntry = { id: "sample", card: { tracks: [{ artist: "Ada Moss", title: "First Light" }] } };
+const SAMPLE: CardEntry = {
+  id: "sample",
+  card: {
+    tracks: [
+      { artist: "Ada Moss", title: "First Light" },
+      { artist: "Ada Moss", title: "First Light", matchedName: "Ada Moss — First Light (Ada's Version)" },
+    ],
+  },
+};
 
 const yearFit: JudgeEval = {
   name: "year-fit",
   unit: "tracks",
   questions: [YEAR],
-  sample: [trackMessage(SAMPLE, [0])],
+  sample: [trackMessage(SAMPLE, [0, 1])],
   rules: 2,
   rows: openRows,
   estimate: (entry, rows) => ({ [YEAR.name]: estimateUsage(YEAR, trackMessage(entry, rows), rows.length) }),

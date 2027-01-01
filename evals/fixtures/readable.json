@@ -1,0 +1,32 @@
+{
+  "good": {
+    "id": "good-every-script-and-sign",
+    "category": "fixture",
+    "prompt": "songs from everywhere",
+    "card": {
+      "title": "Café Jusqu’à 5h",
+      "vibe": "For anyone who says “one more” — and means it…",
+      "tracks": [
+        { "ref": "a1", "artist": "כוורת", "title": "יו יה", "note": "שיר קטן שכולם מכירים.", "resolved": true },
+        { "ref": "b1", "artist": "Sigur Rós", "title": "Hoppípolla", "note": "Puddles, trumpets,\nand a very wide sky.", "resolved": true },
+        { "ref": "c1", "artist": "AC/DC", "title": "T.N.T.", "note": "Oi! & again: oi! 100% louder ♪", "resolved": true },
+        { "ref": "d1", "artist": "細野晴臣", "title": "薔薇と野獣", "note": "A slow bass line, a warm room.", "resolved": true }
+      ]
+    }
+  },
+  "bad": {
+    "id": "bad-one-of-each-field",
+    "category": "fixture",
+    "prompt": "songs from everywhere",
+    "card": {
+      "title": "Caf\\u00e9 at Five",
+      "vibe": "For whoever is still aw\uFFFDke.",
+      "tracks": [
+        { "ref": "a1", "artist": "Nick Drake", "title": "Northern Sky", "note": "Nothing wrong here.", "resolved": true },
+        { "ref": "b1", "artist": "Sigur R\\u", "title": "Starálfur", "note": "Strings that breathe.", "resolved": true },
+        { "ref": "c1", "artist": "כוורת", "title": "\\u05d9\\u05d5 \\u05d9\\u05d4", "note": "Everybody knows it.", "resolved": false },
+        { "ref": "d1", "artist": "Sade", "title": "By Your Side", "note": "A slow \fong for the way home.", "resolved": true }
+      ]
+    }
+  }
+}

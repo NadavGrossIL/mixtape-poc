@@ -17,7 +17,7 @@ const both = (a: Agreement) => Object.fromEntries(Object.keys(a.tune).map((k) =>
 
 test("misses, false flags, unknowns and can't-tells are counted apart", () => {
   const got = compare();
-  assert.deepEqual(both(got), { labels: 8, bad: 3, badMissed: 1, badUnknown: 1, good: 4, goodFlagged: 1, goodUnknown: 1, cantTell: 1 });
+  assert.deepEqual(both(got), { labels: 8, noRows: 2, bad: 3, badMissed: 1, badUnknown: 1, good: 4, goodFlagged: 1, goodUnknown: 1, cantTell: 1 });
   assert.deepEqual(got.notJudged, ["n09"]);
 });
 
@@ -42,7 +42,7 @@ test("the brief format works too, and pass/fail labels", () => {
   const labels = f.labels.labels.map((l: any) => ({ item: l.id, label: l.label }));
   assert.deepEqual(both(compareWithLabels(labels, key, [f.judged])), both(compare()));
   const tracks = compareWithLabels([{ item: "n01", label: "fail" }, { item: "n04", label: "pass" }, { item: "n02", label: "unknown" }], key, [f.judged]);
-  assert.deepEqual(both(tracks), { labels: 3, bad: 1, badMissed: 0, badUnknown: 0, good: 1, goodFlagged: 1, goodUnknown: 0, cantTell: 1 });
+  assert.deepEqual(both(tracks), { labels: 3, noRows: 2, bad: 1, badMissed: 0, badUnknown: 0, good: 1, goodFlagged: 1, goodUnknown: 0, cantTell: 1 });
 });
 
 test("labels, key and judged notes must be from one sheet", () => {
@@ -53,6 +53,16 @@ test("labels, key and judged notes must be from one sheet", () => {
   assert.throws(() => compareWithLabels(f.labels, unnamed, [f.judged]), /another sheet/, "unnamed is not proof");
   assert.throws(() => compareWithLabels(f.labels, f.key, [{ ...f.judged, sheet: "y" }]), /another sheet/);
   assert.equal(both(compareWithLabels(f.labels, f.key, [{ ...f.judged, sheet: "x" }])).labels, 8);
+});
+
+test("notes judged without saved rows leave one rule of the judge unchecked, and it says so", () => {
+  const measured = (noRows: boolean) => {
+    const f = fixture();
+    for (const item of f.judged.results[0].items) item.noRows = noRows;
+    return renderAgreement(compare(f));
+  };
+  assert.match(measured(true), /(\d) of \1 measured items had no saved rows: trusting a Spotify row was not checked/);
+  assert.doesNotMatch(measured(false), /saved rows/);
 });
 
 test("bad input is refused", () => {

@@ -1,20 +1,27 @@
 # Stage 6 — switch-over checklist
 
-**Status:** not started. Nothing here has been deleted or applied. ·
-**Plan:** `rebuild-plan.md`
+**Status, 2027-01-01:** started. Four gates are set, and the lines marked
+"Applied" are done. Nothing has been deleted. · **Plan:** `rebuild-plan.md`
 
 ## Before anything is deleted
 
 - [ ] The 40 notes are labeled, and the note-truth judge was checked against them
-- [ ] The first paid run is done (stage 4) and every failure was sorted
-- [ ] The owner set goals, and said which evals may block a change
+- [ ] A small second sheet is labeled too, without seeing any verdict, from cards
+      that saved their searches. The 40 notes come from cards that didn't, so they
+      can't show whether the judge is right to trust a saved Spotify row. Needed
+      before this judge may block anything
+- [ ] The first paid run is done (stage 4) and every failure was sorted. The run of
+      2026-12-25 is not written up yet
+- [x] The owner said which evals may block a change: tracks, constraints, edits and
+      privacy, 2026-12-25. reliability waits for a live rerun of PR 78
+- [ ] The owner set the goals (`goals-proposal.md`)
 - [ ] Every saved run exists somewhere other than one laptop (stage 0)
 
 Until then the old scripts are the only judge with a measured baseline.
 
 ## Choices made while building, for the owner to confirm
 
-Nothing is measured yet, so each is cheap to change now.
+Little is measured yet, so each is still cheap to change.
 
 | Choice | Where | Why it needs a look |
 |---|---|---|
@@ -56,8 +63,9 @@ Tick a line after reading the code and its test, not from this table.
       should join it. `generate.ts` still defaults to that file, so it needs a new default
 - [ ] `evals/test-fixtures/`, after the checks in `selftest.ts` that use it move
       to `tests/`. Keep the file `selftest.ts`: the gate calls it
-- [ ] In `server/curator.ts`, the comment that names `evals/grounding.ts`. Keep
-      the `extractYears` export: `graders/code/note-truth.ts` uses it
+- [ ] In `server/test/noteGrounding.test.ts`, the comment that names
+      `evals/grounding.ts`. Keep the `extractYears` export:
+      `graders/code/note-truth.ts` uses it
 
 The 21 year-fit checker verdicts exist only in one saved `fit.json`. Convert
 them into `grades/` before `fit.ts` goes.
@@ -67,20 +75,22 @@ them into `grades/` before `fit.ts` goes.
 `.claude/rules/evals.md`
 - "Anything with one right answer is a unit test, not an eval" → "Anything with
   one right answer *for a fixed input* is a unit test. Code may still grade what
-  the model produced". **Wanted now**, not only in stage 6
-- "in `aggregate.ts` (`8e0a94a`)" → "in `grade.ts` and `report.ts`"
+  the model produced". **Applied**
+- "in `aggregate.ts` (`8e0a94a`)" → "in `grade.ts` and `report.ts`". Until the old
+  scripts go: "in `aggregate.ts`, `grade.ts` and `report.ts`"
 - "Cases are `prompts.json` entries `{id, category, prompt}`" → "Cases are in
-  `cases/*.json`; `graders/types.ts` has the fields"
+  `cases/*.json`; `graders/types.ts` has the fields". **Applied**, beside a line for
+  the old file
 - Add: "`grades/` holds what graders said. Code grades can be rebuilt for free;
-  judge grades cost money, so never overwrite them"
-- The measured baseline belongs to the old judge. Replace it with the new one
+  judge grades cost money, so never overwrite them". **Applied**
+- The measured baseline belongs to the old judge. Replace it when there is a new one
 
 `.claude/rules/curator.md`
-- "`REQUEST_SEARCH_BUDGET` in `index.ts`" → "in `sharedRun.ts`". **Already out
-  of date** once stage 3 merges
+- "`REQUEST_SEARCH_BUDGET` in `index.ts`" → "in `sharedRun.ts`". **Applied**
 - "`node evals/reliability.ts --trials 2`" → "`node evals/generate.ts --cases new
-  --limit 3 --trials 2`, then `grade.ts`"
-- "judge ≈ $1.18/card …" → the cost measured in stage 4
+  --limit 3 --trials 2`, then `grade.ts`". **Applied**
+- "judge ≈ $1.18/card …" → the size and cost in `change-the-curator-prompt.md`: 58
+  cards, about $4.60, over more than one day
 
 `.claude/skills/spec/SKILL.md` line 21
 - "or `evals/prompts.json`" → "or `evals/cases/`"
@@ -99,19 +109,27 @@ them into `grades/` before `fit.ts` goes.
 
 `evals/thresholds.json`
 - Gates the owner chooses go under a new key, `report`. The old keys are read only by the
-  old scripts
+  old scripts. **Applied**
+- After a live rerun of PR 78, add a gate on `reliability.code.neverDelivered`. It
+  counts lost mixtapes only. `reliability.code.fail` also counts a card that was
+  rejected once and then fixed
 
 ## Needs approval in the moment
 
-- [ ] `CLAUDE.md`: the `evals/` entry. Also add `sharedRun.ts` to the server map,
-      which is missing as soon as stage 3 merges
+- [x] `CLAUDE.md`: the `evals/` entry, and `sharedRun.ts` in the server map
+- [ ] `CLAUDE.md`: it says only the old scripts read `thresholds.json`, but
+      `report.ts` reads its `report` key. Add `evals/cases/*.json` to the line about
+      adding a case
 - [ ] `scripts/eval-baseline.sh`: delete it, or call the new commands
 
 ## Free to update
 
-- [ ] `README.md`, `docs/playbooks/add-an-eval-case.md`,
-      `docs/playbooks/change-the-curator-prompt.md`, `docs/playbooks/design-an-eval.md`
-- [ ] The layout note in `design-an-eval.md`, and its artifact
+- [x] `README.md`, `docs/playbooks/add-an-eval-case.md`,
+      `docs/playbooks/change-the-curator-prompt.md`, `docs/playbooks/design-an-eval.md`.
+      Two playbooks have a part called "Until stage 6", and `README.md` links to
+      `evals/reliability.ts`: change those when the scripts go
+- [x] The layout note in `design-an-eval.md`
+- [ ] The artifact made from `design-an-eval.md`
 
 ## Done when
 

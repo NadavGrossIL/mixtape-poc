@@ -19,9 +19,8 @@ import type { Phase } from "./runTrace.ts";
 //   no-card          the curator ended without a card the check accepted
 //   seed-unreadable  the "in the spirit of" playlist is empty, or not one that
 //                    Spotify lets this app read
-//   spotify-auth     Spotify said 401: the account the request read with is
-//                    not connected — the app's host account, or a connected
-//                    visitor's own when it reads their seed playlist
+//   spotify-auth     Spotify refused one of the app's own logins: the owner's or
+//                    the Mixtape account's
 //   failed           anything else
 type RunFailureCode =
   | "quota"
@@ -38,8 +37,9 @@ function codeProp(err: unknown): unknown {
 }
 
 // `upstream` is outages.note's verdict for this error; `phase` is where the
-// run was when it failed.
-function runFailureCode(err: unknown, upstream: Classified, phase: Phase): RunFailureCode {
+// run was when it failed; `ownLogin` is true when the run reads the starting
+// playlist with the visitor's own Spotify login.
+function runFailureCode(err: unknown, upstream: Classified, phase: Phase, ownLogin = false): RunFailureCode {
   if (isQuotaError(err)) return "quota";
   if (upstream.persistent) return "curator-offline";
   if (upstream.kind === "anthropic-busy") return "curator-busy";
@@ -48,7 +48,7 @@ function runFailureCode(err: unknown, upstream: Classified, phase: Phase): RunFa
   const code = codeProp(err);
   if (code === "deadline") return "deadline";
   if (code === "no-card") return "no-card";
-  if (errorStatus(err) === 401) return "spotify-auth";
+  if (errorStatus(err) === 401) return phase === "seed" && ownLogin ? "seed-unreadable" : "spotify-auth";
   // a bad id, one that is off limits, or none such. Spotify being down is not
   // the playlist's fault
   if (phase === "seed" && [400, 403, 404].includes(errorStatus(err) ?? 0)) return "seed-unreadable";

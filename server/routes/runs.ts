@@ -182,7 +182,7 @@ export function runRoutes(ctx: AppContext): Router {
       // yours"; a rate limit or overload as "busy". Neither is "try the same
       // prompt again".
       const upstream = outages.note(err, fromAnthropic(err));
-      const code = runFailureCode(err, upstream, phase);
+      const code = runFailureCode(err, upstream, phase, readerFor(user) !== spotify.hostUser());
       const quota = isQuotaError(err);
       send("error", {
         // Quota exhaustion is a wait-until-tomorrow condition, not a bug to

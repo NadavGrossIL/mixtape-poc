@@ -33,14 +33,15 @@ export default function useSeedPicker({
   const [pastedSeed, setPastedSeed] = useState<Playlist | null>(null);
   const [seedPaste, setSeedPaste] = useState("");
 
-  // the seed picker's playlist list. 403 = the stored token predates the
-  // playlist-read scopes — surfaced as a "reconnect Spotify" link. A named
-  // function (not just an effect) so the error state can offer a retry.
+  // the seed picker's playlist list. 401 = Spotify refused the visitor's login,
+  // 403 = the stored token predates the playlist-read scopes. Signing in again
+  // mends both, so both become a "reconnect Spotify" link. A named function (not
+  // just an effect) so the error state can offer a retry.
   const loadPlaylists = () => {
     setPlaylists(null);
     fetch("/api/playlists")
       .then(async (r) => {
-        if (r.status === 403) return setPlaylists("unauthorized");
+        if (r.status === 401 || r.status === 403) return setPlaylists("unauthorized");
         if (!r.ok) throw new Error("playlists failed");
         const d: { playlists?: Playlist[] } = await r.json();
         setPlaylists(Array.isArray(d.playlists) ? d.playlists : []);

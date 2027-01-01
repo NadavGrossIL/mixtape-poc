@@ -376,6 +376,18 @@ describe("the public server", () => {
     assert.equal(up.to("api.anthropic.com").length, calls);
   });
 
+  test("a login that Spotify refuses while it reads the playlist is ours to mend only when it is ours", async () => {
+    up.failSpotify("/playlists/", 401);
+    try {
+      for (const [who, code] of [[newGuest(), "spotify-auth"], [await friend(), "seed-unreadable"]] as const) {
+        const { data } = last(framesOf(await (await post("/api/generate/stream", { seed: { id: PLAYLIST_ID } }, { cookie: who })).text()));
+        assert.equal(data.code, code);
+      }
+    } finally {
+      up.healSpotify();
+    }
+  });
+
   test("a run that fails on nobody's outage is still one of today's", async () => {
     const guest = newGuest();
     up.script({ status: 400, message: "messages: something this server got wrong" });

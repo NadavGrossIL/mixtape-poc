@@ -42,7 +42,10 @@ test("a playlist Spotify won't give is the seed's failure, Spotify being down is
   assert.deepEqual([400, 403, 404].map(seed), ["seed-unreadable", "seed-unreadable", "seed-unreadable"]);
   assert.deepEqual([500, 502, 503, undefined].map(seed), ["failed", "failed", "failed", "failed"]);
   assert.equal(seed(401), "spotify-auth");
-  assert.equal(runFailureCode(Object.assign(new Error("401"), { status: 401 }), none, "check"), "spotify-auth");
+  // the visitor's own login: no fault of ours, and the mixtape works without that playlist
+  const refused = Object.assign(new Error("401"), { status: 401 });
+  assert.equal(runFailureCode(refused, none, "seed", true), "seed-unreadable");
+  for (const phase of ["curate", "check"] as const) assert.equal(runFailureCode(refused, none, phase, true), "spotify-auth");
   assert.equal(runFailureCode(new Error("?"), none, "check"), "failed");
   assert.equal(runFailureCode("a string", none, "curate"), "failed");
 });

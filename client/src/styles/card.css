@@ -837,25 +837,6 @@ p.track-unsure-keep {
   word-break: break-all;
 }
 
-.playlist-link {
-  margin-top: 20px;
-  font-family: "Space Mono", monospace;
-  font-size: var(--fs-sm);
-  color: var(--accent-soft);
-  text-decoration: none;
-  border: 1px solid var(--accent-soft);
-  border-radius: 4px;
-  padding: 12px 18px;
-  min-height: 44px;
-  display: inline-flex;
-  align-items: center;
-  transition: background 0.15s ease;
-}
-
-.playlist-link:hover {
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
-}
-
 /* ── after pressing: one primary action (open it), the keep-it caption,
    quiet secondary actions, and the "own a copy" disclosure ── */
 .pressed {

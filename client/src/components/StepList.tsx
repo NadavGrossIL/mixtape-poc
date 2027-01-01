@@ -165,7 +165,7 @@ export default function StepList({
                             // the card's own numerals, as chips: the same
                             // filled "04" lights here and on the card
                             <span className="step-q-songs">
-                              <span className="sr-only">{nums.length === 1 ? "led to song" : "led to songs"} </span>
+                              <span className="vh">{nums.length === 1 ? "led to song" : "led to songs"} </span>
                               {nums.map((n, k) => (
                                 // a hovered song fills only its own chip; a hovered
                                 // query fills all of them (panel round 4)
@@ -176,7 +176,7 @@ export default function StepList({
                                     (linked?.writeIndex !== null && linked?.writeIndex !== undefined && q.songs[k] !== linked.writeIndex ? " is-other" : "")
                                   }
                                 >
-                                  {k > 0 && <span className="sr-only">, </span>}
+                                  {k > 0 && <span className="vh">, </span>}
                                   {n}
                                 </span>
                               ))}

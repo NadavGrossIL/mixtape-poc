@@ -2,7 +2,6 @@ import { type ReactNode, type RefObject, useId, useMemo, useRef, useState } from
 import RunStatus from "./RunStatus";
 import { HoodRegion, HoodToggle } from "./UnderTheHood";
 import StepList from "./StepList";
-import { type ChatterPool } from "./StudioChatter";
 import { type Highlight, type RunLog, songName, songNumber } from "../runLog";
 import { runSteps, takeLine, visitorSteps } from "../runSteps";
 import { takeSummary } from "../plainRun";
@@ -13,16 +12,15 @@ import { takeSummary } from "../plainRun";
 // disappears, it changes mode.
 //
 //   live    the wait screen: status (headline · Stop, the line of what is
-//           happening now, the flavour aside) over the "How it was made" band
+//           happening now) over the "How it was made" band
 //   halted  a stopped or failed run that did work: its Notice, the composer
 //           (the one instance, moved here by App), start over / copy
-//   record  beside the card: one line of how its take was made — or, while
-//           a card row is hovered, where that song came from
+//   record  beside the card: one line of how its take was made
 //
 // On desk all three sit on one kraft "session sheet" (2026-11-30, sheet.css).
 // The record's head line is one fixed 44px slot showing, in order: a running
-// refine's status (liveSlot), a hovered row's origin, the refine's outcome
-// with its undo (outcomeSlot), else the take's summary — so a refine starting
+// refine's status (liveSlot), the refine's outcome with its undo
+// (outcomeSlot), else the take's summary — so a refine starting
 // or landing moves nothing below it. The folder tabs ("Take 1", "Take 2"…)
 // are always rendered on desk, a lone one included, for the same reason;
 // the phone hides a lone tab.
@@ -50,7 +48,7 @@ export interface RunPanelProps {
   onShowTake?: (take: number) => void;
   currentTake?: number; // record: the take on the card now
   undoneTakes?: number[]; // record
-  status?: { headline: string; counts: string; chatter: ChatterPool | null }; // live only
+  status?: { headline: string; counts: string }; // live only
   onStop?: () => void; // live: shown in the status row (desk). Omit → no Stop here (jam/phone)
   // `done` arrived: the run is over, so Stop is removed (not greyed — S1)
   stopDisabled?: boolean;
@@ -61,7 +59,6 @@ export interface RunPanelProps {
   notice?: ReactNode; // halted: the Notice
   composer?: ReactNode; // halted: the one Composer instance
   actions?: ReactNode; // halted: start over / copy songs
-  restored?: boolean; // record with no runs: the restored-card line
   // additions to the published props (2026-11-29):
   // record: the take whose card was pressed to Spotify (App, from the save
   // itself); its tab alone says "saved" (panel round 6). null → none
@@ -74,7 +71,6 @@ export interface RunPanelProps {
   onHoodOpen?: (open: boolean) => void;
   liveLine?: string; // live: what is happening now
   made?: string | null; // record: the card's take, in one line
-  hoverLine?: string | null; // record: a hovered card row's origin, in that line's place
   isOwner?: boolean; // the foot's "All runs →" (level 3)
   // record: a running refine's status (RefinePanel RefineLiveStatus), in the
   // summary line's place while it runs — the old take's line never sits
@@ -118,7 +114,6 @@ export default function RunPanel(props: RunPanelProps) {
     notice,
     composer,
     actions,
-    restored: _restored = false,
     savedTake = null,
     headingRef,
     disc = true,
@@ -126,7 +121,6 @@ export default function RunPanel(props: RunPanelProps) {
     onHoodOpen,
     liveLine,
     made = null,
-    hoverLine = null,
     isOwner = false,
     liveSlot = null,
     outcomeSlot = null,
@@ -244,18 +238,9 @@ export default function RunPanel(props: RunPanelProps) {
             variant="panel"
             headline={status.headline}
             counts={status.counts}
-            // the plain line in the counts' place, open or closed: the open
-            // list below has the figures (2026-11-29: "model call 3" is
-            // builder words)
+            // plain words, open or closed: the open list has the figures
             live={liveLine}
-            startedAt={startedAt ?? null}
-            skew={log.skew}
-            frozenTotalMs={log.totalMs}
-            // the joke line goes once the run is done: it never shares a
-            // frame with the card landing
-            // the joke line is a margin note on the sleeve now (panel
-            // round 4): the status is the headline and the one real line
-            chatter={null}
+            ended={log.totalMs !== null}
             onStop={stopDisabled ? undefined : onStop}
             headingRef={headingRef}
             disc={disc}
@@ -300,23 +285,15 @@ export default function RunPanel(props: RunPanelProps) {
 
   // record
   const one = runs.length <= 1;
-  // the take's line: what the picked take did. A hovered card row's origin
-  // takes its place, then a running refine's status, then a finished
-  // refine's outcome with its undo; two lines tall, so none of them moves
-  // anything (the sheet head holds them all; 2026-11-29 the session sheet)
+  // the take's line: what the picked take did. A running refine's status takes
+  // its place, then a finished refine's outcome with its undo; each is two
+  // lines tall, so nothing under it moves
   const lineFor = (l: RunLog | null) => (l ? (takeSummary(l, { undone: undoneTakes.includes(l.take) }) ?? made) : null);
   const head = (l: RunLog | null) => (
     <div className="sheet-head run-plain run-made">
       {liveSlot && (!l || l.status === "running") ? (
         // only on the tab of the take being made: an earlier take's tab keeps its own line
         <div className="run-made-line run-made-line--live">{liveSlot}</div>
-      ) : hoverLine ? (
-        <p className="run-made-line is-origin" aria-live="off">
-          {/* at most two lines, cut at the end (a very long query) */}
-          <span className="run-made-text" title={hoverLine}>
-            {hoverLine}
-          </span>
-        </p>
       ) : outcomeSlot && (!l || currentTake === undefined || l.take === currentTake) ? (
         // only on the tab of the take on the card: another take's tab says its own line
         <div className="run-made-line run-made-line--outcome">{outcomeSlot}</div>

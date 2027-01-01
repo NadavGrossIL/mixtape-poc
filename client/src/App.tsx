@@ -485,7 +485,6 @@ export default function App() {
             }
             highlight={highlight}
             onHighlight={setHighlight}
-            limited={limited}
             hoodOpen={hoodOpen}
             onHoodOpen={setHoodOpen}
             isOwner={isOwner}
@@ -720,7 +719,6 @@ export default function App() {
                   highlight={highlight}
                   onHighlight={setHighlight}
                   trackLabel={(key) => cardTrackLabel(card, key)}
-                  restored={recordRuns.length === 0 && Boolean(restored)}
                   savedTake={save.playlistUrl ? save.savedTake : null}
                   // a running refine's clock: the trace's now-line moves on
                   // its own between events (R1, 2026-11-29)

@@ -54,8 +54,6 @@
   --sheet-dim: var(--sample-dim); /* 5.79:1 on kraft; never --paper-dim (3.74:1) */
   --sheet-rule: color-mix(in srgb, var(--sample-dim) 35%, var(--sample-paper)); /* decorative hairlines */
   --sheet-lit: var(--paper); /* a lit row is pulled onto the card's own stock */
-  --bar-think: var(--paper-ink);
-  --bar-spotify: var(--shell-raised); /* hatched; 5.06:1 on kraft */
   /* type scale: every font-size in the app is one of these. It had drifted
      to 17 sizes, half-pixel steps among them (10.5, 11.5, 12.5, 14.5), which
      read as near-misses rather than as tiers. Only the display faces (the
@@ -67,7 +65,6 @@
   --fs-sm: 13px; /* controls, chips, track numbers, notes on the paper */
   --fs-md: 15px; /* list titles (tracks, shelves, recents), the vibe */
   --fs-input: 16px; /* every text field: under 16px iOS zooms on focus */
-  --fs-lg: 20px; /* the "booked" line, in the tagline's voice */
   --fs-xl: 23px; /* the tagline */
   /* 2026-11-29, the run panel (design spec §0.4). 14px is the floor for
      anything a person reads on the wall in the right column: the panel was
@@ -82,8 +79,6 @@
   --trace-mark: var(--accent);
   --trace-span: color-mix(in srgb, var(--accent) 16%, transparent);
   --trace-grid: color-mix(in srgb, var(--line) 45%, transparent);
-  --trace-now: var(--ink);
-  --trace-hi: var(--ink);
   --panel-w: 420px;
   --desk-card-w: 560px;
   --desk-gap: 48px;

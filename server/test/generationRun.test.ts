@@ -24,7 +24,7 @@ import {
 } from "../../client/src/generationRun.ts";
 import { CapError, PlainError } from "../../client/src/sse.ts";
 import { classifyRunFailure } from "../../client/src/runFailure.ts";
-import { endWord, newRunLog, runLogReducer, type RunLogEvent } from "../../client/src/runLog.ts";
+import { newRunLog, runLogReducer, type RunLogEvent } from "../../client/src/runLog.ts";
 
 const loading = (over: Partial<GenerationState> = {}): GenerationState => ({
   ...generationIdle,
@@ -348,16 +348,15 @@ test("the phone's log line says the step in the log's voice, with the count", ()
   );
 });
 
-// S3: a deadline is one cause in every place: the run log ends "Timed out"
-test("a deadline failure keeps its cause on the halt and on the log's end", () => {
+// a deadline is one cause in every place
+test("a deadline failure keeps its cause on the halt and on the run's log", () => {
   const failure = classifyRunFailure(Object.assign(new Error("took too long"), { failureCode: "deadline" }), true);
   const s = steps(worked(), [{ type: "failed", failure, limited: true, arrival: 11000 }]);
   assert.strictEqual(s.halted?.cause, "deadline");
   assert.strictEqual(s.run?.cause, "deadline");
-  assert.strictEqual(endWord(s.run!), "Timed out");
   const stopped = steps(worked(), [{ type: "failed", failure: { kind: "aborted" }, limited: true, arrival: 11000 }]);
   assert.strictEqual(stopped.halted?.cause, null);
-  assert.strictEqual(endWord(stopped.run!), "Stopped");
+  assert.strictEqual(stopped.run?.status, "stopped");
 });
 
 // R4: the run keeps the mode it was sent with

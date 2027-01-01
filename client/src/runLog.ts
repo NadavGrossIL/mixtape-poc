@@ -586,70 +586,13 @@ export function writingCalls(log: RunLog, now?: number): Set<number> {
   return out;
 }
 
-// searches a model call asked for: asked after it answered and before the
-// next call left
-export function searchesOfCall(log: RunLog, n: number): number[] {
-  const calls = callsOf(log);
-  const i = calls.findIndex((c) => c.n === n);
-  const c = calls[i];
-  if (!c || c.doneAt === null) return [];
-  const from = c.doneAt - 50;
-  const to = calls[i + 1]?.at ?? Infinity;
-  return log.searches.filter((s) => s.at >= from && s.at < to).map((s) => s.id);
-}
-
-// ── formatting: every printed number goes through these, and none of them
-// can print "NaN", "undefined", "null" or "Infinity" ──
-
-// A duration. Under a second in milliseconds ("40 ms", "320 ms": a 0.04s
-// check read "0s" — T4), then tenths ("22.8s"), then "1:04.2".
-export function formatSeconds(ms: unknown): string {
-  const v = fin(ms);
-  if (v === null) return "—";
-  const r = Math.round(Math.max(0, v));
-  if (r < 1000) return `${r} ms`;
-  return tenths(r);
-}
-// A moment on the run's timeline: always tenths ("0.0s", "4.9s", "1:04.2"),
-// so a column of them lines up.
-export function formatAt(ms: unknown): string {
-  const v = fin(ms);
-  if (v === null) return "—";
-  return tenths(Math.max(0, v));
-}
-function tenths(ms: number): string {
-  const t = Math.round(ms / 100);
-  if (t < 600) return `${(t / 10).toFixed(1)}s`;
-  const m = Math.floor(t / 600);
-  const rest = (t % 600) / 10;
-  return `${m}:${rest < 10 ? "0" : ""}${rest.toFixed(1)}`;
-}
-
-// the live clock: "0:12"
-export function formatClock(ms: unknown): string {
-  const s = Math.max(0, Math.floor((fin(ms) ?? 0) / 1000));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-}
+// ── how a song and a count are written ──
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 // "05"; "—" for anything that isn't a card position
 export const songNumber = (index: unknown) => (isIndex(index) ? String(index + 1).padStart(2, "0") : "—");
 export const songName = (w: { artist?: string; title?: string }) =>
   `${w.artist || "unknown artist"} — ${displayTitle(w.title || "untitled", w.artist || "")}`;
-
-// ── the step list's shared axis (runSteps.ts) ──
-
-// Live: the smallest of these that holds now × 1.1 (min 20s), so the chart
-// starts scaled and re-scales a handful of times, not every second.
-// Record/halted: the run's own total, so the run fills the plot.
-const DOMAINS = [20, 30, 45, 60, 90, 120, 180, 240, 300];
-export function domainFor(ms: number, done: boolean): number {
-  const v = Math.max(0, fin(ms) ?? 0);
-  if (done) return Math.max(1000, v);
-  const want = Math.max(20000, v * 1.1);
-  for (const d of DOMAINS) if (d * 1000 >= want) return d * 1000;
-  return Math.ceil(want / 60000) * 60000;
-}
 
 // ── provenance (where each song came from) ──
 
@@ -840,11 +783,4 @@ export function writerOf(logs: RunLog[], key: string): { log: RunLog; index: num
     return { log, index };
   }
   return null;
-}
-
-// how a halted run ended, in the words its spine and Notice use
-export function endWord(log: Pick<RunLog, "status" | "cause">): string {
-  if (log.status === "stopped") return "Stopped";
-  if (log.status === "failed") return log.cause === "deadline" ? "Timed out" : "Failed";
-  return "Finished";
 }

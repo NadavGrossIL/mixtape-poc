@@ -1,13 +1,7 @@
-// The run log (client/src/runLog.ts, 2026-11-29): one run on one clock.
-// Server `at` places an event; skew = min(arrival − at) places the rest; the
-// live "now" is never left of a mark; the total is that "now" at the end, so
-// the frozen clock and the total cannot disagree (the "0:26 vs 25s" bug).
-// Repeats are kept; the trace's scale and ticks follow the design spec's
-// rules; the keyboard steps through events in drawn order; and each song's
-// source is worded as the spec's table says, claiming nothing the server did
-// not send. Second pass (2026-11-29): the model's calls and Spotify's calls
-// are drawn where they ran, each figure in the summary is labelled and never
-// summed, and no hostile input prints NaN, undefined, null or Infinity.
+// The run log (client/src/runLog.ts): one run on one clock. The server's `at`
+// places an event, and the skew, min(arrival − at), places the rest. "Now" is
+// never left of a mark, and the total is that "now" at the end, so the two
+// cannot disagree. Bad input never prints NaN, undefined, null or Infinity.
 
 import test from "node:test";
 import assert from "node:assert";
@@ -15,10 +9,6 @@ import {
   type RunLog,
   type RunLogEvent,
   callsOf,
-  domainFor,
-  formatAt,
-  formatClock,
-  formatSeconds,
   lastMarkAt,
   liveNow,
   mentions,
@@ -103,9 +93,6 @@ test("the total is the clock's own reading at the end — not the server's total
   const done = runLogReducer(typical(), { type: "end", status: "done", trace: trace(), arrival: 25520 });
   assert.strictEqual(done.totalMs, 25400);
   assert.strictEqual(done.marks.endAt, 25400);
-  // the last second the clock showed is floor(total)
-  assert.strictEqual(formatClock(liveNow(typical(), 25519)), "0:25");
-  assert.strictEqual(formatSeconds(done.totalMs!), "25.4s");
 });
 
 test("an ended log takes no more events except the card's keys", () => {
@@ -193,38 +180,6 @@ test("a write to the same row twice keeps the last; a refine records the rows it
 });
 
 // ── the words and figures ──
-
-test("T4: durations under a second in milliseconds, then tenths; moments always in tenths", () => {
-  const table: [number, string][] = [
-    [0, "0 ms"],
-    [49, "49 ms"],
-    [50, "50 ms"],
-    [99, "99 ms"],
-    [100, "100 ms"],
-    [999.4, "999 ms"],
-    [999.6, "1.0s"],
-    [1040, "1.0s"],
-    [25400, "25.4s"],
-    [59940, "59.9s"],
-    [59960, "1:00.0"],
-    [60000, "1:00.0"],
-    [64200, "1:04.2"],
-  ];
-  for (const [ms, want] of table) assert.strictEqual(formatSeconds(ms), want, `formatSeconds(${ms})`);
-  assert.strictEqual(formatAt(0), "0.0s");
-  assert.strictEqual(formatAt(4930), "4.9s");
-  assert.strictEqual(formatAt(64200), "1:04.2");
-  assert.strictEqual(formatClock(12999), "0:12");
-  assert.strictEqual(formatClock(64000), "1:04");
-});
-
-test("the live domain starts at 20s and steps up; a finished run fills the plot", () => {
-  assert.strictEqual(domainFor(0, false), 20000);
-  assert.strictEqual(domainFor(18000, false), 20000);
-  assert.strictEqual(domainFor(18500, false), 30000);
-  assert.strictEqual(domainFor(290000, false), 360000);
-  assert.strictEqual(domainFor(25400, true), 25400);
-});
 
 test("mentions: the artist's first real word, folded, as a whole word", () => {
   assert.ok(mentions("Earth, Wind & Fire", "Earth Wind Fire September"));
@@ -402,24 +357,15 @@ test("streamLogEvent maps the shared events and drops what it can't place", () =
   assert.deepStrictEqual(e, { type: "searched", id: 1, outcome: "results", cached: false, count: 10, waitMs: 3, callMs: 7, at: 10, arrival: 20 });
 });
 
-// ── T5: nothing hostile reaches the screen ──
+// ── nothing hostile reaches the screen ──
 
 const BAD = /NaN|undefined|null|Infinity/;
-const hostileValues: unknown[] = [undefined, null, Number.NaN, Infinity, -Infinity, -5, "7", {}, []];
 
-test("T5: the formatters never print NaN, undefined, null or Infinity", () => {
-  for (const v of hostileValues) {
-    for (const f of [formatSeconds, formatAt, formatClock, songNumber]) {
-      const out = (f as (x: unknown) => string)(v);
-      assert.ok(!BAD.test(out), `${f.name}(${String(v)}) = ${out}`);
-    }
-  }
-  assert.strictEqual(songNumber(undefined), "—");
-  assert.strictEqual(songNumber(2.5), "—");
-  assert.strictEqual(formatSeconds(Number.NaN), "—");
+test("a song number is two digits, or a dash for anything that is no place on a card", () => {
+  for (const v of [undefined, null, Number.NaN, Infinity, -5, 2.5, "7", {}, []]) assert.strictEqual(songNumber(v), "—", String(v));
 });
 
-test("T5: a hostile stream and trace (the replace whose sources had no index) prints nothing broken", () => {
+test("a hostile stream and trace (the replace whose sources had no index) prints nothing broken", () => {
   const h = play(newRunLog("replace", 2, ""), [
     { type: "curating", arrival: Number.NaN },
     { type: "round", n: Number.NaN, at: 5, arrival: 10 },
@@ -461,7 +407,7 @@ test("T5: a hostile stream and trace (the replace whose sources had no index) pr
   for (const log of logs) {
     // the step list and the card's lines read these; runSteps.test.ts and
     // plainRun.test.ts check their words
-    const strings = [...[0, 1, 4, 5, -1].map((i) => sourceLine(log, i)?.line ?? ""), formatAt(log.totalMs)];
+    const strings = [0, 1, 4, 5, -1].map((i) => sourceLine(log, i)?.line ?? "");
     for (const s of strings) assert.ok(!BAD.test(s), `printed: ${s}`);
     assert.ok(Number.isFinite(lastMarkAt(log)));
   }

@@ -54,10 +54,8 @@ export interface GeneratingProgressProps {
   stage: Stage;
   logTracks: (RunTrack | undefined)[];
   // what this run sent (useGeneration's `submitted`), printed on the sleeve
-  // as the card will print it. Wins over `prompt`.
-  submitted?: Submitted | null;
-  // the older way in: the composer's text, which can change mid-run
-  prompt?: string;
+  // as the card will print it
+  submitted: Submitted | null;
   // the Mixtape · Jam toggle: read only when the run didn't say its own
   // mode (the run's `submitted.mode` wins, so a halted run keeps its skin
   // when the toggle moves — R4)
@@ -76,11 +74,6 @@ export interface GeneratingProgressProps {
   composer?: ReactNode;
   highlight: Highlight;
   onHighlight: (h: Highlight) => void;
-  // a guest with daily allowances (isOwner → false)
-  limited: boolean;
-  // ignored: the run log's searches are read instead (kept so an older
-  // caller still type-checks)
-  searches?: string[];
   // the run panel's detail, open or closed (App's remembered choice), and
   // whether the owner is looking (its "All runs →")
   hoodOpen?: boolean;
@@ -108,7 +101,6 @@ export default function GeneratingProgress({
   stage,
   logTracks,
   submitted,
-  prompt = "",
   jam: jamToggle = false,
   run,
   startedAt,
@@ -121,13 +113,12 @@ export default function GeneratingProgress({
   composer,
   highlight,
   onHighlight,
-  limited: _limited,
   hoodOpen = false,
   onHoodOpen,
   isOwner = false,
 }: GeneratingProgressProps) {
   const rows = Math.max(CARD_SLOTS, logTracks.length);
-  const asked = submitted ?? { prompt: prompt.trim(), seed: null };
+  const asked = submitted ?? { prompt: "", seed: null };
   const jam = asked.mode ? asked.mode === "jam" : jamToggle;
   const searchCount = run?.searchCount ?? 0;
   const progress = { stage, logTracks, searchCount, submitted: asked, finishing, run };
@@ -249,7 +240,7 @@ export default function GeneratingProgress({
         </ol>
         {/* the joke line, as a margin note on the paper: decoration, never
             beside the status (panel round 4: it read as agent activity) */}
-        {!halted && <StudioChatter pool={pool} variant="margin" />}
+        {!halted && <StudioChatter pool={pool} />}
       </div>
     </div>
   );
@@ -260,7 +251,7 @@ export default function GeneratingProgress({
   const lineText = phoneLogLine(progress);
   const phoneLog = (
     <div className="run-phone">
-      {!halted && <StudioChatter pool={pool} variant="margin" />}
+      {!halted && <StudioChatter pool={pool} />}
       <div className="progress-log run-log" aria-hidden>
         <div className="log-line run-log-head">
           {/* no clock (2026-11-29, the owner): the line says it is working */}
@@ -319,7 +310,6 @@ export default function GeneratingProgress({
   const status = {
     headline: waitHeadline(progress),
     counts: waitCounts(progress),
-    chatter: pool,
   };
   // level 1's words (plainRun.ts): the line under the headline
   const plainLine = liveLine(progress);

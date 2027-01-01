@@ -48,21 +48,13 @@
     outline-offset: 2px;
   }
 
-  /* ── the head: a title (live, halted) or the take's line (record) ── */
+  /* ── the head: the take's line ── */
   .sheet-head {
     display: flex;
     justify-content: space-between;
     align-items: center;
     gap: 12px;
     min-height: 28px;
-  }
-  .sheet-title {
-    margin: 0;
-    font-family: "Fraunces", Georgia, serif;
-    font-size: 20px;
-    font-weight: 500;
-    line-height: 26px;
-    color: var(--sheet-ink);
   }
   /* the record's head is the take's line: two lines tall, bottom-aligned,
      so an origin, a running refine or its outcome takes its place and
@@ -79,9 +71,6 @@
     color: var(--sheet-ink);
     font-size: 15px;
     line-height: 22px;
-  }
-  .sheet .run-made-line.is-origin {
-    color: var(--sheet-ink);
   }
   /* a running refine in the line: its status and the italic aside, in the
      sheet's inks */
@@ -128,14 +117,8 @@
     color: var(--sheet-ink);
     font-size: 15px;
   }
-  .sheet .run-status-counts,
-  .sheet .run-status--compact .run-clock {
+  .sheet .run-status-counts {
     color: var(--sheet-dim);
-  }
-  .sheet .run-aside {
-    color: var(--sheet-dim);
-    font-size: 15px;
-    margin-left: 0;
   }
   /* a finished refine in the line: the outcome, then its control and note
      on the next line */
@@ -458,15 +441,6 @@
   }
   .sheet .run-dot--off {
     display: none;
-  }
-}
-
-/* the wall's joke line, 16/24 beside the 16px live line (design-visual §3.9) */
-@media (min-width: 1120px) {
-  .run-status--panel .run-aside {
-    font-size: 16px;
-    line-height: 24px;
-    min-height: 24px;
   }
 }
 

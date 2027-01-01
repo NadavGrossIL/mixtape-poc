@@ -39,8 +39,7 @@
   border: 2px solid var(--accent);
 }
 
-/* the flavour line above the log, the log under it: the line is the run's
-   voice (Georgia italic, run-panel.css .run-aside), never one of its rows */
+/* the flavour line above the log, the log under it */
 .run-phone {
   display: flex;
   flex-direction: column;
@@ -49,10 +48,6 @@
   width: 100%;
   margin-top: -12px; /* it belongs to the disc */
 }
-.run-phone .run-aside {
-  text-align: center;
-  margin: 0;
-}
 
 /* narrower here than the refine log's 460px: these lines are short, and a
    wide box put its ruled left edge well off-centre under a centred disc */
@@ -60,13 +55,9 @@
   max-width: 380px;
 }
 
-/* the log's first line: the phase, its counts and the run's clock */
+/* the log's first line: the phase and its counts */
 .run-log-head {
   color: var(--ink);
-}
-.run-log-clock {
-  color: var(--ink-dim);
-  white-space: nowrap;
 }
 
 /* one thing the curator looked up: quieter than a song line, which is the
@@ -76,7 +67,6 @@
 }
 .log-search--old {
   color: var(--ink-faint);
-  opacity: 0.85;
 }
 
 /* the halted screen on a phone: the panel's Notice, composer and actions
@@ -89,21 +79,9 @@
   align-items: flex-start;
 }
 
-/* the rotating chatter line in its older, inline form (the refine log) */
-.studio-chatter {
-  font-family: "Space Mono", monospace;
-  font-size: var(--fs-xs);
-  color: var(--ink);
-  margin-bottom: 4px;
-  min-height: 1.4em; /* line swaps never shift the log below */
-}
-
 @media (prefers-reduced-motion: no-preference) {
   .spinner-disc {
     animation: spin 1.4s linear infinite;
-  }
-  .studio-chatter {
-    animation: lnfade 0.45s ease;
   }
 }
 

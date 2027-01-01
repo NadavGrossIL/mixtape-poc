@@ -241,7 +241,7 @@ export default function MixtapeCard({
           sourceOf={sourceOf}
         />
 
-        {chatter && <StudioChatter pool={chatter} variant="margin" />}
+        {chatter && <StudioChatter pool={chatter} />}
         <div className="card-footer">
           <span className="footer-brand">
             {BRAND} · {jam ? "JAM NIGHT" : "STEREO"}

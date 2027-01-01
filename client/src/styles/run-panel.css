@@ -77,18 +77,6 @@
   }
 }
 
-/* the flavour aside: the one serif-italic line on the wall, so it cannot be
-   read as an event (StudioChatter variant="aside") */
-.run-aside {
-  margin: 2px 0 0;
-  font-family: Georgia, serif;
-  font-style: italic;
-  font-size: var(--fs-md);
-  line-height: 22px;
-  color: var(--ink-faint);
-  min-height: 22px; /* a line swap never shifts what is under it */
-}
-
 /* ── the compact status (the refine area's, RefinePanel) ── */
 .run-status--compact {
   width: 100%;
@@ -101,11 +89,6 @@
   font-variant-numeric: tabular-nums;
 }
 .run-status-counts {
-  color: var(--ink-dim);
-}
-.run-status--compact .run-clock {
-  font-family: "Space Mono", monospace;
-  font-size: var(--fs-base, 14px);
   color: var(--ink-dim);
 }
 
@@ -267,9 +250,6 @@
     color: var(--ink-dim);
     overflow: hidden;
   }
-  .run-made-line.is-origin {
-    color: var(--ink);
-  }
   .run-made-text {
     display: -webkit-box;
     -webkit-box-orient: vertical;
@@ -367,12 +347,6 @@
     border-radius: 1px;
     background: currentColor;
   }
-  .run-stop[aria-disabled="true"] {
-    opacity: 0.5;
-    cursor: default;
-    transform: none;
-    filter: none;
-  }
   .run-counts {
     margin: 4px 0 0;
     font-size: 16px;
@@ -380,8 +354,7 @@
     color: var(--ink-dim);
     font-variant-numeric: tabular-nums;
   }
-  .run-status--disc .run-counts,
-  .run-status--disc .run-aside {
+  .run-status--disc .run-counts {
     margin-left: 44px;
   }
 }
@@ -392,15 +365,6 @@
   }
   /* the disc spins for as long as the mixtape is being made, the section
      open or closed (owner, 2026-11-30: a still disc read as a stalled run) */
-  /* the joke line never fades below 40%: every frame of it is readable */
-  .run-aside {
-    animation: aside-in 0.2s var(--ease-out, ease-out);
-  }
-}
-@keyframes aside-in {
-  from {
-    opacity: 0.4;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .hood-chevron,

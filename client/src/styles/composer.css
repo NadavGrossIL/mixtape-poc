@@ -485,9 +485,6 @@
   .seed-token {
     animation: seed-dock 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
-  .seed-chip {
-    animation: lnfade 0.25s ease;
-  }
   /* rows cascade in as the shelf unfolds — first few only, then instant */
   .seed-item {
     animation: lnfade 0.3s ease backwards;

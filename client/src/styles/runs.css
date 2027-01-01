@@ -701,17 +701,6 @@
     width: 12px;
     margin-left: 1px;
   }
-  .rw-prompt {
-    position: absolute;
-    top: 50%;
-    right: 4px;
-    transform: translateY(-50%);
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    font-size: var(--fs-sm);
-    color: var(--rd-dim);
-  }
   .rw-num {
     text-align: right;
   }
@@ -1238,8 +1227,7 @@
     .rw-axis .rw-col-head:nth-child(3),
     .rw-result,
     .rw-axis .rw-col-head:nth-child(2),
-    .rw-axis .rw-col-head:last-child,
-    .rw-prompt {
+    .rw-axis .rw-col-head:last-child {
       display: none;
     }
     .rx-facts {
@@ -1252,50 +1240,49 @@
       animation: none;
     }
   }
-}
 
-/* the prompt in its own column (2026-11-30, panel round 4): it used to
-   float over the plot's empty right side and sat on long runs' bars */
-.rw-prompt-col {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  font-size: var(--fs-sm);
-  color: var(--rd-dim);
-  text-align: left;
-}
+  /* the prompt has its own column: over the plot it sat on the long bars */
+  .rw-prompt-col {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: var(--fs-sm);
+    color: var(--rd-dim);
+    text-align: left;
+  }
 
-.rw-gloss {
-  margin: 4px 0 10px;
-  font-size: var(--fs-sm);
-  line-height: 1.5;
-  color: var(--rd-dim);
-}
+  .rw-gloss {
+    margin: 4px 0 10px;
+    font-size: var(--fs-sm);
+    line-height: 1.5;
+    color: var(--rd-dim);
+  }
 
-.rd-kpi-second {
-  margin: 2px 0 8px;
-  font-size: var(--fs-base);
-  color: var(--rd-ink, var(--paper-ink));
-}
-.rd-kpi-second strong {
-  font-size: 20px;
-}
-.rw-row[aria-pressed="true"] .rw-prompt-col {
-  color: var(--rd-ink, var(--paper-ink));
-}
+  .rd-kpi-second {
+    margin: 2px 0 8px;
+    font-size: var(--fs-base);
+    color: var(--rd-ink, var(--paper-ink));
+  }
+  .rd-kpi-second strong {
+    font-size: 20px;
+  }
+  .rw-row[aria-pressed="true"] .rw-prompt-col {
+    color: var(--rd-ink, var(--paper-ink));
+  }
 
-/* the status glyph on its filter chip keys the rows' glyphs (Stage 3, item 14) */
-.rd-chip .rw-glyph {
-  margin-right: 5px;
-}
-.rd-chip[aria-checked="true"] .rw-glyph[data-status="done"]::before,
-.rd-chip[aria-checked="true"] .rw-glyph[data-status="stopped"]::before {
-  background: var(--paper);
-}
-.rd-chip[aria-checked="true"] .rw-glyph[data-status="running"]::before {
-  border-color: var(--paper);
-}
-.rd-chip[aria-checked="true"] .rw-glyph:is([data-status="failed"])::before,
-.rd-chip[aria-checked="true"] .rw-glyph:is([data-status="failed"])::after {
-  background: var(--paper);
+  /* the status glyph on its filter chip keys the rows' glyphs (Stage 3, item 14) */
+  .rd-chip .rw-glyph {
+    margin-right: 5px;
+  }
+  .rd-chip[aria-checked="true"] .rw-glyph[data-status="done"]::before,
+  .rd-chip[aria-checked="true"] .rw-glyph[data-status="stopped"]::before {
+    background: var(--paper);
+  }
+  .rd-chip[aria-checked="true"] .rw-glyph[data-status="running"]::before {
+    border-color: var(--paper);
+  }
+  .rd-chip[aria-checked="true"] .rw-glyph:is([data-status="failed"])::before,
+  .rd-chip[aria-checked="true"] .rw-glyph:is([data-status="failed"])::after {
+    background: var(--paper);
+  }
 }

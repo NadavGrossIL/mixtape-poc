@@ -65,6 +65,23 @@ test("on a phone, from a prompt with a long link to the saved playlist, nothing 
   expect(await tooWide(page)).toEqual([]);
 });
 
+test.describe("with a finger, not a mouse", () => {
+  test.use({ viewport: PHONE, isMobile: true, hasTouch: true });
+
+  test("make another one brings the prompt box back on screen, ready to type", async ({ page }) => {
+    await serve(page, { "/api/generate/stream": (route) => route.fulfill(stream(RUN)) });
+    page.on("dialog", (dialog) => dialog.accept());
+    await page.goto("/");
+    await ask(page, "a rainy drive");
+    await expect(page.getByRole("heading", { name: CARD.title })).toBeFocused();
+
+    await page.getByRole("button", { name: "make another one" }).tap();
+    const box = page.getByRole("textbox", { name: "Playlist prompt" });
+    await expect(box).toBeInViewport();
+    await expect(box).toBeFocused();
+  });
+});
+
 test("the date on a card is the day it was made, after a reload on another day too", async ({ page }) => {
   await page.clock.setFixedTime("2026-12-24T12:00:00Z");
   await serve(page, { "/api/generate/stream": (route) => route.fulfill(stream(RUN)) });

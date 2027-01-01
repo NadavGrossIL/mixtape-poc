@@ -158,6 +158,25 @@ test("a refine sent with Enter keeps the cursor in its box", async ({ page }) =>
   await expect(box).toBeFocused();
 });
 
+test("putting an earlier take back leaves the focus on that take", async ({ page }) => {
+  await serve(page, {
+    "/api/generate/stream": playRun,
+    "/api/adjust/stream": (route) => route.fulfill(stream(REFINE)),
+  });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await ask(page, "late night drive");
+  await expect(cardTitle(page)).toBeVisible();
+  await page.getByRole("textbox").fill("more brass");
+  await page.getByRole("button", { name: "REFINE" }).click();
+
+  const take = page.getByRole("tab", { name: /Take 1/ });
+  await take.click();
+  await page.getByRole("button", { name: /Use take 1/ }).press("Enter");
+  await expect(take).toHaveAccessibleName(/on the card/);
+  await expect(take).toBeFocused();
+});
+
 test("a card the page can't draw is said, and RELOAD brings the last one back", async ({ page }) => {
   const broken = { ...CARD, tracks: CARD.tracks.map((t) => ({ ...t, title: null })) };
   await serve(page, {

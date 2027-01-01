@@ -274,16 +274,16 @@ export default function App() {
   };
 
   // "make another one" / "+ New mixtape": asks first if the card was never
-  // pressed
+  // pressed. The composer comes back as the card goes, so focus waits a frame
+  // for its box.
   const startOver = () => {
     if (unsavedCard && !window.confirm(START_OVER_CONFIRM)) return;
     clearDraft();
-    focusPrompt();
+    requestAnimationFrame(focusPrompt);
   };
 
   // the halted screen's "Start over": the notice and the kept work go, and
-  // so does the prompt — home, empty. The composer remounts in its home
-  // place, so focus waits a frame for its box.
+  // so does the prompt — home, empty. Focus waits a frame here too.
   const startOverFromHalt = () => {
     gen.dismiss();
     setPrompt("");

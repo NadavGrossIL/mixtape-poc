@@ -293,7 +293,11 @@ export default function RunPanel(props: RunPanelProps) {
             <button
               type="button"
               className="btn-ghost btn-ghost--text run-use-take"
-              onClick={() => onUseTake(l.take)}
+              onClick={() => {
+                onUseTake(l.take);
+                // this button goes with the press, so the take's tab gets the focus
+                tabsRef.current?.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus();
+              }}
               aria-label={`Use take ${l.take} — put its card back on screen`}
               aria-describedby={useTakeAside ? useAsideId : undefined}
             >

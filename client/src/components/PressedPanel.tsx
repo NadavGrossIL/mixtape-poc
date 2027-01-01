@@ -75,9 +75,8 @@ export default function PressedPanel({
         OPEN IN SPOTIFY
         <span className="vh"> (opens a new tab)</span>
       </a>
-      {/* what happened, in the one message style (2026-11-29, panel round 3
-          L2: it was a plain "✓ Saved…" line, a style of its own). Announced
-          by useSave; it never takes focus — OPEN IN SPOTIFY has it. */}
+      {/* what happened. Announced by useSave; it never takes focus — OPEN IN
+          SPOTIFY has it. */}
       <Notice {...savedNotice(savedToLibrary)} className="pressed-note" />
       {/* share sits right under open, as a full-width button: it was a
           small ghost button and people didn't find it. It sends the
@@ -87,16 +86,15 @@ export default function PressedPanel({
         spotifyUrl={playlistUrl}
         where="pressed"
         className="btn-share pressed-share"
-        // capitals like every other press button (L4, 2026-11-29)
+        // capitals like every other press button
         label={card.mode === "jam" ? "SHARE THE SET" : "SHARE THIS MIXTAPE"}
         ariaLabel={card.mode === "jam" ? "Share the set" : "Share this mixtape"}
         announce={announce}
       />
-      {/* no embedded player here (removed 2026-09-08): it repeated
-          the track list above, ran 352px tall on a phone, and its
-          one unique control — the save heart — needs a Spotify
-          cookie inside a cross-site iframe, which Safari and iOS
-          block. OPEN IN SPOTIFY is the listen action. */}
+      {/* no embedded player here: it would repeat the track list above,
+          it is 352px tall on a phone, and its one unique control — the
+          save heart — needs a Spotify cookie inside a cross-site iframe,
+          which Safari and iOS block. OPEN IN SPOTIFY is the listen action. */}
       <details className="pressed-mine">
         <summary>want your own editable copy?</summary>
         <p>

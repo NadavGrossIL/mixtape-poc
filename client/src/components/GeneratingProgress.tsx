@@ -20,35 +20,28 @@ import { type Highlight, type RunLog, yieldsOf } from "../runLog";
 import { displayTitle } from "../displayTitle";
 import { liveLine } from "../plainRun";
 
-// The run, while it goes and when it halts (2026-11-29, design spec §A, §C,
-// §D, §H).
+// The run, while it goes and when it halts.
 //
-// On a laptop (≥1120px, loading.css "desk") the wait is the result screen
-// already: the card's own sleeve on the left, filling in one row at a time
-// as the curator writes each song and Spotify confirms it, and the run panel
-// on the right (RunPanel live: the status with STOP on its row, the timeline
-// drawn live, every search). The card is not a thing that appears at the end
-// of a wait; it is what the visitor watches being made. The sleeve says only
-// what the events say: a row is blank until its song is written, and gets
-// its mark when it is checked.
+// On a laptop (≥1120px, loading.css "desk") the wait already looks like the
+// result: the card's own sleeve on the left, filling in one row at a time,
+// and the run panel on the right (RunPanel live). The visitor watches the
+// card being made. The sleeve says only what the events say: a row is blank
+// until its song is written, and gets its mark when it is checked.
 //
 // A run that stops or fails after doing work HALTS here instead of dropping
-// back to home (a design panel: "never throw away the agent's work"): the
-// sleeve stays as it ended (STOPPED on the spine, unwritten rows dimmed, no
-// unshown ✓ claimed), and the panel shows the Notice, the composer (App's
-// one instance, moved in) with TRY AGAIN, start over / copy the songs, then
-// the frozen trace and every search.
+// back to home, so the work is not lost. The sleeve stays as it ended, and
+// the panel shows the Notice, the composer (App's one instance, moved in)
+// with TRY AGAIN, start over / copy the songs, then the run's steps.
 //
-// Two voices, kept apart on purpose: the flavour line (StudioChatter) is
-// charm and claims nothing — Georgia italic, under the status, never inside a
-// list of events; everything else is a backend event.
+// The flavour line (StudioChatter) is charm and claims nothing, so it is in
+// italics and never inside a list of events. Everything else is a backend
+// event.
 //
-// On a phone there is no room for a status block or a chart: the log keeps
-// its lines, its first line gains the counts (no clock since 2026-11-29), every search is
-// listed, and the flavour line sits above the log in italic. A jam set has
-// no sleeve (taped paper, no spine), so on a laptop its run panel is one
+// A phone has no room for a status block. It shows the flavour line, then a
+// log: a first line with the counts, every search and every song. A jam set
+// has no sleeve (taped paper, no spine), so on a laptop its run panel is one
 // centred column under the composer, which keeps its own STOP, and its
-// written songs stay listed (there is no sleeve to show them).
+// written songs stay listed.
 
 export interface GeneratingProgressProps {
   stage: Stage;
@@ -58,7 +51,7 @@ export interface GeneratingProgressProps {
   submitted: Submitted | null;
   // the Mixtape · Jam toggle: read only when the run didn't say its own
   // mode (the run's `submitted.mode` wins, so a halted run keeps its skin
-  // when the toggle moves — R4)
+  // when the toggle moves)
   jam?: boolean;
   // useGeneration's run, clock origin, reveal and halt
   run: RunLog | null;
@@ -88,8 +81,7 @@ const SLEEVE: Record<WaitPhase, { spine: string; eyebrow: string }> = {
   starting: { spine: "PICKING SONGS", eyebrow: "SONGS APPEAR HERE ONCE CHOSEN" },
   seeding: { spine: "READING YOUR PLAYLIST", eyebrow: "SONGS APPEAR HERE ONCE CHOSEN" },
   searching: { spine: "PICKING SONGS", eyebrow: "SONGS APPEAR HERE ONCE CHOSEN" },
-  // writing and checking: the spine says it (2026-11-29 deletion pass: the
-  // eyebrow said it a second time, the panel's headline a third)
+  // writing and checking: the spine says it, so the eyebrow doesn't repeat it
   writing: { spine: "WRITING THE CARD", eyebrow: "" },
   checking: { spine: "CHECKING ON SPOTIFY", eyebrow: "" },
 };
@@ -138,9 +130,7 @@ export default function GeneratingProgress({
   // h2), so the next Tab is STOP. Not for a jam run (its composer, with its
   // STOP, stays where the focus was) and not on a phone. Keyed on the run's
   // clock origin, not on mount: TRY AGAIN on a halted screen starts a new
-  // run in this same component, and focus was left on <body> (R3). Once per
-  // run (2026-11-29): App no longer remounts this per run — that replayed
-  // the sleeve's deal-in on a retry, over a sleeve already on screen.
+  // run in this same component, without a remount (App says why).
   useEffect(() => {
     if (halted || !sleeve || !isDesk()) return;
     // the composer that held focus may unmount in this same commit
@@ -152,14 +142,12 @@ export default function GeneratingProgress({
   const pool: ChatterPool = jam && (stage === null || stage === "curating") ? "jamming" : (stage ?? "reading");
 
   // ── the sleeve ──
-  // one word for every halt but a timeout (2026-11-29): the Notice beside
-  // it says why, so "STOPPED BY AN ERROR" framed the same event twice
-  // FAILED is not STOPPED (panel round 4): a stop is the visitor's, a
-  // failure ours; TIMED OUT stays its own word
+  // FAILED is not STOPPED: a stop is the visitor's, a failure ours. The
+  // spine only names the halt; the Notice beside it says why
   const failed = halted && halted.kind !== "stopped";
   const spine = halted ? (failed ? (halted.cause === "deadline" ? "TIMED OUT" : "FAILED") : "STOPPED") : SLEEVE[phase].spine;
   const eyebrow = halted ? `${written} OF ${rows} WRITTEN · NOT SAVED` : SLEEVE[phase].eyebrow;
-  // rows a search on the chart produced (once `done` names them)
+  // rows a search in the step list produced (once `done` names them)
   const traced =
     highlight?.kind === "search" && run && highlight.take === run.take ? yieldsOf(run, highlight.id) : [];
   const pointedRow = highlight?.kind === "track" && highlight.key.startsWith("#") ? Number(highlight.key.slice(1)) : -1;
@@ -228,9 +216,8 @@ export default function GeneratingProgress({
                 {t && t.resolved === true && <span className="sleeve-mark">✓ on Spotify</span>}
                 {t && t.resolved === false && <span className="sleeve-mark sleeve-mark--no">not on Spotify</span>}
                 {/* Spotify checks three at a time: "checking" only on the
-                    ones its events say are in hand; the rest show nothing
-                    ("queued" was builder words, 2026-11-29). Not on a
-                    halted sleeve: nothing is being checked any more. */}
+                    ones its events say are in hand; the rest show nothing.
+                    Not on a halted sleeve: nothing is being checked. */}
                 {!halted && t && t.resolved === undefined && stage === "resolving" && t.checking && (
                   <span className="sleeve-mark sleeve-mark--wait">checking</span>
                 )}
@@ -238,8 +225,8 @@ export default function GeneratingProgress({
             );
           })}
         </ol>
-        {/* the joke line, as a margin note on the paper: decoration, never
-            beside the status (panel round 4: it read as agent activity) */}
+        {/* the joke line, as a margin note on the paper: decoration. Beside
+            the status it would read as agent activity */}
         {!halted && <StudioChatter pool={pool} />}
       </div>
     </div>
@@ -254,7 +241,7 @@ export default function GeneratingProgress({
       {!halted && <StudioChatter pool={pool} />}
       <div className="progress-log run-log" aria-hidden>
         <div className="log-line run-log-head">
-          {/* no clock (2026-11-29, the owner): the line says it is working */}
+          {/* no clock: the line already says it is working */}
           {lineText}
         </div>
         {/* every search, oldest first; the older ones quieter */}
@@ -291,9 +278,8 @@ export default function GeneratingProgress({
       announce("Couldn't copy the songs.");
     }
   };
-  // quiet text controls under the composer (2026-11-30, inspector plan item
-  // 11): TRY AGAIN, the composer's own button, is the one primary; these
-  // two were boxed buttons the same weight as it
+  // quiet text controls under the composer: TRY AGAIN, the composer's own
+  // button, is the one primary action
   const actions = halted && (
     <>
       <button type="button" className="btn-quiet run-action" onClick={onStartOver}>
@@ -322,7 +308,7 @@ export default function GeneratingProgress({
       shownTake={run.take}
       status={halted ? undefined : status}
       onStop={sleeve ? onStop : undefined}
-      // the run is over once `done` arrives: STOP goes (S1)
+      // the run is over once `done` arrives: STOP is removed
       stopDisabled={finishing}
       startedAt={startedAt ?? undefined}
       highlight={highlight}

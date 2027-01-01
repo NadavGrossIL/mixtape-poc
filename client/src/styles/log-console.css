@@ -1,12 +1,11 @@
 /* The owner's server-log panel (dev, or ?debug). Self-contained: only
    LogConsole.tsx uses these classes. Layer: components. */
 
-/* closed state: a small tab at the very end of the page, in flow
-   (2026-11-29, panel round 3 L5). It floated fixed at the bottom-right
-   corner and sat on the phone's sticky Save button, and on a laptop over
-   the record's search list. In flow it is under everything, so it can
-   never cover a control. It renders only in dev or behind ?debug (debug.ts
-   SHOW_LOGS), never in the production build's plain URL. */
+/* closed state: a small tab at the very end of the page, in flow. Fixed to a
+   corner it would sit on the phone's sticky Save button; in flow it is under
+   everything, so it can never cover a control. It renders only in dev or
+   behind ?debug (debug.ts SHOW_LOGS), never in the production build's plain
+   URL. */
 .logs-tab {
   position: relative;
   z-index: 1;

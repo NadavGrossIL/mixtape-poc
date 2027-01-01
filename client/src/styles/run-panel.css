@@ -1,10 +1,9 @@
-/* The run panel (RunPanel.tsx, 2026-11-29, design spec §A): the right
-   column on a laptop — the run's status, its timeline and every search —
-   live while the curator works, halted when it stopped with work to keep,
-   and the record of every take beside the card. Nothing a person reads
-   here is under 14px (a design panel read the old 11–12px mono over the
-   clay wall as unreadable on a shared screen), and Space Mono is used for
-   data only (times, counts, song numbers), never for sentences.
+/* The run panel (RunPanel.tsx): the right column on a laptop — the run's
+   status and the steps of how it was made — live while the curator works,
+   halted when it stopped with work to keep, and the record of every take
+   beside the card. Nothing a person reads here is under 14px: small mono over
+   the clay wall is unreadable on a shared screen. Space Mono is used for data
+   only (song and step numbers), never for sentences.
    Layer: components. */
 
 .run-panel {
@@ -15,9 +14,9 @@
   text-align: left;
 }
 
-/* ── the phone: no status block, no chart (no room above the fold). The
-   halted parts (Notice, composer, actions) and the record's <details> are
-   all a phone gets from this component. ── */
+/* ── the phone: no status block and no live steps (no room above the fold).
+   The halted parts (Notice, composer, actions) and the record's "How it was
+   made" are all a phone gets from this component. ── */
 .run-panel .run-status--panel,
 .run-panel .run-desk,
 .run-panel .run-plain,
@@ -37,7 +36,7 @@
 }
 
 /* in the panel the composer's small controls follow the panel's floor: no
-   text under 14px in the right column (2026-11-29 panel, V2) */
+   text under 14px in the right column */
 .run-halt .composer .seed-entry,
 .run-halt .composer .mode-toggle button {
   font-size: var(--fs-base);
@@ -55,9 +54,8 @@
   padding: 8px 16px;
 }
 
-/* the record on a phone: the same control and step list as a laptop's,
-   without the bars; the take's one line and the hover line stay laptop-only
-   (no hover on a phone) */
+/* the record on a phone: the same control and step list as a laptop's; the
+   take's one line stays laptop-only */
 @media (max-width: 1119.98px) {
   .run-panel--record .run-made.run-plain,
   .run-panel--record .run-desk {
@@ -92,15 +90,15 @@
   color: var(--ink-dim);
 }
 
-/* ── the three levels (2026-11-29) ──
+/* ── the three levels ──
    Level 1 is words a listener reads; level 2, the detail below, opens
    under one control, so nothing above it moves. Closed, the column is only
    what a listener needs.
-   The open/close motion (2026-11-30, see HoodRegion): the region's height
-   and the card's eight source lines (card.css .track-fold) ease together,
-   same frame, same tokens. One curve that starts fast and settles (no
-   bounce); the text fades in a beat after the height starts so it is never
-   seen squashed; closing is a little quicker, text first. */
+   The open/close motion (see HoodRegion): the region's height and the card's
+   eight source lines (card.css .track-fold) ease together, same frame, same
+   tokens. One curve that starts fast and settles (no bounce); the text fades
+   in a beat after the height starts so it is never seen squashed; closing is
+   a little quicker, text first. */
 :root {
   --hood-dur: 280ms;
   --hood-dur-close: 200ms;
@@ -118,7 +116,7 @@
   min-height: 0;
   overflow: hidden;
 }
-/* settled open: nothing clipped (the chart's focus ring, the readout) */
+/* settled open: nothing clipped (a query's focus ring) */
 .hood.is-settled .hood-inner {
   overflow: visible;
 }
@@ -241,9 +239,9 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  /* beside the card: the take's one line, two lines tall and bottom-aligned
-     so a hovered song's origin (up to two lines) takes its place without
-     moving the control under it */
+  /* beside the card: the take's one line, in a slot two lines tall, so a
+     running refine's status or its outcome takes its place without moving
+     the control under it */
   .run-made-line {
     margin: 0;
     min-height: 44px;
@@ -286,8 +284,7 @@
      line's 22px box (vertical-align: top keeps the line box at 22px, so the
      sheet head's slot never grows). A round disc only reads as turning if
      something on it is off-centre: the big disc's highlight dot, plus a
-     light sheen wedge across the grooves (2026-11-30, owner: "when
-     refining nothing spins") */
+     light sheen wedge across the grooves */
   .run-disc--small {
     display: inline-block;
     width: 22px;
@@ -316,7 +313,7 @@
     visibility: hidden;
   }
   /* the wait sounds like the product, not a tool: the landing tagline's
-     Fraunces (design-visual §3.9) */
+     Fraunces */
   .run-headline {
     flex: 1;
     min-width: 0;
@@ -369,7 +366,7 @@
     animation: spin 1.4s linear infinite;
   }
   /* the disc spins for as long as the mixtape is being made, the section
-     open or closed (owner, 2026-11-30: a still disc read as a stalled run) */
+     open or closed: a still disc reads as a stalled run */
 }
 @media (prefers-reduced-motion: reduce) {
   .hood-chevron,
@@ -391,12 +388,12 @@
   }
 }
 
-/* ── the step list (StepList.tsx, 2026-11-29): the run as liner notes ──
+/* ── the step list (StepList.tsx): the run as liner notes ──
    One row per thing the curator did that a checker reads: the step number in
    the card's mono numerals, the sentence (the label — no legend), and a
-   search's queries under it with the songs they led to. No times, bars or
-   totals since 2026-11-30 (the owner's /runs page keeps them). Hairline rules
-   like the card's. Phone and laptop share it. */
+   search's queries under it with the songs they led to. No times or totals
+   (the owner's /runs page has them). Hairline rules like the card's. Phone
+   and laptop share it. */
 .steps {
   margin-top: 12px;
   padding-top: 16px;
@@ -459,7 +456,7 @@
   padding: 0;
 }
 /* the query on the left (its note in italic on a second line), the songs it
-   led to as numeral chips in a right column (design-visual §3.5, §7) */
+   led to as numeral chips in a right column */
 .step-q {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -606,8 +603,8 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
-/* the pressed take's one word (panel round 6), in the tab's own ink; the
-   undone word gets the same gap (a phone read "Take 2undone") */
+/* the pressed take's one word, in the tab's own ink; the undone word gets the
+   same gap, or a phone reads "Take 2undone" */
 .run-take-undone {
   margin-left: 4px;
 }
@@ -629,8 +626,7 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   /* live: a new row slides in once, and the one running row's number
-     breathes — the one moving thing in the list (no bars since 2026-11-30;
-     the design brief, 2026-11-29: one loop per state, no shimmer, no pop) */
+     breathes — the only thing in the list that keeps moving */
   .step.is-new {
     animation: step-in 0.18s var(--ease-out, ease) both;
   }
@@ -730,8 +726,8 @@
   }
 }
 
-/* an undo's outcome is its redo link alone (panel round 6): no title, so
-   no ✓ and no icon column; the link sits where the title would */
+/* an undo's outcome is its redo link alone: no title, so no ✓ and no icon
+   column; the link sits where the title would */
 .refine-outcome--bare {
   grid-template-columns: minmax(0, 1fr);
 }

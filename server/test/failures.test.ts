@@ -7,7 +7,7 @@ import { isNetworkFailure, SAVE_QUOTA_PREFIX } from "../../client/src/failures.t
 import { saveNotice } from "../../client/src/messages.ts";
 import { PRESS_REFUSAL } from "../pressCaps.ts";
 
-// ── client side: a save that can't work until tomorrow (2026-11-29) ──
+// ── client side: a save that can't work until tomorrow ──
 // Worded by messages.ts from the server's code; the quota wording is still a
 // signal for a server that sends no code.
 

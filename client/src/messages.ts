@@ -1,8 +1,8 @@
 // Every message the visitor reads about a run, a save or a share, in one
-// table (2026-11-29, design spec §E). Each one has one cause (the title) and
-// one action (the body or a button). Worded here from the server's machine
-// `code` (server/failureCode.ts, the refusals' JSON `code`), so the voice is
-// one voice; the server's own line is used only when no code came (an older
+// table. Each one has one cause (the title) and one action (the body or a
+// button). Worded here from the server's machine `code`
+// (server/failureCode.ts, the refusals' JSON `code`), so the voice is one
+// voice; the server's own line is used only when no code came (an older
 // server) and for the 400 `invalid` refusals, whose line IS the specific
 // cause ("That prompt is too long — keep it under N characters.").
 //
@@ -25,9 +25,9 @@ import { SAVE_QUOTA_PREFIX } from "./failures.ts";
 // What a notice says (components/Notice.tsx renders it and re-exports these).
 // Declared here, not in the component, so this table stays importable under
 // Node without React.
-// "info" (2026-11-29, panel round 3 L2): a plain status that is neither an
-// outcome nor a failure (the share link to copy by hand). The tone picks
-// the notice's mark only; the box, type and spacing are the same for all.
+// "info": a plain status that is neither an outcome nor a failure (the share
+// link to copy by hand). The tone picks the notice's mark only; the box, type
+// and spacing are the same for all.
 export type NoticeTone = "error" | "limit" | "stopped" | "done" | "info";
 export interface NoticeContent {
   tone: NoticeTone;
@@ -70,19 +70,16 @@ const lookup = (table: ByCode, code: string | undefined): Msg | undefined =>
 const GENERATE_BY_CODE: ByCode = {
   locked: { title: "This Mixtape is private right now.", body: "Reload the page to enter the passcode again." },
   "cross-site": { title: "That request didn't come from this page.", body: "Reload Mixtape and try again." },
-  // no "curator" (builder words, 2026-11-29 design brief): the visitor made
-  // a mixtape; the codes keep their names
+  // "Mixtape", not "the curator": visitors don't know the word "curator"
   "curator-offline": { title: "Mixtape is offline — our side, not yours.", body: "Try again later; your prompt is still here." },
-  // the truth (2026-11-30, inspector plan item 10): the AI service was
-  // rate-limiting us, in outage.ts's "our side, not yours" voice. It said
-  // "Too many people are making mixtapes", a cause the visitor can't check
-  // and the Runs page never told.
+  // the real cause, in outage.ts's "our side, not yours" voice: the AI service
+  // is rate-limiting us, not too many visitors at once
   "curator-busy": { title: "The AI service we use is rate-limiting us — our side, not yours.", body: "Try again in a minute." },
   quota: { title: "Spotify's daily limit for this app is used up.", body: "Come back tomorrow.", tone: "limit" },
   "seed-unreadable": { title: "We couldn't read that playlist.", body: "Make sure it's public, or make the mixtape without it." },
   "spotify-auth": { title: "Mixtape's Spotify account isn't connected — our side.", body: "Try again later." },
-  // "Timed out" first (2026-11-29, panel round 3 S3): the sleeve's spine and
-  // the timeline's readout say it that way, and one cause reads one way
+  // "Timed out" first: the sleeve's spine and the step list say it that way,
+  // and one cause reads one way
   deadline: { title: "Timed out — the run took too long, so it was stopped.", body: "Try again — shorter, simpler prompts finish faster." },
   "no-card": { title: "It couldn't finish a card it was happy with.", body: "Try again — it starts a new run." },
   failed: { title: "Something broke on our side.", body: "Try again — it starts a new run." },
@@ -154,8 +151,7 @@ function generateNotice(f: RunFailure, ctx: { limited: boolean; written: number;
   // a failure after work: the partial songs stay on screen, and a guest is
   // told the retry is another of today's (the run was counted at its start)
   // — unless the server gave this one back (`refunded`, a failure on our
-  // side, 2026-11-30 inspector plan item 12): then that is what is said,
-  // instead, whether or not work was kept
+  // side): then that is said instead, whether or not work was kept
   const again = !ctx.limited ? "" : f.refunded ? ` ${REFUNDED.generate}` : worked(ctx) ? " It uses another of today's mixtapes." : "";
   const out = (title: string, body: string | undefined, tone: NoticeContent["tone"] = "error"): NoticeContent => ({
     tone,
@@ -344,7 +340,7 @@ export function shareNotice(kind: "no-songs" | "failed"): NoticeContent {
 }
 
 // the link itself, when neither the share sheet nor the clipboard took it:
-// a note, not a failure — the link exists (tone "info", L2)
+// a note, not a failure, since the link exists
 export const SHARE_LINK_BY_HAND: NoticeContent = { tone: "info", title: "Here's the link — copy it by hand." };
 
 // ── the share page (/m/<id>) ──
@@ -356,8 +352,7 @@ export const SHARED_FAILED = "Couldn't load this mixtape.";
 // ── saved (tone "done") ──
 
 // Under OPEN IN SPOTIFY once the playlist exists: what happened, and for a
-// guest the one step that keeps it. Was a plain "✓ Saved…" line, a fourth
-// message style (2026-11-29, panel round 3 L2).
+// guest the one step that keeps it.
 export function savedNotice(toLibrary: boolean): NoticeContent {
   return toLibrary
     ? { tone: "done", title: "Saved to your Spotify library." }
@@ -373,9 +368,8 @@ export function songNumbers(positions: number[]): string {
   return nums.slice(0, -1).join(", ") + " and " + nums[nums.length - 1];
 }
 
-// The outcome lines carry no "✓ " of their own any more: the Notice draws
-// the tone's mark (2026-11-29, panel round 3 L2). ", marked NEW on the
-// card" went too (L6): the NEW stamps say it on the rows themselves.
+// No "✓ " in these lines: the Notice draws the tone's mark. And nothing about
+// the NEW marks: the rows carry them.
 export function takeNotice(
   state:
     | { kind: "changed"; take: number; positions: number[] }
@@ -403,10 +397,10 @@ export function takeNotice(
   }
 }
 
-// The note on "↶ Back to take 1"'s line, said once (2026-11-29, panel round 3
-// R5): it ended "it still counts toward today's." — today's what? It names
-// the allowance, and sits beside the control it is about, so it needs no
-// "Undo doesn't give the refine back" to say which.
+// The note on "↶ Back to take 1"'s line. It says what going back costs
+// (nothing) and which allowance that is about, as a tail on the link's own
+// line ("↶ Back to take 1 · doesn't use a refine"), so the link's words
+// aren't said again.
 //   guest      their own refines; the number when the client knows it. It
 //              doesn't yet: /auth/status sends no limits, and the server's
 //              default (2) is env-overridable, so it is never guessed here
@@ -415,32 +409,26 @@ export function takeNotice(
 //   owner      no allowance: nothing to say (`limited` false)
 export function undoAside(ctx: { limited: boolean; connected: boolean; refineLimit?: number | null }): string | undefined {
   if (!ctx.limited) return undefined;
-  // said as what going back costs (nothing), 2026-11-29: "Still one of
-  // today's refines" was meant as "undo is free" and nobody read it so.
-  // Panel round 6: a tail on the link's own line ("↶ Back to take 1 ·
-  // doesn't use a refine"), so the link's words aren't said again
   if (ctx.connected) return "doesn't count toward today's total";
   return "doesn't use a refine";
 }
 
 // ── unverified songs ──
 
-// "not on Spotify", the card's tag's words (2026-11-29: "unverified" was
-// builder vocabulary). The count only (2026-11-30, inspector plan item 8):
-// what that means for the playlist is said once, on the song's own row
+// "on Spotify", not "verified": plain words. The count only: what a
+// missing song means for the playlist is said once, on the song's own row
 // (UNSURE_*), where the choice is.
 export function foundLegend(found: number, total: number): string {
   if (found >= total) return `All ${total} on Spotify`;
   return `${found} of ${total} on Spotify`;
 }
 
-// The "it wasn't sure" block on an unconfirmed song's row (2026-11-30,
-// inspector plan item 8): what was checked, in one line, then the choice
-// right there. "couldn't confirm", never "not found": spotify.ts leaves a
-// song unresolved both when no result matched well enough and when the
-// run's search allowance ran out, and the client can't tell those apart.
-// The keep half names what the Save button already does ("SAVE 7 OF 8"),
-// with no number: the row doesn't know the count.
+// The "it wasn't sure" block on an unconfirmed song's row: what was checked,
+// in one line, then the choice right there. "couldn't confirm", never "not
+// found": spotify.ts leaves a song unresolved both when no result matched well
+// enough and when the run's search allowance ran out, and the client can't
+// tell those apart. The keep half names what the Save button already does
+// ("SAVE 7 OF 8"), with no number: the row doesn't know the count.
 export const UNSURE_CHECKED = "We looked for this artist and title on Spotify and couldn't confirm it.";
 export const UNSURE_KEEP = "or leave it — Save will skip this song.";
 export const UNSURE_KEPT = "It stays off the playlist.";

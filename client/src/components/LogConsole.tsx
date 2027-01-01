@@ -100,8 +100,8 @@ export default function LogConsole() {
   // it stops the reconnect loop and swaps "reconnecting…" for the real reason.
   const [denied, setDenied] = useState(false);
   // The stream's gate let this browser in at least once: the owner. The one
-  // way this panel knows it (2026-11-29, for its "Runs →" link); `denied`
-  // alone starts false, so a non-owner would see the link until the probe.
+  // way this panel knows it (for its "Runs →" link); `denied` alone starts
+  // false, so a non-owner would see the link until the probe.
   const [admitted, setAdmitted] = useState(false);
   const [problemsOnly, setProblemsOnly] = useState(false);
   // Cleared entries stay cleared: the badge counts problems newer than this.
@@ -265,8 +265,8 @@ export default function LogConsole() {
           )}
         </span>
         <div className="logs-actions">
-          {/* the owner's every-run page (2026-11-29), once the stream's owner
-              gate has let this browser in; /runs checks again on its own */}
+          {/* the owner's every-run page, once the stream's owner gate has
+              let this browser in; /runs checks again on its own */}
           {admitted && !denied && (
             <a className="logs-btn logs-link" href="/runs">
               Runs →

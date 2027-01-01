@@ -24,12 +24,12 @@ export function changedTrackIds(before: MixCard, after: MixCard): string[] {
     .map(trackId);
 }
 
-// The song each of those rows replaced, for the row's "was:" line
-// (2026-11-29). Paired by position at the moment the refine lands — the only
-// moment positions hold, since the card was sent and came back in the same
-// order — and kept by the new song's identity, so the line follows its row
-// through a later drag the way the "new" tag does. A row `before` did not
-// have replaced nothing and gets no pair.
+// The song each of those rows replaced, for the row's "was:" line. Paired by
+// position at the moment the refine lands — the only moment positions hold,
+// since the card was sent and came back in the same order — and kept by the
+// new song's identity, so the line follows its row through a later drag the
+// way the "new" tag does. A row `before` did not have replaced nothing and
+// gets no pair.
 export interface ReplacedSong {
   id: string;
   was: { artist: string; title: string };
@@ -42,12 +42,10 @@ export function replacedSongs(before: MixCard, after: MixCard): ReplacedSong[] {
   });
 }
 
-// What the card says about Spotify's check, said once and on the card itself
-// (2026-11-29): the waiting screen ticks each row "✓ on Spotify", then the
-// card used to land with that proof gone. From the tracks' own `resolved`
-// flags, so a restored or shared card says it too. With an unverified song it
-// also says what that means for the playlist (messages.ts foundLegend) — the
-// note that used to sit under the save button said it a second time.
+// What the card says about Spotify's check, said once and on the card itself:
+// the waiting screen ticks each row "✓ on Spotify", and this keeps that proof
+// once the card lands. From the tracks' own `resolved` flags, so a restored or
+// shared card says it too.
 export function foundOnSpotify(tracks: Track[]): string {
   return foundLegend(verifiedCount(tracks), tracks.length);
 }
@@ -120,7 +118,7 @@ export const verifiedCount = (tracks: Track[]) => tracks.filter((t) => t.resolve
 export const verifiedUris = (tracks: Track[]): string[] =>
   tracks.flatMap((t) => (t.resolved && t.spotifyUri ? [t.spotifyUri] : []));
 
-// ── takes and the run record (2026-11-29, design spec §A–B) ──
+// ── takes and the run record ──
 // Run logs live beside the card in App state (runLog.ts says why); these
 // read them against the card on screen.
 
@@ -144,8 +142,8 @@ export function tracedKeys(runs: readonly RunLog[], h: Highlight): string[] {
   const log = runs.find((r) => r.take === h.take);
   if (!log?.sources) return [];
   // a source whose index isn't a real song place, or whose `from` isn't a
-  // list, lights nothing (2026-11-29): an unchecked index is where the panel's
-  // "NaN" came from. Same rule as runLog.ts's yieldsOf.
+  // list, lights nothing: an unchecked index could print as "NaN". Same rule
+  // as runLog.ts's yieldsOf.
   const keys = log.sources
     .filter((s) => s.source === "search" && isSongIndex(s.index) && Array.isArray(s.from) && s.from.includes(h.id))
     .flatMap((s) => (typeof log.trackKeys[s.index] === "string" ? [log.trackKeys[s.index]!] : []));

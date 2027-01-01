@@ -1,8 +1,8 @@
 // Which row a one-song replace is for: the `position` the browser sends beside
 // the card, counted from 0. Pure, so the route stays thin (ADR 0003).
 //
-// null: no position was sent. A tab opened before 2026-12-15 says kind
-// "replace" and names the row only in its sentence, so it keeps the old path
+// null: no position was sent. An older client says kind "replace" and names
+// the row only in its sentence, so the model delivers a whole card
 // (lc/curator-lc.ts adjustCard). Anything sent that is not a row of this card
 // is refused, never guessed at: a wrong guess replaces a song they wanted.
 

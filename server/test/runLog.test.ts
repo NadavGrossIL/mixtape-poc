@@ -212,8 +212,8 @@ test("provenance wording follows the table", () => {
   assert.strictEqual(p0.line, "searched by name: “Toro y Moi”");
   assert.deepStrictEqual(p0.searchIds, [1]);
   const p1 = provenanceOf([log], "k1", "")!;
-  // the typical run's song 02 failed its check: the line says so (2026-11-29)
-  // one search per song (2026-11-30): never "(and 1 more search)"
+  // the typical run's song 02 failed its check, and the line says so; two
+  // searches returned it, and only one is credited
   assert.strictEqual(p1.line, "searched by name: “Earth Wind Fire September” · not on Spotify: it couldn't confirm this song");
   assert.deepStrictEqual(p1.searchIds, [2]); // the one credit: the earliest, no ranks sent
   assert.strictEqual(provenanceOf([log], "k2", "")!.line, "picked without a search");
@@ -259,7 +259,7 @@ test("a refine's unchanged rows fall through to the take that wrote them; earlie
   assert.strictEqual(provenanceOf([take1], "k1", "")!.line, "from search results it had already looked up · not on Spotify: it couldn't confirm this song");
 });
 
-// ── the second pass (2026-11-29): model calls, Spotify's calls, truth ──
+// ── model calls and Spotify's calls ──
 
 // A run on the new contract: the model's two calls timed, searches with
 // their wait and call, songs written inside the second call, then checks.

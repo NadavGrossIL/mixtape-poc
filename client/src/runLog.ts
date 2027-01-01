@@ -1,33 +1,27 @@
-// One run, as it was observed (2026-11-29): every model call, every search
-// the curator asked and when Spotify ran it, each song written, each check,
-// and how the run ended, all on ONE timeline. The run panel (RunPanel.tsx)
-// shows it live while the curator works and keeps it as the record beside
-// the card.
+// One run, as it was observed: every model call, every search the curator
+// asked and when Spotify ran it, each song written, each check, and how the
+// run ended, all on ONE timeline. The run panel (RunPanel.tsx) shows it live
+// while the curator works and keeps it as the record beside the card.
 //
 // Why a log beside the card and never on it: the card is POSTed back on a
 // refine (re-sent to the model, parsed by the server's WireCardSchema) and
 // undo depends on its object identity, so nothing about the run may ride on
 // a MixCard or a Track. Logs are kept in App state, one per take.
 //
-// One clock (the design panel saw "0:26" beside "25s in all"): the origin is
-// performance.now() taken just before the fetch; every event is stamped with
-// its `arrival` on that clock. Events the server stamps with `at` (ms since
-// ITS stream start) are placed at `at`; `skew` = min(arrival − at) over them,
-// and an event without `at` is placed at arrival − skew. So every mark is on
-// the server's timeline, the live "now" is clientElapsed − skew, and the
-// total is that same "now" at the instant the run ended — the frozen clock
-// and the total are one expression, never two clocks. `done.trace.totalMs`
+// One clock, so no two places can show different times for one run: the origin
+// is performance.now() taken just before the fetch; every event is stamped
+// with its `arrival` on that clock. Events the server stamps with `at` (ms
+// since ITS stream start) are placed at `at`; `skew` = min(arrival − at) over
+// them, and an event without `at` is placed at arrival − skew. So every mark
+// is on the server's timeline, the live "now" is clientElapsed − skew, and the
+// total is that same "now" at the instant the run ended. `done.trace.totalMs`
 // (the server's own end) is deliberately not shown.
 //
-// 2026-11-29, second pass: a review panel found the old chart untrue — its
-// "Searching 42.2s" band was mostly the MODEL thinking, over one search tick.
-// The server now times each model call (`round` / `rounded`, `trace.calls`)
-// and each search's wait for a slot and its call (`waitMs` / `callMs`), so
-// the log keeps them. Since the step-list redesign (2026-11-29, runSteps.ts)
-// the open panel reads them as one row per thing the curator did; the old
-// three-lane chart and its geometry are gone. Every new field is optional: a
-// log stored before it, or one fed by an older server, simply has no model
-// calls — nothing is guessed.
+// The server times each model call (`round` / `rounded`, `trace.calls`) and
+// each search's wait for a slot and its call (`waitMs` / `callMs`), because
+// most of a run is the model thinking, not Spotify. Each of these fields is
+// optional: an older stored log, or one fed by an older server, simply has no
+// model calls — nothing is guessed.
 //
 // Pure: no React, no DOM, no clock. Unit-tested in server/test/runLog.test.ts.
 
@@ -99,8 +93,8 @@ export interface RunLog {
   // then, and the first one re-bases what was placed before it. Optional so
   // a log stored before it existed still reads.
   skewSeen?: boolean;
-  // 2026-11-29 (second pass), all optional for the same reason:
-  calls?: LoggedCall[]; // every model call, by n; absent → no model lane
+  // all optional for the same reason:
+  calls?: LoggedCall[]; // every model call, by n
   // the server's summed Spotify search calls (non-cached only) at `done`
   spotify?: { searchLiveCallMs: number | null } | null;
   // why a failed run ended (the error's `code`): "deadline" reads "Timed out"
@@ -237,8 +231,8 @@ export function newRunLog(kind: RunKind, take: number, ask: string): RunLog {
   };
 }
 
-// ── safe numbers: nothing hostile reaches the screen (2026-11-29, T5: a
-// replace's trace named a song with no index and the list printed "NaN") ──
+// ── safe numbers: nothing hostile reaches the screen (a trace can name a song
+// with no index, which would print as "NaN") ──
 
 // a finite number, or null
 export function fin(v: unknown): number | null {
@@ -540,7 +534,7 @@ export function liveNow(log: RunLog, clientElapsedMs: number): number {
 // the run's end, or the latest mark (or now) while it is still going
 export const endOf = (log: RunLog, now?: number) => log.totalMs ?? Math.max(fin(now) ?? 0, lastMarkAt(log));
 
-// a model call's end on the chart: its answer, or the run's end / now
+// a model call's end on the timeline: its answer, or the run's end / now
 const callEnd = (c: LoggedCall, end: number) => (c.doneAt === null ? end : Math.min(end, c.doneAt));
 
 // The model's time: its calls added up. They run one after another, so the
@@ -552,8 +546,7 @@ export function modelMs(log: RunLog, now?: number): number | null {
   return calls.reduce((sum, c) => sum + Math.max(0, callEnd(c, end) - c.at), 0);
 }
 
-// The check's wall time: from the check starting to its last answer — the
-// span the chart's check block draws, and the one figure printed for it.
+// The check's wall time: from the check starting to its last answer.
 function checkSpan(log: RunLog): { start: number; end: number } | null {
   if (!log.checks.length) return null;
   const ats = log.checks.map((c) => c.at);
@@ -630,10 +623,10 @@ export function namesArtist(artist: string, query: string): boolean {
   return false;
 }
 
-// ONE search per song (2026-11-30, from a live run: "The xx — Intro" sat in
-// the results of both "Tycho" and "The xx", so it carried a chip under both
-// and read as a mistake). The trace's `from` lists every search whose
-// results held the song; the server sends no separate citation, so:
+// ONE search per song. "The xx — Intro" can sit in the results of both "Tycho"
+// and "The xx", and a chip under both reads as a mistake. The trace's `from`
+// lists every search whose results held the song; the server sends no separate
+// citation, so:
 //  1. `from` names exactly one search this run knows → that one (cited);
 //  2. else, of those, the one whose query names the song's artist;
 //  3. else the best rank in `hits` (no rank counts as worst); ties → the
@@ -691,16 +684,15 @@ export function yieldsOf(log: RunLog, id: number): number[] {
     .sort((a, b) => a - b);
 }
 
-// T12 (2026-11-29): a search for "Bruce Springsteen Born to Run" linked to a
-// Steve Winwood song read as a mistake. The server now says where the song
-// sat in that search's results, so the line states a fact about the results
-// ("result 6 of 10 for …"), never that the search was for this song.
+// The line states a fact about the results ("result 6 of 10 for …"), never
+// that the search was for this song: a search for "Bruce Springsteen Born to
+// Run" can be where a Steve Winwood song came from.
 export function sourceLine(log: RunLog, index: number): Provenance | null {
   const p = sourceLineOf(log, index);
   if (!p) return null;
-  // 2026-11-29: a song Spotify then couldn't confirm read as a link ("result
-  // 6 of 10 for …") with nothing saying it never made it onto the playlist.
-  // The "unmatched" wording already says what the check found.
+  // a song Spotify couldn't confirm says so here too: "result 6 of 10 for …"
+  // alone reads as if it made it onto the playlist. The "unmatched" wording
+  // already says what the check found.
   const src = log.sources?.find((s) => s.index === index);
   const unverified = log.checks.find((c) => c.index === index)?.resolved === false;
   if (unverified && src?.source !== "unmatched") return { ...p, line: `${p.line}${UNVERIFIED_CLAUSE}` };
@@ -769,8 +761,7 @@ export function provenanceOf(logs: RunLog[], key: string, artist: string): Prove
   return sourceLine(withArtist, index);
 }
 
-// The take that wrote the song now keyed `key`, and its place in that take
-// (2026-11-29: shared with plainRun.ts's one-line "where it came from").
+// The take that wrote the song now keyed `key`, and its place in that take.
 export function writerOf(logs: RunLog[], key: string): { log: RunLog; index: number } | null {
   if (!Array.isArray(logs) || typeof key !== "string") return null;
   for (let i = logs.length - 1; i >= 0; i--) {

@@ -100,9 +100,9 @@ export default function TrackList({
   nextAt?: number;
   onOpenLink?: (i: number, t: Track) => void;
   onClearNow?: () => void;
-  // the run panel's linked hover (App's highlight, 2026-11-29): the rows to
-  // mark, a row's own hover (its key, or null on leave), and each song's
-  // provenance line for a screen reader. Inert on the share page.
+  // the run panel's linked hover (App's highlight): the rows to mark, a
+  // row's own hover (its key, or null on leave), and each song's provenance
+  // line for a screen reader. Inert on the share page.
   traced?: readonly string[];
   onTrace?: (key: string | null) => void;
   provenanceOf?: (key: string, artist: string) => string | null;

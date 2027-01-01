@@ -165,7 +165,8 @@
     border-top: 1px solid var(--paper-line);
     transition: background 0.15s ease;
   }
-  /* a search on the chart produced it, or its mark is the one pointed at */
+  /* lit (.is-traced): the search pointed at led to it, or it is the row
+     pointed at */
   .sleeve-row {
     transition:
       background 0.12s ease,
@@ -217,8 +218,7 @@
   .sleeve-mark--wait {
     color: var(--paper-dim);
   }
-  /* a song Spotify could not find: the card's own tag (card.css
-     .unverified), so the word means one thing on both screens (2026-11-29) */
+  /* a song Spotify couldn't confirm ("not on Spotify") */
   .sleeve-mark--no {
     letter-spacing: 1px;
     border-bottom: 1px dotted var(--paper-dim);
@@ -244,19 +244,18 @@
   .sleeve-mark {
     animation: lnfade 0.45s ease;
   }
-  /* no breathing on the next blank row (2026-11-29): it said a song was
-     about to arrive when it wasn't, and the left is meant to be still */
+  /* no breathing on the next blank row: it would say a song is about to
+     arrive when it isn't, and the left is meant to be still */
 }
 
-/* the joke line as a margin note on the paper (2026-11-30, panel round 4):
-   the sleeve's foot on the wait, the card's foot during a refine; the
-   card's serif italic with a leading ♪, decoration (aria-hidden) */
+/* the joke line as a margin note on the paper: the sleeve's foot on the
+   wait, the card's foot during a refine; the card's serif italic with a
+   leading ♪, decoration (aria-hidden) */
 .margin-note {
   margin: 16px 0 0;
   font-family: Georgia, "Times New Roman", serif;
   font-style: italic;
-  /* large and dark enough to be seen from across a shared screen (owner,
-     2026-11-30: at 15px in the faint ink it looked removed) */
+  /* large and dark enough to be seen from across a shared screen */
   font-size: 18px;
   line-height: 26px;
   color: var(--paper-ink);
@@ -283,9 +282,8 @@
   color: var(--ink-faint);
 }
 
-/* FAILED is not STOPPED (2026-11-30, panel round 4): a failure's spine is
-   the paper's black ink, ruled with a warning hatch, never the card's own
-   colour a visitor's stop keeps */
+/* FAILED is not STOPPED: a failure's spine is the paper's black ink, ruled
+   with a warning hatch, never the card's own colour a visitor's stop keeps */
 .sleeve--failed .spine {
   background: repeating-linear-gradient(-45deg, var(--paper-ink) 0 10px, #3a2414 10px 20px) !important;
   mix-blend-mode: normal;

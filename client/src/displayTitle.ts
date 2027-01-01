@@ -1,11 +1,11 @@
-// The title a person reads, not the one Spotify files it under (2026-11-29,
-// design spec §0.5). Spotify's catalog titles carry release furniture —
-// "Cosmic Girl - Remastered 2013", "Idle Moments - Rudy Van Gelder Edition /
-// Remastered 1999" — that wrapped under the NEW tag and read as noise. The
-// rule strips only what says nothing about the recording (a remaster, an
-// edition, mono/stereo, a credit for someone already in the artist line) and
-// keeps anything that is information: Live, Acoustic, Radio Edit, Taylor's
-// Version, a featured artist who is not credited.
+// The title a person reads, not the one Spotify files it under. Spotify's
+// catalog titles carry release furniture — "Cosmic Girl - Remastered 2013",
+// "Idle Moments - Rudy Van Gelder Edition / Remastered 1999" — which wraps
+// under the NEW tag and reads as noise. The rule strips only what says
+// nothing about the recording (a remaster, an edition, mono/stereo, a credit
+// for someone already in the artist line) and keeps anything that is
+// information: Live, Acoustic, Radio Edit, Taylor's Version, a featured
+// artist who is not credited.
 //
 // DISPLAY ONLY. Never used for a trackId, an href or URI, the save body, the
 // swap instruction a replace sends the server, the copied song list (a paste

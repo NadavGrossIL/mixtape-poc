@@ -1,8 +1,7 @@
-// Level 1 of the run panel (client/src/plainRun.ts, 2026-11-29): the words a
-// listener reads by default — the wait's live line and "Looked up so far",
-// the card's summary line, a hovered song's origin. Each is built only from
-// real events, never repeats the headline above it, and no hostile input
-// prints NaN, undefined, null or Infinity.
+// The run in a listener's words (client/src/plainRun.ts): the wait's live
+// line, the card's summary line, a song's source line. Each is built only from
+// real events, the live line never repeats the headline above it, and no
+// hostile input prints NaN, undefined, null or Infinity.
 
 import test from "node:test";
 import assert from "node:assert";

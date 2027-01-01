@@ -185,7 +185,7 @@ test("foundOnSpotify says all, or how many of how many", () => {
   assert.strictEqual(foundOnSpotify([A, t("x", "9", false), C]), "2 of 3 on Spotify");
 });
 
-// ── takes (2026-11-29) ──
+// ── takes ──
 
 const log = (take: number, kind: RunLog["kind"], ask: string, extra: Partial<RunLog> = {}): RunLog => ({
   ...newRunLog(kind, take, ask),

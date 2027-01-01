@@ -1,10 +1,6 @@
-// The run in a listener's words (2026-11-29). The owner: "the simple user
-// doesn't really care about all of the stats — put them in an 'under the
-// hood' feature that opens if needed." Three specialists agreed the split
-// is human words vs engineer words, so everything the panel says by default
-// (level 1) is made here, from real events only, and the chart, the call
-// numbers and the milliseconds stay behind "How it was made" (level 2,
-// runLog.ts's words).
+// The run in a listener's words. Most visitors don't want the run's stats, so
+// everything the panel says by default (level 1) is made here, from real
+// events only; the steps stay behind "How it was made" (level 2, runSteps.ts).
 //
 //   liveLine     the wait's one line under the headline: what is happening
 //                now ("Looking up “Nick Drake Northern Sky”")
@@ -60,7 +56,7 @@ export function liveLine(p: WaitProgress): string {
       const last = pending[pending.length - 1];
       // answered, the next call not out yet: what it is doing is reading them
       if (!last) return answered ? thinking : "Looking songs up";
-      // no "on Spotify": the 376px line cut "…and 4 more on Sp…" (2026-11-29)
+      // no "on Spotify": it doesn't fit the 376px line ("…and 4 more on Sp…")
       const more = pending.length - 1;
       return `Looking up ${quote(text(last.query))}${more > 0 ? ` and ${more} more` : ""}`;
     }
@@ -112,15 +108,15 @@ export function madeLine(log: RunLog | null | undefined, opts: { numbered: boole
   const head = opts.numbered && take !== null && Number.isInteger(take) && take >= 1 ? `Take ${take} made` : "Made";
   const time = plainDuration(log.totalMs);
   const n = spotifySearches(log);
-  // no "(2 reused)" here (2026-11-30): a cache detail, kept on the Runs page
+  // no "(2 reused)": that is a cache detail, kept on the Runs page
   const from = n === 0 ? " with no Spotify searches" : ` from ${plural(n, "Spotify search", "Spotify searches")}`;
   return `${head}${time ? ` in ${time}` : ""}${from}.`;
 }
 
-// The sheet's summary for one take, when its tab is picked (2026-11-29,
-// the session sheet): the prompt's take is the card's own line ("Made in
-// 22s from 8 Spotify searches."); a refine or a replace says what it
-// changed, since the tab above it only says "Take 2". null while running.
+// The sheet's summary for one take, when its tab is picked: the prompt's take
+// is the card's own line ("Made in 22s from 8 Spotify searches."); a refine or
+// a replace says what it changed, since the tab above it only says "Take 2".
+// null while running.
 export function takeSummary(log: RunLog | null | undefined, opts: { undone?: boolean } = {}): string | null {
   if (!log || log.status !== "done") return null;
   const time = plainDuration(log.totalMs);
@@ -137,14 +133,13 @@ export function takeSummary(log: RunLog | null | undefined, opts: { undone?: boo
 }
 
 // Where the song keyed `key` came from, in one short line under its row on
-// the card while "How it was made" is open (2026-11-30, the inspector plan
-// item 1: the answer on the item itself, no hover). Query first, then the
-// rank: `From “Calexico” · Spotify's 2nd result`. Never "confirmed on
-// Spotify": the card's "All 8 on Spotify" says it once, and an unconfirmed
-// row carries its own "not on Spotify" tag, so the line only says what was
-// searched ("picked", never "found", and no rank). `track` is the card's own
-// row: its `resolved` is the truth about Spotify. `numbered`: several takes,
-// so a song from another take says which. null: nothing worth a line.
+// the card while "How it was made" is open. Query first, then the rank:
+// `From “Calexico” · Spotify's 2nd result`. Never "confirmed on Spotify": the
+// card's "All 8 on Spotify" says it once, and an unconfirmed row says so
+// itself, so there the line only says what was searched ("picked", never
+// "found", and no rank). `track` is the card's own row: its `resolved` is the
+// truth about Spotify. `numbered`: several takes, so a song from another take
+// says which. null: nothing worth a line.
 export function songOrigin(
   logs: RunLog[] | null | undefined,
   key: string,
@@ -163,14 +158,14 @@ export function songOrigin(
     const q = text(first?.query);
     const hit = first && Array.isArray(src.hits) ? src.hits.find((h) => h?.id === first.id) : undefined;
     const rank = fin(hit?.rank);
-    // a song Spotify then couldn't confirm was picked from those results,
-    // never found (2026-11-29: the old wording implied a link)
+    // a song Spotify couldn't confirm was picked after that search, never
+    // found by it
     if (q && unverified) origin = `Picked after searching ${quote(q)}`;
     else if (q && rank !== null && rank >= 1 && Number.isInteger(rank)) origin = `From ${quote(q)} · Spotify's ${ordinal(rank)} result`;
     else if (q) origin = `From the results for ${quote(q)}`;
   } else if (w.log.kind !== "make" && (src.source === "earlier" || src.source === "no-ref")) {
-    // a refine's new song with no search of its own (panel round 4): the
-    // same words as its step's note
+    // a refine's new song with no search of its own: the same words as its
+    // step's note
     origin = "Picked without a new search";
   } else if (src.source === "earlier") {
     const where = w.log.kind === "make" ? "results it had already looked up" : "results from an earlier take";
@@ -182,11 +177,10 @@ export function songOrigin(
   }
   if (!origin) return null;
   const take = fin(w.log.take);
-  // a song an earlier take put there and this one kept keeps its credit
-  // with no "Kept from take 1" (2026-11-30): the NEW tags and "Take 2 —
-  // changed 02, 04 and 06" already say which songs are not kept, and the
-  // prefix wrapped five rows onto a second line. A take newer than the
-  // card's (a stored log after an undo) still says which.
+  // a song an earlier take put there and this one kept has no "Kept from take
+  // 1": the NEW tags and "Take 2 — changed 02, 04 and 06" already say which
+  // songs are not kept, and the prefix would wrap the line. A take newer than
+  // the card's (a stored log after an undo) still says which.
   if (opts.numbered && take !== null && opts.currentTake !== undefined && take > opts.currentTake) return `Take ${take} · ${origin}`;
   return origin;
 }

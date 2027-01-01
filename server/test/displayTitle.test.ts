@@ -1,7 +1,7 @@
-// The display-title rule (client/src/displayTitle.ts, design spec §0.5):
-// release furniture goes, anything that says something about the recording
-// stays, and a featured credit goes only when the artist line already names
-// everyone in it.
+// The display-title rule (client/src/displayTitle.ts): words about the release
+// ("Remastered 2013", "Mono") go, anything that says something about the
+// recording stays, and a featured credit goes only when the artist line
+// already names everyone in it.
 
 import test from "node:test";
 import assert from "node:assert";

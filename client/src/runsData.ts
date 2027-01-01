@@ -84,7 +84,7 @@ function percentile(xs: number[], p: number): number | null {
 // typically take 20–40 s; a longer one (the curator's limit is 6 minutes)
 // stops at the edge, where an axis-break mark says it went on, with its true
 // duration in Took beside it, instead of squashing every other row to make
-// room for it (Stage 3, item 15).
+// room for it.
 const AXIS_MS = 60_000;
 const AXIS_TICKS = [0, 10_000, 20_000, 30_000, 40_000, 50_000, 60_000];
 
@@ -176,11 +176,11 @@ export function isPartial(r: Pick<BookRun, "status" | "verified" | "checked">): 
   return r.status === "done" && typeof r.checked === "number" && typeof r.verified === "number" && r.verified < r.checked;
 }
 
-// The headline success rate (edit pass, 2026-11-30): cards where Spotify
-// found every song, out of the finished runs (failed and cut off included,
-// the visitor's stops not). Counted from the kept runs alone, numerator and
-// denominator both, so the rate is honest even when the window holds more
-// runs than the snapshot sends in full; `n` says how many it rests on.
+// The headline success rate: cards where Spotify found every song, out of the
+// finished runs (failed and cut off included, the visitor's stops not).
+// Counted from the kept runs alone, numerator and denominator both, so the
+// rate is honest even when the window holds more runs than the snapshot sends
+// in full; `n` says how many it rests on.
 function fullCardRate(
   runs: Pick<BookRun, "status" | "verified" | "checked" | "startedAt" | "kind">[],
   from: number,
@@ -197,11 +197,11 @@ function fullCardRate(
   return { rate: n ? full / n : null, n };
 }
 
-// Plain words for every code the page can be handed (Stage 3, item 16: no
-// raw code anywhere on the page, the hover titles and the screen reader's
-// row line included). Typed over both unions, so a new code in types.ts
-// fails the typecheck here until it has words. A code the map still doesn't
-// know (an older or newer server) reads as words, never as itself.
+// Plain words for every code the page can be handed: no raw code anywhere on
+// the page, the hover titles and the screen reader's row line included. Typed
+// over both unions, so a new code in types.ts fails the typecheck here until
+// it has words. A code the map still doesn't know (an older or newer server)
+// reads as words, never as itself.
 type KnownCode = RunFailureCode | RefusalCode | "interrupted";
 const RESULT_WORDS: Record<KnownCode, string> = {
   "curator-busy": "Anthropic rate-limiting",
@@ -259,7 +259,7 @@ function phaseWordsOf(phase: string | null | undefined): string | null {
 function resultOf(r: BookRun): string {
   if (r.status === "running") return liveStep(r);
   // a card with songs Spotify couldn't find is partial, not the same ✓ as a
-  // full one (panel round 4)
+  // full one
   if (r.status === "done") {
     const mark = isPartial(r) ? "◐" : "✓";
     return r.kind === "refine" ? `${r.verified}/${r.checked} new ${mark}` : `${r.verified}/${r.checked} ${mark}`;
@@ -504,7 +504,7 @@ function outcomeWordsOf(outcome: string): string {
   return Object.hasOwn(OUTCOME_LABEL, outcome) ? OUTCOME_LABEL[outcome]! : "Other answer";
 }
 
-// ── the waterfall's marks (Stage 3, item 14: one meaning per mark) ──
+// ── the waterfall's marks: one meaning per mark ──
 
 // A thinking round, read once for both drawings (the fleet row and the
 // detail trace), so they can never disagree:

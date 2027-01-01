@@ -1,11 +1,11 @@
 // Which repo-relative paths `/api/file` may touch, and in which direction.
 //
-// Two lists, not one list with a flag. WRITABLE is the C4 fence — the console
+// Two lists, not one list with a flag. WRITABLE is the fence — the console
 // tweaks the line, it cannot reach the product — and a read-only addition must
 // never widen it: `POST /api/file` asks for `'write'`, `GET` asks for `'read'`,
-// and READ_ONLY is reachable only through the second. Slice 4 adds the run's
-// context to the read side: the spec a run worked on, the ledger, and the
-// driver's saved results next to it.
+// and READ_ONLY is reachable only through the second. READ_ONLY is a run's
+// context: the spec it worked on, the ledger, and the driver's saved results
+// next to it.
 //
 // Pure and dependency-free (no `node:path`) so `node --test` can run it and so
 // nothing here can touch a disk: the caller still resolves the real path and

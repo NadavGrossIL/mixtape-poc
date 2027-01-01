@@ -1,8 +1,8 @@
-// One search per song (client/src/runLog.ts creditOf / creditSources,
-// 2026-11-30): a live run credited "The xx — Intro" to both "Tycho" and
-// "The xx". Each song is credited to exactly one search: the one `from`
-// names alone; else the one whose query names its artist; else the best
-// rank, ties to the earliest search. Nothing to credit → no search.
+// One search per song (client/src/runLog.ts creditOf / creditSources): a
+// search for "Tycho" can return The xx too, and that song belongs to the
+// search for "The xx". Each song is credited to exactly one search: the one
+// `from` names alone; else the one whose query names its artist; else the
+// best rank, ties to the earliest search. Nothing to credit → no search.
 
 import test from "node:test";
 import assert from "node:assert";

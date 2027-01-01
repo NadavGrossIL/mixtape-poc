@@ -40,7 +40,7 @@ export default function MixtapeCard({
   chatter = null,
 }: {
   // a running refine's joke line, as a margin note at the card's foot (a
-  // laptop; panel round 4: never beside the status)
+  // laptop). Beside the status it would read as agent activity
   chatter?: ChatterPool | null;
   card: MixCard;
   editable: boolean;
@@ -64,11 +64,10 @@ export default function MixtapeCard({
   cutAt?: number | null;
   // App's polite live region: a jam card says which song the room is on
   announce?: (line: string) => void;
-  // the refine notes behind the take on the card (App's takes, refineRun.ts;
-  // 2026-11-29 spec §F): the prompt line adds "refined: …". Display only —
-  // nothing is added to the card object, which a refine sends back to the
-  // model. No "TAKE 2" stamp (2026-11-30, inspector plan item 7): the take
-  // tab and the refine's outcome line already say it.
+  // the refine notes behind the take on the card (App's takes, refineRun.ts):
+  // the prompt line adds "refined: …". Display only — nothing is added to the
+  // card object, which a refine sends back to the model. No "TAKE 2" stamp:
+  // the take tab and the refine's outcome line already say it.
   refined?: string | null;
   // the run panel's linked hover and each row's provenance (TrackList)
   traced?: readonly string[];
@@ -187,21 +186,20 @@ export default function MixtapeCard({
           )}
         </div>
 
-        {/* how the list works, said before the list. It used to be the
-            card's last line, under eight rows — read after the fact,
-            if at all. */}
+        {/* how the list works, said before the list: under eight rows it
+            would be read after the fact, if at all */}
         <div className="card-legend">
           {/* keyed to "not saved yet", not to `editable`: that goes
               false the moment save is tapped, and the shorter text
               shifted the whole list up a line on a phone. A jam card
               names every site its chips open, so no tap surprises. */}
-          {/* Spotify's check, first and kept (card.ts foundOnSpotify): the
-              waiting screen's "✓ on Spotify" ticks used to vanish with it
-              (2026-11-29). Here because the legend already wraps freely;
-              the eyebrow's no-wrap stamps would have added a phone line. */}
+          {/* Spotify's check, first (card.ts foundOnSpotify): the waiting
+              screen's "✓ on Spotify" ticks are gone once the card arrives,
+              so the card says the result itself. Here because the legend
+              wraps freely; another no-wrap stamp in the eyebrow would add a
+              line on a phone. */}
           <span className="card-found">{foundOnSpotify(card.tracks)}</span>
-          {/* "click" on a laptop, "tap" on a phone (card.css): the demo is
-              the laptop, where "tap" was a phone word (2026-11-29) */}
+          {/* "click" on a laptop, "tap" on a phone (card.css) */}
           {jam ? (
             " · " + JAM_LEGEND
           ) : (
@@ -211,9 +209,9 @@ export default function MixtapeCard({
               <span className="card-legend-tap">tap</span> to play
             </>
           )}
-          {/* every interaction says what it does (the owner's rule): the
-              drag gets its shortest hint. Its own unbreakable phrase: the
-              longer legend broke it as "drag ⋮⋮ to / reorder" */}
+          {/* every interaction says what it does: the drag gets its shortest
+              hint. Its own unbreakable phrase, so a line never ends in
+              "drag ⋮⋮ to" */}
           {!saved && (
             <>
               {" · "}

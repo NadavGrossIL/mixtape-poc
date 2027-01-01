@@ -362,7 +362,7 @@ function makeRunsBook({ dir, now = Date.now, model = "claude-sonnet-5", id }: Bo
   let runs: RunRecord[] | null = null;
   let refusals: Refusal[] = [];
   // seeded by the clock, not 1: after a restart a page holding the old
-  // process's rev could otherwise be told "unchanged" (review 2026-11-29)
+  // process's rev could otherwise be told "unchanged"
   let rev = Date.now();
   let pending: NodeJS.Timeout | null = null;
   let warned = false;

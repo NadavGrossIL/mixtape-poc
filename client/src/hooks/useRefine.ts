@@ -24,12 +24,12 @@ import { track } from "../analytics";
 // `onCard`. `blocked` is the other runs' half of the guard (a mixtape
 // being made or saved); generate and "make another one" call `reset`.
 //
-// Since 2026-11-29 each run also keeps a RunLog (runLog.ts) on the run's one
-// clock, fed from the stream as useGeneration feeds its own, so the record
-// panel draws the refine live as "Take N · running" and keeps it as a take
-// when it goes through (`onTake`). A stopped or failed refine changed
-// nothing and is not kept. Take numbers are App's (`take`: the one this run
-// would be, `currentTake`: the one on the card it was sent).
+// Each run also keeps a RunLog (runLog.ts) on the run's one clock, fed from
+// the stream as useGeneration feeds its own, so the record panel draws the
+// refine live in a take tab of its own and keeps it as a take when it goes
+// through (`onTake`). A stopped or failed refine changed nothing and is not
+// kept. Take numbers are App's (`take`: the one this run would be,
+// `currentTake`: the one on the card it was sent).
 export type Refine = ReturnType<typeof useRefine>;
 
 // one empty list each, so a card with nothing new gets the same props every render

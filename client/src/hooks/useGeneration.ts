@@ -58,7 +58,7 @@ export default function useGeneration({
   const abortRef = useRef<AbortController | null>(null);
   // Two clicks must never start two counted runs. With the home → wait view
   // transition the start's state update lands a frame later, so `loading`
-  // can still read false for a second click: this ref can't (2026-11-29).
+  // can still read false for a second click: this ref can't.
   const runningRef = useRef(false);
   // `done` arrived: the run is finished and counted; STOP does nothing now
   const finishingRef = useRef(false);
@@ -98,16 +98,14 @@ export default function useGeneration({
     let doneCard = null as MixCard | null;
     const wallStart = Date.now();
     // Each song's Spotify result is shown a beat after the one before, and
-    // the card waits for the last of them (2026-11-29). Live, all eight
-    // results land within ~100ms of each other and the card follows at once:
-    // the sleeve's "✓ on Spotify" marks, the one place the check is shown,
-    // were on screen for no frame at all. Nothing is invented: every mark is
-    // the server's own result, shown in order, at most ~2s late in a run of
-    // 25–50s. The run's log takes each check at its TRUE arrival, and its
-    // end at `done` — before this wait — so the trace and the total report
-    // the run, not the reveal (the trace's readout says the pacing in words).
-    // Not under reduced motion, and a halted run drops what is still queued:
-    // it was never shown, so it is not claimed.
+    // the card waits for the last of them. Live, all eight land within ~100ms
+    // of each other and the card follows at once, so the sleeve's "✓ on
+    // Spotify" marks would never be seen. Every mark is the server's own
+    // result, at most ~2s late in a run of 25–50s. The run's log takes each
+    // check at its TRUE arrival, and its end at `done`, before this wait, so
+    // the total reports the run, not the reveal. Not under reduced motion,
+    // and a halted run drops what is still queued: it was never shown, so it
+    // is not claimed.
     const paced = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const REVEAL_STEP = 170;
     const REVEAL_HOLD = 650;

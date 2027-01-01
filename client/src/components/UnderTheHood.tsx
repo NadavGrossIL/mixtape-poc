@@ -1,13 +1,11 @@
 import { createContext, type ReactNode, useEffect, useState } from "react";
 import { type HoodPlace, hoodLabel } from "../underTheHood";
 
-// "Under the hood" (2026-11-29): the run panel's detail behind one labelled
-// control. The toggle is a real button (aria-expanded, aria-controls) whose
-// words are the same open or closed — "How it was made" — with a chevron
-// that turns (aria-expanded says which). The region opens below it, so nothing above the
-// region moves; it eases open (see HoodRegion) and is unmounted when closed: the chart,
-// its hidden table and the search list leave the tab order and the
-// accessibility tree, not only the screen.
+// "Under the hood": the run panel's detail behind one labelled control. The
+// toggle's words are the same open or closed — "How it was made" — and its
+// chevron and aria-expanded say which. The region opens below it, so nothing
+// above moves. Its content is unmounted when closed, so it leaves the tab
+// order and the accessibility tree, not only the screen.
 
 export function HoodToggle({
   place,
@@ -45,19 +43,14 @@ export function HoodToggle({
 // region below change in ONE React commit.
 export const HoodOpenContext = createContext(false);
 
-// One motion for the region and the card's eight source lines (2026-11-30,
-// second pass). History: the region once eased its height starting two
-// frames after the click (mount collapsed, then a double rAF) while the
-// rows' lines appeared at once, so the card jumped and the sheet followed a
-// beat behind; then it opened instantly with a fade, which read as no motion.
-// Now both are CSS transitions on the same tokens (--hood-dur, --hood-ease,
-// run-panel.css) started by the same commit: the region's div is the same
-// node closed or open, and @starting-style gives its first open frame the
-// collapsed values, so there is no mount-then-wait on either side. Closing
-// keeps the children mounted (inert, aria-hidden) until the height has
-// eased shut, then drops them as before. Only on the visitor's own toggle:
-// mounted open (a page load, a new screen) it is simply open; under reduced
-// motion, or on a phone, open and shut are instant.
+// One motion for the region and the card's source lines: both are CSS
+// transitions on the same tokens (--hood-dur, --hood-ease, run-panel.css),
+// started by the same commit, so the card and the sheet move together.
+// @starting-style gives the region's first open frame the collapsed values;
+// mounting it collapsed and then opening it would start two frames late.
+// Closing keeps the children mounted (inert, aria-hidden) until the height
+// has eased shut. Only on the visitor's own toggle: mounted open it is simply
+// open; under reduced motion, or on a phone, open and shut are instant.
 type Motion = "opening" | "closing" | null;
 const MOVES = "(min-width: 1120px) and (prefers-reduced-motion: no-preference)";
 const moves = () => typeof window !== "undefined" && window.matchMedia(MOVES).matches;

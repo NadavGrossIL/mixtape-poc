@@ -1,8 +1,7 @@
 // One stable, machine-readable cause per failure, sent as `code` beside the
 // human line the routes already send (`message` on a stream's `error` event,
 // `error` in a refused JSON response). The browser picks its one cause and
-// one action from the code instead of matching on prose (design panel
-// 2026-11-29, A5). Additive: no existing field changes.
+// one action from the code instead of matching on prose.
 //
 // Pure: it reads the error's shape (errors.ts) and the outage verdict
 // (outage.ts) the route already computed. ADR 0003: thin route, pure module.

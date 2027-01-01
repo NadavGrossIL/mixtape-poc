@@ -125,7 +125,7 @@ function Card({ card, ledger, now, onOpen }: { card: WorkflowCard; ledger: Ledge
   // as decoration. The chain itself stays, in the row's tooltip.
   const steps = graph.phases.filter(Boolean)
   const outcomes = graph.outcomes ?? []
-  // `native` is true of every workflow here — a constant is not a chip (§5). It rides in the name's tooltip; `archon` still earns one.
+  // `native` is true of every workflow here — a constant is not a chip. It rides in the name's tooltip; `archon` still earns one.
   const title = [card.file?.path, `${engine} engine`].filter(Boolean).join(' · ')
   return (
     <div className="card">

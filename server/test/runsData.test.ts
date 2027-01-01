@@ -126,14 +126,14 @@ test("results", () => {
   assert.equal(percentile([1, 2, 3, 4], 0.5), 2.5);
 });
 
-test("a partial card is told apart from a full one (panel round 4)", async () => {
+test("a partial card is told apart from a full one", async () => {
   const { isPartial } = await import("../../client/src/runsData.ts");
   assert.equal(isPartial({ status: "done", verified: 5, checked: 8 }), true);
   assert.equal(isPartial({ status: "done", verified: 8, checked: 8 }), false);
   assert.equal(isPartial({ status: "failed", verified: 5, checked: 8 }), false);
 });
 
-test("the result column leads with words, never a raw code (Stage 3, item 16)", async () => {
+test("the result column leads with words, never a raw code", async () => {
   const { resultWordsOf } = await import("../../client/src/runsData.ts");
   const busy = resultWordsOf(run({ status: "failed", code: "curator-busy" }));
   assert.equal(busy.text, "Anthropic rate-limiting");
@@ -152,7 +152,7 @@ test("the result column leads with words, never a raw code (Stage 3, item 16)", 
   assert.equal(resultWordsOf(run({ status: "stopped" })).text, "visitor left");
 });
 
-test("every code the page can be handed has words and a cause, and none echoes itself (item 16)", async () => {
+test("every code the page can be handed has words and a cause, and none echoes itself", async () => {
   const { wordsOfCode, causeOf, rowSummary, phaseWordsOf, outcomeWordsOf } = await import("../../client/src/runsData.ts");
   const codes = [
     "quota", "curator-offline", "curator-busy", "deadline", "no-card", "seed-unreadable", "spotify-auth", "failed",
@@ -188,7 +188,7 @@ test("every code the page can be handed has words and a cause, and none echoes i
   assert.equal(outcomeWordsOf("something-new"), "Other answer");
 });
 
-test("each thinking round gets one mark for one meaning (Stage 3, item 14)", async () => {
+test("each thinking round gets one mark for one meaning", async () => {
   const { callMarkOf, searchMarkOf } = await import("../../client/src/runsData.ts");
   assert.equal(callMarkOf({ ms: 3000 }, "done"), "done");
   assert.equal(callMarkOf({ ms: 3000, failed: true }, "failed"), "error");
@@ -205,7 +205,7 @@ test("each thinking round gets one mark for one meaning (Stage 3, item 14)", asy
   assert.equal(searchMarkOf({ cached: false }), "search");
 });
 
-test("the key lists exactly the marks the rows on screen carry (item 14)", async () => {
+test("the key lists exactly the marks the rows on screen carry", async () => {
   const { legendOf, LEGEND } = await import("../../client/src/runsData.ts");
   const card = run({
     calls: [{ n: 1, at: 0, ms: 4000 }],
@@ -223,7 +223,7 @@ test("the key lists exactly the marks the rows on screen carry (item 14)", async
   for (const k of Object.keys(LEGEND) as (keyof typeof LEGEND)[]) assert.ok(LEGEND[k].label && LEGEND[k].title);
 });
 
-test("a run past the axis ends in a break, not a sliver pile or a silent clip (Stage 3, item 15)", async () => {
+test("a run past the axis ends in a break, not a sliver pile or a silent clip", async () => {
   const { rowMarks } = await import("../../client/src/runsData.ts");
   const long = run({
     status: "failed",

@@ -10,9 +10,9 @@
 // definitions the model sees, the fences around untrusted text, the card
 // check, the search rules.
 //
-// This replaced a hand-written loop on the Anthropic SDK (removed 2026-11-21,
-// in git history). Comments below that say "the hand-written loop" mean that
-// one; they are kept where they explain why something here is the way it is.
+// Comments below that say "the hand-written loop" mean the loop on the
+// Anthropic SDK that this replaced (it is in git history). They are kept where
+// they explain why something here is the way it is.
 //
 // The small decisions live in pure files next to this one, each with a unit
 // test in ../test/:
@@ -291,12 +291,11 @@ function searchTool<T>(run: Run<T>) {
   );
 }
 
-// Tool 2: delivering the card is a TOOL, as in the hand-written loop — not the model's
-// final answer in a fixed shape (responseFormat: providerStrategy). That was
-// tried first and measured: 3 of 6 eval runs, twice, spent all 8 rounds on
-// searches like "placeholder" and never delivered (evals/runs 2026-11-20,
-// 2026-11-21). Nothing is forced: tool choice stays "auto", so this also works
-// on models that reject forcing.
+// Tool 2: delivering the card is a TOOL, not the model's final answer in a
+// fixed shape (responseFormat: providerStrategy). With a fixed shape, 3 of 6
+// eval runs spent all 8 rounds on searches like "placeholder" and never
+// delivered (measured twice, 2026-11-20 and 2026-11-21). Nothing is forced:
+// tool choice stays "auto", so this also works on models that reject forcing.
 //
 // The check runs inside the tool:
 //   - problem → the tool throws; LangChain hands the message back to the model

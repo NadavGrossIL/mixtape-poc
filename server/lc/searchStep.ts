@@ -3,16 +3,16 @@
 //     MAX_CACHED_SEARCHES of them: each result is fed back into the model's
 //     context and replayed every later round, so a prompt that talks the
 //     model into repeating cached queries would otherwise grow one run's
-//     Anthropic bill without bound (security pass 2026-11-22);
+//     Anthropic bill without bound;
 //   - a live search must fit the run's own cap (20) AND the request-wide
 //     allowance shared with track resolution (searchBudget.ts);
 //   - at most two searches leave at once (the model asks for nine in one go);
 //   - a spent daily quota, or a login Spotify refuses, ends the run instead of
 //     inviting made-up tracks;
 //   - a run that has ended (`signal`) starts no search that was still waiting.
-// These were the hand-written loop's rules, line for line. LangChain's ready-made
-// toolCallLimitMiddleware could not do it: it counts every call, cached or
-// not, and knows nothing about the allowance resolution spends from later.
+// LangChain's ready-made toolCallLimitMiddleware can't do this: it counts every
+// call, cached or not, and knows nothing about the allowance resolution spends
+// from later.
 //
 // Everything it needs is passed in, so the test needs no Spotify and no model.
 //

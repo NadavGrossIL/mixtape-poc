@@ -1,12 +1,12 @@
-// A generate run's state moves the way the waiting screen needs it to
-// (2026-11-29): a start clears the last run and its halt, and opens a new
-// run log on the run's clock; songs land on the sleeve by index in any order
-// and holes stay holes; a resolve only ticks a song that landed; `done`
-// leaves the run finishing (STOP gone) with its log ended at that
-// instant; a stop or failure after work HALTS — the sleeve, the log and a
-// Notice stay — while one before any work goes home with the Notice. The
-// waiting headline is the phase only, and the counts line holds the
-// numbers, each from the moment its fact exists.
+// A generate run's state moves the way the waiting screen needs it to: a
+// start clears the last run and its halt, and opens a new run log on the
+// run's clock; songs land on the sleeve by index in any order and holes stay
+// holes; a resolve only ticks a song that landed; `done` leaves the run
+// finishing (STOP gone) with its log ended at that instant; a stop or
+// failure after work HALTS — the sleeve, the log and a Notice stay — while one
+// before any work goes home with the Notice. The waiting headline names the
+// phase, and the counts line holds the numbers, each from the moment its fact
+// exists.
 
 import test from "node:test";
 import assert from "node:assert";
@@ -266,8 +266,8 @@ test("seeding reads the playlist", () => {
   assert.strictEqual(waitHeadline(p), "Reading your playlist");
 });
 
-// T1 (2026-11-29, second pass): the headline names the lane doing the work.
-// Model time is never called "searching": that was the untrue label.
+// Before the first song the headline never says "searching": most of that
+// time is the model thinking, not Spotify.
 const live = (events: RunLogEvent[]) => events.reduce(runLogReducer, newRunLog("make", 1, "rain"));
 const A = (at: number) => ({ at, arrival: at + 100 });
 
@@ -313,8 +313,8 @@ test("a written song makes it the writing phase, counted against eight, holes no
   assert.strictEqual(waitCounts(p), "7 searches · 2 of 8 written");
 });
 
-// S1: the headline and counts say what the sleeve beside them shows, through
-// the paced reveal, and "Checked" only once every mark is down
+// The headline and counts say what the sleeve beside them shows. Its marks go
+// down one at a time, so the result waits for the last one.
 test("checking counts follow the sleeve's shown marks, found and unverified alike", () => {
   const logTracks = eight((i) => (i === 0 ? { resolved: true } : i === 1 ? { resolved: false } : i === 2 ? { checking: true } : {}));
   const p = { stage: "resolving" as const, logTracks, searchCount: 7 };
@@ -359,16 +359,14 @@ test("a deadline failure keeps its cause on the halt and on the run's log", () =
   assert.strictEqual(stopped.run?.status, "stopped");
 });
 
-// R4: the run keeps the mode it was sent with
 test("the run's own mode is kept with what was sent", () => {
   const s = generationRun(generationIdle, { type: "started", prompt: "rain", seed: null, at: 1, mode: "jam" });
   assert.strictEqual(s.submitted?.mode, "jam");
   assert.strictEqual(started().submitted?.mode, undefined);
 });
 
-// the design brief (2026-11-29): the headline only moves forward. A live run
-// showed a first commit the check sent back ("Chose the songs; the check
-// sent some back"): the model wrote again after Spotify's check had begun.
+// The headline only moves forward. When songs are sent back, the model writes
+// again after Spotify's check has begun.
 test("the headline never goes back: a check that sends songs back keeps it on checking", () => {
   const run = live([
     { type: "curating", ...A(0) },

@@ -1,15 +1,11 @@
-// The description a pressed playlist carries on the host's public profile.
-//
-// It used to be the bare "Made with Mixtape." — every playlist looked the
-// same in Spotify. Now it carries the card's vibe line: the one-line
-// dedication the curator writes for the back of the sleeve, so the playlist
-// reads like the card it came from.
+// The description a pressed playlist carries on the host's public profile:
+// "Made with Mixtape" and the card's vibe line, the one-line dedication the
+// curator writes, so the playlist reads like the card it came from.
 //
 // Never the prompt itself: the playlist sits on a public profile, and a
-// prompt can be more personal than the person meant to publish. The vibe is
-// a dedication, though, so a personal prompt can still put a name in it —
-// that was accepted knowingly when this shipped (2026-11-21), and it is the
-// same exposure the card's title already had.
+// prompt can be more personal than the person meant to publish. The curator
+// is told to keep names and private life out of the vibe (CURATOR_TOOL
+// in curator.ts), but no code checks that it did.
 //
 // Like `title`, the vibe arrives in the request body, so this is the only
 // thing between a client-controlled string and a public profile:
@@ -22,7 +18,7 @@
 // - the cap is counted in characters, not UTF-16 units, so it never cuts an
 //   emoji in half (a lone surrogate Spotify would reject or mangle); at its
 //   maximum the whole description stays well inside Spotify's 300;
-// - no vibe (an older client, Hermes) is the old description, unchanged.
+// - no vibe (an older client): the prefix alone.
 
 export const DESCRIPTION_PREFIX = "Made with Mixtape";
 // The curator is asked for ≤14 words (~100 characters); this is the ceiling

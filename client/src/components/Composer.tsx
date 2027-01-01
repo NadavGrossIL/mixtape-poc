@@ -56,8 +56,8 @@ interface ComposerProps {
   jamOffered: boolean;
   jam: boolean;
   onJamChange: (jam: boolean) => void;
-  // the primary button's words when not running (2026-11-29): the halted
-  // screen's "TRY AGAIN" while the text is what was sent
+  // the primary button's words when not running: the halted screen's "TRY
+  // AGAIN" while the text is what was sent
   submitLabel?: string;
   // focus the box on mount; default: on a pointer device (above). The halted
   // panel passes false, so its remount doesn't pull focus off the Notice.
@@ -127,8 +127,7 @@ export default function Composer({
       </div>
       {/* While a laptop's run goes the whole composer is hidden (not
           unmounted, composer.css): STOP is in the run panel's status row and
-          the prompt is printed on the sleeve. The header-band line that
-          repeated the prompt there is gone (2026-11-29). */}
+          the prompt is printed on the sleeve. */}
       {/* the card's control row: attached-context trigger on the
           left, the one primary action on the right */}
       <div className="composer-bar">
@@ -164,13 +163,9 @@ export default function Composer({
         )}
       </div>
       {/* Mixtape · Jam: two buttons, one pressed. A jam set is songs to
-          play together, each row linking to chords, tabs and lyrics. */}
-      {/* labelled in words (R4: on the halted screen it sat under TRY AGAIN
-          with nothing saying what it switched) */}
-      {/* 2026-11-29: "make a Mixtape Jam" didn't say what Jam makes. The
-          second option names the thing ("Jam set") and one quiet line beside
-          the pair says what the pressed one is for — on a phone it wraps to
-          one line under them, never more */}
+          play together, each row linking to chords, tabs and lyrics. "Jam"
+          alone doesn't say what it makes, so the button says "Jam set" and
+          one quiet line beside the pair says what the pressed one is for. */}
       {jamOffered && (
         <div className="mode-toggle" role="group" aria-label="What to make" aria-describedby={hintId}>
           <span className="mode-toggle-label" aria-hidden>

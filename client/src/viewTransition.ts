@@ -1,13 +1,12 @@
 import { flushSync } from "react-dom";
 
-// Home → wait as one move (2026-11-29, design spec §D.2). A design panel
-// found the laptop's run start a jump: home is a centred column, the wait two
-// columns, and the prompt box vanished. With the View Transitions API the box
-// the visitor typed into visibly becomes the sleeve being filled in (one
-// shared name, `mt-sleeve`: the composer on home, the sleeve on the wait),
-// the wordmark settles into its compact size and the run panel rises in
-// beside it. Wait → card ("land") stays the in-place swap it was; only the
-// panel moves down to make room under Save and Refine.
+// Home → wait as one move. On a laptop, home is a centred column and the wait
+// is two columns without the prompt box, so a plain swap is a jump. With the
+// View Transitions API the box the visitor typed into visibly becomes the
+// sleeve being filled in (one shared name, `mt-sleeve`: the composer on home,
+// the sleeve on the wait), the wordmark settles into its compact size and the
+// run panel rises in beside it. Wait → card ("land") is an in-place swap; only
+// the panel moves down to make room under Save and Refine.
 //
 // An enhancement over a complete CSS path: without the API, on a phone, under
 // reduced motion, for a jam run (no sleeve) or a retry from the halted screen
@@ -23,9 +22,8 @@ type Doc = Document & {
 // Resolves once `update()` has run. With the API that is a frame or two
 // later (the old snapshot is taken first), so a caller must await it before
 // dispatching anything that follows the update: a refused run (a 429 cap
-// answers in ~50ms) otherwise ended before it had started, and the started
-// action then landed last, leaving the wait screen up with no run behind it
-// (found 2026-11-29, by the cap replay).
+// answers in ~50ms) would otherwise end before it had started, and the started
+// action would land last, leaving the wait screen up with no run behind it.
 
 export function withViewTransition(
   kind: "start" | "land",

@@ -245,8 +245,8 @@ test("takes: make, refine, undo, a new refine numbers on, redo; the last few are
   assert.strictEqual(nextTake(takesIdle), 2);
 });
 
-// R2 (2026-11-29 panel round 3): the sixth take used to drop take 1, and App's
-// take-1 effect then started the takes over
+// Only MAX_TAKES takes are kept, and take 1 is always one of them: it is the
+// run that made the card.
 const done = (kind: "make" | "refine" | "replace", take: number) => ({ ...newRunLog(kind, take, kind === "refine" ? `note ${take}` : ""), status: "done" as const });
 
 test("takes: six or more refines keep take 1, number on, and undo/redo still land", () => {

@@ -150,8 +150,8 @@ test("a connected account's refusal is cap-account", () => {
   assert.equal(caps.verdict("spotifyuser", "1.1.1.1", DAY, "refine")?.code, "cap-account");
 });
 
-// Inspector plan item 12: a failure on our side does not cost the visitor a
-// daily run, but the spend guards (per IP, all guests) stay spent.
+// A failure on our side does not cost the visitor a daily run, but the spend
+// guards (per IP, all guests) stay spent.
 
 test("refund: a guest gets that kind back, and only that kind", () => {
   const caps = makeRunCaps(limits);
@@ -234,7 +234,7 @@ test("which failures are refunded: ours only", () => {
   const table: Record<RunFailureCode, boolean> = {
     "curator-busy": true,
     "curator-offline": true,
-    "no-card": false, // the prompt can cause it (2026-11-30)
+    "no-card": false, // the prompt can cause it
     deadline: true,
     quota: true,
     "spotify-auth": true,
@@ -246,8 +246,8 @@ test("which failures are refunded: ours only", () => {
   }
 });
 
-// 2026-11-30: a refund only as safe as the claim the failure was ours, so at
-// most two a day per visitor, every kind together.
+// A refund is only as safe as the claim that the failure was ours, so at most
+// two a day per visitor, every kind together.
 
 test("refund ceiling: a guest gets two failures back a day, then they stay counted", () => {
   const caps = makeRunCaps({ ...limits, guest: { mixtape: 5, refine: 5, replace: 5 } });

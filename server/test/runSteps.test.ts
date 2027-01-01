@@ -1,7 +1,7 @@
-// The open "How it was made" as a step list (client/src/runSteps.ts,
-// 2026-11-29): one row per thing the curator did, from real events only,
-// every search in exactly one row, plain words, and no hostile log prints
-// NaN, undefined, null or Infinity.
+// The open "How it was made" as a step list (client/src/runSteps.ts): one row
+// per thing the curator did, from real events only, every search in exactly
+// one row, plain words, and no hostile log prints NaN, undefined, null or
+// Infinity.
 
 import test from "node:test";
 import assert from "node:assert";
@@ -78,7 +78,7 @@ test("a typical run: thinking rows by what each call did, searches batched betwe
   const q = l.steps[1]!.queries;
   assert.deepStrictEqual(q.map((x) => x.songs), [[0], [1], []]);
   assert.deepStrictEqual(q.map((x) => x.note), [null, null, "not used"]);
-  // "reused" left the visitor's view (2026-11-30): no field says it
+  // a search answered from the cache is not marked as one
   assert.ok(q.every((x) => !("reused" in x)));
   // the writing step owns the songs, for a card-row hover
   assert.deepStrictEqual(l.steps[4]!.writes, [0, 1]);
@@ -188,8 +188,7 @@ test("a halted run ends with when and why, in the spine's words; a cut-off call 
   assert.strictEqual(l.steps.at(-1)!.n, null);
   assert.strictEqual(l.steps.at(-1)!.tone, null);
   assert.strictEqual(runSteps(finish(cut, [], "failed", 11000, "deadline")).steps.at(-1)!.sentence, "Timed out at 11.0s");
-  // FAILED is not STOPPED, in the Notice's words (panel round 4)
-  // the cause is the Notice's alone (2026-11-30, blind panel): the row says when
+  // the row says how and when the run ended; the cause is in the Notice
   assert.strictEqual(haltSentence({ status: "failed", cause: null }, 3000), "Failed at 3.0s");
   assert.strictEqual(haltSentence({ status: "failed", cause: "curator-busy" }, 3000), "Failed at 3.0s");
   assert.strictEqual(haltSentence({ status: "failed", cause: "deadline" }, 3000), "Timed out at 3.0s");
@@ -297,7 +296,6 @@ test("paced: the run ended but the sleeve still puts its marks down, so the chec
   assert.strictEqual(runSteps(done).steps.at(-1)!.sentence, "Checked every song on Spotify");
 });
 
-// 2026-11-30, blind panel: "Checked every song" sat over a row "not on Spotify"
 test("the check row names the songs Spotify couldn't confirm, from the same per-song results the card shows", () => {
   const base = finish(typical());
   const at = base.checks[0]!.at;
@@ -327,7 +325,6 @@ test("the check row names the songs Spotify couldn't confirm, from the same per-
   assert.strictEqual(andList(["03", "06", "08"]), "03, 06 and 08");
 });
 
-// 2026-11-29, a live run: "Checked every song on Spotify · 0 ms"
 test("a duration is never 0 ms or 0.0s: under a millisecond is none, under a tenth is 0.1s", () => {
   assert.strictEqual(stepDuration(0), "");
   assert.strictEqual(stepDuration(0.4), "");
@@ -339,7 +336,7 @@ test("a duration is never 0 ms or 0.0s: under a millisecond is none, under a ten
   for (const v of [NaN, -5, Infinity, null, undefined, "x"]) assert.doesNotMatch(stepDuration(v), /0 ms|NaN|Infinity/);
 });
 
-test("a check answered at once from what was already looked up says so, with no duration", () => {
+test("a check answered at once, from what was already looked up, shows no duration", () => {
   const log = play([
     { type: "curating", ...A(0) },
     { type: "round", n: 1, ...A(10) },
@@ -351,7 +348,7 @@ test("a check answered at once from what was already looked up says so, with no 
     { type: "check", index: 1, resolved: true, ...A(810) },
   ]);
   const check = runSteps(finish(log, [], "done", 820)).steps.find((s) => s.key === "check")!;
-  // panel round 4: the sentence stays plain; what happened is its own line
+  // the same sentence as any other check: only the time is left out
   assert.strictEqual(check.sentence, "Checked every song on Spotify");
   assert.ok(!("reused" in check));
   assert.strictEqual(stepDuration(check.ms), "");
@@ -360,8 +357,8 @@ test("a check answered at once from what was already looked up says so, with no 
   assert.strictEqual(typ.sentence, "Checked every song on Spotify");
 });
 
-// 2026-11-29, a live run: a search for "Nils Frahm" credited with song 01,
-// which was Ólafur Arnalds, read as a mistake
+// A search for "Nils Frahm" credited with a song by Ólafur Arnalds reads as a
+// mistake unless the row says why.
 test("a song whose artist the query doesn't name says who it is and where it sat in the results", () => {
   const log = play([
     { type: "curating", ...A(0) },
@@ -389,8 +386,7 @@ test("a song whose artist the query doesn't name says who it is and where it sat
   assert.strictEqual(songCredits(named, pos).aside, null);
 });
 
-// 2026-11-30, inspector plan item 4: the visitor's list is what a checker
-// reads — no pure-thinking rows, renumbered with no gaps
+// the rows that stay are numbered again, with no gaps
 test("the visitor's list drops the rows that only read and chose what to look up", () => {
   const done = finish(typical(), [
     { index: 0, source: "search", from: [1] },
@@ -495,8 +491,8 @@ test("live: every moment of a run shows exactly one running row, and none once i
   assert.deepStrictEqual(visitorSteps(runSteps(null)), []);
 });
 
-// 2026-11-30, inspector plan item 6: true only as far as the card check in
-// server/curator.ts goes (a new mixtape's notes and a replaced song's; a refine's are not checked)
+// The notes line may claim only what the notes check (server/noteGrounding.ts)
+// covers: a new mixtape's notes and a replaced song's, never a refine's.
 test("the notes line says how far the notes are checked, by the kind of take", () => {
   const done = (kind: RunLog["kind"]) => ({ kind, status: "done" as const });
   assert.strictEqual(

@@ -21,8 +21,8 @@
     --rd-spot: var(--shell); /* 5.07:1 on paper */
     --rd-alert: var(--shell-raised); /* text that must stand out on paper */
     --rd-grid: color-mix(in srgb, var(--paper-line) 85%, var(--paper-dim));
-    /* the check's texture, and the only texture on the page (Stage 3, item
-       14: hatching used to mean the check, a timeout and an errored round) */
+    /* the check's texture, and the only texture on the page, so it can mean
+       nothing else */
     --rd-dots: radial-gradient(circle, var(--rd-spot) 1.1px, transparent 1.4px) 0 0 / 4px 4px;
     min-height: 100vh;
     background:
@@ -335,8 +335,8 @@
   .rd-chip:hover:not(:disabled) {
     background: var(--paper-hover);
   }
-  /* selected wins over hover (panel round 5: a hovered selected chip went
-     paper-on-paper — the hover rule out-specified this one) */
+  /* selected wins over hover: the hover rule alone out-specifies a plain
+     selected one and would set the chip paper-on-paper */
   .rd-chip[aria-checked="true"],
   .rd-chip[aria-checked="true"]:hover:not(:disabled),
   .rd-chip[aria-pressed="true"],
@@ -571,7 +571,7 @@
     box-shadow: inset 3px 0 0 var(--rd-ink);
   }
   /* dim text on the selected row's darker paper falls under AA (about
-     4.2:1), so it takes the ink there (edit pass, 2026-11-30) */
+     4.2:1), so it takes the ink there */
   .rw-row[aria-pressed="true"] .rw-start,
   .rw-row[aria-pressed="true"] .rw-result[data-status="stopped"] {
     color: var(--rd-ink);
@@ -692,7 +692,7 @@
     font-size: 13px;
   }
   /* a run past the axis: the break sits in a strip reserved past 60 s, so
-     it never covers a mark inside the axis (Stage 3, item 15) */
+     it never covers a mark inside the axis */
   .rw-break {
     position: absolute;
     left: 100%;
@@ -726,7 +726,7 @@
   .rw-result[data-status="done"] {
     color: var(--rd-ink);
   }
-  /* a failure in words, not its code (edit pass): proportional type fits them */
+  /* a failure in words, not its code: proportional type fits them */
   .rw-result[data-status="failed"],
   .rw-result[data-status="interrupted"] {
     font-family: "Space Grotesk", sans-serif;
@@ -1270,7 +1270,7 @@
     color: var(--rd-ink, var(--paper-ink));
   }
 
-  /* the status glyph on its filter chip keys the rows' glyphs (Stage 3, item 14) */
+  /* the status glyph on its filter chip keys the rows' glyphs */
   .rd-chip .rw-glyph {
     margin-right: 5px;
   }

@@ -4,7 +4,7 @@ import type { GraphNode, WorkflowFile } from '../types'
 // labels get a fixed sentence (matched on the static pattern, so `gate:1`
 // and `gate:after-review-fix` read like `gate:*`); anything else falls back
 // to the file the node runs — the skill's or the agent's description — and
-// last to the prompt's own first sentence. Copy is docs/factory IA-SPEC §4.3.
+// last to the prompt's own first sentence.
 
 const PURPOSE: [RegExp, string][] = [
   [/^implement$/, '/implement on the spec, test-first, gate run'],

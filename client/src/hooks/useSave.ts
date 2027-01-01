@@ -82,8 +82,8 @@ export default function useSave({
         // more personal than intended. `card` is the card on screen, which
         // only picks among the server's own trusted versions of it
         // (server/trustedCards.ts): after an undone refine that rewrote only
-        // notes or the accent, the uris can't tell the two apart
-        // (2026-11-29). Without its prompt, which nothing there reads.
+        // notes or the accent, the uris can't tell the two apart. Without its
+        // prompt, which nothing there reads.
         body: JSON.stringify({ title: card.title, vibe: card.vibe, uris, card: { ...card, prompt: undefined } }),
       });
       if (!response.ok) {

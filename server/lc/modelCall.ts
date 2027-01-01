@@ -5,15 +5,14 @@ import { errorMessage, errorStatus, messageOf } from "../errors.ts";
 
 // ── 1. the closing rounds ──────────────────────────────────────────
 //
-// The run has a round limit. The hand-written loop this replaced FORCED the delivery tool
-// on its last round (tool_choice), so a run cannot end without a card. Newer
-// Claude models reject forced tool choice, so here the last TWO rounds do
-// the next best thing: every other tool is taken away, and the model is told
-// why. It can still answer in plain words, and on the last round that ends the
-// run with an error. One closing round was not enough: a run that searched for
-// seven rounds answered the eighth in words and the visitor got no mixtape
-// (evals run 2026-12-25). With two, words or a rejected card on the first
-// still leave a round to deliver in.
+// The run has a round limit. Forcing the delivery tool on the last round
+// (tool_choice) would guarantee a card, but newer Claude models reject that, so
+// the last TWO rounds do the next best thing: every other tool is taken away,
+// and the model is told why. It can still answer in plain words, and on the
+// last round that ends the run with an error. One closing round is not enough:
+// a run that searched for seven rounds answered the eighth in words and made no
+// mixtape (evals run 2026-12-25). With two, words or a rejected card on the
+// first still leave a round to deliver in.
 
 // `what` is the thing to deliver: a full card, or one song (a replace).
 function lastRoundNote(toolName: string, what = "full card you can build"): string {
@@ -158,9 +157,9 @@ function trimCalls<C extends ToolCallLike>(
 
 // ── 5. an answer in plain words ────────────────────────────────
 //
-// A turn with no tool call would end the run without a card. The hand-written loop
-// answers it with one line and carries on; these are its words, plus the
-// "by calling" a model that has just narrated instead of acting needs.
+// A turn with no tool call would end the run without a card. So it is answered
+// with this line, and the run goes on. The line names the tool because the model
+// has just answered in words instead of calling it.
 function deliverNudge(toolName: string): string {
   return `Record the final result now by calling ${toolName}.`;
 }

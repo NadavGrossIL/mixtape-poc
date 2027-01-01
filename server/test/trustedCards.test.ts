@@ -266,7 +266,7 @@ test("a reordered save after a notes-only refine shows the notes that were on sc
   assert.equal(pressedCard(t.versions(KEY), uris(dragged), dragged)!.tracks[2]!.note, "note 1");
 });
 
-// ── a restart between making a card and saving it (seen live 2026-12-25) ──
+// ── a restart between making a card and saving it ──
 // Every merge redeploys, so a second store on the same folder is the restart.
 
 const tmpDir = (t: { after: (fn: () => void) => void }) => {

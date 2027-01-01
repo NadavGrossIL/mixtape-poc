@@ -331,13 +331,11 @@ ${NOTE_RULES}`;
   return mode === "jam" ? `${rules}\n${JAM_RULES}` : rules;
 }
 
-// Stubs the model reaches for when it commits a card it hasn't really
-// written. "placeholder" in every field of a lone track was observed live.
-// "none" joined the list 2026-09-02: it is the documented NO_REF sentinel
-// for `ref`, and on prod the model applied it to artist, title and note as
-// well — a whole card of "none" that this check waved through and the route
-// shipped, eight unverified rows. isFilled never sees `ref`, so listing it
-// here costs the escape hatch nothing.
+// Stubs the model writes when it commits a card it hasn't really written. Two
+// were seen live: "placeholder" in every field of a lone track, and a whole
+// card of "none". That word is allowed in `ref` (NO_REF), and the model copied
+// it into artist, title and note. isFilled never sees `ref`, so an honest
+// "none" there still passes.
 const STUB_RE = /^(placeholder|tbd|todo|n\/?a|none|null|undefined|unknown|-+|\.{2,})$/i;
 
 function isFilled(v: unknown): boolean {

@@ -154,7 +154,7 @@ test("the quota message without the flag (an older server) is still the quota", 
   assert.ok(streamFailure(acc) instanceof CapError);
 });
 
-// ── the server's code rides along (2026-11-29) ──
+// ── the server's code rides along ──
 
 test("a refusal's code is on the failure", () => {
   assert.strictEqual(classifyRunFailure(responseFailure(429, { error: "x", code: "cap-refine" }, "f"), true).code, "cap-refine");

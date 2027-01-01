@@ -5,10 +5,10 @@
 // eye and screen reader land in the same place. Smooth unless the visitor
 // asked for less motion; focus without a second, instant scroll.
 //
-// Not when it is already in full view (2026-11-29): on a laptop these land
-// in the panel beside the card, on screen already, and centring them jumped
-// the page for nothing. "In full view" keeps clear of the bottom
-// `COVERED_BOTTOM` px, where a phone's sticky save dock may sit over it.
+// Not when it is already in full view: on a laptop these land in the panel
+// beside the card, on screen already, and centring them would jump the page
+// for nothing. "In full view" keeps clear of the bottom `COVERED_BOTTOM` px,
+// where a phone's sticky save dock may sit over it.
 export const COVERED_BOTTOM = 120;
 
 export function inFullView(

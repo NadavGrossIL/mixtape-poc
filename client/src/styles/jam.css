@@ -9,8 +9,8 @@
   padding: 0 6px 6px;
 }
 
-/* the body face at the 14px floor (2026-11-29): the names are words a
-   visitor chooses between, not data */
+/* the body face at the 14px floor: the names are words a visitor chooses
+   between, not data */
 .mode-toggle button {
   font-family: "Space Grotesk", sans-serif;
   font-size: var(--fs-base);

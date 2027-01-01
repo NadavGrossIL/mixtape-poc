@@ -2,13 +2,9 @@ import { useEffect, useState } from "react";
 
 // Studio chatter: the rotating flavour line ("thumbing the dividers…"), the
 // product's version of an assistant's "thinking…". Cosmetic on purpose: the
-// log's lines (and on a laptop's waiting screen the headline above it,
-// 2026-11-29) state the step in plain words, and this is the part that
-// keeps moving while no song has landed yet, keyed to the stage so it never
-// claims a step that isn't happening. It was cut from the generate
-// screen for a day as noise (2026-11-21) and put back the same day: the
-// owner missed it, and it is the screen's charm. aria-hidden: the live
-// region narrates the milestones.
+// status and the log state the step in plain words, and this keeps moving
+// while no song has landed yet. Keyed to the stage so it never claims a step
+// that isn't happening. aria-hidden: the live region narrates the milestones.
 const CHATTER = {
   reading: [
     "reading your liner notes…",
@@ -62,7 +58,7 @@ const CHATTER = {
     "splicing in a replacement…",
     "keeping what worked…",
     "checking the segue…",
-    "re-dubbing side A…", // the card has only a side A (2026-11-29)
+    "re-dubbing side A…", // the card has only a side A
   ],
 };
 export type ChatterPool = keyof typeof CHATTER;

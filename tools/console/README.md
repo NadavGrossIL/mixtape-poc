@@ -316,7 +316,7 @@ loads it when you open the tab (it was four clicks: run, node, tab, button). The
 last-run clause carries the spec and the absolute time in its tooltip and leaves every
 other artefact to the canvas.
 
-Where the eye lands (§5). The run is the focal point and the reference material is folded:
+Where the eye lands. The run is the focal point and the reference material is folded:
 the canvas header is ~140 px for a clean run and ~225 px for one that stopped (measured at
 1552 px wide), the definition view's header is three rows of the same shape, the legend hides behind `?`, the `native` chip is gone from both screens (it is a
 constant; the value is in the workflow name's tooltip), and the footer is one `LIVE` dot
@@ -330,7 +330,7 @@ was ~360 px is ~190 px, so the whole grid is scannable without scrolling. The pa
 that used to sit under each card's command ("The console never starts a run — paste this
 in a terminal…") is gone with the command itself: the screen's subtitle already says it.
 
-Tweak (C4). The node panel has two tabs. *Definition* is what the step is made of, and it
+Tweak. The node panel has two tabs. *Definition* is what the step is made of, and it
 is the editable one: **Prompt** (the `SKILL.md` of the skill a node invokes, or
 `.claude/agents/<agentType>.md` for a named subagent such as the reviewer; a literal prompt
 from the script is read-only, and a journal-only node shows one prompt — the transcript's

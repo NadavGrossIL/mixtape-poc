@@ -1,16 +1,12 @@
 import type { BookSummary, RunsKindFilter, RunsSnapshot } from "../types.ts";
 import { isPartial, fmtPct, fmtSec, fmtTokens, fmtUsd, fullCardRate, plural } from "../runsData.ts";
 
-// The header row: three numbers for the chosen window (noise pass,
-// 2026-11-30: the Runs tile left, its counts were the fleet's filter chips
-// again and its runs-per-hour bars said nothing to act on; the meter and the
-// dot strips drew the numbers beside them a second time). Each tile is a label,
-// one big number and ONE short line (the n it rests on and a few words);
-// the explanation lives in the tile's title (edit pass, 2026-11-30: every
-// tile carried a paragraph of fine print, and the "Thinking vs Spotify"
-// tile repeated "Where the time goes"). A sample under SMALL_N says so; a
-// p95 under P95_N is shown as the max, because the 95th percentile of twelve
-// runs is just the slowest one.
+// The header row: three numbers for the chosen window. Each tile is a label,
+// one big number and a short line with the n it rests on; the explanation
+// lives in the tile's title. How many runs there were is on the fleet's
+// filter chips. A sample under SMALL_N says so; a p95 under P95_N is shown
+// as the max, because the 95th percentile of twelve runs is just the slowest
+// one.
 
 const SMALL_N = 10;
 const P95_N = 20;
@@ -41,8 +37,8 @@ export default function Kpis({ s, snap, kind }: { s: BookSummary; snap: RunsSnap
   const ttc = s.timeToCard;
   const usesMax = ttc.n < P95_N;
   const upper = usesMax ? ttc.max : ttc.p95;
-  // cards Spotify found only part of (panel round 4): counted, never the
-  // same as a full card; from the kept runs in this window
+  // cards Spotify found only part of: counted, never the same as a full
+  // card; from the kept runs in this window
   const partial = snap.recent.filter(
     (r) => r.startedAt >= s.from && (kind === "all" || r.kind === kind) && isPartial(r)
   ).length;
@@ -66,8 +62,8 @@ export default function Kpis({ s, snap, kind }: { s: BookSummary; snap: RunsSnap
 
   return (
     <div className="rd-kpis">
-      {/* the honest number leads (edit pass): a partial card is a card, not
-          a full one, so "returned a card" is the secondary line */}
+      {/* the honest number leads: a partial card is a card, not a full one,
+          so "returned a card" is the secondary line */}
       <Tile label="Success rate" id="rd-k-success" title={successTitle}>
         <p className="rd-kpi-value">
           {fmtPct(full.rate)}

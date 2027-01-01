@@ -6,10 +6,9 @@ import { type Highlight, type RunLog, songName, songNumber } from "../runLog";
 import { runSteps, takeLine, visitorSteps } from "../runSteps";
 import { takeSummary } from "../plainRun";
 
-// The run panel (2026-11-29, design spec §A): the right column is the run,
-// observed — live while the curator works, and the record of every take
-// beside the finished card. One component in one place: it never
-// disappears, it changes mode.
+// The run panel: the right column is the run, observed — live while the
+// curator works, and the record of every take beside the finished card. One
+// component in one place: it changes mode, it never disappears.
 //
 //   live    the wait screen: status (headline · Stop, the line of what is
 //           happening now) over the "How it was made" band
@@ -17,30 +16,25 @@ import { takeSummary } from "../plainRun";
 //           (the one instance, moved here by App), start over / copy
 //   record  beside the card: one line of how its take was made
 //
-// On desk all three sit on one kraft "session sheet" (2026-11-30, sheet.css).
-// The record's head line is one fixed 44px slot showing, in order: a running
-// refine's status (liveSlot), the refine's outcome with its undo
-// (outcomeSlot), else the take's summary — so a refine starting
-// or landing moves nothing below it. The folder tabs ("Take 1", "Take 2"…)
-// are always rendered on desk, a lone one included, for the same reason;
-// the phone hides a lone tab.
+// On desk all three sit on one kraft "session sheet" (sheet.css). The
+// record's head line is one 44px slot showing, in order: a running refine's
+// status (liveSlot), the refine's outcome with its undo (outcomeSlot), else
+// the take's summary — so a refine starting or landing moves nothing below
+// it (only an outcome too long for the slot makes it grow). A lone folder
+// tab ("Take 1") is shown on desk for the same reason.
 //
-// That is level 1, plain words (plainRun.ts). The owner: "the simple user
-// doesn't really care about all of the stats — put them in an 'under the
-// hood' feature that opens if needed." Level 2, behind one labelled control
-// whose open/closed choice the browser remembers (underTheHood.ts, held in
-// App), is the step list (StepList.tsx, runSteps.ts): what the curator did
-// that a checker would read, step by step, without times (2026-11-30) — and,
-// with two or more takes, the tab that picks whose steps show. Level 3 is
-// the owner's /runs page (the times, the cost), linked at the region's foot.
+// Three levels, because most visitors don't want the details. Level 1 is
+// plain words (plainRun.ts). Level 2 is the step list (StepList.tsx), behind
+// one labelled control whose open/closed choice the browser remembers
+// (underTheHood.ts). Level 3 is the owner's /runs page (the times, the
+// cost), linked at the region's foot.
 //
-// No elapsed clock on the wait, open or closed (2026-11-29, the owner): the
-// live line already shows it is working; after the run, the summary line is
-// the one total.
+// No elapsed clock on the wait: the live line already shows it is working,
+// and after the run the summary line gives the total.
 //
-// Below 1120px (a phone): live and halted show none of it (GeneratingProgress
-// keeps the phone's log lines); the record has the same control and the same
-// list, without the bars.
+// Below 1120px (a phone) live and halted show no status and no steps
+// (GeneratingProgress keeps the phone's log lines); the record keeps the
+// control and its list.
 export interface RunPanelProps {
   mode: "live" | "halted" | "record";
   runs: RunLog[]; // live/halted: [gen.run]; record: every kept take, oldest first
@@ -50,7 +44,7 @@ export interface RunPanelProps {
   undoneTakes?: number[]; // record
   status?: { headline: string; counts: string }; // live only
   onStop?: () => void; // live: shown in the status row (desk). Omit → no Stop here (jam/phone)
-  // `done` arrived: the run is over, so Stop is removed (not greyed — S1)
+  // `done` arrived: the run is over, so Stop is removed, not greyed
   stopDisabled?: boolean;
   startedAt?: number; // performance.now() origin, live clock
   highlight: Highlight;
@@ -59,14 +53,13 @@ export interface RunPanelProps {
   notice?: ReactNode; // halted: the Notice
   composer?: ReactNode; // halted: the one Composer instance
   actions?: ReactNode; // halted: start over / copy songs
-  // additions to the published props (2026-11-29):
   // record: the take whose card was pressed to Spotify (App, from the save
-  // itself); its tab alone says "saved" (panel round 6). null → none
+  // itself); its tab alone says "saved". null → none
   savedTake?: number | null;
   headingRef?: RefObject<HTMLHeadingElement | null>; // live: the status headline, focused on run start
   disc?: boolean; // live: the spinning disc beside the headline (off for jam)
-  // the three levels (2026-11-29): level 2's open/closed (App's one
-  // preference) and level 1's words, made in plainRun.ts by the caller
+  // level 2's open/closed (App's one preference) and level 1's words, made
+  // in plainRun.ts by the caller
   hoodOpen?: boolean;
   onHoodOpen?: (open: boolean) => void;
   liveLine?: string; // live: what is happening now
@@ -79,8 +72,8 @@ export interface RunPanelProps {
   // record: a finished refine's outcome and its undo/redo (RefinePanel
   // RefineOutcome), in the same slot until the next thing replaces it
   outcomeSlot?: ReactNode;
-  // record (2026-11-30): another take's tab offers "Use take N" when App
-  // says it can (refineRun.ts canUseTake), with the same tail as undo's
+  // record: another take's tab offers "Use take N" when App says it can
+  // (refineRun.ts canUseTake), with the same tail as undo's
   canUseTake?: (take: number) => boolean;
   onUseTake?: (take: number) => void;
   useTakeAside?: string;
@@ -131,11 +124,9 @@ export default function RunPanel(props: RunPanelProps) {
   const regionId = useId();
   const useAsideId = useId();
   const takesId = useId();
-  // a halted run's sheet opens on its own (2026-11-30, inspector plan item
-  // 11): what it got through is what the visitor still has, so it is shown,
-  // not folded away. Local to this panel, so the visitor's "How it was made"
-  // preference (closed by default) is never changed by a failure; the strip
-  // still folds it.
+  // a halted run's sheet opens on its own: what it got through is what the
+  // visitor still has. Local to this panel, so a failure never changes the
+  // visitor's own "How it was made" preference; the strip still folds it.
   const [haltOpen, setHaltOpen] = useState(true);
   const open = mode === "halted" ? haltOpen : hoodOpen;
   const setOpen = mode === "halted" ? setHaltOpen : onHoodOpen;
@@ -197,8 +188,8 @@ export default function RunPanel(props: RunPanelProps) {
         nowLine={mode === "live" ? liveLine : null}
       />
     );
-  // "6 steps", plain text beside the control (the design brief allows it):
-  // the rows the open list shows, so the count and the list agree
+  // "6 steps", plain text beside the control: the rows the open list shows,
+  // so the count and the list agree
   const stepCount = log ? visitorSteps(runSteps(log)).filter((x) => x.n !== null).length : 0;
 
   // level 2's one control: on a laptop the sheet's full-width strip (the
@@ -249,13 +240,8 @@ export default function RunPanel(props: RunPanelProps) {
         )}
         {/* the session sheet: a second paper on the wall, the run's log */}
         <div className="sheet sheet--live">
-          {/* no title and no clock, open or closed (owner, 2026-11-30: a
-              running clock told the visitor nothing the steps and their
-              times do not; after the run the summary line gives the total) */}
-          {/* closed, the sheet is the band alone (2026-11-30: the closed
-              wait's "Searched Spotify for" list is gone — it sat above the
-              band, so opening the section moved the band up; the live line
-              names the search in flight, the open list has them all) */}
+          {/* nothing above the band, so opening the section doesn't move it;
+              the live line names the search in flight */}
           {toggle("wait")}
           {region(steps())}
         </div>
@@ -271,12 +257,10 @@ export default function RunPanel(props: RunPanelProps) {
           {composer}
           {actions && <div className="run-actions">{actions}</div>}
         </div>
-        {/* the kept work's detail, open from the start (item 11): the
-            Notice says what happened, this shows what it got through */}
+        {/* the kept work's detail, open from the start: the Notice says
+            what happened, this shows what the run got through */}
         <div className="sheet sheet--halted">
-          {/* no heading here (2026-11-30, blind panel): "What it got
-              through" sat directly over the "How it was made" control, two
-              headers for one thing; the control names the section */}
+          {/* no heading: the "How it was made" control names the section */}
           {toggle("halted")}
           {region(steps())}
         </div>
@@ -299,8 +283,8 @@ export default function RunPanel(props: RunPanelProps) {
         // only on the tab of the take on the card: another take's tab says its own line
         <div className="run-made-line run-made-line--outcome">{outcomeSlot}</div>
       ) : l && l.take !== currentTake && onUseTake && canUseTake?.(l.take) ? (
-        // another take's tab (2026-11-30): its own line, cut to one, and the
-        // way to put its card back on screen under it, in the same two lines
+        // another take's tab: its own line, cut to one, and the way to put
+        // its card back on screen under it, in the same two lines
         <div className="run-made-line run-made-line--use">
           <span className="run-made-text run-made-text--one" title={lineFor(l) ?? undefined}>
             {lineFor(l)}
@@ -332,8 +316,8 @@ export default function RunPanel(props: RunPanelProps) {
       )}
     </div>
   );
-  // a restored card with no run data: no line and no control (2026-11-29) —
-  // but a refine running on it, or its outcome, still says so in the line
+  // a restored card with no run data: no line and no control — but a
+  // refine running on it, or its outcome, still says so in the line
   if (!log)
     return liveSlot || outcomeSlot ? (
       <div className="run-panel run-panel--record">
@@ -352,9 +336,8 @@ export default function RunPanel(props: RunPanelProps) {
         <div className={"run-takes" + (one ? " is-single" : "")} role="tablist" aria-label="Takes" ref={tabsRef} onKeyDown={onTabKey}>
           {runs.map((r) => {
             const selected = r.take === log.take;
-            // the dot marks the take being made while a refine runs (panel
-            // round 5: it stayed on Take 1 while Take 2 ran), else the
-            // take on the card
+            // the dot marks the take being made while a refine runs, else
+            // the take on the card
             const runningTake = runs.find((x) => x.status === "running")?.take;
             const onCard = runningTake !== undefined ? r.take === runningTake : r.take === currentTake;
             const line = takeLine(r, { undone: undoneTakes.includes(r.take) });

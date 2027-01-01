@@ -4,9 +4,9 @@
 // ── saving ──
 //
 // Spotify's app-wide daily quota on /api/playlist. The save stream's `error`
-// carries `code: "quota"` since 2026-11-29 (server/failureCode.ts); an older
-// server sent only this wording, so a prefix still marks it (messages.ts
-// saveNotice), and a reworded "— try again tomorrow" tail still matches.
+// carries `code: "quota"` (server/failureCode.ts); an older server sends only
+// this wording, so a prefix still marks it (messages.ts saveNotice), and a
+// reworded "— try again tomorrow" tail still matches.
 export const SAVE_QUOTA_PREFIX = "Spotify's daily limit for this app is used up";
 
 // ── the connection ──

@@ -16,9 +16,9 @@ import { extractDriver } from './driverExtract' // pure, unit-tested (src/driver
 // `<slug>.x` / `<slug>-x`, because scripts/factory-run.sh runs the line in a
 // worktree at ../<repo>.wt whose slug is the repo's plus `.wt`. It never
 // starts a run. That is also why this directory is never deployed anywhere.
-// C3 adds one long-lived GET (/api/events, SSE) so the page hears about
-// changes instead of polling. C4 adds the one write, POST /api/file, fenced
-// twice: WRITABLE in ./allow says *which files* (the workflow definitions and
+// One long-lived GET (/api/events, SSE) tells the page about changes, so it
+// does not poll. The one write, POST /api/file, is fenced twice: WRITABLE in
+// ./allow says *which files* (the workflow, skill and agent definitions and
 // factory.config.json, nothing else — the console tweaks the line, it cannot
 // reach the product), and checkWriteRequest in ./writeGuard says *who may ask*
 // (the console's own Origin, and a JSON content-type so the request cannot be
@@ -273,7 +273,7 @@ function listRuns(projectDirs: string[], fixturesDir: string, full: boolean) {
   for (const id of new Set([...manifests.keys(), ...journals.keys()])) {
     const hit = manifests.get(id)
     const projectSlug = slugOf.get(id)
-    // Where every artefact of this run is, and where it ran (§4, Q3): the same
+    // Where every artefact of this run is, and where it ran: the same
     // dirs we just walked, named instead of thrown away.
     const paths = pathsOf(id, hit, journals.get(id) ?? [])
     const git = gitOf(paths)

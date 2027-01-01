@@ -5,11 +5,9 @@ import { isHandingOff } from "../spotifyLink";
 // `unsaved` (a card on screen, no playlist pressed from it) and also uses it
 // for the start-over confirm.
 //
-// A card is a draft until it's saved: it lives only in this tab. On
-// 2026-11-22 a refined card was lost to a reload 20 minutes later, its
-// maker sure they'd "created a playlist" — prod's request log had no save
-// at all. So leaving with an unsaved card asks first (the browser's own
-// "Leave site?" prompt; its wording can't be set).
+// A card is a draft until it's saved: it lives only in this tab, and it is
+// easy to take for a playlist that already exists. So leaving with an
+// unsaved card asks first. The prompt's wording can't be set.
 export default function useUnsavedCardGuard(unsavedCard: boolean) {
   useEffect(() => {
     if (!unsavedCard) return;

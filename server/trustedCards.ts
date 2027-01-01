@@ -2,18 +2,15 @@
 // pressed), for the share page's one rule (shares.ts): only words this
 // server's curator wrote are ever shown.
 //
-// Why versions, not one card per key (2026-11-29). A refine usually keeps
-// the title and vibe, so its result lands on the SAME key. With one slot it
-// overwrote the card the browser had before — and the client's undo puts
-// exactly that card back on screen. From then on the server's copy and the
-// screen disagreed: a jam share 404'd ("make it again"), a saved playlist got
-// no share page, and a further refine built its trusted copy from the undone
-// card's tracks, so that one missed too. So each key keeps its last few
-// versions, and every lookup picks the one the browser is actually holding:
+// Why versions, not one card per key. A refine usually keeps the title and
+// vibe, so its result lands on the SAME key, and the client's undo then puts
+// the card before it back on screen. With one slot the server would hold a
+// different card from the screen: no share page, and the next refine's copy
+// built from the wrong tracks. So each key keeps its last few versions, and
+// every lookup picks the one the browser is actually holding:
 //
 //   - adjust: the version whose content is the card sent (parentFor), so the
-//     next copy is built from what is on screen; the newest when none is,
-//     which is what one slot always did;
+//     next copy is built from what is on screen; the newest when none is;
 //   - press and share: the first version their uris fit (pressedCard,
 //     sharedSet), the one matching the optional `card` in the body tried
 //     first — two versions can carry the same uris when a refine only
@@ -30,14 +27,14 @@
 // Bounded: TRUSTED_MAX keys (oldest key evicted; 500 is days of traffic
 // at the app's caps), VERSIONS_PER_CARD versions each — a few KB per version.
 //
-// Kept on disk too, when given a `dir` (2026-12-25). Every merge to main
-// restarts the server, and in memory alone a card made before the restart and
-// saved after it was a stranger's card: no shelf spot, a dead share page. One
-// file per key under <dir>/cards/, so a card writes one small file, read back
-// once at start. Same DATA_DIR story as metrics.ts. A file holds what a share
-// page shows (toShareCard), never the prompt, the thread or whose it is, and
-// goes when its key is evicted. The disk is the server's own, but what is read
-// back is still parsed like any outside value.
+// Kept on disk too, when given a `dir`: every merge to main restarts the
+// server, and a card made before the restart and saved after it must still get
+// its shelf spot and share page. One file per key under <dir>/cards/, so a
+// card writes one small file, read back once at start. Same DATA_DIR story as
+// metrics.ts. A file holds what a share page shows (toShareCard), never the
+// prompt, the thread or whose it is, and goes when its key is evicted. The disk
+// is the server's own, but what is read back is still parsed like any outside
+// value.
 
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -163,8 +160,7 @@ function candidates(versions: readonly ShareCard[], sent: unknown): ShareCard[] 
 
 // POST /api/playlist's share page: the first version whose verified tracks
 // are the pressed uris, listed in the pressed order. Any order counts, as on
-// the shelf (hasCardSongs): a visitor who dragged a song before saving used to
-// get a page with a title and no songs (seen live 2026-12-25).
+// the shelf (hasCardSongs): a visitor may drag songs around before saving.
 export function pressedCard(versions: readonly ShareCard[], uris: readonly string[], sent?: unknown): ShareCard | null {
   for (const v of candidates(versions, sent)) {
     const card = cardForPress(v, uris) ?? cardInOrder(v, uris);

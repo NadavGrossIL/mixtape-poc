@@ -76,7 +76,7 @@ test("the takes' run logs come back beside the card; a running or junk take is d
   assert.deepEqual(parseCurrentCard(JSON.stringify({ card: card(), playlistUrl: null }))!.takes, takesIdle);
 });
 
-test("seven takes stored: take 1 and the take on the card come back (R2, 2026-11-29)", () => {
+test("seven takes stored: take 1 and the take on the card come back", () => {
   const ended = (kind: "make" | "refine", take: number) =>
     runLogReducer(newRunLog(kind, take, kind === "make" ? "p" : `n${take}`), { type: "end", status: "done", arrival: 100 });
   const runs = [1, 2, 3, 4, 5, 6, 7].map((n) => ended(n === 1 ? "make" : "refine", n));

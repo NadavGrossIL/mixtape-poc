@@ -3,12 +3,10 @@
 // model rounds it took, how long each phase took — and, for every song on
 // the finished card, which of THIS run's searches returned it.
 //
-// Why it exists: the waiting screen listed the searches and the card listed
-// the songs, with nothing joining them, so the trail read as decoration
-// (design panel 2026-11-29, A3). The join is already true on the server:
-// every search row carries a `ref` (the Spotify track id) and the curator
-// copies that ref onto each track it commits. This module keeps the rows'
-// refs per search and answers "which searches returned this song".
+// Only the server can join a song to the searches that returned it: every
+// search row carries a `ref` (the Spotify track id) and the curator copies
+// that ref onto each track it commits. This module keeps the rows' refs per
+// search and answers "which searches returned this song".
 //
 // Only for the browser, never the model: nothing here is sent to it.
 // Bounded: queries are cut to 80 characters and at most MAX_TRACED_SEARCHES

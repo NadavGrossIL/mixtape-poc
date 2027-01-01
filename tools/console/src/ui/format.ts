@@ -6,8 +6,7 @@ export { labelOf }
 export { isLive, sessionLimit, SESSION_LIMIT_RE } from '../graph/signals'
 
 // Pure formatters for the page. Every input is optional and a partial
-// manifest never throws: a field the engine did not write shows `—`. The
-// wording is docs/factory IA-SPEC §0 (shared formats), pasted verbatim.
+// manifest never throws: a field the engine did not write shows `—`.
 
 export const dash = '—'
 
@@ -253,7 +252,7 @@ export function whereOf(a: WorkflowAgentEntry): string {
   return a.phaseTitle ? `${a.phaseTitle} › ${labelOf(a)}` : labelOf(a)
 }
 
-/** Why the engine stopped, worded once for the header, the card and the rail's tooltips (IA-SPEC §1.3, §2, §6). */
+/** Why the engine stopped, worded once for the header, the card and the rail's tooltips. */
 export const RUN_COPY = {
   stale: 'nothing moved for 15 min; the session may have ended without a manifest',
   killed: 'stopped by --max-budget-usd / --max-turns',
@@ -329,7 +328,7 @@ export function lastProgress(run?: RunManifest, now: number = Date.now()): strin
   return t == null ? undefined : `last progress ${whenRel(t, now)}`
 }
 
-// --- where the context lives (§4) -------------------------------------------------
+// --- where the context lives -------------------------------------------------
 
 /**
  * A path the plugin reported absolute, as `GET /api/file` wants it: everything

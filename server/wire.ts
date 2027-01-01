@@ -28,8 +28,8 @@ type Accent = (typeof ACCENTS)[number];
 // A card comes back from the browser, so its links are the sender's word, and
 // they land in a real <a href> / <img src>. Only Spotify's own hosts pass: a
 // `javascript:` link would otherwise ride a crafted card through a refine and
-// back into the page (security pass 2026-11-22). The art host matches the
-// CSP's img-src in http/security.ts.
+// back into the page. The art host matches the CSP's img-src in
+// http/security.ts.
 const spotifyLink = z.string().regex(/^https:\/\/open\.spotify\.com\//, "not a Spotify link");
 const spotifyArt = z.string().regex(/^https:\/\/[a-z0-9-]+\.scdn\.co\//, "not Spotify album art");
 

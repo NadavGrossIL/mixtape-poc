@@ -5,7 +5,7 @@ import type { ConsoleMeta } from './Workflows'
 import { runCommand } from './Workflows'
 import { RUN_COPY, dash, dotOf, elapsedOf, fmtClock, fmtDuration, isLive, outcomeOf, projectTag, specOf, specShort, startOf, usdOf, whenAbs, whenRel } from './format'
 
-// The Runs tab (IA-SPEC §6): the runs of the workflow on screen, newest first,
+// The Runs tab: the runs of the workflow on screen, newest first,
 // one text filter — the screen is scoped to one workflow and you change
 // workflows from the home screen, so `runs` arrives already filtered and the
 // grouping resolves to that single group (it stays general: a caller that hands

@@ -241,8 +241,8 @@ test("the last two rounds offer only the delivery tool, and never force it", asy
 });
 
 test("after six rounds of searching, words on round 7 still leave a round to deliver in", async () => {
-  // evals run 2026-12-25: seven rounds of searching, then words on the last
-  // round, and the visitor got no mixtape. Round 7 now offers no search.
+  // Round 7 offers no search: an evals run (2026-12-25) searched for seven
+  // rounds, answered the last one in words, and made no mixtape.
   const { model, offered } = script(
     ...Array.from({ length: 6 }, () => says(search())),
     words("Here is what I would pick."),

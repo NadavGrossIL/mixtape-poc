@@ -1,9 +1,9 @@
-// CodeMirror 6 for every editor the page has (C4) — the node panel's Definition
-// tab and the header's Settings. Hand-wired rather
-// than through a React wrapper package: the view is created once per file and
-// lives outside React's render, so the theme, the keymap and the lifecycle are
-// ours. Every colour is a `var(--…)` from styles.css, so one theme object
-// serves dark and light — the tokens flip, the editor follows.
+// CodeMirror 6 for every editor the page has: the node panel's Definition tab
+// and the header's Settings. Hand-wired rather than through a React wrapper
+// package: the view is created once per file and lives outside React's render,
+// so the theme, the keymap and the lifecycle are ours. Every colour is a
+// `var(--…)` from styles.css, so one theme object serves dark and light — the
+// tokens flip, the editor follows.
 import { useEffect, useRef } from 'react'
 import { EditorState, type Extension } from '@codemirror/state'
 import {
@@ -175,8 +175,8 @@ export function CodeEditor({ value, onChange, path, readOnly, onSave, label, scr
  * loaded it, right is what Write file would put on disk. Both read-only (no
  * revert arrows: the only write path is the button below), unchanged stretches
  * collapsed so a one-line change in a 300-line script reads as one line.
- * `heads` renames the two sides: slice 4 reuses this view to put the frozen
- * script the engine ran next to the live repo file.
+ * `heads` renames the two sides, for the view that puts the frozen script the
+ * engine ran next to the live repo file.
  */
 export function DiffEditor({ original, modified, path, heads = ['on disk', 'after write'] }: { original: string; modified: string; path: string; heads?: [string, string] }) {
   const host = useRef<HTMLDivElement>(null)

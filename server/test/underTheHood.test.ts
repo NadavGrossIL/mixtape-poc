@@ -1,6 +1,6 @@
-// The run panel's "under the hood" preference (client/src/underTheHood.ts,
-// 2026-11-29): closed by default, remembered per browser, and blocked or
-// hand-edited storage leaves it closed instead of throwing.
+// The run panel's "under the hood" preference (client/src/underTheHood.ts):
+// closed by default, remembered per browser, and blocked or hand-edited
+// storage leaves it closed instead of throwing.
 
 import test from "node:test";
 import assert from "node:assert";

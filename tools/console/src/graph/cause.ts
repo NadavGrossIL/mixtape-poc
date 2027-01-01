@@ -49,7 +49,7 @@ export function hasCause(cause: Cause): boolean {
 export interface RunResult {
   status?: string
   reason?: string
-  /** Not written today: the script change §2 proposes. When it is there, its word wins over the table's class. */
+  /** Not written today: the script change that page proposes. When it is there, its word wins over the table's class. */
   cause?: string
   spec?: string
   attempts?: Record<string, number>

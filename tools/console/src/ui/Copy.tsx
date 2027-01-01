@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 
-// Click-to-copy, the one control slice 4 leans on: every path the console knows
-// is a path a human wants in a terminal, and none of them are links a browser
-// can follow (they live under ~/.claude, outside the repo the page can serve).
+// Click-to-copy: every path the console knows is a path a human wants in a
+// terminal, and none of them are links a browser can follow (they live under
+// ~/.claude, outside the repo the page can serve).
 
 /**
  * U+200E, put around a path shown in a `.ell` box (`direction: rtl`, so the

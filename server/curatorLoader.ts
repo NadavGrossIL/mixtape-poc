@@ -6,9 +6,6 @@
 // tracing guard below). This file is that one doorway, plus the answer to "did
 // this failure come from Anthropic?".
 //
-// (Until 2026-11-21 this was curatorSwitch.ts: CURATOR=lc chose between this
-// agent and a hand-written one. The hand-written one is gone; so is the switch.)
-//
 // Pure where it can be (ADR 0003): index.ts stays thin, this is what is tested.
 
 import type { MixtapeCard, AdjustDiff } from "./curator.ts";

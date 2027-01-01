@@ -1,8 +1,8 @@
-// The copy table (client/src/messages.ts, design spec §E.3): every failure
-// code the server can send (server/failureCode.ts, the refusals' JSON
-// `code`) maps to exactly one message, with one cause (the title) and one
-// action (the body), for each kind of run. Nothing guest-only reaches the
-// owner, and `detail` comes only from the server's `detail` field.
+// The copy table (client/src/messages.ts): every failure code the server can
+// send (server/failureCode.ts, the refusals' JSON `code`) maps to exactly one
+// message, with one cause (the title) and one action (the body), for each kind
+// of run. Nothing guest-only reaches the owner, and `detail` comes only from
+// the server's `detail` field.
 
 import test from "node:test";
 import assert from "node:assert";
@@ -116,7 +116,7 @@ test("a halted failure tells a guest the retry is another of today's", () => {
   assert.strictEqual(runNotice("generate", f, home).body, "Try again — shorter, simpler prompts finish faster.");
 });
 
-test("a deadline says \"Timed out\" first, as the sleeve and the timeline do (S3)", () => {
+test("a deadline says \"Timed out\" first, as the sleeve and the timeline do", () => {
   for (const run of ["generate", "refine"] as const) {
     assert.match(runNotice(run, fromStream("deadline"), home).title, /^Timed out — /, run);
   }
@@ -171,7 +171,7 @@ test("share", () => {
 test("outcomes", () => {
   assert.strictEqual(songNumbers([5, 1, 3]), "02, 04 and 06");
   assert.strictEqual(songNumbers([4]), "05");
-  // the Notice draws the ✓ (L2); the NEW stamps say "marked NEW" (L6)
+  // the Notice draws the ✓, so no title starts with one
   assert.strictEqual(takeNotice({ kind: "changed", take: 2, positions: [1, 3, 5] }).title, "Take 2 — changed 02, 04 and 06.");
   assert.strictEqual(takeNotice({ kind: "undone", backTo: 1 }).title, "Back to take 1.");
   assert.strictEqual(takeNotice({ kind: "redone", take: 2, positions: [1, 3, 5], words: false }).title, "Take 2 is back — changed 02, 04 and 06.");
@@ -182,7 +182,7 @@ test("outcomes", () => {
   }
 });
 
-test("the undo note says going back is free (2026-11-29: \"Still one of today's refines\" was misread)", () => {
+test("the undo note says going back is free", () => {
   assert.strictEqual(
     undoAside({ limited: true, connected: false, refineLimit: 2 }),
     "doesn't use a refine"
@@ -201,7 +201,7 @@ test("the undo note says going back is free (2026-11-29: \"Still one of today's 
   assert.strictEqual(undoAside({ limited: false, connected: true }), undefined);
   for (const ctx of [{ limited: true, connected: false }, { limited: true, connected: true }]) {
     assert.ok(!/today's\.?$/.test(undoAside(ctx)!), "never ends on a bare \"today's\"");
-    // a tail on the link's line (panel round 6): never the link's words again
+    // it follows the undo link on the same line, so it never repeats its words
     assert.doesNotMatch(undoAside(ctx)!, /back/i);
   }
 });
@@ -213,7 +213,7 @@ test("found legend", () => {
   assert.strictEqual(sentence(" hi"), "Hi");
 });
 
-test("saved and the share link by hand are notices too (L2)", () => {
+test("saved and the share link by hand are notices too", () => {
   assert.deepStrictEqual(savedNotice(true), { tone: "done", title: "Saved to your Spotify library." });
   assert.deepStrictEqual(savedNotice(false), {
     tone: "done",
@@ -223,7 +223,6 @@ test("saved and the share link by hand are notices too (L2)", () => {
   assert.strictEqual(SHARE_LINK_BY_HAND.tone, "info");
 });
 
-// 2026-11-30, inspector plan item 10: the AI service's rate limit, said as it is
 test("curator-busy says the AI service was limiting us, our side, for a make and a refine", () => {
   const make = runNotice("generate", fromStream("curator-busy", { outage: true }), home);
   assert.strictEqual(make.title, "The AI service we use is rate-limiting us — our side, not yours.");
@@ -234,7 +233,8 @@ test("curator-busy says the AI service was limiting us, our side, for a make and
   for (const n of [make, refine]) assert.ok(!/too many people/i.test(n.title));
 });
 
-// 2026-11-30, inspector plan item 12: `refunded: true` on the error frame
+// The stream's error event carries `refunded: true` only when the run was given
+// back to the visitor's daily allowance.
 test("a refunded failure tells a guest it didn't count, instead of the retry warning", () => {
   const f = fromStream("curator-busy", { outage: true, refunded: true });
   assert.strictEqual(f.kind !== "aborted" && f.refunded, true);

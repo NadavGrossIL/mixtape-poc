@@ -165,6 +165,8 @@ type Delivery<T> = {
   accepted: string;
   // the closing-round notes' words for it (modelCall.ts); its own when absent
   lastRound?: string;
+  // the check refuses a song from memory (replaceSong.ts replacementGap)
+  needsResult?: boolean;
 };
 
 // `mode` picks the rules: SYSTEM, or the jam prompt (curator.ts systemFor).
@@ -184,6 +186,7 @@ const oneSong = (mode: "mix" | "jam"): Delivery<TrackInput> => ({
   sentBack: (problem) => `The track was not accepted: ${problem}. Then call ${REPLACE_TOOL.name} again.`,
   accepted: "Track accepted.",
   lastRound: "single track you can pick",
+  needsResult: true,
 });
 
 // What one run shares between its parts.
@@ -271,6 +274,7 @@ function searchTool<T>(run: Run<T>) {
       run.fatal = err;
       run.stop.abort();
     },
+    needsResult: run.delivery.needsResult,
     signal: run.signal,
   });
   return tool(

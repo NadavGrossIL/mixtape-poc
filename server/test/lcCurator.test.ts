@@ -1005,16 +1005,35 @@ test("replace: a track with a field missing altogether goes back to the model", 
   assert.equal(diff.changes[0]!.track.note, song().note);
 });
 
-test("replace: with Spotify search down, a song from memory never lands on the card", async () => {
+test("replace: a song from memory never lands on the card", async () => {
   const fromMemory = () => says(swapIn({ ref: "none" }));
-  const { model } = script(says(search()), says(swapIn({ ref: "made-up" })), ...Array.from({ length: 7 }, fromMemory));
+  const { model } = script(says(search()), says(swapIn({ ref: "made-up" })), ...Array.from({ length: 6 }, fromMemory));
   const { seen, onCommit } = commits();
-  await assert.rejects(
-    replaceTrack(onScreen(), 2, { model, search: async () => Promise.reject(new Error("Spotify is down")), onCommit }),
-    (err: any) => err.code === "no-card"
-  );
+  await assert.rejects(replaceTrack(onScreen(), 2, { model, search: catalog().search, onCommit }), { code: "no-card" });
   assert.equal(seen.length, 7);
   for (const [, gap] of seen) assert.match(gap!, /not a row a search returned/);
+});
+
+test("replace: with Spotify down there is no song to take, so the run ends with that and not after eight paid rounds", async () => {
+  const down = new Error("Spotify is down");
+  const ends: [rounds: number, answers: AIMessage[]][] = [
+    [1, [says(search("a"), search("b"))]],
+    [3, [says(search("a")), says(swapIn({ ref: "none" })), says(search("b"))]],
+  ];
+  for (const [rounds, answers] of ends) {
+    const { model } = script(...answers, says(swapIn()));
+    await assert.rejects(replaceTrack(onScreen(), 2, { model, search: async () => Promise.reject(down) }), (err) => err === down);
+    assert.equal(model.callCount, rounds);
+  }
+  // one answer is enough to go on, however many searches fail after it
+  const { search: works } = catalog();
+  const { model } = script(says(search("a")), says(search("b"), search("c")), says(swapIn()));
+  const diff = await replaceTrack(onScreen(), 2, { model, search: async (q) => (q === "a" ? works(q) : Promise.reject(down)) });
+  assert.equal(diff.changes[0]!.track.title, "New Song");
+  // a whole card goes on: the check looks its songs up again before anybody sees it
+  const whole = script(says(search("a"), search("b"), search("c")), says(deliver()));
+  const card = await generateCard("x", { model: whole.model, search: async () => Promise.reject(down), owner: owner() });
+  assert.equal(card.tracks.length, 8);
 });
 
 test("replace: a false fact in the note is sent back, at most twice", async () => {

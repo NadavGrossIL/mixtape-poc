@@ -61,7 +61,7 @@ const MAX_CACHED_SEARCHES = 40;
 //   repeat-cap  refused: this run's cache hits are used up
 //   budget      refused: a live search did not fit the budgets
 //   failed      Spotify errored; the model was told search is unavailable, or
-//               the run is ending because Spotify refused our login
+//               the run is ending (Spotify refused our login, or needsResult)
 //   quota       Spotify's daily quota is gone; the run is ending
 type SearchObservation =
   | { outcome: "results"; cached: boolean; found: unknown }
@@ -76,6 +76,7 @@ function makeSearchStep({
   request,
   concurrency,
   onFatal,
+  needsResult = false,
   signal,
   maxCached = MAX_CACHED_SEARCHES,
   now = Date.now,
@@ -89,6 +90,9 @@ function makeSearchStep({
   // gone, the login refused): the run must stop. (LangChain turns anything a
   // tool throws into a message for the model, so throwing alone would not.)
   onFatal: (err: unknown) => void;
+  // This run can use only a song that a search returned. Two searches that
+  // failed before any was answered end it: more paid rounds can't help.
+  needsResult?: boolean;
   // Aborted when the run is over, for whatever reason. Required, not optional:
   // LangChain abandons its tool calls on an abort but cannot recall one that is
   // waiting here, so without this the queue would go on spending Spotify quota
@@ -99,6 +103,8 @@ function makeSearchStep({
 }): (query: string, observe?: SearchObserver) => Promise<string> {
   const limit = makeLimiter(concurrency);
   let cachedHits = 0;
+  let answered = false;
+  let failures = 0;
   return (query, observe) => {
     const called = now();
     return limit(async () => {
@@ -145,13 +151,14 @@ function makeSearchStep({
         callMs ??= now() - asked;
         const quota = isQuotaError(err);
         tell({ outcome: quota ? "quota" : "failed", cached });
-        if (quota || errorStatus(err) === 401) {
+        if (quota || errorStatus(err) === 401 || (needsResult && !answered && ++failures === 2)) {
           onFatal(err);
           throw err;
         }
         console.warn(`[curator-lc] search_spotify failed: ${errorMessage(err)}`);
         return "Spotify search is unavailable right now — rely on your own knowledge and prefer well-known recordings.";
       }
+      answered = true;
       tell({ outcome: "results", cached, found });
       return content;
     });

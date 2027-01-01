@@ -93,7 +93,9 @@
   font-family: "Space Mono", monospace;
   font-size: var(--fs-2xs);
   color: var(--ink-faint);
-  margin-top: 10px;
+  /* a 44px touch target around the 11px line, handed back by its margins */
+  padding: 14px 0;
+  margin: -4px 0 -14px;
   text-decoration: none;
   text-underline-offset: 3px;
 }

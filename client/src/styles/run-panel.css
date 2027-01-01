@@ -593,7 +593,7 @@
 .run-take[aria-selected="true"] {
   color: var(--ink);
   border-color: var(--accent-soft);
-  background: var(--trace-span);
+  background: color-mix(in srgb, var(--accent) 10%, transparent); /* --ink is 4.53:1 on it */
 }
 .run-take:focus-visible {
   outline: 2px solid var(--accent-soft);
@@ -723,6 +723,9 @@
 @media (max-width: 1119.98px) {
   .run-takes.is-single {
     display: none;
+  }
+  .run-take {
+    min-height: 44px;
   }
 }
 

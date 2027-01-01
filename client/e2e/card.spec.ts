@@ -65,6 +65,19 @@ test("on a phone, from a prompt with a long link to the saved playlist, nothing 
   expect(await tooWide(page)).toEqual([]);
 });
 
+test("on a 320px phone, with larger text, the line about where a song came from is never cut", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await serve(page, { "/api/generate/stream": (route) => route.fulfill(stream(RUN)) });
+  await page.goto("/");
+  await ask(page, "late night drive");
+  await page.getByRole("button", { name: /How it was made/ }).click();
+  await page.addStyleTag({ content: ".track-source { font-size: 17px }" }); // 13px, a third larger
+  const lines = page.locator(".track-source-text");
+  await expect(lines).toHaveCount(CARD.tracks.length);
+  await expect(lines.first()).toBeVisible();
+  expect(await lines.evaluateAll((all) => all.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent))).toEqual([]);
+});
+
 test.describe("with a finger, not a mouse", () => {
   test.use({ viewport: PHONE, isMobile: true, hasTouch: true });
 

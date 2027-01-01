@@ -304,6 +304,11 @@
   gap: 6px;
   text-decoration: none;
 }
+@media (max-width: 1119.98px) {
+  .btn-ghost.btn-ghost--text {
+    min-height: 44px;
+  }
+}
 
 @media (prefers-reduced-motion: no-preference) {
   .cursor {

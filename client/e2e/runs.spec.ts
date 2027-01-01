@@ -152,6 +152,8 @@ test("a refine sent with Enter keeps the cursor in its box", async ({ page }) =>
   await box.press("Enter");
   await expect(page.locator(".refine-btn")).toHaveText("STOP");
   await expect(box).not.toBeEditable();
+  // the covers fade while it works; the words stay, since they are being read
+  await expect(page.locator(".track-row").first()).toHaveCSS("opacity", "1");
 
   landRefine();
   await expect(box).toBeEditable();

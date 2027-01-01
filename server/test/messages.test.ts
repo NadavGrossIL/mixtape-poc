@@ -138,24 +138,28 @@ test("refine and replace stops", () => {
 });
 
 test("save: every code and playlist state", () => {
-  const ctx = { limited: true };
+  const ctx = { connected: false };
   assert.strictEqual(saveNotice({ kind: "no-verified" }, ctx).title, "None of these songs were found on Spotify, so there's nothing to save.");
   assert.strictEqual(saveNotice({ kind: "cap" }, ctx).title, "No more playlists can be saved today.");
-  assert.strictEqual(saveNotice({ kind: "failed", code: "quota", created: true }, ctx).tone, "limit");
-  assert.strictEqual(saveNotice({ kind: "failed", message: "Spotify's daily limit for this app is used up — try tomorrow.", created: false }, ctx).tone, "limit");
-  assert.strictEqual(saveNotice({ kind: "failed", code: "spotify-auth", created: false }, ctx).action, null);
-  const none = saveNotice({ kind: "failed", code: "save-failed", playlist: "none", created: true }, ctx);
+  assert.strictEqual(saveNotice({ kind: "failed", code: "quota" }, ctx).tone, "limit");
+  assert.strictEqual(saveNotice({ kind: "failed", message: "Spotify's daily limit for this app is used up — try tomorrow." }, ctx).tone, "limit");
+  assert.strictEqual(saveNotice({ kind: "failed", code: "spotify-auth" }, ctx).action, null);
+  const none = saveNotice({ kind: "failed", code: "save-failed", playlist: "none" }, ctx);
   assert.deepStrictEqual([none.title, none.action], ["Couldn't save — no playlist was made.", "retry"]);
-  const gone = saveNotice({ kind: "failed", code: "save-failed", playlist: "discarded", created: true }, ctx);
+  const gone = saveNotice({ kind: "failed", code: "save-failed", playlist: "discarded" }, ctx);
   assert.deepStrictEqual([gone.title, gone.action], ["Couldn't add the songs — nothing reached your Spotify library.", "retry"]);
-  const made = saveNotice({ kind: "failed", code: "save-failed", playlist: "exists", playlistUrl: "https://open.spotify.com/playlist/x", created: true }, ctx);
+  const made = saveNotice({ kind: "failed", code: "save-failed", playlist: "exists", playlistUrl: "https://open.spotify.com/playlist/x" }, ctx);
   assert.deepStrictEqual([made.title, made.action, made.playlistUrl], ["The playlist was made, but the last step failed.", "open", "https://open.spotify.com/playlist/x"]);
-  const lost = saveNotice({ kind: "dropped", created: true }, ctx);
-  assert.match(lost.title, /can't tell if a playlist was made/);
-  assert.ok(lost.aside);
-  assert.strictEqual(saveNotice({ kind: "dropped", created: false }, ctx).title, "Couldn't save — no playlist was made.");
-  assert.strictEqual(saveNotice({ kind: "failed", created: true }, ctx).title, "Couldn't save to Spotify.");
-  assert.strictEqual(saveNotice({ kind: "failed", created: false }, ctx).title, "Couldn't save — no playlist was made.");
+});
+
+test("save: a playlist the server says nothing about is never said to be missing", () => {
+  assert.strictEqual(saveNotice({ kind: "failed" }, { connected: false }).title, "Couldn't save to Spotify.");
+  for (const connected of [false, true]) {
+    const lost = saveNotice({ kind: "dropped" }, { connected });
+    assert.match(lost.title, /can't tell if a playlist was made/);
+    // only a connected visitor's own library can hold it already
+    assert.strictEqual(/your Spotify library/.test(lost.aside!), connected);
+  }
 });
 
 test("share", () => {

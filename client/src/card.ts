@@ -95,6 +95,11 @@ export const spotifySearchUrl = (t: Track) =>
 // how many of the tracks Spotify confirmed
 export const verifiedCount = (tracks: Track[]) => tracks.filter((t) => t.resolved).length;
 
+// those tracks' Spotify uris in the card's order: what a save makes a playlist
+// of, and what a set shared without one is found by
+export const verifiedUris = (tracks: Track[]): string[] =>
+  tracks.flatMap((t) => (t.resolved && t.spotifyUri ? [t.spotifyUri] : []));
+
 // ── takes and the run record (2026-11-29, design spec §A–B) ──
 // Run logs live beside the card in App state (runLog.ts says why); these
 // read them against the card on screen.
@@ -129,27 +134,9 @@ export function tracedKeys(runs: readonly RunLog[], h: Highlight): string[] {
 
 const isSongIndex = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0 && v < 64;
 
-// The refine notes behind the card on screen, oldest first: the chain of
-// takes from take 1 to `current` (`parents`: each take's parent), refines
-// only (a replace has no note). Undone takes are off the chain by
-// construction — a take made after an undo has the undone-to take as parent.
-export function refinesBehind(
-  runs: readonly RunLog[],
-  current: number,
-  parents: Readonly<Record<number, number>>
-): string[] {
-  const notes: string[] = [];
-  const seen = new Set<number>();
-  for (let t: number | undefined = current; t !== undefined && t > 1 && !seen.has(t); t = parents[t]) {
-    seen.add(t);
-    const log = runs.find((r) => r.take === t);
-    if (log?.kind === "refine" && log.ask.trim()) notes.unshift(log.ask.trim());
-  }
-  return notes;
-}
-
-// the prompt line's tail for those notes: "more instrumental";
-// "“a”, then “b”"; beyond two, the oldest dropped as "+1 earlier"
+// the prompt line's tail for the refine notes behind the card (notesBehind in
+// refineRun.ts): "more instrumental"; "“a”, then “b”"; beyond two, the oldest
+// dropped as "+1 earlier"
 export function refinedLine(notes: readonly string[]): string | null {
   if (!notes.length) return null;
   if (notes.length === 1) return notes[0]!;

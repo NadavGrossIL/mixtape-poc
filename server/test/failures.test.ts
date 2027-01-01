@@ -16,30 +16,28 @@ const QUOTA_LINE = "Spotify's daily limit for this app is used up — try again 
 
 test("the quota prefix matches the server's own line", () => {
   assert.ok(QUOTA_LINE.startsWith(SAVE_QUOTA_PREFIX));
-  assert.strictEqual(saveNotice({ kind: "failed", message: QUOTA_LINE, created: false }, { limited: true }).tone, "limit");
+  assert.strictEqual(saveNotice({ kind: "failed", message: QUOTA_LINE }, { connected: false }).tone, "limit");
 });
 
 test("the daily save cap is a limit, whatever the body says", () => {
   assert.ok(PRESS_REFUSAL.length > 0);
-  assert.strictEqual(saveNotice({ kind: "cap" }, { limited: true }).tone, "limit");
+  assert.strictEqual(saveNotice({ kind: "cap" }, { connected: false }).tone, "limit");
 });
 
 test("a fault's owner-facing text never reaches the visitor", () => {
-  const n = saveNotice({ kind: "failed", message: "Pressing the playlist failed — check the server logs.", created: true }, { limited: true });
+  const n = saveNotice({ kind: "failed", message: "Pressing the playlist failed — check the server logs." }, { connected: false });
   assert.strictEqual(n.title, "Couldn't save to Spotify.");
   assert.ok(!JSON.stringify(n).includes("server logs"));
 });
 
 // ── client side: isNetworkFailure ──
 
-// what each browser rejects fetch() or reader.read() with when the network is gone
+// what each browser rejects fetch() with when the network is gone
 const BROWSER_LINES = [
-  "Failed to fetch", // Chrome, fetch
-  "network error", // Chrome, reader.read()
+  "Failed to fetch", // Chrome
   "Load failed", // Safari
-  "The network connection was lost.", // Safari, mid-stream
+  "The network connection was lost.", // Safari
   "NetworkError when attempting to fetch resource.", // Firefox
-  "Error in body stream", // Firefox, mid-stream
 ];
 
 test("each browser's network TypeError is a network failure", () => {

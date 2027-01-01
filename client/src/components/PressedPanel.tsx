@@ -37,19 +37,9 @@ export default function PressedPanel({
   const pressedRef = useRef<HTMLDivElement | null>(null);
   const pressedOpenRef = useRef<HTMLAnchorElement | null>(null);
 
-  // A save that worked unmounts the sticky save button and mounts the
-  // OPEN IN SPOTIFY block in the page's flow, under the card — on a phone,
-  // below the fold, so the button just vanished and nothing said it worked.
-  // Bring the block up and put focus on its one action.
-  //
-  // A mount effect, replacing App's effect on [playlistUrl]. Same trigger:
-  // this panel renders exactly while a card is up and playlistUrl is set,
-  // playlistUrl only ever turns non-null in useSave's save (from the save
-  // button, which only exists while it is null, and with a card up that
-  // can't be cleared mid-save), and it never changes from one URL to
-  // another. So this mounts exactly when a save just landed, which is when
-  // the old effect found its refs set. Mount-only is safe because there is
-  // no StrictMode (main.tsx); under it this would run twice.
+  // This mounts when a save lands: the save button goes and this block comes
+  // in under the card, on a phone below the fold. Bring it up, with the focus
+  // on its one action, or nothing says that the save worked.
   useEffect(() => {
     if (arrived && pressedRef.current && pressedOpenRef.current) {
       bringIntoView(pressedRef.current, pressedOpenRef.current);

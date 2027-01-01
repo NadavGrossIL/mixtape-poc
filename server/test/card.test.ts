@@ -8,7 +8,6 @@ import {
   accentInkFor,
   cardTrackLabel,
   refinedLine,
-  refinesBehind,
   tracedKeys,
   changedTrackIds,
   foundOnSpotify,
@@ -20,6 +19,7 @@ import {
   trackId,
   trackListText,
   verifiedCount,
+  verifiedUris,
 } from "../../client/src/card.ts";
 import type { MixCard, Track } from "../../client/src/types.ts";
 import { newRunLog, runLogReducer, type RunLog } from "../../client/src/runLog.ts";
@@ -115,6 +115,10 @@ test("the search link carries non-Latin text percent-encoded", () => {
 
 // ── verifiedCount ──
 
+test("a save and a share send the verified songs only, in the card's order", () => {
+  assert.deepStrictEqual(verifiedUris([C, t("x", "y", false), A]), ["spotify:track:c3", "spotify:track:a1"]);
+});
+
 test("verifiedCount counts the resolved tracks", () => {
   assert.strictEqual(verifiedCount([A, t("x", "y", false), B]), 2);
   assert.strictEqual(verifiedCount([]), 0);
@@ -209,17 +213,6 @@ test("tracedKeys: hostile sources light nothing (no NaN, no holes, no repeats)",
   ] as unknown as NonNullable<Parameters<typeof log>[3]>["sources"];
   const one = runLogReducer(log(1, "make", "p", { sources }), { type: "keys", keys: ["k0", "k1", "k2"] });
   assert.deepStrictEqual(tracedKeys([one], { kind: "search", take: 1, id: 3 }), ["k2", "k0"]);
-});
-
-test("refinesBehind follows the card's own chain: an undone take is off it", () => {
-  const runs = [log(1, "make", "p"), log(2, "refine", "less 80s"), log(3, "refine", "more brass"), log(4, "replace", "")];
-  // 1 → 2 → (undo) → 1 → 3 → 4 (a replace has no note)
-  const parents = { 2: 1, 3: 1, 4: 3 };
-  assert.deepStrictEqual(refinesBehind(runs, 4, parents), ["more brass"]);
-  assert.deepStrictEqual(refinesBehind(runs, 2, parents), ["less 80s"]);
-  assert.deepStrictEqual(refinesBehind(runs, 1, parents), []);
-  // a take dropped from storage just ends the chain's notes
-  assert.deepStrictEqual(refinesBehind(runs.slice(2), 3, parents), ["more brass"]);
 });
 
 test("refinedLine: one note bare, two quoted, more counted", () => {

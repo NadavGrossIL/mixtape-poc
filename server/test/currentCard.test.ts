@@ -80,6 +80,12 @@ test("seven takes stored: take 1 and the take on the card come back (R2, 2026-11
   assert.equal(got.current, 3);
 });
 
+test("a refine's note comes back after its run was trimmed; junk among the notes does not", () => {
+  const takes = { current: 3, parents: { 2: 1, 3: 2 }, notes: { 2: "more brass", 3: "x".repeat(600), 4: 5, nope: "n" } };
+  const got = parseCurrentCard(JSON.stringify({ card: card(), playlistUrl: null, takes }))!.takes!;
+  assert.deepEqual(got.notes, { 2: "more brass", 3: "x".repeat(500) });
+});
+
 test("savedToLibrary without a pressed playlist is dropped", () => {
   const got = parseCurrentCard(JSON.stringify({ card: card(), playlistUrl: null, savedToLibrary: true }))!;
   assert.equal(got.savedToLibrary, false);

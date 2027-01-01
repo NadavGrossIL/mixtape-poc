@@ -34,6 +34,7 @@ export type SaveAction =
   | { type: "stage"; stage: string }
   | { type: "succeeded"; playlistUrl: string; savedToLibrary: boolean; take?: number | null }
   | { type: "failed"; error: SaveError }
+  | { type: "cardChanged" }
   | { type: "finished" }
   | { type: "reset" };
 
@@ -65,6 +66,9 @@ export function saveRun(state: SaveState, action: SaveAction): SaveState {
     // which is why it doesn't touch `saving`
     case "failed":
       return { ...state, error: action.error, errorTick: state.errorTick + 1 };
+    // the failure was about the card before this one
+    case "cardChanged":
+      return { ...state, error: null };
     // the run's `finally`
     case "finished":
       return { ...state, saving: false, stage: null };

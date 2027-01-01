@@ -11,6 +11,7 @@ import {
   incomingSongs,
   MAX_TAKES,
   nextTake,
+  notesBehind,
   takesIdle,
   takesRun,
   trimTakes,
@@ -103,6 +104,11 @@ test("succeeded empties the box, keeps which songs changed, what they replaced, 
   });
   // the very object, for undo
   assert.strictEqual(s.previous, V1);
+});
+
+test("replacing a song leaves the note being typed in the box", () => {
+  const s = refineRun(running({ text: "more brass" }), { type: "succeeded", before: V1, after: V2, typed: false, take: 2, parentTake: 1 });
+  assert.strictEqual(s.text, "more brass");
 });
 
 test("the outcome outlives the run's end, and the next run clears it", () => {
@@ -264,6 +270,27 @@ test("takes: six or more refines keep take 1, number on, and undo/redo still lan
   assert.deepStrictEqual([t.current, t.undone, nextTake(t)], [7, [8], 9]);
   t = takesRun(t, { type: "redone", take: 8 });
   assert.deepStrictEqual([t.current, t.undone, t.runs.map((r) => r.take)], [8, [], [1, 5, 6, 7, 8]]);
+});
+
+test("the card's refine note outlives the record of its run", () => {
+  // a guest's day: one refine, then all five replaces
+  let t = takesRun(takesIdle, { type: "make", run: done("make", 1) });
+  t = takesRun(t, { type: "refined", run: done("refine", 2), parent: 1 });
+  for (let n = 3; n <= 7; n++) t = takesRun(t, { type: "refined", run: done("replace", n), parent: n - 1 });
+  assert.ok(!t.runs.some((r) => r.take === 2));
+  assert.deepStrictEqual(notesBehind(t), ["note 2"]);
+});
+
+test("notesBehind follows the card's own chain: an undone take is off it", () => {
+  let t = takesRun(takesIdle, { type: "make", run: done("make", 1) });
+  t = takesRun(t, { type: "refined", run: done("refine", 2), parent: 1 });
+  t = takesRun(t, { type: "undone", take: 2, backTo: 1 });
+  assert.deepStrictEqual(notesBehind(t), []);
+  t = takesRun(t, { type: "refined", run: done("refine", 3), parent: 1 });
+  t = takesRun(t, { type: "refined", run: done("refine", 4), parent: 3 });
+  assert.deepStrictEqual(notesBehind(t), ["note 3", "note 4"]);
+  // a stored chain that loops ends
+  assert.deepStrictEqual(notesBehind({ ...t, parents: { 3: 4, 4: 3 } }), ["note 3", "note 4"]);
 });
 
 test("takes: the take on the card survives an undo loop that would push it out", () => {

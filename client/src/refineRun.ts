@@ -159,12 +159,12 @@ export function refineRun(state: RefineState, action: RefineAction): RefineState
           l.index === action.index ? { ...l, resolved: action.resolved } : l
         ),
       };
-    // the merged card is App's; here the box empties and the run's result
-    // is kept, so the card can say what changed
+    // The merged card is App's; here the run's result is kept, so the card can
+    // say what changed. A row's replace leaves the note being typed alone.
     case "succeeded":
       return {
         ...state,
-        text: "",
+        text: action.typed ? "" : state.text,
         previous: action.before,
         outcome: {
           kind: "changed",
@@ -329,12 +329,15 @@ export interface Takes {
   current: number; // the take on the card now
   undone: number[];
   parents: Record<number, number>; // take → the take it was made from
+  // take → its refine note. Kept when the run is trimmed: the card still says
+  // how it was refined.
+  notes: Record<number, string>;
   // each kept take's card, as it was last on screen (a drag included)
   cards: Record<number, MixCard>;
   trust: Trust;
 }
 
-export const takesIdle: Takes = { runs: [], current: 1, undone: [], parents: {}, cards: {}, trust: trustIdle };
+export const takesIdle: Takes = { runs: [], current: 1, undone: [], parents: {}, notes: {}, cards: {}, trust: trustIdle };
 
 export type TakesAction =
   // the generate run that made take 1, as it is now (it can still gain
@@ -352,6 +355,20 @@ export type TakesAction =
 
 export function nextTake(t: Takes): number {
   return Math.max(t.current, 0, ...t.runs.map((r) => r.take)) + 1;
+}
+
+// The refine notes behind the card on screen, oldest first: from its take back
+// to take 1. An undone take is off this chain, because the next take is made
+// from the one the undo went back to.
+export function notesBehind(t: Takes): string[] {
+  const notes: string[] = [];
+  const seen = new Set<number>(); // a stored chain can be edited into a loop
+  for (let take: number | undefined = t.current; take !== undefined && !seen.has(take); take = t.parents[take]) {
+    seen.add(take);
+    const note = t.notes[take];
+    if (note) notes.unshift(note);
+  }
+  return notes;
 }
 
 // Whether a take's tab offers "Use take N": not the take on the card, still
@@ -383,7 +400,7 @@ export function takesRun(t: Takes, a: TakesAction): Takes {
       // a make run arriving after refines (its end landed late): it goes
       // first, and the takes already made stay as they are
       if (t.runs.length) return { ...t, runs: [a.run, ...t.runs], cards, trust };
-      return { runs: [a.run], current: a.run.take, undone: [], parents: {}, cards, trust };
+      return { ...takesIdle, runs: [a.run], current: a.run.take, cards, trust };
     }
     case "refined": {
       const all = [...t.runs.filter((r) => r.take !== a.run.take), a.run];
@@ -396,6 +413,7 @@ export function takesRun(t: Takes, a: TakesAction): Takes {
         current: a.run.take,
         undone: t.undone,
         parents: { ...t.parents, [a.run.take]: a.parent },
+        notes: a.run.kind === "refine" ? { ...t.notes, [a.run.take]: a.run.ask } : t.notes,
         cards: cardsOf(cards, runs),
         trust: a.before && a.after ? trustRefined(t.trust, a.run.take, a.parent, a.before, a.after) : t.trust,
       };

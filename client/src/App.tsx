@@ -1,10 +1,10 @@
 import { useEffect, useReducer, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { type MixCard } from "./types";
-import { accentInkFor, cardTrackLabel, refinedLine, refinesBehind, reorderTracks, trackId, tracedKeys, verifiedCount } from "./card";
+import { accentInkFor, cardTrackLabel, refinedLine, reorderTracks, trackId, tracedKeys, verifiedCount } from "./card";
 import { SHOW_LOGS } from "./debug";
 import { loadCurrentCard, saveCurrentCard } from "./currentCard";
-import { canUseTake, nextTake, takesIdle, takesRun } from "./refineRun";
+import { canUseTake, nextTake, notesBehind, takesIdle, takesRun } from "./refineRun";
 import { UNVERIFIED_CLAUSE, provenanceOf, type Highlight } from "./runLog";
 import { SHARE_LINK_BY_HAND, START_OVER_CONFIRM, undoAside } from "./messages";
 import { madeLine, songOrigin } from "./plainRun";
@@ -125,6 +125,7 @@ export default function App() {
     card,
     // the take on the card when Save is pressed: the record marks it "saved"
     take: takes.current,
+    connected: loggedIn === true,
     announce: setAnnounce,
     onSaved: ({ title, url }) => {
       recent.record({ title, url, pressedAt: Date.now() });
@@ -297,6 +298,10 @@ export default function App() {
     focusPrompt();
   };
 
+  // a refine is about to change the card, or a save is sending it: nothing
+  // else may save it, share it or clear it
+  const busy = refine.adjusting || save.saving;
+
   // reorder is a pure client-side edit; the save flow reads card.tracks in
   // order, so the pressed playlist follows whatever order is on the card
   const editable = Boolean(card) && !save.playlistUrl && !save.saving;
@@ -348,6 +353,7 @@ export default function App() {
       onSubmit={() => onGenerate()}
       onStop={gen.stop}
       loading={gen.loading}
+      finishing={gen.finishing}
       seed={seed.armed}
       onClearSeed={seed.clear}
       showSeedEntry={!gen.loading && seed.canOffer}
@@ -382,7 +388,7 @@ export default function App() {
   // still clears the pick (the reset above), so a new run shows itself.
   const shownTake = shownChoice ?? (refine.run ? refine.run.take : takes.current);
   const traced = tracedKeys(recordRuns, highlight);
-  const refined = refinedLine(refinesBehind(takes.runs, takes.current, takes.parents));
+  const refined = refinedLine(notesBehind(takes));
   // a card row's hidden description; the row adds what "unverified" means
   // itself, so the line's own unverified clause would say it twice
   const rowProvenance = (key: string, artist: string) => {
@@ -609,7 +615,7 @@ export default function App() {
                     stage={save.stage}
                     verified={verifiedCount(card.tracks)}
                     total={card.tracks.length}
-                    disabled={save.saving || refine.adjusting}
+                    disabled={busy}
                     loggedIn={loggedIn}
                     onSave={save.save}
                     jam={card.mode === "jam"}
@@ -644,7 +650,7 @@ export default function App() {
                     aside={save.error.aside}
                     actions={
                       save.error.action === "retry" ? (
-                        <button type="button" className="btn-ghost btn-ghost--text" onClick={save.save}>
+                        <button type="button" className="btn-ghost btn-ghost--text" disabled={busy} onClick={save.save}>
                           Try saving again
                         </button>
                       ) : save.error.action === "open" && save.error.playlistUrl ? (
@@ -693,9 +699,7 @@ export default function App() {
                   phone it stays here, under the card, as it always was */}
               <button
                 onClick={startOver}
-                // disabled while adjusting or saving: the in-flight refine or
-                // press would land its result right back on the cleared state
-                disabled={refine.adjusting || save.saving}
+                disabled={busy}
                 className="btn-ghost card-again"
               >
                 <span className="card-again-desk">+ New mixtape</span>

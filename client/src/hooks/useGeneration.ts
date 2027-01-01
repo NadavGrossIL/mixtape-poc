@@ -5,6 +5,7 @@ import { trackId, verifiedCount } from "../card";
 import {
   type FailureCode,
   classifyRunFailure,
+  isDoubleTap,
   noStreamErrors,
   noteStreamError,
   responseFailure,
@@ -203,12 +204,8 @@ export default function useGeneration({
           noteStreamError(streamErrors, data, "generate failed");
         }
       });
-      // A finished card is delivered whatever came after it (2026-11-29, S5:
-      // an `error` after `done` threw a finished, counted card away)
       const card = doneCard as MixCard | null;
-      const streamError = streamFailure(streamErrors);
-      if (streamError && !card?.tracks?.length) throw streamError;
-      if (!card?.tracks?.length) throw new StreamDroppedError();
+      if (!card?.tracks?.length) throw streamFailure(streamErrors) ?? new StreamDroppedError();
       const wait = revealAt - performance.now();
       if (paced && wait > -REVEAL_HOLD) {
         await new Promise((r) => window.setTimeout(r, Math.max(0, wait) + REVEAL_HOLD));
@@ -268,8 +265,6 @@ export default function useGeneration({
     loading: state.loading,
     stage: state.stage,
     logTracks: state.logTracks,
-    // the queries asked so far, oldest first, repeats kept (the run log's)
-    searches: run ? run.searches.map((s) => s.query) : [],
     // the prompt and seed name this run sent; null before the first run
     submitted: state.submitted,
     // the current/last generate run: live, halted, or the one that made take 1
@@ -285,7 +280,7 @@ export default function useGeneration({
     generate,
     stop: () => {
       // after `done` the run is finished and counted: nothing to stop
-      if (finishingRef.current) return;
+      if (finishingRef.current || isDoubleTap(state.startedAt, performance.now())) return;
       abortRef.current?.abort();
     },
     // start over / put the notice away

@@ -252,8 +252,9 @@ function refineNotice(run: "refine" | "replace", f: RunFailure, limited: boolean
 //   cap          a 429 (cap-save): the daily playlist allowance
 //   failed       the stream's `error` event, or a 500 body: the server's
 //                code and what this attempt left on Spotify (`playlist`)
-//   dropped      the connection died mid-save with no `error` event
-// `created`: a `creating` event had arrived (the create request was sent).
+//   dropped      the connection died with no `error` event. The server
+//                finishes a save nobody is listening to, so a playlist may
+//                exist
 export type SaveFailure =
   | { kind: "no-verified" }
   | { kind: "cap" }
@@ -263,9 +264,8 @@ export type SaveFailure =
       playlist?: "none" | "discarded" | "exists";
       playlistUrl?: string | null;
       message?: string | null;
-      created: boolean;
     }
-  | { kind: "dropped"; created: boolean };
+  | { kind: "dropped" };
 
 // the one control under a save message: try the save again, or open the
 // playlist that does exist
@@ -275,7 +275,9 @@ export interface SaveNoticeContent extends NoticeContent {
   aside?: string;
 }
 
-export function saveNotice(f: SaveFailure, _ctx: { limited: boolean }): SaveNoticeContent {
+// `connected`: the visitor's own Spotify is connected, so a saved playlist also
+// goes into their library.
+export function saveNotice(f: SaveFailure, ctx: { connected: boolean }): SaveNoticeContent {
   switch (f.kind) {
     case "no-verified":
       return {
@@ -292,14 +294,13 @@ export function saveNotice(f: SaveFailure, _ctx: { limited: boolean }): SaveNoti
         action: null,
       };
     case "dropped":
-      if (!f.created) {
-        return { tone: "error", title: "Couldn't save — no playlist was made.", action: "retry" };
-      }
       return {
         tone: "error",
         title: "The connection dropped while saving — we can't tell if a playlist was made.",
         action: "retry",
-        aside: "At worst you'll get a second copy on Mixtape's account; nothing is added to your library twice.",
+        aside: ctx.connected
+          ? "Check your Spotify library first: the playlist may already be there."
+          : "At worst there will be a second copy on Mixtape's account.",
       };
     case "failed": {
       const quota = f.code === "quota" || (!f.code && !!f.message?.startsWith(SAVE_QUOTA_PREFIX));
@@ -334,7 +335,7 @@ export function saveNotice(f: SaveFailure, _ctx: { limited: boolean }): SaveNoti
           action: "retry",
         };
       }
-      if (f.playlist === "none" || !f.created) {
+      if (f.playlist === "none") {
         return { tone: "error", title: "Couldn't save — no playlist was made.", action: "retry" };
       }
       return { tone: "error", title: "Couldn't save to Spotify.", action: "retry" };

@@ -86,6 +86,15 @@ export function streamFailure(acc: StreamErrors): Error | null {
   return null;
 }
 
+// MAKE THE MIXTAPE and REFINE turn into STOP under the visitor's finger. A tap
+// this soon is the second half of a double tap, not a stop: taken as one, it
+// ends a run that still counts toward the day's few.
+const DOUBLE_TAP_MS = 600;
+
+export function isDoubleTap(startedAt: number | null, now: number): boolean {
+  return startedAt !== null && now - startedAt < DOUBLE_TAP_MS;
+}
+
 // Which kind of failure a run's catch is holding, checked in this order: a
 // stop beats everything, and a cap is a cap even with the wifi gone. The cap
 // and plain kinds carry the narrowed error, so the catch can read its

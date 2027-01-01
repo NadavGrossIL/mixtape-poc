@@ -1,7 +1,8 @@
-import { useReducer } from "react";
+import { useReducer, useState } from "react";
 import { type MixCard, type SaveStreamEvent } from "../types";
-import { readSSE } from "../sse";
-import { isNetworkFailure } from "../failures";
+import { verifiedUris } from "../card";
+import { StreamDroppedError, readSSE } from "../sse";
+import { classifyRunFailure } from "../runFailure";
 import { saveNotice, type SaveFailure } from "../messages";
 import { saveIdle, saveRun } from "../saveRun";
 import { track } from "../analytics";
@@ -15,6 +16,7 @@ import { track } from "../analytics";
 export default function useSave({
   card,
   take = null,
+  connected,
   announce,
   onSaved,
   initialPlaylistUrl = null,
@@ -25,6 +27,7 @@ export default function useSave({
   // the take that card is (App's takes.current): read with the card when
   // the save starts, recorded when it lands, so the record can mark it
   take?: number | null;
+  connected: boolean;
   announce: (line: string) => void;
   onSaved: (pressed: { title: string; url: string }) => void;
   // a card restored after Back or a reload that was already pressed
@@ -40,10 +43,18 @@ export default function useSave({
     savedTake: initialPlaylistUrl ? initialSavedTake : null,
   });
 
+  // A failure is about the card it happened on, so it goes when a refine, an
+  // undo or a move puts another card on screen.
+  const [cardSeen, setCardSeen] = useState(card);
+  if (card !== cardSeen) {
+    setCardSeen(card);
+    dispatch({ type: "cardChanged" });
+  }
+
   // the one way a failure reaches the screen: worded by messages.ts, and
   // announced once (Notice has no live role)
   const fail = (f: SaveFailure) => {
-    const notice = saveNotice(f, { limited: true });
+    const notice = saveNotice(f, { connected });
     dispatch({ type: "failed", error: notice });
     announce(notice.title + (notice.body ? " " + notice.body : ""));
   };
@@ -51,16 +62,13 @@ export default function useSave({
   const save = async () => {
     if (!card || state.saving) return;
     const pressedTake = take;
-    const uris = card.tracks.filter((t) => t.resolved).map((t) => t.spotifyUri);
+    const uris = verifiedUris(card.tracks);
     if (!uris.length) {
       fail({ kind: "no-verified" });
       return;
     }
     dispatch({ type: "started" });
     track("save_requested", { tracks: uris.length });
-    // whether the create request was sent: after it, a lost connection can't
-    // say whether a playlist exists (messages.ts words the two apart)
-    let created = false;
     let streamFailure = null as Extract<SaveFailure, { kind: "failed" }> | null;
     try {
       const response = await fetch("/api/playlist", {
@@ -97,7 +105,6 @@ export default function useSave({
           playlist: data.playlist,
           playlistUrl: data.playlistUrl,
           message: data.error,
-          created: false,
         });
         return;
       }
@@ -106,10 +113,8 @@ export default function useSave({
       let url = null as string | null;
       let saved = false;
       await readSSE<SaveStreamEvent>(response, (event, data) => {
-        if (event === "creating") {
-          created = true;
-          dispatch({ type: "stage", stage: "CREATING PLAYLIST…" });
-        } else if (event === "adding") dispatch({ type: "stage", stage: `ADDING ${data?.count} SONGS…` });
+        if (event === "creating") dispatch({ type: "stage", stage: "CREATING PLAYLIST…" });
+        else if (event === "adding") dispatch({ type: "stage", stage: `ADDING ${data?.count} SONGS…` });
         else if (event === "done") {
           url = data?.playlistUrl ?? null;
           saved = Boolean(data?.saved);
@@ -120,7 +125,6 @@ export default function useSave({
             playlist: data?.playlist,
             playlistUrl: data?.playlistUrl,
             message: data?.message,
-            created,
           };
         }
       });
@@ -129,12 +133,7 @@ export default function useSave({
         fail(streamFailure);
         return;
       }
-      // no `done` and no `error`: the stream was cut
-      if (!url) {
-        track("save_failed", { capped: false });
-        fail({ kind: "dropped", created });
-        return;
-      }
+      if (!url) throw new StreamDroppedError();
       announce(
         saved
           ? "Saved. The playlist is in your Spotify library."
@@ -145,12 +144,11 @@ export default function useSave({
       // remembered here so a guest who didn't tap + can find it again
       onSaved({ title: card.title, url });
     } catch (e) {
-      // the connection died (no `error` event could arrive), or a bug of
-      // ours; either way the visitor is told only what is known: whether
-      // the create request had been sent
+      // the connection died, or a bug of ours: neither says whether the
+      // playlist was made
       track("save_failed", { capped: false });
-      if (!isNetworkFailure(e, navigator.onLine)) console.error(e);
-      fail({ kind: "dropped", created });
+      if (classifyRunFailure(e, navigator.onLine).kind === "fault") console.error(e);
+      fail({ kind: "dropped" });
     } finally {
       dispatch({ type: "finished" });
     }

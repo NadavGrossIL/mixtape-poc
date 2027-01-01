@@ -254,6 +254,13 @@ export function parseTakes(v: unknown): Takes {
       if (Number.isInteger(take) && typeof p === "number" && Number.isInteger(p)) parents[take] = p;
     }
   }
+  const notes: Record<number, string> = {};
+  if (t.notes && typeof t.notes === "object") {
+    for (const [k, note] of Object.entries(t.notes as Record<string, unknown>)) {
+      const take = Number(k);
+      if (Number.isInteger(take) && str(note)) notes[take] = note.slice(0, 500);
+    }
+  }
   // each kept take's card (2026-11-30), so its tab can offer "Use take N"
   // after a reload too; a take whose card can't be read offers nothing
   const cards: Record<number, MixCard> = {};
@@ -263,7 +270,7 @@ export function parseTakes(v: unknown): Takes {
       if (c) cards[r.take] = c;
     }
   }
-  return { runs, current, undone, parents, cards, trust: toTrust(t.trust) };
+  return { runs, current, undone, parents, notes, cards, trust: toTrust(t.trust) };
 }
 
 export function parseCurrentCard(raw: string | null): CurrentCard | null {

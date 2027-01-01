@@ -15,9 +15,9 @@ import "../styles/runs.css";
 // one page. The per-run trace (RunPanel) tells a visitor what THEIR agent is
 // doing; this tells the person operating the service what all of them did:
 // how many, how often they work, how long they take and where that time
-// goes, what broke and why, and what it cost. Same bundle as the app
-// (main.tsx picks it by path); the server refuses the data to anyone but
-// the owner, and this page only renders what that refusal implies.
+// goes, what broke and why, and what it cost. Loaded only on this path
+// (main.tsx); the server refuses the data to anyone but the owner, and this
+// page only renders what that refusal implies.
 
 const WINDOWS: RunsWindow[] = ["hour", "today", "all"];
 const KINDS: { id: RunsKindFilter; label: string }[] = [

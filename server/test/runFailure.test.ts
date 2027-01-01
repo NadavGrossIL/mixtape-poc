@@ -7,6 +7,7 @@ import test from "node:test";
 import assert from "node:assert";
 import {
   classifyRunFailure,
+  isDoubleTap,
   noStreamErrors,
   noteStreamError,
   responseFailure,
@@ -32,6 +33,11 @@ test("a cap is a cap even when the browser says it is offline", () => {
   assert.strictEqual(failure.kind, "cap");
   assert.ok(failure.kind === "cap");
   assert.strictEqual(failure.error, cap);
+});
+
+test("a tap right after the start is the rest of a double tap; later it is a STOP", () => {
+  assert.strictEqual(isDoubleTap(1000, 1400), true);
+  assert.strictEqual(isDoubleTap(1000, 1700), false);
 });
 
 test("the browser's network TypeError is offline", () => {

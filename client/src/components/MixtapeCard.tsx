@@ -77,22 +77,10 @@ export default function MixtapeCard({
   const accentInk = accentInkFor(card);
   const titleRef = useRef<HTMLHeadingElement | null>(null);
 
-  // Move focus to the result when it lands, so keyboard and
-  // screen-reader users aren't stranded back at the prompt. Only when a card
-  // arrives where there was none: a reorder, a swap or a refine is a new
-  // card object too, and focusing the title on those jumped the page away
-  // from the row the visitor was working on.
-  //
-  // A mount effect, replacing App's hadCardRef and its effect on [card].
-  // Same trigger: App renders this exactly while `card` is non-null, at a
-  // fixed place in the tree, so it mounts exactly when a card arrives where
-  // there was none, and a reorder, swap or refine re-renders this same
-  // instance. Never give it (or TrackList) a `key` such as the title: a
-  // refine would then remount it, steal focus to the title and drop
-  // TrackList's pending keyboard-drop refocus. On the arrival commit
-  // TrackList's [tracks] effect runs first (child before parent) but has no
-  // pending row, so only this one moves focus. Mount-only is safe because
-  // there is no StrictMode (main.tsx); under it this would run twice.
+  // Move focus to the title when a card arrives where there was none, so
+  // keyboard and screen-reader users aren't left at the prompt. On mount only:
+  // a reorder, a swap or a refine must not take the focus from the row in
+  // hand, so never give this card a `key` that changes with it.
   useEffect(() => {
     if (arrived) titleRef.current?.focus();
   }, []);

@@ -4,6 +4,7 @@ import { StreamDroppedError, readSSE } from "../sse";
 import {
   type FailureCode,
   classifyRunFailure,
+  isDoubleTap,
   noStreamErrors,
   noteStreamError,
   responseFailure,
@@ -164,9 +165,7 @@ export default function useRefine({
           noteStreamError(streamErrors, data, "adjust failed");
         }
       });
-      const streamError = streamFailure(streamErrors);
-      if (streamError) throw streamError;
-      if (!doneCard?.tracks?.length) throw new StreamDroppedError();
+      if (!doneCard?.tracks?.length) throw streamFailure(streamErrors) ?? new StreamDroppedError();
       log({ type: "end", status: "done", trace, arrival: arrival() });
       // every row's key, not only the changed ones: trace.tracks is indexed
       // by place on the card
@@ -267,15 +266,11 @@ export default function useRefine({
     changedAt,
     // the last outcome (refineRun.ts): changed (maybe redone) or undone
     outcome: state.outcome,
-    // the card before the last refine that went through (refineRun.ts)
-    previous: state.previous,
     undoable,
     undo,
     redoable,
     redo,
     outcomeTick,
-    // the last refine went through (it may have changed only the words)
-    changed: Boolean(changed),
     text: state.text,
     setText: (text: string) => dispatch({ type: "textChanged", text }),
     adjusting: state.adjusting,
@@ -291,6 +286,7 @@ export default function useRefine({
     refine,
     swap,
     stop: () => {
+      if (isDoubleTap(startedAt, performance.now())) return;
       abortRef.current?.abort();
     },
     reset: () => dispatch({ type: "reset" }),

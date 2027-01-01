@@ -56,6 +56,8 @@ test("clicks are sent, and never what the visitor typed or picked", async ({ pag
   const sent = await posthog(page);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
+  // PostHog records clicks only once it has loaded and read its settings
+  await page.waitForLoadState("networkidle");
 
   const pick = async () => {
     await page.getByRole("button", { name: "start from a playlist" }).click();

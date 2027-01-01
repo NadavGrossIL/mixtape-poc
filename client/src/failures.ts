@@ -11,15 +11,12 @@ export const SAVE_QUOTA_PREFIX = "Spotify's daily limit for this app is used up"
 
 // ── the connection ──
 //
-// A fetch that never reached the server, or a stream whose connection died,
-// rejects with a TypeError whose message is the browser's own ("Failed to
-// fetch", "Load failed", "NetworkError when attempting to fetch resource.",
-// "network error"). Shown under "the curator dropped the needle — that's on
-// us" it blamed us and printed browser jargon for what is the visitor's wifi.
-// Matched by message, not by TypeError alone: a bug in our own code (reading
-// a property of null) is a TypeError too, and that one IS on us.
-const NETWORK_MESSAGE =
-  /failed to fetch|load failed|networkerror|network error|network connection was lost|error in body stream/i;
+// A fetch that never reached the server rejects with a TypeError in the
+// browser's own words: the visitor's connection, not a fault of ours. Matched
+// by message, because a bug in our code (reading a property of null) is a
+// TypeError too. A stream that breaks midway is not this: readSSE calls it
+// dropped (sse.ts).
+const NETWORK_MESSAGE = /failed to fetch|load failed|networkerror|network connection was lost/i;
 
 export function isNetworkFailure(e: unknown, online: boolean | undefined): boolean {
   if (online === false) return true;

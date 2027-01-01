@@ -19,15 +19,11 @@ import { runSteps } from "../runSteps";
 // hook's whole return value as one prop. `jam`: the card on screen is a jam
 // set, so the copy speaks to a circle of players.
 //
-// 2026-11-29 (design spec §F): on a laptop the run's progress is a compact
-// status line — "Changing the songs · 2 changed · 0:06" over the flavour
-// aside — because the songs changing are shown where they happen: on the
-// card's rows ("being replaced → …") and in the record panel's live trace.
-// The old change lines and "changing the songs… ok" said it a third time.
-// A phone has no panel, so it keeps its log lines, with the flavour line
-// above them in its own italic voice, never inside the list of events.
-// REFINE turns into STOP beside the input that started it: the status and
-// its control together.
+// On a laptop the run's progress is one status line ("Changing the songs · 2
+// changed"), because the songs changing are shown where they happen: on the
+// card's rows and in the record panel. A phone has no panel, so it keeps its
+// log lines, with the flavour line above them, never inside the list of
+// events. REFINE turns into STOP beside the input that started it.
 //
 // The status scrolls itself into view. The save dock is sticky and, wider
 // than a phone, opaque: this panel sits right above the dock's place in the
@@ -278,8 +274,12 @@ export default function RefinePanel({
             }
           }}
           placeholder={placeholderFor(jam, hasTake)}
+          dir="auto"
           className="refine-input"
-          disabled={refine.adjusting || disabled}
+          // read-only, not disabled, while a refine runs: disabling the box
+          // drops the focus of whoever just pressed Enter in it
+          readOnly={refine.adjusting}
+          disabled={disabled}
           aria-label="Refine the mixtape"
         />
         <button

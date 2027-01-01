@@ -3,7 +3,7 @@
 
 import test from "node:test";
 import assert from "node:assert";
-import { readSSE } from "../../client/src/sse.ts";
+import { readSSE, StreamDroppedError } from "../../client/src/sse.ts";
 
 const bytes = (s: string) => new TextEncoder().encode(s);
 
@@ -60,4 +60,39 @@ test("a comment line (the server's heartbeat) is not an event", async () => {
     ["a", { n: 1 }],
     ["b", { n: 2 }],
   ]);
+});
+
+// Read a stream that sends `wire`, then breaks with `error`.
+async function heardUntil(wire: string, error: Error) {
+  const events: string[] = [];
+  let sent = false;
+  const body = new ReadableStream<Uint8Array>({
+    pull(c) {
+      if (sent) return c.error(error);
+      sent = true;
+      c.enqueue(bytes(wire));
+    },
+  });
+  const read = readSSE<[string, unknown]>(new Response(body), (event) => void events.push(event));
+  return { events, end: await read.then(() => "finished", (e: unknown) => e) };
+}
+const TRACK = 'event: track\ndata: {"n":1}\n\n';
+const DONE = 'event: done\ndata: {"card":{}}\n\n';
+// what Chrome's reader rejects with when the connection is cut
+const CUT = new TypeError("network error");
+
+test("a connection cut midway is a dropped stream, whatever the browser calls it", async () => {
+  const { events, end } = await heardUntil(TRACK, CUT);
+  assert.deepEqual(events, ["track"]);
+  assert.ok(end instanceof StreamDroppedError);
+});
+
+test("STOP is not a dropped stream", async () => {
+  const stop = new DOMException("The user aborted a request.", "AbortError");
+  assert.strictEqual((await heardUntil(TRACK, stop)).end, stop);
+});
+
+test("a finished run stays finished, whatever comes after its done", async () => {
+  assert.deepEqual(await heardUntil(TRACK + DONE, CUT), { events: ["track", "done"], end: "finished" });
+  assert.deepEqual(await heard(DONE, 'event: error\ndata: {"message":"late"}\n\n'), [["done", { card: {} }]]);
 });

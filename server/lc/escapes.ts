@@ -20,7 +20,7 @@ function readEscapes<T>(delivery: T, lookup: (ref: string) => CatalogTrack | nul
       return value.replace(ESCAPE, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
     }
     // an object comes after what is in it, so its strings are decoded by now
-    if (!DAMAGED.test(value?.title)) return value;
+    if (typeof value?.artist !== "string" || !DAMAGED.test(value.title)) return value;
     const record = lookup(value.ref);
     return record && artistScore(record.artists, value.artist) >= ARTIST_FLOOR ? { ...value, title: record.name } : value;
   });

@@ -225,14 +225,19 @@ function hasAlbumNameNearby(tokens: Tok[], note: string, item: CitedRecord, m: R
 // one ("Closing cut off Memories"). Not after a verb, which takes its album
 // without one: "opens on Rhodes chords" is about the sound. And not before a
 // small letter after "on" or "closer" ("pulls you closer on every chorus"), or a
-// small "the", "an", "their" after the others ("off their Reckoning").
-function hasAlbumLink(tokens: Tok[], m: RegExpExecArray): boolean {
+// small "the", "an", "their" after the others ("off their Reckoning"), unless it
+// is the record's own album: "the opener on folklore".
+function hasAlbumLink(tokens: Tok[], note: string, item: CitedRecord, m: RegExpExecArray): boolean {
   if (/^(?:opens|closes)$/i.test(m[0])) return false;
+  const own = normalize(stripSuffixes(item.album?.name ?? ""));
   const near = tokensAfterMatch(tokens, m, 4);
   return near.slice(0, 3).some((t, i) => {
     const link = lettersOnly(t.raw);
+    if (!/^(?:off|from|on)$/.test(link)) return false;
+    const next = near[i + 1];
+    if (own && next && `${normalize(note.slice(next.start))} `.startsWith(`${own} `)) return true;
     const idiom = link === "on" || /^closer$/i.test(m[0]) ? /^[a-z]/ : /^(?:an?|the|his|her|their|its)\b/;
-    return /^(?:off|from|on)$/.test(link) && !idiom.test(near[i + 1]?.raw ?? "");
+    return !idiom.test(next?.raw ?? "");
   });
 }
 
@@ -243,7 +248,7 @@ function albumPositionContext(tokens: Tok[], note: string, item: CitedRecord, m:
   if (hasTapeObject(tokens, m, noun)) return false;
   if (hasAlbumWordInWindow(tokens, m)) return true;
   if (hasAlbumNameNearby(tokens, note, item, m, noun)) return true;
-  return hasAlbumLink(tokens, m);
+  return hasAlbumLink(tokens, note, item, m);
 }
 
 // ── the gate ──

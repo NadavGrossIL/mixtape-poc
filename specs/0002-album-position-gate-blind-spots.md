@@ -548,7 +548,8 @@ byte-for-byte as this spec pins it, against a style note to the contrary.
 Slice 6 counts an off/from/on link for every form. After `opens` and `closes` it
 no longer does: they take their album without one, and "opens on piano" was sent
 back as a false claim. After "on" or "closer", a word in small letters is about
-the sound too. None of the 568 saved notes gets another verdict.
+the sound too, unless it is the record's own album ("the opener on folklore").
+None of the 568 saved notes gets another verdict.
 
 ## Eval result — 2026-08-31 (the `touches_prompt: true` run)
 

@@ -35,6 +35,9 @@ test("a title that lost its letter takes the name of the record it cites", () =>
   assert.deepEqual(readEscapes(damaged, none), damaged);
   const other = song("J\\00f3ga", "Nirvana");
   assert.deepEqual(readEscapes(other, () => record), other);
+  // nor when the model left the artist out: the card check says what is missing
+  const { artist: _, ...nobody } = damaged;
+  assert.deepEqual(readEscapes(nobody, () => record), nobody);
   // and a title that lost nothing keeps its own spelling
   for (const title of ["Joga", "J\\oga"]) assert.equal(readEscapes(song(title), () => record).title, title);
 });

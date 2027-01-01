@@ -613,6 +613,8 @@ test("grounding PASSES a link word that is about the sound, and still reads one 
   for (const note of sound) assert.strictEqual(check(note), null, note);
   const album = ["Closing cut off evermore", "Closing cut off The Wall", "Closing track on The Earth Is Not a Cold Dead Place"];
   for (const note of album) assert.match(String(check(note)), /track 2 of 12/, note);
+  // its own album is a claim in small letters too, as "folklore" is written
+  for (const note of ["The opener on pylon", "The closer on pylon, all hush"]) assert.match(String(check(note)), /track 2 of 12/, note);
 });
 
 test("grounding PASSES a closer claim on a row whose album name carries an edition word ('Reign In Blood closer', Expanded, 10 of 12)", () => {

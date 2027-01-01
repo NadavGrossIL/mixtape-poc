@@ -10,6 +10,7 @@ import {
   refinedLine,
   tracedKeys,
   changedTrackIds,
+  dragAnnouncements,
   foundOnSpotify,
   replacedSongs,
   positionsOf,
@@ -85,6 +86,21 @@ test("the card it came from is left untouched, and a new tracks array comes back
   assert.notStrictEqual(moved.tracks, c.tracks);
   assert.strictEqual(moved.title, c.title);
   assert.strictEqual(moved.accent, c.accent);
+});
+
+test("a drag is announced by song name and place, never by row id", () => {
+  const { tracks } = card([A, B, C, t("Nirvana", "Lithium - Remastered 2011", false)]);
+  const say = dragAnnouncements(tracks);
+  const [a, , c, last] = tracks.map((x, i) => ({ id: sortableId(x, i) }));
+  assert.ok(a && c && last);
+  assert.strictEqual(say.onDragStart({ active: last }), "Holding Nirvana — Lithium, song 4 of 4.");
+  // dnd-kit reports the row's own place right after the pick-up: the same
+  // words, so a screen reader hears them once
+  assert.strictEqual(say.onDragOver({ active: last, over: last }), say.onDragStart({ active: last }));
+  assert.strictEqual(say.onDragOver({ active: last, over: a }), "Holding Nirvana — Lithium, song 1 of 4.");
+  // the row takes the place it was dropped on
+  assert.strictEqual(say.onDragEnd({ active: a, over: c }), "Dropped a — 1, song 3 of 4.");
+  assert.strictEqual(say.onDragCancel({ active: c }), "Put back c — 3, song 3 of 4.");
 });
 
 // ── trackListText ──

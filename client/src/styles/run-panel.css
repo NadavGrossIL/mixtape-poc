@@ -173,6 +173,11 @@
   text-decoration-color: var(--line);
   text-underline-offset: 4px;
 }
+@media (max-width: 1119.98px) {
+  .hood-toggle {
+    min-height: 44px;
+  }
+}
 .hood-toggle:hover {
   color: var(--ink);
   text-decoration-color: currentColor;

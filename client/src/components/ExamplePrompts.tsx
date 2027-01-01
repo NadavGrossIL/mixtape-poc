@@ -14,7 +14,7 @@ const EXAMPLES = [
 export default function ExamplePrompts({ onPick }: { onPick: (prompt: string) => void }) {
   return (
     <div className="examples">
-      <div className="section-note">or start from one of these</div>
+      <h2 className="section-note">or start from one of these</h2>
       <div className="chips">
         {EXAMPLES.map((ex) => (
           <button

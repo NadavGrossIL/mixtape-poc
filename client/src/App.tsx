@@ -6,7 +6,7 @@ import { SHOW_LOGS } from "./debug";
 import { loadCurrentCard, saveCurrentCard } from "./currentCard";
 import { canUseTake, nextTake, notesBehind, takesIdle, takesRun } from "./refineRun";
 import { UNVERIFIED_CLAUSE, provenanceOf, type Highlight } from "./runLog";
-import { SHARE_LINK_BY_HAND, START_OVER_CONFIRM, undoAside } from "./messages";
+import { START_OVER_CONFIRM, undoAside } from "./messages";
 import { madeLine, songOrigin } from "./plainRun";
 import { readHoodOpen, writeHoodOpen } from "./underTheHood";
 
@@ -82,6 +82,8 @@ export default function App() {
   // (currentCard.ts): read once here, written by the effect below.
   const [restored] = useState(() => loadCurrentCard(tabStorage));
   const [card, setCard] = useState<MixCard | null>(restored?.card ?? null);
+  // when that card was made, for its CUT stamp: a refine or an undo keeps it
+  const [cutAt, setCutAt] = useState<number | null>(restored?.cutAt ?? null);
   // The takes behind the card (refineRun.ts): every run that put a card on
   // screen, which one is on it now, which were undone. Beside the card,
   // never on it — the card is sent back to the model on a refine.
@@ -143,9 +145,9 @@ export default function App() {
   useEffect(() => {
     saveCurrentCard(
       tabStorage,
-      card ? { card, playlistUrl: save.playlistUrl, savedToLibrary: save.savedToLibrary, takes } : null
+      card ? { card, cutAt, playlistUrl: save.playlistUrl, savedToLibrary: save.savedToLibrary, takes } : null
     );
-  }, [card, save.playlistUrl, save.savedToLibrary, takes]);
+  }, [card, cutAt, save.playlistUrl, save.savedToLibrary, takes]);
 
   // making a mixtape. Called before useRefine, whose guard needs
   // gen.loading; onStart reaches clearDraft (below), which needs refine.
@@ -161,6 +163,7 @@ export default function App() {
     onStart: () => clearDraft(),
     onCard: (doneCard) => {
       setCard(doneCard);
+      setCutAt(Date.now());
       // The card records the seed (card.seed, printed on the sleeve); the
       // armed seed must not silently ride along into the next generation.
       // A failed run keeps it, so "try the same prompt again" stays true.
@@ -260,7 +263,6 @@ export default function App() {
     setCard(null);
     save.reset();
     refine.reset();
-    shareSet.reset();
     dispatchTakes({ type: "reset" });
     setHighlight(null);
     setShownChoice(null);
@@ -562,6 +564,7 @@ export default function App() {
               onSwap={refine.swap}
               // the restored card itself mounts quietly; a new one doesn't
               arrived={card !== restored?.card}
+              cutAt={cutAt}
               announce={setAnnounce}
               refined={refined}
               traced={traced}
@@ -626,6 +629,7 @@ export default function App() {
                         <ShareButton
                           title={card.title}
                           url={shareSet.link}
+                          card={card}
                           kind="set"
                           where="card"
                           className="btn-share jam-share-set"
@@ -633,8 +637,7 @@ export default function App() {
                           label="SHARE THE SET — NO SPOTIFY NEEDED"
                           ariaLabel="Share the set — no Spotify needed"
                           announce={setAnnounce}
-                          disabled={save.saving || refine.adjusting}
-                          onOutcome={(outcome, url) => shareSet.showUrl(outcome === "failed" ? url : null)}
+                          disabled={busy}
                         />
                       )
                     }
@@ -658,22 +661,12 @@ export default function App() {
                           href={save.error.playlistUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          aria-label="Open the playlist in Spotify (opens a new tab)"
                         >
                           Open it in Spotify <span aria-hidden>↗</span>
+                          <span className="vh"> (opens a new tab)</span>
                         </a>
                       ) : undefined
                     }
-                  />
-                )}
-                {/* the link itself, when neither the share sheet nor the
-                    clipboard would take it: select it by hand. A note in the
-                    one message style (L2), not a bare line */}
-                {!save.playlistUrl && shareSet.shownUrl && (
-                  <Notice
-                    {...SHARE_LINK_BY_HAND}
-                    className="share-notice jam-share-link"
-                    actions={<a href={shareSet.shownUrl}>{shareSet.shownUrl}</a>}
                   />
                 )}
                 {!save.playlistUrl && shareSet.error && (

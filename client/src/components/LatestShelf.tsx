@@ -23,9 +23,9 @@ export default function LatestShelf({
   if (shelf.length === 0) return null;
   return (
     <section className="recent latest" aria-labelledby="latest-heading">
-      <div className="section-note" id="latest-heading">
+      <h2 className="section-note" id="latest-heading">
         fresh off the press
-      </div>
+      </h2>
       <ul className="recent-list">
         {shelf.map((m) => (
           <li key={m.id} className="latest-item">

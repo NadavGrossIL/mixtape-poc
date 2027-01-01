@@ -347,6 +347,12 @@ export function shareNotice(kind: "no-songs" | "failed"): NoticeContent {
 // a note, not a failure — the link exists (tone "info", L2)
 export const SHARE_LINK_BY_HAND: NoticeContent = { tone: "info", title: "Here's the link — copy it by hand." };
 
+// ── the share page (/m/<id>) ──
+
+// Gone is what the server's 404 means. Anything else may work next time.
+export const SHARED_GONE = "This mixtape isn't here anymore.";
+export const SHARED_FAILED = "Couldn't load this mixtape.";
+
 // ── saved (tone "done") ──
 
 // Under OPEN IN SPOTIFY once the playlist exists: what happened, and for a

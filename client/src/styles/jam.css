@@ -167,8 +167,8 @@
   font-style: italic;
   font-size: var(--fs-md);
   color: var(--set-dim);
-  border-left: none;
-  padding-left: 0;
+  border: none;
+  padding: 0;
 }
 
 /* ── the set's arc: positional labels over slots 1, 3 and 7. They describe
@@ -550,10 +550,4 @@
     letter-spacing: 0.5px;
     padding-inline: 12px;
   }
-}
-
-/* the link itself, when the sheet and the clipboard both refused it */
-.jam-share-link a {
-  color: var(--ink-dim);
-  word-break: break-all;
 }

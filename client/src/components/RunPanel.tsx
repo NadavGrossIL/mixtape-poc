@@ -130,6 +130,7 @@ export default function RunPanel(props: RunPanelProps) {
   } = props;
   const regionId = useId();
   const useAsideId = useId();
+  const takesId = useId();
   // a halted run's sheet opens on its own (2026-11-30, inspector plan item
   // 11): what it got through is what the visitor still has, so it is shown,
   // not folded away. Local to this panel, so the visitor's "How it was made"
@@ -366,7 +367,9 @@ export default function RunPanel(props: RunPanelProps) {
                 key={r.take}
                 type="button"
                 role="tab"
+                id={`${takesId}-${r.take}`}
                 aria-selected={selected}
+                aria-controls={takesId}
                 tabIndex={selected ? 0 : -1}
                 // ph-no-capture: the label quotes the refine note (analytics.ts)
                 className={"run-take ph-no-capture" + (undoneTakes.includes(r.take) ? " run-take--undone" : "")}
@@ -381,9 +384,11 @@ export default function RunPanel(props: RunPanelProps) {
             );
           })}
         </div>
-        {head(log)}
-        {toggle("record")}
-        {region(steps())}
+        <div role="tabpanel" id={takesId} aria-labelledby={`${takesId}-${log.take}`}>
+          {head(log)}
+          {toggle("record")}
+          {region(steps())}
+        </div>
       </div>
     </div>
   );

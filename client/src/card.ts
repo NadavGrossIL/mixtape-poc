@@ -79,6 +79,26 @@ export function reorderTracks(card: MixCard, activeId: string, overId: string): 
   return { ...card, tracks };
 }
 
+// What a screen reader hears during a drag (TrackList): the song and its
+// place, where dnd-kit alone would read out the ids above. dnd-kit reports
+// the row's own place right after the pick-up, so both say the same sentence
+// and it is read once.
+type DragRow = { id: string | number };
+export function dragAnnouncements(tracks: Track[]) {
+  const ids = tracks.map(sortableId);
+  const say = (verb: string, row: DragRow, over?: DragRow | null) => {
+    const t = tracks[ids.indexOf(String(row.id))];
+    const place = ids.indexOf(String((over ?? row).id)) + 1;
+    return t && `${verb} ${t.artist} — ${displayTitle(t.title, t.artist)}, song ${place} of ${tracks.length}.`;
+  };
+  return {
+    onDragStart: ({ active }: { active: DragRow }) => say("Holding", active),
+    onDragOver: ({ active, over }: { active: DragRow; over: DragRow | null }) => say("Holding", active, over),
+    onDragEnd: ({ active, over }: { active: DragRow; over: DragRow | null }) => say("Dropped", active, over),
+    onDragCancel: ({ active }: { active: DragRow }) => say("Put back", active),
+  };
+}
+
 // The card's tracks as plain lines — for anyone who wants to own a copy
 // (paste into a new playlist, or search them on another service).
 export function trackListText(tracks: Track[]): string {

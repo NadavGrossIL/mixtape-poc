@@ -44,9 +44,15 @@ function memory(): StorageLike & { data: Map<string, string> } {
   };
 }
 
-test("a card saved for this tab comes back the same, mode and playlist included", () => {
+test("a card saved for this tab comes back the same: mode, playlist and the day it was made included", () => {
   const s = memory();
-  const current = { card: card(), playlistUrl: "https://open.spotify.com/playlist/p1", savedToLibrary: true, takes: takesIdle };
+  const current = {
+    card: card(),
+    cutAt: Date.UTC(2026, 11, 24),
+    playlistUrl: "https://open.spotify.com/playlist/p1",
+    savedToLibrary: true,
+    takes: takesIdle,
+  };
   saveCurrentCard(() => s, current);
   assert.deepEqual(loadCurrentCard(() => s), current);
 });

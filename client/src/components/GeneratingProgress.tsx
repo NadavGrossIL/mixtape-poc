@@ -127,7 +127,7 @@ export default function GeneratingProgress({
   const sleeve = !jam;
   const written = logTracks.filter(Boolean).length;
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const [copied, flashCopied] = useFlash();
+  const [said, say] = useFlash();
   // mounted inside the home → wait view transition (viewTransition.ts): the
   // move is the entrance, so the sleeve's deal-in and the panel's fade do
   // not play a second time after it (the burst of frames showed a washed
@@ -191,13 +191,13 @@ export default function GeneratingProgress({
           <div className="prompt-line">
             {asked.prompt && (
               <>
-                prompted: <em>{asked.prompt}</em>
+                prompted: <em><bdi>{asked.prompt}</bdi></em>
               </>
             )}
             {asked.prompt && asked.seed && " · "}
             {asked.seed && (
               <>
-                in the spirit of: <em>{asked.seed}</em>
+                in the spirit of: <em><bdi>{asked.seed}</bdi></em>
               </>
             )}
           </div>
@@ -284,10 +284,11 @@ export default function GeneratingProgress({
     const lines = logTracks.filter(Boolean).map((t) => `${t!.artist} — ${t!.title}`);
     try {
       await navigator.clipboard.writeText(lines.join("\n"));
-      flashCopied();
+      say("Copied ✓");
       announce(`Copied ${lines.length} ${lines.length === 1 ? "song" : "songs"}.`);
     } catch {
-      announce("Couldn't copy — select them by hand.");
+      say("Couldn't copy");
+      announce("Couldn't copy the songs.");
     }
   };
   // quiet text controls under the composer (2026-11-30, inspector plan item
@@ -300,7 +301,7 @@ export default function GeneratingProgress({
       </button>
       {written > 0 && (
         <button type="button" className="btn-quiet run-action" onClick={copySongs}>
-          {copied ? "Copied ✓" : `Copy the ${written} ${written === 1 ? "song" : "songs"}`}
+          {said ?? `Copy the ${written} ${written === 1 ? "song" : "songs"}`}
         </button>
       )}
     </>

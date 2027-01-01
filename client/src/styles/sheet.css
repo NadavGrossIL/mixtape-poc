@@ -192,25 +192,25 @@
   }
   /* the open sheet's 20px foot lives inside the region (its last child), so
      it eases in and out with the region's height instead of jumping */
-  .sheet:has(> .hood) {
+  .sheet:has(.hood) {
     padding-bottom: 0;
   }
-  .sheet > .hood > .hood-inner > .run-desk {
+  .sheet .run-desk {
     padding-bottom: 20px;
   }
   /* folded: the strip is the sheet's foot, with no rule under it. The rule
      keeps its 1px open or folded and only its colour changes, keyed to
      is-open (set by the click itself, not when the region settles), so it
      fades with the motion instead of popping at either end of it */
-  .sheet:not(:has(> .hood.is-open)) > .sheet-strip {
+  .sheet:not(:has(.hood.is-open)) .sheet-strip {
     border-bottom-color: transparent;
     border-radius: 0 0 2px 2px;
   }
   @media (prefers-reduced-motion: no-preference) {
-    .sheet > .sheet-strip {
+    .sheet .sheet-strip {
       transition: border-bottom-color var(--hood-dur-close) var(--hood-ease);
     }
-    .sheet:has(> .hood.is-open) > .sheet-strip {
+    .sheet:has(.hood.is-open) .sheet-strip {
       transition-duration: var(--hood-dur);
     }
   }
@@ -457,7 +457,7 @@
 /* item 15 (panel round 4): a phone's opened steps sit on the same kraft
    paper as the laptop's sheet, in its inks — not cream on clay */
 @media (max-width: 1119.98px) {
-  .sheet--record > .hood:not([hidden]) {
+  .sheet--record .hood:not([hidden]) {
     margin-top: 12px;
     padding: 12px 16px 16px;
     border-radius: 2px;
@@ -467,43 +467,43 @@
       0 1px 2px rgba(0, 0, 0, 0.4),
       0 6px 14px rgba(0, 0, 0, 0.28);
   }
-  .sheet--record > .hood .steps,
-  .sheet--record > .hood .step-text,
-  .sheet--record > .hood .step-q,
-  .sheet--record > .hood .step-n,
-  .sheet--record > .hood .run-all a {
+  .sheet--record .hood .steps,
+  .sheet--record .hood .step-text,
+  .sheet--record .hood .step-q,
+  .sheet--record .hood .step-n,
+  .sheet--record .hood .run-all a {
     color: var(--sheet-ink);
   }
   /* every cream ink of the clay list becomes the paper's */
-  .sheet--record > .hood .hood-inner * {
+  .sheet--record .hood .hood-inner * {
     color: inherit;
   }
-  .sheet--record > .hood .hood-inner .steps {
+  .sheet--record .hood .hood-inner .steps {
     margin-top: 0;
     padding-top: 0;
     border-top: 0;
   }
-  .sheet--record > .hood .hood-inner .step-q-note,
-  .sheet--record > .hood .hood-inner .steps-notes,
-  .sheet--record > .hood .hood-inner .steps-none {
+  .sheet--record .hood .hood-inner .step-q-note,
+  .sheet--record .hood .hood-inner .steps-notes,
+  .sheet--record .hood .hood-inner .steps-none {
     color: var(--sheet-dim);
   }
-  .sheet--record > .hood .hood-inner .has-lit .step-q:not(.is-lit) :is(.step-q-text, .step-q-songs, .step-q-note) {
+  .sheet--record .hood .hood-inner .has-lit .step-q:not(.is-lit) :is(.step-q-text, .step-q-songs, .step-q-note) {
     color: var(--sheet-dim);
   }
-  .sheet--record > .hood .step,
-  .sheet--record > .hood .steps-notes {
+  .sheet--record .hood .step,
+  .sheet--record .hood .steps-notes {
     border-color: var(--sheet-rule);
   }
-  .sheet--record > .hood .step-chip {
+  .sheet--record .hood .step-chip {
     border-color: var(--sheet-ink);
     color: var(--sheet-ink);
   }
-  .sheet--record > .hood .step-q.is-lit {
+  .sheet--record .hood .step-q.is-lit {
     background: var(--sheet-lit);
     box-shadow: inset 4px 0 0 var(--card-ink, var(--sheet-ink));
   }
-  .sheet--record > .hood .hood-inner .step-q.is-lit .step-chip:not(.is-other) {
+  .sheet--record .hood .hood-inner .step-q.is-lit .step-chip:not(.is-other) {
     background: var(--card-ink, var(--sheet-ink));
     border-color: var(--card-ink, var(--sheet-ink));
     color: var(--paper);

@@ -49,7 +49,7 @@ interface TrackRowProps {
   was: { artist: string; title: string } | null;
   href: string;
   justDragged: RefObject<boolean>;
-  onSwap: () => void;
+  onSwap: (byKeyboard: boolean) => void;
   // a jam card's row: plain title, and the link chips under the entry
   jam: boolean;
   // a jam row's place in the room: the song being played, or the next one
@@ -133,7 +133,8 @@ export default function TrackRow({ id, t, index, accentInk, editable, adjusting,
       // and out of the keyboard sensor's: Space on the button is a
       // replace, never a pickup (the activator check says so too)
       onKeyDown={(e) => e.stopPropagation()}
-      onClick={onSwap}
+      // a click made by the keyboard has no pointer presses to count
+      onClick={(e) => onSwap(e.detail === 0)}
     >
       {/* "↻ swap" read as reload or as "swap places"; the verb says
           what happens to this song, and phones keep the word too */}

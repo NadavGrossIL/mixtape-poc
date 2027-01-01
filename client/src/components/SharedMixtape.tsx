@@ -4,7 +4,8 @@ import MixtapeCard from "./MixtapeCard";
 import SpotifyMark from "./SpotifyMark";
 import ShareButton from "./ShareButton";
 import { followSpotifyLink } from "../spotifyLink";
-import { startAnalytics, track } from "../analytics";
+import { track } from "../analytics";
+import { SHARED_FAILED, SHARED_GONE } from "../messages";
 import useSession from "../hooks/useSession";
 import usePageView from "../hooks/usePageView";
 import { type MixCard } from "../types";
@@ -22,32 +23,47 @@ import { type MixCard } from "../types";
 type Shared = MixCard & { id: string; url: string | null };
 
 export default function SharedMixtape({ id }: { id: string }) {
-  const { loggedIn, isOwner } = useSession();
+  useSession(); // starts analytics, once it knows this is not the owner
   usePageView();
-  useEffect(() => {
-    if (loggedIn !== null) startAnalytics({ owner: isOwner });
-  }, [loggedIn, isOwner]);
 
-  const [state, setState] = useState<"loading" | "missing" | Shared>("loading");
+  const [state, setState] = useState<"loading" | "missing" | "failed" | Shared>("loading");
+  const [announce, setAnnounce] = useState("");
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     // an answer for an id no longer shown is dropped, title and event too
     let ignore = false;
     fetch(`/api/mixtape/${id}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d: { mixtape?: Shared } | null) => {
+      .then((r) => {
+        if (r.status === 404) return null;
+        if (!r.ok) throw new Error(`the share page's mixtape: ${r.status}`);
+        return r.json();
+      })
+      .then((d: { mixtape: Shared } | null) => {
         if (ignore) return;
-        if (!d?.mixtape) return setState("missing");
+        if (!d) {
+          setState("missing");
+          setAnnounce(SHARED_GONE);
+          return;
+        }
         setState(d.mixtape);
         document.title = `${d.mixtape.title} — a Mixtape`;
         track("shared_page_viewed", { tracks: d.mixtape.tracks.length });
       })
-      .catch(() => !ignore && setState("missing"));
+      .catch(() => {
+        if (ignore) return;
+        setState("failed");
+        setAnnounce(SHARED_FAILED);
+      });
     return () => {
       ignore = true;
     };
-  }, [id]);
+  }, [id, attempt]);
 
-  const [announce, setAnnounce] = useState("");
+  const tryAgain = () => {
+    setState("loading");
+    setAnnounce("");
+    setAttempt((n) => n + 1);
+  };
 
   return (
     <div className="app">
@@ -59,10 +75,20 @@ export default function SharedMixtape({ id }: { id: string }) {
         {state === "loading" && <div className="checking">finding the tape…</div>}
         {state === "missing" && (
           <div className="shared-missing">
-            <p>This mixtape isn’t here anymore.</p>
+            <p>{SHARED_GONE}</p>
             <a className="btn-press" href="/">
               MAKE YOUR OWN
             </a>
+          </div>
+        )}
+        {state === "failed" && (
+          <div className="shared-missing">
+            <p>{SHARED_FAILED}</p>
+            {/* the press took the button away: a second failure gives it back
+                with the focus */}
+            <button type="button" className="btn-press" onClick={tryAgain} autoFocus={attempt > 0}>
+              TRY AGAIN
+            </button>
           </div>
         )}
         {typeof state === "object" && (
@@ -82,8 +108,8 @@ export default function SharedMixtape({ id }: { id: string }) {
               />
             ) : (
               <div className="shared-plain">
-                <h2 className="shared-title">{state.title}</h2>
-                {state.vibe && <p className="shared-vibe">“{state.vibe}”</p>}
+                <h2 className="shared-title" dir="auto">{state.title}</h2>
+                {state.vibe && <p className="shared-vibe" dir="auto">“{state.vibe}”</p>}
               </div>
             )}
             <div className="pressed">
@@ -93,7 +119,6 @@ export default function SharedMixtape({ id }: { id: string }) {
                   target="_blank"
                   rel="noopener noreferrer"
                   className="btn-press pressed-open"
-                  aria-label="Open this mixtape in Spotify"
                   onClick={(e) => {
                     track("playlist_opened", { where: "page" });
                     if (state.url) followSpotifyLink(e, state.url);
@@ -101,6 +126,7 @@ export default function SharedMixtape({ id }: { id: string }) {
                 >
                   <SpotifyMark />
                   OPEN IN SPOTIFY
+                  <span className="vh"> (opens a new tab)</span>
                 </a>
               )}
               <ShareButton
@@ -111,7 +137,7 @@ export default function SharedMixtape({ id }: { id: string }) {
                 where="page"
                 className="btn-share pressed-share"
                 label="SHARE IT ON"
-                ariaLabel="Share this mixtape"
+                ariaLabel="Share it on: this mixtape"
                 announce={setAnnounce}
               />
               <a

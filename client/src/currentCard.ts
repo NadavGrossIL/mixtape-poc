@@ -32,7 +32,16 @@ export const CURRENT_KEY = "mixtape.current.v1";
 // panel and its "refined: …" line. Beside the card, never on it (runLog.ts).
 // Missing or unreadable → no takes, and the panel says the card has no run
 // record; an older stored card reads the same way.
-export type CurrentCard = { card: MixCard; playlistUrl: string | null; savedToLibrary?: boolean; takes?: Takes };
+//
+// `cutAt`: when the card was made, for its CUT stamp. Beside the card for the
+// same reason: a refine sends the card itself back to the curator.
+export type CurrentCard = {
+  card: MixCard;
+  cutAt?: number | null;
+  playlistUrl: string | null;
+  savedToLibrary?: boolean;
+  takes?: Takes;
+};
 
 function httpsOn(value: unknown, host: string): string | null {
   if (typeof value !== "string") return null;
@@ -282,8 +291,9 @@ export function parseCurrentCard(raw: string | null): CurrentCard | null {
     return null;
   }
   if (!parsed || typeof parsed !== "object") return null;
-  const { card: c, playlistUrl, savedToLibrary, takes } = parsed as {
+  const { card: c, cutAt, playlistUrl, savedToLibrary, takes } = parsed as {
     card?: Record<string, unknown>;
+    cutAt?: unknown;
     playlistUrl?: unknown;
     savedToLibrary?: unknown;
     takes?: unknown;
@@ -293,6 +303,7 @@ export function parseCurrentCard(raw: string | null): CurrentCard | null {
   const pressed = httpsOn(playlistUrl, "open.spotify.com");
   return {
     card,
+    cutAt: num(cutAt),
     playlistUrl: pressed,
     savedToLibrary: Boolean(pressed) && savedToLibrary === true,
     takes: parseTakes(takes),

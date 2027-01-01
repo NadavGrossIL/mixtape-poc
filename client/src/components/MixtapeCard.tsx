@@ -30,6 +30,7 @@ export default function MixtapeCard({
   onReorder,
   onSwap,
   arrived = true,
+  cutAt = null,
   announce = () => {},
   refined = null,
   traced,
@@ -58,6 +59,9 @@ export default function MixtapeCard({
   // false for a card restored after Back or a reload (currentCard.ts): the
   // browser puts the visitor back where they were, so focus doesn't move
   arrived?: boolean;
+  // when the card was made, for the CUT stamp. Not known on the share page,
+  // so no stamp there
+  cutAt?: number | null;
   // App's polite live region: a jam card says which song the room is on
   announce?: (line: string) => void;
   // the refine notes behind the take on the card (App's takes, refineRun.ts;
@@ -139,13 +143,10 @@ export default function MixtapeCard({
               keep screen on
             </button>
           )}
-          {/* the right-hand stamp: the cut date, on every take (2026-11-30:
-              a "TAKE 2" here said the take a third time, after its tab and
-              the refine's outcome line) */}
-          {!jam && (
+          {!jam && cutAt !== null && (
             <span>
               {"CUT " +
-                new Date()
+                new Date(cutAt)
                   .toLocaleDateString("en-GB", {
                     day: "2-digit",
                     month: "short",
@@ -155,28 +156,31 @@ export default function MixtapeCard({
             </span>
           )}
         </div>
-        <h2 className="card-title" tabIndex={-1} ref={titleRef}>
+        {/* a Hebrew mixtape reads right to left: the title and the vibe turn
+            with their own text, and what the visitor typed keeps its own order
+            inside an English line */}
+        <h2 className="card-title" dir="auto" tabIndex={-1} ref={titleRef}>
           {card.title}
         </h2>
-        <div className="vibe" style={jam ? undefined : { borderColor: accentInk }}>
+        <div className="vibe" dir="auto" style={jam ? undefined : { borderColor: accentInk }}>
           “{card.vibe}”
         </div>
         <div className="prompt-line">
           {card.prompt && (
             <>
-              prompted: <em>{card.prompt}</em>
+              prompted: <em><bdi>{card.prompt}</bdi></em>
             </>
           )}
           {card.prompt && card.seed && " · "}
           {card.seed && (
             <>
-              in the spirit of: <em>{card.seed.name}</em>
+              in the spirit of: <em><bdi>{card.seed.name}</bdi></em>
             </>
           )}
           {refined && (
             <>
               {(card.prompt || card.seed) && " · "}
-              refined: <em>{refined}</em>
+              refined: <em><bdi>{refined}</bdi></em>
             </>
           )}
         </div>

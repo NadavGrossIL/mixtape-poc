@@ -98,6 +98,7 @@
   margin: 8px 0 12px;
   font-weight: 400;
   text-shadow: 0 1px 0 rgba(255, 255, 255, 0.4);
+  overflow-wrap: break-word;
 }
 
 /* focus lands here programmatically so screen readers announce the new
@@ -111,10 +112,12 @@
   font-style: italic;
   font-size: var(--fs-md);
   line-height: 1.5;
-  border-left: 3px solid;
-  padding-left: 12px;
+  /* on the side the line starts from: a Hebrew vibe has it on the right */
+  border-inline-start: 3px solid;
+  padding-inline-start: 12px;
   margin-bottom: 8px;
   max-width: 60ch;
+  overflow-wrap: break-word;
 }
 
 .prompt-line {
@@ -122,6 +125,7 @@
   font-size: var(--fs-2xs);
   color: var(--paper-dim);
   margin-bottom: 12px;
+  overflow-wrap: anywhere; /* a prompt can hold a long link */
 }
 
 /* how the list works, printed over the list it describes. Wraps freely: one
@@ -252,7 +256,7 @@
   height: var(--head-line); /* on the title's first line, with the number */
   margin-right: -4px;
   color: var(--paper-dim);
-  opacity: 0.55;
+  opacity: 0.8; /* 3.3:1 on the paper */
   cursor: grab;
   touch-action: none;
   transition: opacity 0.15s ease;
@@ -267,8 +271,8 @@
   inset: -12px -10px; /* ~44px tall: on touch it is the only drag handle */
 }
 /* on a pointer screen the whole row drags, so the grip is only a hint:
-   faint until the row is hovered. On touch it is the only drag handle and
-   keeps its 0.55. */
+   faint until the row is hovered. On touch it is the only drag handle, so it
+   has to be seen. */
 @media (hover: hover) {
   .grip {
     opacity: 0.3;
@@ -829,11 +833,12 @@ p.track-unsure-keep {
   max-width: 560px;
 }
 
-/* the share link shown for selecting by hand: a URL is data. The link only,
-   not the notice it sits in (2026-11-29): the title stays the notice voice */
-.jam-share-link a {
+/* the link to copy by hand, when the share sheet and the clipboard both
+   refused it (ShareButton): a URL is data, so it is in the mono */
+.share-link a {
   font-family: "Space Mono", monospace;
   font-size: var(--fs-base);
+  color: var(--ink-dim);
   word-break: break-all;
 }
 
@@ -1344,6 +1349,17 @@ p.track-unsure-keep {
   color: var(--sample-paper);
 }
 
+/* the wall's cream ring is 1.2:1 on the kraft; this is 5:1 */
+.sample-use:focus-visible {
+  outline-color: var(--shell-raised);
+}
+
+@media (max-width: 1119.98px) {
+  .sample-use {
+    min-height: 44px;
+  }
+}
+
 @media (max-width: 520px) {
   /* full width, and set a touch tighter so "SAVE AS A SPOTIFY PLAYLIST"
      holds one line down to a 320px phone */
@@ -1417,6 +1433,7 @@ p.track-unsure-keep {
   font-size: var(--fs-xl);
   margin: 0;
   color: var(--ink);
+  overflow-wrap: break-word;
 }
 
 .shared-vibe {

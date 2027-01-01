@@ -30,9 +30,9 @@ export default function RecentMixtapes({
   if (recent.length === 0) return null;
   return (
     <section className="recent" aria-labelledby="recent-heading">
-      <div className="section-note" id="recent-heading">
+      <h2 className="section-note" id="recent-heading">
         your mixtapes
-      </div>
+      </h2>
       <ul className="recent-list">
         {(showAll ? recent : recent.slice(0, RECENT_SHOWN)).map((m) => (
           <li key={m.url} className="latest-item">
@@ -76,6 +76,7 @@ export default function RecentMixtapes({
         rel="noopener noreferrer"
       >
         every mixtape lives on Mixtape’s Spotify profile
+        <span className="vh"> (opens a new tab)</span>
       </a>
     </section>
   );

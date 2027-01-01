@@ -16,7 +16,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import TrackRow from "./TrackRow";
-import { sortableId, spotifySearchUrl, trackId, type ReplacedSong } from "../card";
+import { dragAnnouncements, sortableId, spotifySearchUrl, trackId, type ReplacedSong } from "../card";
 import { incomingSongs } from "../refineRun";
 import { type AdjustLogLine, type Track } from "../types";
 
@@ -50,8 +50,8 @@ const NO_KEYS: readonly string[] = [];
 
 // The card's sortable track list: the drag sensors, the drop handler, the
 // click-after-drop guard, and putting focus back on a row a keyboard drop
-// moved. The reorder itself is App's (`onReorder`, with sortableIds); this
-// only says which row went where.
+// moved or a keyboard replace changed. The reorder itself is App's
+// (`onReorder`, with sortableIds); this only says which row went where.
 //
 // The refocus effect depends on three things staying true: this component
 // stays mounted across a reorder, every reorder hands it a new `tracks`
@@ -131,19 +131,22 @@ export default function TrackList({
     })
   );
   const justDragged = useRef(false);
-  // a keyboard drop's new position, focused once the reordered card renders
-  // (see onDragEnd)
+  // the row to focus once the card with its change renders: where a keyboard
+  // drop landed (see onDragEnd), or the row a keyboard replace was pressed on
   const refocusRowRef = useRef<number | null>(null);
   const trackListRef = useRef<HTMLUListElement | null>(null);
 
   useEffect(() => {
     const i = refocusRowRef.current;
-    if (i === null) return;
+    if (i === null || swapping !== null) return;
     refocusRowRef.current = null;
+    // the changed row is a new element, so its focus fell to the page; if it is
+    // anywhere else, the visitor has moved on
+    if (document.activeElement !== document.body) return;
     trackListRef.current?.children[i]
       ?.querySelector<HTMLElement>(".track-title a")
       ?.focus();
-  }, [tracks]);
+  }, [tracks, swapping]);
 
   const onDragEnd = ({ active, over, activatorEvent }: DragEndEvent) => {
     // the click that follows a drop must not open the track
@@ -172,6 +175,7 @@ export default function TrackList({
       sensors={sensors}
       collisionDetection={closestCenter}
       onDragEnd={onDragEnd}
+      accessibility={{ announcements: dragAnnouncements(tracks) }}
     >
       <SortableContext
         items={tracks.map(sortableId)}
@@ -201,7 +205,10 @@ export default function TrackList({
                 t.resolved && t.spotifyUrl ? t.spotifyUrl : spotifySearchUrl(t)
               }
               justDragged={justDragged}
-              onSwap={() => onSwap(i, t)}
+              onSwap={(byKeyboard) => {
+                if (byKeyboard) refocusRowRef.current = i;
+                onSwap(i, t);
+              }}
               jam={jam}
               now={i === nowAt ? "now" : i === nextAt ? "next" : null}
               onOpenLink={() => onOpenLink?.(i, t)}

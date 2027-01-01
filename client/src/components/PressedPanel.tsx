@@ -12,12 +12,7 @@ import { savedNotice } from "../messages";
 
 // What replaces the save button once the playlist exists: OPEN IN SPOTIFY,
 // the share button (ShareButton.tsx), and the editable-copy details with "copy song list".
-// It owns the song list's "copied ✓" label state and its clipboard handler, and on
-// mount brings itself into view with focus on OPEN IN SPOTIFY.
-//
-// `copied` is local because every reset it used to get in App ("make
-// another one", a new run) also cleared the playlist URL, which unmounts
-// this panel: unmounting is the reset.
+// On mount it brings itself into view with focus on OPEN IN SPOTIFY.
 export default function PressedPanel({
   playlistUrl,
   savedToLibrary,
@@ -33,7 +28,7 @@ export default function PressedPanel({
   // restored already saved, currentCard.ts): no scroll, no focus move
   arrived?: boolean;
 }) {
-  const [copied, flashCopied] = useFlash();
+  const [said, say] = useFlash();
   const pressedRef = useRef<HTMLDivElement | null>(null);
   const pressedOpenRef = useRef<HTMLAnchorElement | null>(null);
 
@@ -50,10 +45,11 @@ export default function PressedPanel({
   const copyText = async (text: string) => {
     try {
       await navigator.clipboard.writeText(text);
-      flashCopied();
+      say("copied ✓");
       announce("Song list copied.");
     } catch {
-      announce("Couldn't copy — select it by hand.");
+      say("couldn't copy");
+      announce("Couldn't copy the song list.");
     }
   };
 
@@ -69,7 +65,6 @@ export default function PressedPanel({
         target="_blank"
         rel="noopener noreferrer"
         className="btn-press pressed-open"
-        aria-label="Open this mixtape in Spotify"
         onClick={(e) => {
           track("playlist_opened");
           followSpotifyLink(e, playlistUrl);
@@ -77,6 +72,7 @@ export default function PressedPanel({
       >
         <SpotifyMark />
         OPEN IN SPOTIFY
+        <span className="vh"> (opens a new tab)</span>
       </a>
       {/* what happened, in the one message style (2026-11-29, panel round 3
           L2: it was a plain "✓ Saved…" line, a style of its own). Announced
@@ -92,7 +88,7 @@ export default function PressedPanel({
         className="btn-share pressed-share"
         // capitals like every other press button (L4, 2026-11-29)
         label={card.mode === "jam" ? "SHARE THE SET" : "SHARE THIS MIXTAPE"}
-        ariaLabel={card.mode === "jam" ? "Share this set" : "Share this mixtape"}
+        ariaLabel={card.mode === "jam" ? "Share the set" : "Share this mixtape"}
         announce={announce}
       />
       {/* no embedded player here (removed 2026-09-08): it repeated
@@ -112,7 +108,7 @@ export default function PressedPanel({
           className="btn-ghost"
           onClick={() => copyText(trackListText(card.tracks))}
         >
-          {copied ? "copied ✓" : "copy song list"}
+          {said ?? "copy song list"}
         </button>
       </details>
     </div>

@@ -743,9 +743,6 @@ export default function App() {
           A permanent "logs" pill reads as part of the product to a first-time
           visitor, so it only renders in dev or behind ?debug. */}
       {SHOW_LOGS && <LogConsole />}
-
-      {/* the thread (Stage C), unmounted 2026-11-30 (inspector plan item 3): to bring the lines back, restore
-          `import Thread from "./components/Thread"` and <Thread log={card ? (recordRuns.find((r) => r.take === shownTake) ?? recordRuns[recordRuns.length - 1] ?? null) : (gen.run ?? null)} highlight={highlight} hoodOpen={hoodOpen} /> here */}
     </div>
     </HoodOpenContext.Provider>
   );

@@ -659,7 +659,7 @@ export function creditOf(
 
 // every source's `from` cut to its one credit (hits kept for that search
 // only), so every reader — chips, "not used", the notes, the hover line,
-// the linked highlight, the thread — credits each song to one search
+// the linked highlight — credits each song to one search
 export function creditSources(
   sources: TrackSource[] | null,
   searches: { id: number; query: string }[],
